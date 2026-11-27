@@ -45,13 +45,13 @@ Masalah nomor 2 (proses pencatatan manual) dan nomor 3 (salah catat & pesanan te
 
 ### Skill yang dibutuhkan:
 - Full-Stack Web Development (Frontend responsive, Backend RESTful API, Database Management).
-- Gen AI & NLP (Small Language Model fine-tuning, Logit Candidate Scoring, Causal Decision Modeling).
+- Gen AI & NLP (Small Language Model fine-tuning, Structured Compact-JSON Extraction, Quantized CPU GGUF Serving).
 - Data Science (Data Wrangling, Exploratory Data Analysis, Demand Forecasting).
 - UI/UX & Cloud Deployment.
 
 ### Skill yang dimiliki anggota tim:
 - Full-Stack: React, Vite, Node.js/Express, PostgreSQL, Tailwind CSS.
-- Gen AI: PyTorch, HuggingFace Transformers, LoRA/PEFT, BitsAndBytes 4-bit, FastAPI model serving.
+- Gen AI: PyTorch, HuggingFace Transformers, LoRA/PEFT, llama.cpp (`Q4_K_M` GGUF), FastAPI/httpx modular serving.
 - Data Science: Python, Pandas, Scikit-learn, EDA, Time-Series Forecasting (Prophet/LightGBM).
 
 ### Skill yang belum dimiliki tim:
@@ -160,7 +160,7 @@ Sebagai solusinya, tim mengembangkan **Sistem Informasi (SI) Terpadu Operasional
      - Debounce *trailing-edge* 2.5s menunggu balon pesan susulan; jika pesan baru masuk saat komputasi berlangsung, inferensi lama seketika dibatalkan (*AbortController*) dan buffer diperbarui.
   3. **PVE Pattern & Automatic Pre-Filled Field Ingestion:**
      - PaLiPi memprediksi intent, sesi makan, tanggal kalender, dan catatan diet dari percakapan WhatsApp.
-     - Gerbang deterministik memvalidasi batas waktu (*Cutoff*: siang $\le$ 08:30 WIB, malam $\le$ 15:00 WIB) berdasarkan timestamp *Terminal Discourse Marker*.
+     - Gerbang deterministik memvalidasi batas waktu (*Cutoff*: siang < 08:30 WIB, malam < 15:00 WIB) berdasarkan timestamp *decisive turn* (`turn_age`).
      - Seluruh hasil inferensi AI secara otomatis **mengisi formulir aksi operasional (*Automatic Pre-Filled Fields*)** dan masuk ke antrean **HITL Queue (`hitl_queue`)** dengan status `DRAFT_PENDING`. Admin tidak lagi berhadapan dengan formulir kosong.
   4. **Admin HITL Review & Split-Screen Ingestion (Zero Alt-Tab):**
      - Dashboard SI Admin menampilkan antrean draf tinjauan dengan tata letak berdampingan (*side-by-side*):
@@ -173,7 +173,7 @@ Sebagai solusinya, tim mengembangkan **Sistem Informasi (SI) Terpadu Operasional
 - **Cakupan MVP:**
   - **Fitur 1 (Web Portal Mandiri):** Formulir pendaftaran paket langganan dan kalender interaktif pengajuan *skip* jadwal makan pelanggan.
   - **Fitur 2 (Admin Kitchen Manifest Dashboard):** Tampilan ringkasan jumlah porsi masak per sesi (siang/malam), breakdown per asrama, catatan diet khusus, dan riwayat log transaksi sebagai pengganti spreadsheet umum.
-  - **Fitur 3 (PaLiPi Model & Pre-Filled Living Draft Queue):** Integrasi webhook chat WhatsApp dengan model keputusan Intern-Decision-4B + QLoRA, didukung *Mutable Living Buffer* untuk menangani chat terpotong-potong, sistem *pre-fill form* otomatis, dan antarmuka tinjauan terpadu yang menampilkan cuplikan chat asli berdampingan dengan formulir draf.
+  - **Fitur 3 (PaLiPi Model & Pre-Filled Living Draft Queue):** Integrasi webhook chat WhatsApp dengan modul plug-and-play `palipi/` bertenaga **Qwen3-1.7B LoRA (`Q4_K_M` GGUF, 1.03 GiB CPU-ready)**, didukung *Mutable Living Buffer*, confidence abstention gate HITL, sistem *pre-fill form* otomatis, dan antarmuka tinjauan terpadu side-by-side.
   - **Fitur 4 (Embedded Data Science Analytics):** Widget visualisasi tren jumlah skip harian dan estimasi kebutuhan porsi mingguan pada dashboard admin.
 
 - **Bentuk demonstrasi kepada UMKM:**
@@ -201,7 +201,7 @@ Pada akhir capstone, tim menghasilkan:
 
 ### Indikator validasi selama capstone:
 - Transaksi pemesanan dan pengajuan *skip* dari Web Portal maupun WhatsApp berhasil tersimpan ke database relasional dengan konsistensi data 100%.
-- Dashboard Admin mampu memperbarui kuota porsi masak secara *real-time* dalam waktu $<3$ detik.
+- Dashboard Admin mampu memperbarui kuota porsi masak secara *real-time* dalam waktu < 3 detik (inferensi AI latar belakang ~4–6 detik pada CPU 4-thread / < 600 ms pada GPU).
 - Sistem berhasil menolak pengajuan *skip* yang melewati batas waktu cutoff (Lunch >08:30 WIB, Dinner >15:00 WIB) dengan presisi 100%.
 - PIC UMKM dapat menjalankan alur verifikasi rekap porsi saat sesi demonstrasi dan memberikan penilaian kepuasan melalui survei akhir.
 
@@ -219,7 +219,7 @@ Pada akhir capstone, tim menghasilkan:
 - **Dokumen atau contoh proses:** File riil spreadsheet operasional: `2026-2027 Catering Namirims.xlsx` (139 kB, 3 lembar).
 - **Data yang dapat digunakan:** Struktur katalog menu paket acara dan harian, skema harga per porsi, variabel data jadwal langganan harian, dan kluster lokasi pengantaran (Asrama IPB, Asrama Cifor, Kost).
 - **Data yang tidak tersedia atau tidak dapat digunakan:** Informasi rekening pribadi UMKM dan data kontak pribadi sensitif mahasiswa.
-- **Sumber data alternatif:** Dataset sintetis obrolan WhatsApp terverifikasi (`training_set_1740.jsonl` dan 600 skenario di `datasets/sealed/`) yang dibangun tim berdasarkan struktur data asli UMKM.
+- **Sumber data alternatif:** Dataset percakapan WhatsApp terkurasi bebas kebocoran (`datasets/clean_train.jsonl`: 4.827 baris, `datasets/clean_val.jsonl`: 690 baris, zero-leakage cosine < 0.72) dan 600 skenario uji tersegel di `datasets/sealed/` berdasarkan struktur data asli UMKM.
 - **Ketentuan penggunaan data:** Data hanya digunakan untuk perancangan dan validasi prototipe Capstone Asah 2026; seluruh identitas asli pelanggan disamarkan (*anonymized*).
 
 ---
@@ -275,8 +275,8 @@ Pada akhir capstone, tim menghasilkan:
 │ PINTU 1: WEB SELF-SERVICE (CLIENT)   │     │ PINTU 2: WHATSAPP PASSIVE LISTENING (PaLiPi MODEL)     │
 │ - Mahasiswa pesan/skip mandiri       │     │ - Obrolan asli pelanggan & admin                       │
 │ - Form registrasi paket katering     │     │ - Mutable Living Buffer: Debounce 2.5s + Abort signal  │
-│ - Kalender toggle skip tanggal makan │     │ - Intern-Decision-4B + QLoRA Logit Scoring Engine      │
-│ - Mobile-first PWA (React + Vite)    │     │ - Grounding TDM & Deterministic Cutoff (08:30 / 15:00) │
+│ - Kalender toggle skip tanggal makan │     │ - Qwen3-1.7B LoRA (Q4_K_M GGUF, 1.03 GiB CPU Engine)   │
+│ - Mobile-first PWA (React + Vite)    │     │ - [D0]..[D15] Calendar + Cutoff (08:30/15:00) + Abstain│
 └──────────────────┬───────────────────┘     └───────────────────────────┬────────────────────────────┘
                    │ Direct Verified JSON                                │ Staged Draft Proposal
                    ▼                                                     ▼
@@ -315,8 +315,8 @@ Pada akhir capstone, tim menghasilkan:
 | Jalur Belajar | Checklist Main Quest (Wajib) | Checklist Side Quest (Nilai Tambah) |
 | :--- | :--- | :--- |
 | **Full-Stack (FS)** | 1. Selesaikan problem nyata UMKM (rekap pesanan rutin & skip jadwal).<br>2. Dua fitur utama fungsional: Web Intake Pelanggan & Admin Manifest Dashboard.<br>3. Responsive di browser ponsel & laptop.<br>4. Umpan balik aksi jelas (loading, toast sukses/gagal).<br>5. Disertai petunjuk panduan penggunaan. | 1. Arsitektur Decoupled (Vite React + Express API).<br>2. Persistensi PostgreSQL & RESTful API `/api/v1/*`.<br>3. Backend reverse-proxy ke API model Gen AI.<br>4. Menyimpan log keputusan AI ke database.<br>5. Menampilkan dashboard visual Data Science.<br>6. Schema validation Joi & error fallback boundary. |
-| **Gen AI (AE)** | 1. Dokumentasi problem di README & `AE_BIBLE.md`.<br>2. Model custom: Fine-tuned *Intern-Decision-4B* via QLoRA untuk keputusan operasional katering.<br>3. Preprocessing data percakapan & penanggalan grounded [0..8 hari].<br>4. Serving online via FastAPI (`Final_Pipeline_Architecture.py`).<br>5. Komparasi model Base vs LoRA pada 600 skenario Blind Sealed Benchmark (`datasets/run_all_sealed_benchmark.py`). | 1. Multi-head causal decision grid mendukung compound intent & multi-aksi (`secondary_actions`).<br>2. Pure logit candidate scoring (Zero token generation, hemat komputasi, kebal prompt injection).<br>3. Guardrail cutoff waktu deterministik (08:30 lunch / 15:00 dinner).<br>4. Integrasi Webhook WhatsApp / Backend Payload.<br>5. Swagger / OpenAPI live documentation. |
-| **Data Science (DS)** | 1. Data wrangling lengkap file asli `2026-2027 Catering Namirims.xlsx` (Gathering, Assessing, Cleaning).<br>2. Menjawab pertanyaan bisnis: fluktuasi porsi & risiko pemborosan bahan dapur.<br>3. Menyajikan rekomendasi berbasis data.<br>4. Menyediakan data bersih/kamus data untuk tim FS & AE.<br>5. Verifikasi akurasi data sebelum integrasi. | 1. Dashboard analitik interaktif tren skip harian.<br>2. Predictive model: 7-day demand forecasting kebutuhan porsi (Prophet/LightGBM).<br>3. Sintesis dataset multi-turn percakapan mahasiswa.<br>4. Integrasi widget visualisasi langsung ke Dashboard Admin FS.<br>*Catatan*: Metodologi pembangkitan dataset, verifikasi 5 rubrik, dan riset SFT QLoRA Intern-Decision-4B yang divalidasi AE telah didokumentasikan di `AE_BIBLE.md`. |
+| **Gen AI (AE)** | 1. Dokumentasi problem di README & `AE_BIBLE.md`.<br>2. Model custom: Fine-tuned *Qwen3-1.7B* via LoRA (`clean_v2`) dikuantisasi ke `Q4_K_M` GGUF (1.03 GiB, CPU-hostable).<br>3. Preprocessing data percakapan & kalender eksplisit `[D0]..[D15]` (16 hari) dengan gerbang zero-leakage (< 0.72 cosine).<br>4. Paket modular plug-and-play `palipi/` (`PaLiPiEngine` + adapter FastAPI `palipi/serve_api.py`).<br>5. Komparasi 9 konfigurasi model pada 600 skenario Blind Sealed Benchmark (`palipi/eval_gguf.py` & `reports/*.json`: 93.83% bf16 / 91.67% Q4_K_M exact). | 1. Zero-regex compact JSON extraction (`100.0%` valid JSON) dengan preemptive hazard escalation.<br>2. Hosting CPU 24/7 ringan (`llama-server`, ~2–3 GB RSS, 0 dependensi PyTorch/CUDA saat runtime — siap VPS ARM64 Oracle Cloud A1).<br>3. Guardrail cutoff deterministik (08:30 lunch / 15:00 dinner) + confidence abstention gate HITL.<br>4. Plug-and-play `palipi.PaLiPiEngine` (hanya dependensi `httpx`) + adapter FastAPI Swagger/OpenAPI. |
+| **Data Science (DS)** | 1. Data wrangling lengkap file asli `2026-2027 Catering Namirims.xlsx` (Gathering, Assessing, Cleaning).<br>2. Menjawab pertanyaan bisnis: fluktuasi porsi & risiko pemborosan bahan dapur.<br>3. Menyajikan rekomendasi berbasis data.<br>4. Menyediakan data bersih/kamus data untuk tim FS & AE.<br>5. Verifikasi akurasi data sebelum integrasi. | 1. Dashboard analitik interaktif tren skip harian.<br>2. Predictive model: 7-day demand forecasting kebutuhan porsi (Prophet/LightGBM).<br>3. Sintesis dataset multi-turn percakapan mahasiswa.<br>4. Integrasi widget visualisasi langsung ke Dashboard Admin FS.<br>*Catatan*: Metodologi kurasi dataset `clean_v2`, zero-leakage gate, dan riset fine-tuning `Qwen3-1.7B` yang divalidasi AE telah didokumentasikan di `docs/AE_BIBLE.md`. |
 
 ---
 
@@ -358,18 +358,18 @@ Pada akhir capstone, tim menghasilkan:
 Fase 1: Fondasi, Wrangling Data, & Kontrak API
 ├─ DS: Data wrangling file Excel UMKM, susun Data Dictionary, sintesis data latih.
 ├─ FS: Setup boilerplate Vite React & Express API, rancang skema database 3NF.
-└─ AE: Preprocessing data, benchmark baseline classifier & fine-tuning Intern-Decision-4B.
+└─ AE: Kurasi dataset zero-leakage (`clean_v2`), komparasi baseline (`IndoBERTweet`, `Intern-Decision-4B`, `Qwen2.5/Qwen3`) & fine-tuning `Qwen3-1.7B`.
 
 Fase 2: Pengembangan Modul Inti & Model Serving
 ├─ FS: Bangun UI Web Portal Pelanggan, Kitchen Manifest Admin, endpoint Webhook.
-├─ AE: Serving FastAPI modul Final_Pipeline_Architecture.py (Passive Listening Engine).
+├─ AE: Kuantisasi `Q4_K_M` GGUF (`1.03 GiB`), paket PnP `palipi/` & adapter FastAPI (`palipi/serve_api.py`).
 └─ DS: Analisis pola tren skip data katering & bangun model demand forecasting porsi.
 
 Fase 3: Integrasi Lintas Divisi & Hardening Sistem
 ├─ FS + AE: Integrasi Webhook WhatsApp ➔ Passive Listening Pipeline ➔ DB ➔ Dashboard Manifest.
 ├─ FS + DS: Sematkan visualisasi analitik & hasil forecast DS ke Dashboard Admin FS.
 ├─ ALL: Pemasangan guardrail cutoff waktu, error boundary, & deploy cloud (Vercel + Render).
-└─ AE: Pengujian skenario multi-turn benchmark & evaluasi metrik GCR/latensi (datasets/run_benchmark.py).
+└─ AE: Evaluasi 600 skenario tersegel & benchmark latensi/RAM CPU (`palipi/eval_gguf.py`, `palipi/test_pipeline.py`).
 
 Fase 4: Demonstrasi UMKM & Final Deliverables
 ├─ ALL: Sesi demonstrasi langsung dan uji coba alur bersama Owner Namirims.
