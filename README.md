@@ -1,4 +1,4 @@
-# Namirims Catering — Asah 2026 Capstone (`A26-CS120`)
+# Namirims Catering, Asah 2026 Capstone (`A26-CS120`)
 
 ![Asah 2026 Playbook](https://img.shields.io/badge/Asah%202026-Playbook%20Compliant-10B981?style=flat-square&labelColor=0F172A) ![Ship Model](https://img.shields.io/badge/Model-Qwen3--1.7B%20Q4__K__M%20(1.03%20GiB)-615CED?style=flat-square&labelColor=0F172A&logo=qwen&logoColor=white) ![Sealed 600 Accuracy](https://img.shields.io/badge/Sealed%20600-93.83%25%20bf16%20%7C%2091.67%25%20Q4__K__M-059669?style=flat-square&labelColor=0F172A) ![Runtime](https://img.shields.io/badge/Runtime-Oracle%20A1%20Docker%20Compose-2563EB?style=flat-square&labelColor=0F172A&logo=docker&logoColor=white)
 
@@ -96,19 +96,31 @@ Endpoint: `GET /health`, `POST /v1/decision`, `POST /v1/predict-intent`.
 
 Seluruh model dievaluasi pada 600 skenario tersegel yang identik (`ae/datasets/sealed/*`, bebas kebocoran `max_cosine_kept = 0.7129 < 0.72`). Karena 9 konfigurasi dibanding pada set evaluasi yang sama, metrik ini berfungsi sebagai *held-out development benchmark* (evaluasi *blind* final pada chat riil anonim dilakukan pasca-integrasi). Metrik tabel di bawah adalah skor mentah tanpa gerbang abstensi (`threshold = 0.0`); `ae/palipi/eval_gguf.py` juga melaporkan metrik tergerbang (`--threshold 0.55`).
 
-| Model / Konfigurasi | Ukuran / Runtime | Baseline 400 Exact | Multipolicy 100 Exact | Adversarial 100 Exact | All 600 Exact | Macro F1 (600) | Date F1 (600) | Wrong Mutations | Missed Hazards | Valid JSON |
-|:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| `Intern-Decision-4B` (Zero-Shot, NF4)* | 3.58 GB VRAM (GPU) | 64.25% | 52.00% | 60.00% | 61.50% | — | — | — | — | — |
-| `IndoBERTweet` (110M Encoder, Gate 1) | ~440 MB (CPU/GPU) | 69.25% | 54.00% | 48.00% | 63.17% | 79.69% (Base) | 98.42% (Base) | 78 | 11 | N/A |
-| `Qwen2.5-0.5B-Instruct` (LoRA, raw) | ~1.0 GB bf16 | 84.75% | 76.00% | 61.00% | 79.33% | — | — | 73 | 12 | 98.50% |
-| `Qwen2.5-0.5B-Instruct` (LoRA, clean v1) | ~1.0 GB bf16 | 91.75% | 81.00% | 76.00% | 87.33% | — | — | 45 | 12 | 98.50% |
-| `Qwen3-0.6B` (LoRA, clean v1) | ~1.2 GB bf16 | 95.25% | 83.00% | 71.00% | 89.17% | — | — | 31 | 6 | 98.67% |
-| `Intern-Decision-4B` (LoRA v1, NF4)* | 3.72 GB VRAM (GPU) | 92.50% | 90.00% | 78.00% | 89.67% | — | — | — | — | — |
-| `Qwen3-0.6B` (LoRA, clean v2, bf16) | ~1.2 GB bf16 | 94.75% | 87.00% | 76.00% | 90.33% | 93.32% | 99.67% | 40 | 4 | 100.0% |
-| **`Qwen3-1.7B` (LoRA, clean v2, bf16)** | ~3.4 GB bf16 | **97.25%** | **91.00%** | **83.00%** | **93.83%** | **95.28%** | **99.76%** | **19** | **3** | **100.0%** |
-| **`Qwen3-1.7B` `Q4_K_M` GGUF (Ship Model)** | **1.03 GiB (CPU/GPU)** | **96.00%** | **87.00%** | **79.00%** | **91.67%** | **93.11%** | **99.67%** | **22** | **3** | **100.0%** |
+| Model / Konfigurasi | Size / Runtime | All 600 Exact | Macro F1 | Date F1 | Valid JSON |
+|:---|:---:|:---:|:---:|:---:|:---:|
+| `IndoBERTweet` (110M Encoder) | ~440 MB CPU | 63.17% | 79.69%* | 98.42%* | N/A |
+| `Qwen3-0.6B` (LoRA `clean_v2`, bf16) | ~1.2 GB bf16 | 90.33% | 93.32% | 99.67% | 100.0% |
+| **`Qwen3-1.7B` (LoRA `clean_v2`, bf16)** | ~3.4 GB bf16 | **93.83%** | **95.28%** | **99.76%** | **100.0%** |
+| **`Qwen3-1.7B Q4_K_M` (Ship Model)** | **1.03 GiB CPU** | **91.67%** | **93.11%** | **99.67%** | **100.0%** |
 
-\* Baseline historis GPU-only (4-bit NF4, 1.123–1.457 ms pada GPU T4). Bukti laporan mentah tersimpan di `ae/reports/*.json`.
+**Alasan pemilihan Ship Model:** `Qwen3-1.7B Q4_K_M` mempertahankan `99.67%` Date F1, `100%` Valid JSON, dan `3` Missed Hazards (setara bf16) dalam ukuran `1.03 GiB` yang berjalan 24/7 di CPU Oracle A1 tanpa GPU, melampaui baseline GPU-only `Intern-Decision-4B` (`89.67%`, 3.72 GB VRAM). *(`*` Macro/Date F1 `IndoBERTweet` diukur pada split Baseline 400; bukti laporan mentah ada di `ae/reports/*.json`.)*
+
+<details>
+<summary>Detail lengkap 9 konfigurasi & ablasi dataset (<code>raw</code> -> <code>clean v1</code> -> <code>clean v2</code>)</summary>
+
+| Model / Konfigurasi | Runtime | Base 400 | Multi 100 | Adv 100 | All 600 | Wrong Mut. | Missed Haz. |
+|:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| `Intern-Decision-4B` (Zero-Shot, NF4) | 3.58 GB GPU | 64.25% | 52.00% | 60.00% | 61.50% | — | — |
+| `IndoBERTweet` (110M Encoder, Gate 1) | ~440 MB CPU | 69.25% | 54.00% | 48.00% | 63.17% | 78 | 11 |
+| `Qwen2.5-0.5B-Instruct` (LoRA, raw) | ~1.0 GB bf16 | 84.75% | 76.00% | 61.00% | 79.33% | 73 | 12 |
+| `Qwen2.5-0.5B-Instruct` (LoRA, clean v1) | ~1.0 GB bf16 | 91.75% | 81.00% | 76.00% | 87.33% | 45 | 12 |
+| `Qwen3-0.6B` (LoRA, clean v1) | ~1.2 GB bf16 | 95.25% | 83.00% | 71.00% | 89.17% | 31 | 6 |
+| `Intern-Decision-4B` (LoRA v1, NF4) | 3.72 GB GPU | 92.50% | 90.00% | 78.00% | 89.67% | — | — |
+| `Qwen3-0.6B` (LoRA, clean v2, bf16) | ~1.2 GB bf16 | 94.75% | 87.00% | 76.00% | 90.33% | 40 | 4 |
+| `Qwen3-1.7B` (LoRA, clean v2, bf16) | ~3.4 GB bf16 | 97.25% | 91.00% | 83.00% | 93.83% | 19 | 3 |
+| **`Qwen3-1.7B Q4_K_M` (Ship Model)** | **1.03 GiB CPU** | **96.00%** | **87.00%** | **79.00%** | **91.67%** | **22** | **3** |
+
+</details>
 
 ### Benchmark Latensi & Memori (`palipi-qwen3-1.7b-q4_k_m.gguf`)
 Dengan `-np 1` dan `cache_prompt: true` (ditambah `engine.warmup()` saat startup), prefix `SYSTEM_PROMPT` (`311` token) tetap hangat di KV cache lintas pelanggan. *Catatan: angka CPU di bawah diukur pada laptop x86_64 i7-13620H; target VPS ARM64 Oracle Cloud A1 dan antrean burst menjelang cutoff 08:30/15:00 wajib dibenchmark pada tahap `AE-04` sebelum go-live.*
