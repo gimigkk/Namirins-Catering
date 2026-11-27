@@ -211,19 +211,19 @@ Every item below was verified against primary docs or local source code and MUST
 2. **WAHA Double-Delivery Trap:** Subscribe ONLY to `message.any,session.status`. Never subscribe to both `message` and `message.any`.
 3. **Night Bot Multi-Turn Memory Loss:** Dropping `fromMe=true && source="api"` prevents loops, so FS Outbox Worker MUST insert `chat_messages(sender_role='bot', wamid=...)` upon WAHA `200 OK` when `outbox_messages.record_as_bot_turn = true`.
 4. **Night Bot Talking Over Owner:** If latest turn in active window has `sender_role == 'admin'`, `ae-api` MUST skip 9router reply even in `AGENTIC` mode (run `PaLiPi` silently only).
-5. **Partial-Cutoff Mixed Sessions (`palipi/pipeline.py:172-210`):** When a multi-day request straddles cutoff (e.g. 09:00 WIB today+tomorrow `both`), `PaLiPi` emits `session="mixed"` + granular `slots[]` + `rejected_slots[]`. `hitl_drafts` MUST store `target_slots JSONB` & `rejected_slots JSONB` (not just flat `DATE[]` + single `session`).
+5. **Partial-Cutoff Mixed Sessions (`ae/palipi/pipeline.py:172-210`):** When a multi-day request straddles cutoff (e.g. 09:00 WIB today+tomorrow `both`), `PaLiPi` emits `session="mixed"` + granular `slots[]` + `rejected_slots[]`. `hitl_drafts` MUST store `target_slots JSONB` & `rejected_slots JSONB` (not just flat `DATE[]` + single `session`).
 6. **`CANCEL_SKIP` Conservation & Concurrency Lock:** Acquire `pg_advisory_xact_lock(hashtext('cust:' || customer_id::text))` on ALL delivery mutations (`student/skips`, `admin/deliveries`, `hitl/approve`, `subscriptions/approve`, midnight cron). `CANCEL_SKIP` MUST verify `status='SKIPPED'`, before WIB cutoff, and a distinct tail row (`tail.id != target.id`) exists before flipping `(date, session) -> SCHEDULED` AND deleting the single latest `SCHEDULED` tail row for that subscription.
 7. **Stale `SCHEDULED` Infinite Quota Bug:** Because `remaining_quota = COUNT(SCHEDULED)`, past dates MUST transition to `DELIVERED`. Enforce BOTH Admin 1-click `POST /api/v1/admin/deliveries/finalize-session` AND a daily midnight WIB cron in `fs-api` flipping `delivery_date < today_wib AND status = 'SCHEDULED'` to `DELIVERED`; BOTH paths MUST mark `subscriptions.status = 'EXHAUSTED'` when zero `SCHEDULED` rows remain for that subscription.
 8. **`RENEW_PACKAGE` / Rollover Slot Collision:** `catering_deliveries` uses a partial unique index `WHERE status IN ('SCHEDULED', 'SKIPPED', 'DELIVERED')` so old `CANCELLED` rows never block re-scheduling. Materializing `N` rows (or `+1` skip rollover) walks chronologically over `packages.delivery_days x packages.sessions_allowed` starting from the next valid slot after `COALESCE(MAX(existing SCHEDULED slot), today_wib)` and skips any slot already occupied by an active row.
-9. **`PaLiPi` `QUERY_ONLY` vs `None` Semantics (`palipi/pipeline.py:39`):** `QUERY_ONLY` includes retractions/small-talk; `None` is ONLY cutoff-blocked skip/cancel. Suppress `DRAFT_PENDING` creation on `PASSIVE + QUERY_ONLY` when no open draft exists; set `retraction_hint=true` if open draft exists (never auto-close `ESCALATE_OWNER`).
+9. **`PaLiPi` `QUERY_ONLY` vs `None` Semantics (`ae/palipi/pipeline.py:39`):** `QUERY_ONLY` includes retractions/small-talk; `None` is ONLY cutoff-blocked skip/cancel. Suppress `DRAFT_PENDING` creation on `PASSIVE + QUERY_ONLY` when no open draft exists; set `retraction_hint=true` if open draft exists (never auto-close `ESCALATE_OWNER`).
 10. **Approve-vs-New-Message TOCTOU:** Both `/internal/hitl/ingest` and `/api/v1/admin/hitl/:id/approve` acquire `pg_advisory_xact_lock(hashtext(chat_key))`. Approve requires `expected_version` AND checks `MAX(unconsumed chat_messages.id) <= draft.last_turn_id`, else returns `409 Conflict` with `latest_draft`.
 11. **`ae-api` Restart During 2.5s Debounce (Zero Duplicate Replies):** Startup hook calls `GET fs-api:4000/internal/chat/pending-episodes`, which selects only chats (`sent_at >= NOW() - INTERVAL '12 hours'`, latest turn `sender_role != 'bot'`) whose `MAX(chat_messages.id) FILTER (WHERE sender_role != 'bot') > GREATEST(COALESCE(open_draft.last_turn_id, 0), COALESCE(MAX(ai_decision_logs.last_turn_id), 0))` and age > 5s — preventing duplicate Night Bot replies or `QUERY_ONLY` inference storms on restart.
 12. **Mobile `EventSource` Auth:** Use same-origin HttpOnly `SameSite=Lax; Secure` cookie (Caddy), never Bearer-only header for SSE.
-13. **4 Verified Patches Required in Existing `palipi/` Code (`PALIPI_CONFIDENCE_THRESHOLD` already defaults to `0.55` at `palipi/serve_api.py:16`):**
-    - `palipi/common.py:60-67,118`: Convert tz-aware clocks to `ZoneInfo("Asia/Jakarta")` before comparing `08:30`/`15:00`.
-    - `palipi/common.py:235-236`: Parse both `" "` and `"T"`/`"Z"` ISO-8601 turn timestamps and convert to WIB `[HH:MM:SS]`.
-    - `palipi/pipeline.py:54` & `palipi/serve_api.py:35`: Accept `role in ("bot", "BOT")` -> `"assistant"`.
-    - `palipi/pipeline.py` & `palipi/serve_api.py`: Configure `docs_url="/ai/docs"`, `openapi_url="/ai/openapi.json"`, OpenAPI `APIKeyHeader` (`X-Internal-Api-Key`), allergen extractor hook on `UPDATE_DIETARY` (`arguments.dietary_notes`, `arguments.allergens`), and map cutoff-rejected `action=None -> "CUTOFF_REJECTED"` / `session=None -> "unspecified"` before `/internal/hitl/ingest`.
+13. **4 Verified Patches Required in Existing `ae/palipi/` Code (`PALIPI_CONFIDENCE_THRESHOLD` already defaults to `0.55` at `ae/palipi/serve_api.py:16`):**
+    - `ae/palipi/common.py:60-67,118`: Convert tz-aware clocks to `ZoneInfo("Asia/Jakarta")` before comparing `08:30`/`15:00`.
+    - `ae/palipi/common.py:235-236`: Parse both `" "` and `"T"`/`"Z"` ISO-8601 turn timestamps and convert to WIB `[HH:MM:SS]`.
+    - `ae/palipi/pipeline.py:54` & `ae/palipi/serve_api.py:35`: Accept `role in ("bot", "BOT")` -> `"assistant"`.
+    - `ae/palipi/pipeline.py` & `ae/palipi/serve_api.py`: Configure `docs_url="/ai/docs"`, `openapi_url="/ai/openapi.json"`, OpenAPI `APIKeyHeader` (`X-Internal-Api-Key`), allergen extractor hook on `UPDATE_DIETARY` (`arguments.dietary_notes`, `arguments.allergens`), and map cutoff-rejected `action=None -> "CUTOFF_REJECTED"` / `session=None -> "unspecified"` before `/internal/hitl/ingest`.
 14. **Public OTP Abuse & Input Hygiene:** Rate-limit `POST /api/v1/auth/otp/request` (`1 OTP / 60s / phone` via `phone_otps.created_at` + Express IP limit `10 req / 15m`; `RESET_PASSWORD` sends WA only if phone exists while returning generic `200 OK`). Normalize all phone inputs (`strip non-digits; leading 0 -> 62`) and coerce empty `email=""` to `NULL` before `INSERT`.
 
 ---
@@ -532,7 +532,7 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
 | `GET /internal/wa/qr` | Admin Desktop Fallback QR | -> `200 { "mimetype": "image/png", "data": "<base64>" }` |
 | `GET /internal/wa/status` | Admin WA Health Badge | -> `200 { "status": "WORKING", "me_phone": "628..." }` |
 | `GET /health` | Docker healthcheck / Admin | -> `200 { "status": "ok", "llama_ok": true, "waha_status": "WORKING" }` |
-| `POST /v1/decision` | Playbook Swagger (`/ai/v1/decision`) / Rubric | `palipi/serve_api.py` schema (+ `arguments.dietary_notes`, `arguments.allergens`), `APIKeyHeader` (`X-Internal-Api-Key`) |
+| `POST /v1/decision` | Playbook Swagger (`/ai/v1/decision`) / Rubric | `ae/palipi/serve_api.py` schema (+ `arguments.dietary_notes`, `arguments.allergens`), `APIKeyHeader` (`X-Internal-Api-Key`) |
 | `POST /v1/predict-intent` | Playbook:341-343 alias (`/ai/v1/predict-intent`) | Same as `/v1/decision` (exposed in Swagger `/ai/docs` + `/ai/openapi.json`) |
 
 ---
@@ -548,7 +548,7 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
   - Injects `customer_dossier` + `context_doc` (`today_menu` + `sop_faq`, <600 tokens) + Step-1 `PaLiPi` structured decision.
   - Hard prompt rules: polite Indonesian; NEVER claim approval (*"sudah dicatat untuk dikonfirmasi Admin"*); politely refuse out-of-context topics (weather, coding, politics, homework).
   - Fallback on 9router error/429/timeout: `"Terima kasih kak, pesan kakak sudah kami catat untuk dikonfirmasi Admin besok pagi ya!"` while still staging `hitl_drafts` from local `PaLiPiEngine`.
-  - **Rubric Verification:** Automated test suite (`tests/test_ooc_refusal.py`) with **>=10 out-of-context prompts** documented with real outputs in `README.md`.
+  - **Rubric Verification:** Automated test suite (`ae/tests/test_ooc_refusal.py`) with **>=10 out-of-context prompts** documented with real outputs in `README.md`.
 
 ---
 
@@ -636,7 +636,7 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
 
 Per `docs/Asah_2026_Capstone_Playbook.md:69-75,687-705`: the repository MUST be a **private GitHub repo** downloadable as a **single `.ZIP` (`100–200 MB` max)** containing app source, ML training code, `.env.example`, dependency manifests, configs, and a complete root `README.md` (zero secrets, zero real PII, GDrive model links shared with `capstone@student.devacademy.id`).
 
-**Strict 1-to-1 Track Ownership:** Top-level folders map directly to track ownership (`fs/`, `ae/`, `ds/`, `infra/`) so `CODEOWNERS`, PR reviews, and branch boundaries never collide. Existing research-repo assets (`palipi/`, `datasets/`, `reports/`) relocate cleanly inside `ae/` during repo reshape.
+**Strict 1-to-1 Track Ownership:** Top-level folders map directly to track ownership (`fs/`, `ae/`, `ds/`, `infra/`) so `CODEOWNERS`, PR reviews, and branch boundaries never collide. Research-repo assets are located inside `ae/` (`ae/palipi/`, `ae/datasets/`, `ae/reports/`, gitignored `ae/models/`).
 
 ```text
 namirims-catering/                  # Private GitHub Monorepo (~15-20 MB zipped; models/ gitignored)
@@ -713,7 +713,7 @@ namirims-catering/                  # Private GitHub Monorepo (~15-20 MB zipped;
 └── docs/                           # [ALL] Architecture SSOT, Project Tracker, Bibles, Owner User Guide, Submission docs
 ```
 
-> **Reshape Migration Note:** Current workspace is the AE research repo (`palipi/`, `datasets/`, `reports/`, `models/` at root). Moving all four together into `ae/` preserves `C.ROOT = parent(palipi/)` (`ae/palipi/common.py:10`, `train_slm.py:379,523`, `eval_gguf.py:111`) with **zero path edits**.
+> **Path Resolution Invariant:** Keeping `ae/palipi/`, `ae/datasets/`, `ae/reports/`, and gitignored `ae/models/` together under `ae/` preserves `C.ROOT = parent(ae/palipi/)` (`ae/palipi/common.py:10`, `ae/palipi/train_slm.py:379,523`, `ae/palipi/eval_gguf.py:111`) with zero relative-path drift.
 > **Separate Companion Repo (`namirims-sim`, ~40 LOC):** Lives outside this monorepo; sends real `HMAC-SHA512`-signed WAHA payloads to local/tunneled `ae-api` for offline testing so zero demo/simulator code ever enters production.
 
 ---
