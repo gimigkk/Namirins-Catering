@@ -49,7 +49,8 @@ Do not edit files outside your track folder unless fixing an approved cross-trac
    - `ae-api` MUST expose Swagger at `/ai/docs` + `/ai/openapi.json` with `APIKeyHeader` (`X-Internal-Api-Key`).
 
 ## 4. Explicit YAGNI Cuts & Hard Bans
-- **DO NOT BUILD:** payment gateway / QRIS / auto-debit; GPS courier tracking; P&L accounting; separate Streamlit dashboard; Vector DB (FAISS/Chroma); 2nd sentiment model; `quota_ledger` table; in-repo webhook simulator (simulator lives in separate `namirims-sim` repo).
+- **DO NOT BUILD:** live/production payment auto-debit; GPS courier tracking; P&L accounting; separate Streamlit dashboard; Vector DB (FAISS/Chroma); 2nd sentiment model; `quota_ledger` table; in-repo webhook simulator (simulator lives in separate `namirims-sim` repo).
+- **Optional `P1` FS-Only Sandbox Payment Gateway:** Allowed strictly AFTER `FS-01..FS-07` are complete, in **Sandbox/Test mode only** (zero live credentials, secrets in `.env` only, webhook signature verified). Must reuse the exact `PENDING_PAYMENT -> ACTIVE` + `pg_advisory_xact_lock` slot-materialization TX, keep manual Admin `approve`/`reject` 100% functional as fallback, and update `docs/TECHNICAL_BLUEPRINT.md` Contract 1 & `.env.example` first if adding columns/env vars.
 - **NEVER COMMIT:** `.env`, API keys/secrets, `**/models/` or `*.gguf`, raw `*.xlsx`, real customer PII, scratch scripts (`*_v2.py`, `temp_*`), or `node_modules/` / `dist/`. Repo GitHub `.ZIP` MUST stay `<= 200 MB` (currently `~10 MB`).
 
 ## 5. Verification & Commit Protocol

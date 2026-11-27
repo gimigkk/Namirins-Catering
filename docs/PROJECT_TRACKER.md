@@ -45,6 +45,7 @@ Lock or override before Day-2 sprint kickoff:
 - [ ] **F-ADM-07 (`P0` `[FS]`):** Admin WA Onboarding & Settings Tab: Mobile 8-char Pairing Code (`ABCD-ABCD` copy flow, no camera), Desktop QR fallback tab, live WAHA `WORKING` badge, Bot Mode Override (`AUTO`/`PASSIVE`/`AGENTIC`), and Today's Menu + SOP/FAQ editor (`PUT /api/v1/admin/config`).
 - [ ] **F-ADM-08 (`P0` `[FS]`):** Admin Activity & Transaction History log (`GET /api/v1/admin/audit-logs?limit=50`) reading `audit_logs` (`PRODUCT_BIBLE.md:175`).
 - [ ] **F-ADM-09 (`P1` `[FS]`):** Manifest CSV export & optional `POST /api/v1/admin/analytics/upload` CSV refresh.
+- [ ] **F-PAY-01 (`P1` `[FS]` — Optional):** Sandbox-only payment gateway checkout & signed webhook activating `PENDING_PAYMENT -> ACTIVE` via existing locked slot-materializer (strictly post-`FS-07`, manual Admin approve remains P0 fallback).
 
 ### 1.4 Admin HITL Review Queue ("Super Friendly Autofill") — Mobile-First (`[FS]` + `[AE]`)
 - [ ] **F-HITL-01 (`P0` `[FS]`):** Mobile-first HITL Queue cards (stacked on `375px`, side-by-side on desktop): Digital Double chat transcript + Customer Dossier (dorm, quota, allergies) + AI pre-filled editable action form.
@@ -78,7 +79,7 @@ Lock or override before Day-2 sprint kickoff:
 - [ ] **F-INF-03 (`P0` `[ALL]`):** Final Capstone Package by Dec 20 23:59 WIB (Project Brief PDF, Slides, 10-min Video, Owner User Guide PDF, GDrive model shared with `capstone@student.devacademy.id`, GitHub `.ZIP` `100–200 MB`, zero real PII/secrets) + individual 360 Feedback by Dec 22 17:00 WIB.
 
 ### Explicit Out-of-Scope / YAGNI Cuts (Do Not Build)
-- Payment gateway / QRIS / auto-debit; GPS live courier tracking; financial P&L accounting; separate Streamlit dashboard; Vector DB (FAISS/ChromaDB); 2nd sentiment classification model; commuter stress test; `Q8_0` swap before ARM64 latency benchmark; double-entry `quota_ledger` table.
+- Live production payment / auto-debit (FS may optionally add a **Sandbox-only** payment gateway strictly as `P1` post-`FS-07`, isolated to `fs/`, keeping manual Admin approve fallback & zero impact on `ae/`/`ds/`); GPS live courier tracking; financial P&L accounting; separate Streamlit dashboard; Vector DB (FAISS/ChromaDB); 2nd sentiment classification model; commuter stress test; `Q8_0` swap before ARM64 latency benchmark; double-entry `quota_ledger` table.
 
 ---
 
