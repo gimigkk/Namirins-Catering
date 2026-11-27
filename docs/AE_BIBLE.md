@@ -1,3 +1,6 @@
+> **HISTORICAL RESEARCH REFERENCE — PRODUCTION CONTRACTS SUPERSEDED BY `docs/TECHNICAL_BLUEPRINT.md`**  
+> Dokumentasi riset model PaLiPi v2 (training, dataset `clean_v2`, 9-model benchmark). Skema DB `[TEMP]` (`hitl_queue`), path lama tanpa prefix `ae/`, dan arsitektur layanan telah digantikan oleh **`docs/TECHNICAL_BLUEPRINT.md`**.
+
 # AE_BIBLE.md: AI Engineering & Gen AI Technical Bible
 **Namirims AI: Real-Time Passive Listening Multi-Turn Catering Decision Intelligence**  
 *Asah 2026 Capstone Project — AI Engineering (AE) & Gen AI Track*

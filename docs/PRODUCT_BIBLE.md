@@ -1,6 +1,9 @@
-# PRODUCT BIBLE: NAMIRIMS CATERING SYSTEM
+> **HISTORICAL REFERENCE ONLY — SUPERSEDED BY `docs/TECHNICAL_BLUEPRINT.md`**  
+> Arsip formulir interview & use-case proposal Asah 2026. Untuk arsitektur produksi, 12-table PG16 DDL, WAHA GOWS, Night Mode, route `/api/v1/*`, dan batas scope terbaru, **SELALU ikuti `docs/TECHNICAL_BLUEPRINT.md` & `docs/PROJECT_TRACKER.md`**.
 
-Single Source of Truth (SSOT) untuk proyek Capstone Asah 2026.  
+# PRODUCT BIBLE: NAMIRIMS CATERING SYSTEM (Historical Proposal Archive)
+
+Arsip pengajuan awal proyek Capstone Asah 2026 (digantikan oleh `docs/TECHNICAL_BLUEPRINT.md` sebagai SSOT teknis).  
 Berisi formulir pengajuan resmi Use Case UMKM (Bagian A – O), arsitektur teknis *Dual-Intake*, spesifikasi *Admin Dashboard*, dan pembagian peran tiga divisi (Full-Stack, Gen AI, Data Science).
 
 ---

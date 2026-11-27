@@ -628,6 +628,7 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
 | `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | `ae-api` | `9router` OpenAI-compatible endpoint + proprietary model (`gemini-2.5-flash` / `gpt-4o-mini`) |
 | `WAHA_DRY_RUN` | `ae-api` | `false` in prod; `true` for offline dev/CI |
 | `WAHA_DEV_ALLOWLIST` | `ae-api` | Optional comma-separated test phone list (`628...`) during dev so shared test WA number ignores unrelated chats/agents; empty in prod |
+| `NODE_ENV` | `fs-api` | `production` in Oracle A1 (`development` locally); hard-blocks `DEV_OTP_BYPASS` when `production` |
 | `DEV_OTP_BYPASS` | `fs-api` | `false` in prod (hard-blocked if `NODE_ENV=production`) |
 
 ---
