@@ -1,20 +1,20 @@
-# AE_BIBLE.md: Application Engineering & Gen AI Technical Bible
+# AE_BIBLE.md: AI Engineering & Gen AI Technical Bible
 **Namirims AI: Real-Time Passive Listening Multi-Turn Catering Decision Intelligence**  
-*Asah 2026 Capstone Project — Application Engineering (AE) & Gen AI Track*
+*Asah 2026 Capstone Project — AI Engineering (AE) & Gen AI Track*
 
 ---
 
 ## 0. Matriks Kesenjangan Produksi & Pembagian Peran (Production Gaps & Handoff Matrix)
 
-Tabel berikut memetakan status kapabilitas teknis sistem, kesenjangan operasional (*production gaps*), serta mandat peran eksplisit antar-jalur (**Application Engineering / AE**, **Data Science / DS**, dan **Full-Stack / FS**):
+Tabel berikut memetakan status kapabilitas teknis sistem, kesenjangan operasional (*production gaps*), serta mandat peran eksplisit antar-jalur (**AI Engineering / AE**, **Data Science / DS**, dan **Full-Stack / FS**):
 
 | # | Dimensi Kebutuhan | Kesenjangan Produksi Riil (*Production Reality*) | Pemilik Tanggung Jawab (*Owner*) | Rencana Tindak Lanjut Teknis (*Action Item*) |
 |---|---|---|---|---|
-| **1** | **Jeda Makan Non-Konsekutif (Mahasiswa Komuter / Hybrid)** | Mahasiswa tingkat 4 / komuter PP Jabodetabek membutuhkan jeda non-berurutan (*"skip Senin & Kamis"*). Dataset `clean_v2` (4.827 train / 690 val) sudah melatih multi-offset `[D0]..[D15]` dengan Date F1 99.76% (bf16) / 99.67% (Q4_K_M). | **Application Engineering (AE)** | Opsional: bangun stress-test komuter tambahan pasca-integrasi produksi untuk memantau pola multi-minggu ekstrem (>16 hari). |
+| **1** | **Jeda Makan Non-Konsekutif (Mahasiswa Komuter / Hybrid)** | Mahasiswa tingkat 4 / komuter PP Jabodetabek membutuhkan jeda non-berurutan (*"skip Senin & Kamis"*). Dataset `clean_v2` (4.827 train / 690 val) sudah melatih multi-offset `[D0]..[D15]` dengan Date F1 99.76% (bf16) / 99.67% (Q4_K_M). | **AI Engineering (AE)** | Opsional: bangun stress-test komuter tambahan pasca-integrasi produksi untuk memantau pola multi-minggu ekstrem (>16 hari). |
 | **2** | **Ekstraksi Pantangan Diet (NER)** | Catatan diet tidak terstruktur menyulitkan dapur memfilter bahan alergen umum (udang, kacang, telur, susu, gluten). | **Data Science (DS)** | Bangun modul *Named Entity Recognition (NER)* atau *Food Allergen Slot Filler* berbasis taksonomi baku (`allergens: ["udang", "kacang"]`). |
 | **3** | **Prediksi Kebutuhan Porsi Dapur (Demand Forecasting)** | Dapur UMKM membutuhkan estimasi jumlah porsi masak harian 7 hari ke depan untuk belanja bahan baku dan mitigasi food waste. | **Data Science (DS)** | Analisis data historis katering (`2026-2027 Catering Namirims.xlsx`) menggunakan *Time-Series Forecasting* (Prophet / LightGBM) per asrama. |
-| **4** | **Kontekstualisasi Kuota Pelanggan (Context Hydration)** | Model tidak membaca sisa kuota pelanggan langsung dari DB sebelum inferensi, berisiko mengusulkan mutasi saat kuota 0 porsi. | **Full-Stack (FS) & Application Engineering (AE)** | Implementasi *Context Hydration (<50ms)* pada backend untuk menyuntikkan sisa kuota riil & status langganan ke validasi HITL sebelum commit. |
-| **5** | **Segmentasi Percakapan Lintas Hari (Cross-Day Dialogue)** | Percakapan menggantung dari malam sebelumnya dapat membingungkan resolusi tanggal relatif (*"besok"* vs *"hari ini"*). | **Application Engineering (AE)** | Penegakan *session timeout* (membagi episode jika jeda >12 jam) dan penggunaan timestamp pesan asli pada *decisive turn* (`turn_age`). |
+| **4** | **Kontekstualisasi Kuota Pelanggan (Context Hydration)** | Model tidak membaca sisa kuota pelanggan langsung dari DB sebelum inferensi, berisiko mengusulkan mutasi saat kuota 0 porsi. | **Full-Stack (FS) & AI Engineering (AE)** | Implementasi *Context Hydration (<50ms)* pada backend untuk menyuntikkan sisa kuota riil & status langganan ke validasi HITL sebelum commit. |
+| **5** | **Segmentasi Percakapan Lintas Hari (Cross-Day Dialogue)** | Percakapan menggantung dari malam sebelumnya dapat membingungkan resolusi tanggal relatif (*"besok"* vs *"hari ini"*). | **AI Engineering (AE)** | Penegakan *session timeout* (membagi episode jika jeda >12 jam) dan penggunaan timestamp pesan asli pada *decisive turn* (`turn_age`). |
 
 ---
 
