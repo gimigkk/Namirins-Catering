@@ -40,18 +40,10 @@ flowchart LR
     classDef commitStyle fill:#F0FDF4,stroke:#16A34A,stroke-width:2px,color:#14532D;
     classDef dbStyle fill:#F1F5F9,stroke:#475569,stroke-width:1.5px,stroke-dasharray: 3 3,color:#0F172A;
 
-    subgraph SG1 ["<b>1. Ingress &amp; Mode Router</b>"]
+    subgraph SG1 ["<b>1. Ingress &amp; Mutable Living Buffer</b>"]
         WA([Inbound WhatsApp]):::nodeStyle --> Dedup["Ingress Gateway<br/>(wamid Dedup)"]:::nodeStyle
         Dedup -.->|"Check UNIQUE(wamid)"| DB_Dedup[("DB: inbound_events<br/>[TEMP - FS CONTRACT]")]:::dbStyle
-        Dedup --> ModeSwitch{"Mode Router<br/>(Schedule + Override)"}:::nodeStyle
-        ModeSwitch -.->|"Read setting"| DB_Config[("DB: system_settings<br/>[TEMP - FS CONTRACT]")]:::dbStyle
-        ModeSwitch -->|"PASSIVE (Siang)"| PassiveObs["Passive Copilot<br/>(Admin Typing)"]:::nodeStyle
-        ModeSwitch -->|"AGENTIC (Malam)"| AgentTwoStep["2-Step Agentic Bot<br/>(Retrieve-then-Generate)"]:::nodeStyle
-    end
-
-    subgraph SG2 ["<b>2. Mutable Living Buffer</b>"]
-        PassiveObs --> IngestBuf["Living Buffer Engine"]:::nodeStyle
-        AgentTwoStep --> IngestBuf
+        Dedup --> IngestBuf["Living Buffer Engine"]:::nodeStyle
         IngestBuf <-->|"Append / Read"| DB_Buf[("DB: chat_threads<br/>[TEMP - FS CONTRACT]")]:::dbStyle
         IngestBuf --> MidInfer{"In-Flight<br/>Inferring?"}:::nodeStyle
         MidInfer -->|Yes| AbortSig["AbortController<br/>(Cancel &amp; Bump Epoch)"]:::nodeStyle
@@ -59,14 +51,23 @@ flowchart LR
         AbortSig --> Debounce
     end
 
+    subgraph SG2 ["<b>2. Mode Router (Schedule + Override)</b>"]
+        Debounce --> ModeSwitch{"Conversation<br/>Mode?"}:::nodeStyle
+        ModeSwitch -.->|"Read setting"| DB_Config[("DB: system_settings<br/>[TEMP - FS CONTRACT]")]:::dbStyle
+        ModeSwitch -->|"PASSIVE (Siang)"| PassiveObs["Passive Copilot<br/>(Package Buffered Episode)"]:::nodeStyle
+        ModeSwitch -->|"AGENTIC (Malam)"| AgentTwoStep["2-Step Agentic Bot<br/>(Hydrate, Reply, Append)"]:::nodeStyle
+    end
+
     subgraph SG3 ["<b>3. PaLiPi Neural Engine (palipi/)</b>"]
-        Debounce --> Ground["Temporal Grounding<br/>(16-Day Calendar [D0]..[D15])"]:::neuralStyle
+        PassiveObs --> Ground["Temporal Grounding<br/>(16-Day Calendar [D0]..[D15])"]:::neuralStyle
+        AgentTwoStep --> Ground
         Ground --> SLM["Qwen3-1.7B LoRA (Q4_K_M GGUF)<br/>via llama-server (KV Prefix Cache)<br/>Compact JSON: {a, d, s, k, u, r}"]:::neuralStyle
-        SLM --> Subsume["Deterministic Resolver (common.py)<br/>Tier 1: Preemptive Hazard (ESCALATE_OWNER)<br/>Tier 2: Cutoff 08:30/15:00 WIB + Subsumption<br/>Tier 3: Confidence Abstention Gate"]:::neuralStyle
+        SLM --> Subsume["Deterministic Resolver (common.py)<br/>Tier 1: Hazard Preemption<br/>Tier 2: Cutoff 08:30/15:00 + Subsumption"]:::neuralStyle
+        Subsume --> Gate["Confidence Abstention Gate (pipeline.py)<br/>min_token_prob &lt; threshold -&gt; CLARIFY"]:::neuralStyle
     end
 
     subgraph SG4 ["<b>4. HITL Queue &amp; Buffer Drain</b>"]
-        Subsume --> StagedDraft["Staged Decision Payload<br/>action + arguments + risk<br/>+ cutoff_rejected + abstained + probs"]:::hitlStyle
+        Gate --> StagedDraft["Staged Decision Payload<br/>action + arguments + risk<br/>+ cutoff_rejected + abstained + probs"]:::hitlStyle
         StagedDraft --> UpsertQueue["UPSERT Draft<br/>(status: DRAFT_PENDING)"]:::hitlStyle
         UpsertQueue <-->|"UPSERT Draft"| DB_HITL[("DB: hitl_queue<br/>[TEMP - FS CONTRACT]")]:::dbStyle
         ReviewGUI["Admin Review GUI<br/>(Zero-Vomiting Rule)"]:::hitlStyle
@@ -133,14 +134,14 @@ flowchart LR
     classDef db fill:#F1F5F9,stroke:#475569,stroke-width:1.5px,stroke-dasharray: 3 3,color:#0F172A;
     classDef term fill:#FFFFFF,stroke:#002B49,stroke-width:2px,color:#000;
 
-    InAg([From Mode Router: AGENTIC]):::term --> Step1["<b>Step 1: Context Selector</b><br/>(PaLiPiEngine)<br/>Extracts intent &amp; slots"]:::llm
-    Step1 --> SpecJSON["Dependency Contract:<br/>{need_quota, need_cutoff, need_menu}"]:::proc
+    InAg([From Mode Router: AGENTIC]):::term --> Step1["<b>Step 1: Intent &amp; Slot Pass</b><br/>(PaLiPiEngine.decide)<br/>{action, arguments, risk}"]:::llm
+    Step1 --> SpecJSON["App-Layer Hydration Mapper:<br/>Maps action -&gt; {need_quota, need_cutoff, need_menu}"]:::proc
     SpecJSON --> Hydrate["<b>Deterministic Hydration (&lt;50ms)</b><br/>SQL Indexed Read Queries"]:::proc
     Hydrate <-->|"Fetch facts"| DB_Cust[("DB: customer_profiles &amp; packages<br/>[TEMP - FS CONTRACT]")]:::db
     Hydrate --> GroundContext["Ground Truth Context:<br/>Quota=4, Cutoff=Open, Allergy=Shrimp"]:::proc
     GroundContext --> Step2["<b>Step 2: Grounded Reply Generator</b><br/>(Conversational LLM)<br/>System Prompt + Ground Truth Context"]:::llm
-    Step2 --> DispatchOut["Send WhatsApp Reply to User<br/>&amp; Append Bot Message to Living Buffer"]:::proc
-    DispatchOut --> OutAg([To PaLiPiEngine]):::term
+    Step2 --> DispatchOut["Send WhatsApp Reply to User<br/>&amp; Append Bot Turn (role: assistant) to Buffer"]:::proc
+    DispatchOut --> OutAg([Final PaLiPi Pass -&gt; HITL Staging]):::term
 ```
 
 #### 3. Sub-Pipeline 3: PaLiPi Compact-JSON Extraction, Cutoff, &amp; Abstention Engine (`palipi/pipeline.py`)
@@ -155,18 +156,23 @@ flowchart LR
     Grounding --> ForwardPass["Qwen3-1.7B Q4_K_M (llama-server)<br/>KV Prefix Cache + Greedy JSON Decode<br/>{a, d:[offsets], s, k, u, r} + logprobs"]:::proc
     ForwardPass --> Subsumption{"Deterministic Resolver<br/>(common.resolve_decision)"}:::dec
 
-    Subsumption -->|"Tier 1: Hazard (a=ESCALATE_OWNER or r=1)"| Tier1["action: ESCALATE_OWNER (P0)<br/>(NEVER abstained)"]:::branch
-    Subsumption -->|"Tier 2: Skip / Cancel Skip"| CheckCutoff{"Cutoff Gatekeeper<br/>(08:30 lunch / 15:00 dinner)<br/>at decisive_clock(u)"}:::dec
+    Subsumption -->|"Tier 1: a=ESCALATE_OWNER or<br/>(r=1 &amp; a!=NEEDS_REVIEW_CLARIFY)"| Tier1["action: ESCALATE_OWNER (P0)<br/>(NEVER abstained)"]:::branch
+    Subsumption -->|"Tier 2: APPLY_SKIP / CANCEL_SKIP"| HasSlots{"Has dates &amp;<br/>valid session?"}:::dec
+    HasSlots -->|No| Tier2Miss["tier set? RENEW_PACKAGE<br/>: NEEDS_REVIEW_CLARIFY"]:::branch
+    HasSlots -->|Yes| CheckCutoff{"Cutoff Gatekeeper<br/>(08:30 lunch / 15:00 dinner;<br/>1-day both 08:30-14:59 -&gt; dinner)"}:::dec
     CheckCutoff -->|"Valid"| Tier2A["action: APPLY_SKIP / CANCEL_SKIP<br/>dates: ISO YYYY-MM-DD[]"]:::branch
-    CheckCutoff -->|"Past Cutoff"| Tier2B["action: null (cutoff_rejected=true)<br/>(or RENEW_PACKAGE if tier set)"]:::branch
-    Subsumption -->|"Tier 3: Other Intents"| Tier3["action: RENEW_PACKAGE / UPDATE_DIETARY<br/>/ NEEDS_REVIEW_CLARIFY / QUERY_ONLY"]:::branch
+    CheckCutoff -->|"Past Cutoff + tier set"| Tier2Renew["action: RENEW_PACKAGE<br/>(cutoff_rejected=false)"]:::branch
+    CheckCutoff -->|"Past Cutoff (no tier)"| Tier2Rej["action: null<br/>(cutoff_rejected=true)"]:::branch
+    Subsumption -->|"Tier 3: Other Intents"| Tier3["action: RENEW_PACKAGE / UPDATE_DIETARY<br/>/ NEEDS_REVIEW_CLARIFY / QUERY_ONLY / null"]:::branch
 
-    Tier2A --> Abstain{"Mutating Action &amp;<br/>min_token_prob &lt; threshold?"}:::dec
+    Tier2Miss --> Abstain{"pipeline.py Abstention:<br/>Mutating Action &amp;<br/>min_token_prob &lt; threshold?"}:::dec
+    Tier2A --> Abstain
+    Tier2Renew --> Abstain
     Tier3 --> Abstain
-    Abstain -->|Yes| Clarify["Override -> NEEDS_REVIEW_CLARIFY<br/>abstained=true, abstained_from=orig"]:::branch
+    Abstain -->|Yes| Clarify["Override -&gt; NEEDS_REVIEW_CLARIFY<br/>abstained=true, abstained_from=orig"]:::branch
     Abstain -->|No| FinalOut["Emit Decision Dict"]:::proc
     Tier1 --> FinalOut
-    Tier2B --> FinalOut
+    Tier2Rej --> FinalOut
     Clarify --> FinalOut
     FinalOut --> OutP2([To HITL Staging Queue]):::term
 ```
@@ -199,11 +205,11 @@ flowchart LR
 ---
 
 ### E. Skema Compact JSON &amp; Hirarki Resolusi (`palipi/common.py`)
-Model mengeluarkan tepat 1 JSON ringkas (~28–32 token, `enable_thinking=False`) tanpa teks tambahan:
+Model mengeluarkan tepat 1 JSON ringkas (`27–40` token termasuk EOS pada 5.517 sampel, `enable_thinking=False`) tanpa teks tambahan:
 ```json
 {"a":"APPLY_SKIP","d":[1],"s":"lunch","k":"unspecified","u":0,"r":0}
 ```
-- `a`: `APPLY_SKIP` | `CANCEL_SKIP` | `UPDATE_DIETARY` | `RENEW_PACKAGE` | `ESCALATE_OWNER` | `NEEDS_REVIEW_CLARIFY` | `QUERY_ONLY` | `None`
+- `a`: `APPLY_SKIP` | `CANCEL_SKIP` | `UPDATE_DIETARY` | `RENEW_PACKAGE` | `ESCALATE_OWNER` | `NEEDS_REVIEW_CLARIFY` | `QUERY_ONLY` | `"None"` *(dipetakan `resolve_decision` menjadi JSON `null`)*
 - `d`: Daftar integer offset hari `0..15` yang dipetakan deterministik ke tanggal ISO `YYYY-MM-DD` berdasarkan kalender `[D0]..[D15]`.
 - `s`: `lunch` | `dinner` | `both` | `unspecified`
 - `k`: `unspecified` | `hemat` | `nikmat` | `kenyang` | `bulanan` | `mingguan` | `ayam` | `protein` | `reguler` | `vegetarian`
@@ -212,8 +218,8 @@ Model mengeluarkan tepat 1 JSON ringkas (~28–32 token, `enable_thinking=False`
 
 **Hirarki Resolusi Deterministik (`common.resolve_decision`)**:
 1. **Tier 1 (P0 - Preemptive Safety)**: Jika `a == "ESCALATE_OWNER"` atau (`r == 1` dan `a != "NEEDS_REVIEW_CLARIFY"`), hasil selalu `ESCALATE_OWNER` dan tidak pernah ditahan oleh gerbang abstensi confidence.
-2. **Tier 2 (P1 - Time-Sensitive Skip/Cancel)**: Memvalidasi seluruh tanggal target terhadap `cutoff_ok(decisive_clock, dates, session)` (`lunch < 08:30 WIB`, `dinner < 15:00 WIB`). Jika melewati cutoff: jika `k != "unspecified"` diarahkan ke `RENEW_PACKAGE`, selain itu `action = None` (`cutoff_rejected = true`).
-3. **Tier 3 (P2 - Subscription / Dietary / Clarify / Query)** + **Confidence Abstention Gate**: Jika `PALIPI_CONFIDENCE_THRESHOLD > 0` dan aksi mutasi (`APPLY_SKIP`, `CANCEL_SKIP`, `UPDATE_DIETARY`, `RENEW_PACKAGE`) memiliki `min_token_prob < threshold`, aksi otomatis dialihkan ke `NEEDS_REVIEW_CLARIFY` (`abstained = true`) untuk tinjauan admin.
+2. **Tier 2 (P1 - Time-Sensitive Skip/Cancel)**: Jika `dates` kosong atau `session == "unspecified"`, fallback ke `RENEW_PACKAGE` (bila `k != "unspecified"`) atau `NEEDS_REVIEW_CLARIFY`. Jika slot lengkap, validasi terhadap `cutoff_ok(decisive_clock, dates, session)` (`lunch < 08:30 WIB`, `dinner < 15:00 WIB`, dan untuk 1 tanggal hari H dengan `session == "both"` pada `08:30–14:59 WIB` otomatis diturunkan ke `dinner`). Jika melewati cutoff (atau tanggal sudah lewat): bila `k != "unspecified"` diarahkan ke `RENEW_PACKAGE` (`cutoff_rejected = false`), selain itu `action = null` (`cutoff_rejected = true`).
+3. **Tier 3 (P2 - Subscription / Dietary / Clarify / Query)** + **Confidence Abstention Gate (`palipi/pipeline.py`)**: Default `PALIPI_CONFIDENCE_THRESHOLD = 0.0` (nonaktif). Jika diset `> 0` (mis. `0.55`) dan aksi mutasi final (`APPLY_SKIP`, `CANCEL_SKIP`, `UPDATE_DIETARY`, `RENEW_PACKAGE`) memiliki `min_token_prob < threshold`, aksi otomatis dialihkan ke `NEEDS_REVIEW_CLARIFY` (`abstained = true`) untuk tinjauan admin.
 
 ### F. Taksonomi &amp; Definisi Resmi Policy Intent
 
@@ -226,7 +232,7 @@ Model mengeluarkan tepat 1 JSON ringkas (~28–32 token, `enable_thinking=False`
 | `ESCALATE_OWNER` | Laporan insiden bahaya fisik, makanan basi, atau komplain kritis. | Benda asing berbahaya (staples, kaca, serangga), makanan basi/keracunan, atau ancaman eskalasi serius. | **Hak Veto Tertinggi (Preemptive)**: Mengalahkan aksi lain, never abstained, tiket P0 ke Owner. |
 | `NEEDS_REVIEW_CLARIFY` | Niat belum bulat, ragu-ragu, informasi tidak lengkap, atau confidence rendah. | Mahasiswa ragu (*"liat ntar sorean ya min"*), tanggal/sesi ambigu, atau hasil abstensi confidence gate. | Draf HITL klarifikasi (`dates = []`). |
 | `QUERY_ONLY` | Percakapan umum, pertanyaan non-transaksional, atau retraction. | Menanyakan menu, harga, ongkir, jam antar, sapaan ramah, atau pembatalan niat di tengah chat. | Dicatat ke log obrolan; tidak ada mutasi jadwal. |
-| `None` (Rejection) | Permintaan skip/cancel sah namun melanggar batas jam cutoff. | Permintaan libur hari H dikirim pada/setelah 08:30 (siang) atau 15:00 (malam) WIB. | `action = null`, `cutoff_rejected = true`. |
+| `None` (Rejection) | Permintaan skip/cancel sah namun melanggar batas jam cutoff / tanggal lampau. | Permintaan hari H dikirim pada/setelah 08:30 (siang) atau 15:00 (malam) WIB, tanggal < hari ini, atau multi-hari `both` >= 08:30 (tanpa `tier` renewal). | `action = null`, `cutoff_rejected = true`. |
 
 ### G. Arsitektur Dual-Mode, Living Draft Buffer, &amp; HITL GUI
 1. **Propose-Validate-Execute (PVE)**: Baik mode Passive maupun Agentic dilarang memutasi langsung `catering_deliveries`; seluruh proposal masuk ke `hitl_queue` (`DRAFT_PENDING`).
@@ -257,11 +263,11 @@ Seluruh model dievaluasi pada **600 skenario Blind Sealed Testset** yang identik
 \* Baseline historis GPU-only (4-bit NF4, 1.123–1.457 ms pada GPU T4). Bukti laporan mentah tersimpan di `reports/*.json` (gitignored secara default).
 
 ### B. Benchmark Latensi &amp; Memori Produksi (`palipi-qwen3-1.7b-q4_k_m.gguf`)
-Dengan `-np 1`, `cache_prompt: true`, dan `engine.warmup()` saat boot, prefix `SYSTEM_PROMPT` (~330 token) tetap hangat di KV cache lintas seluruh pelanggan (`f_keep = 0.37` terverifikasi di log `llama-server`):
+Dengan `-np 1`, `cache_prompt: true`, dan `engine.warmup()` saat boot, prefix `SYSTEM_PROMPT` (`311` token termasuk wrapper ChatML; `306` token body) tetap hangat di KV cache lintas seluruh pelanggan (`f_keep = 0.37` terverifikasi di log `llama-server`):
 
 | Target Runtime | Konfigurasi `llama-server` | Warm Latency | Memori (RSS) |
 |:---|:---|:---:|:---:|
-| CPU 4-Thread (i7-13620H, multi-turn) | `-t 4 -np 1 -c 2048` | p50 6.10 s (mean 6.33 s, p95 7.44 s) | 2.03 GB idle / 3.12 GB aktif |
+| CPU 4-Thread (i7-13620H, multi-turn) | `-t 4 -np 1 -c 2048` | p50 6.10 s (mean 6.33 s, p95 7.44 s) | 1.94 GiB idle / 2.98 GiB aktif (`1986` / `3049 MiB`) |
 | CPU 4-Thread + Batch/FA (Live FastAPI) | `-t 4 -tb 8 -np 1 -c 2048 -fa on` | **4.00–4.22 s** (cold boot 7.36 s) | ~2.5 GB |
 | GPU Laptop (RTX 4060 Vulkan) | `-ngl 99 -np 4 -c 8192 -fa on` | **584 ms** p50 (mean 917 ms) | ~1.8 GB VRAM |
 
@@ -318,7 +324,7 @@ CREATE TABLE IF NOT EXISTS inbound_events (
 CREATE TABLE IF NOT EXISTS chat_threads (
     id BIGSERIAL PRIMARY KEY,
     remote_jid VARCHAR(64) NOT NULL,
-    sender_role VARCHAR(16) NOT NULL, -- 'customer' | 'admin' | 'bot'
+    sender_role VARCHAR(16) NOT NULL, -- 'customer' | 'admin' | 'bot' (map 'bot' -> 'assistant' saat kirim ke PaLiPiEngine)
     message_text TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -335,7 +341,7 @@ CREATE TABLE IF NOT EXISTS system_settings (
 CREATE TABLE IF NOT EXISTS hitl_queue (
     id BIGSERIAL PRIMARY KEY,
     remote_jid VARCHAR(64) NOT NULL,
-    customer_id INT REFERENCES customer_profiles(id),
+    customer_id INT REFERENCES customer_profiles(id), -- tabel customer_profiles milik skema FS
     action_type VARCHAR(32),          -- 'APPLY_SKIP' | 'CANCEL_SKIP' | 'UPDATE_DIETARY' | dll.
     target_dates DATE[] NOT NULL DEFAULT '{}',
     session VARCHAR(16),
@@ -343,9 +349,10 @@ CREATE TABLE IF NOT EXISTS hitl_queue (
     status VARCHAR(32) NOT NULL DEFAULT 'DRAFT_PENDING', -- 'DRAFT_PENDING' | 'COMMITTED' | 'PROCESSING_DEGRADED'
     gui_dossier JSONB NOT NULL DEFAULT '{}',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT uq_hitl_pending_draft UNIQUE(remote_jid, status) WHERE (status = 'DRAFT_PENDING')
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+CREATE UNIQUE INDEX IF NOT EXISTS uq_hitl_pending_draft
+    ON hitl_queue (remote_jid) WHERE (status = 'DRAFT_PENDING');
 
 -- [TEMP] 5. Manifes Produksi Dapur (Hanya Dimutasi Setelah Admin Approve)
 CREATE TABLE IF NOT EXISTS catering_deliveries (
@@ -374,11 +381,11 @@ Jika `llama-server` mengalami crash/timeout (HTTP 503):
 - `datasets/clean_val.jsonl`: **690 baris** validasi hasil *StratifiedGroupKFold* berbasis klaster kemiripan karakter TF-IDF (`sim_threshold = 0.72`).
 - `datasets/sealed/`: **600 baris** uji tersegel permanen (`sealed_eval_400.jsonl`, `multipolicy_sealed_100.jsonl`, `adversarial_sealed_100.jsonl`).
 
-### B. 4-Stage Sanitization &amp; Blind Zero-Leakage Gate
-1. **Deduplikasi &amp; Normalisasi**: Penghapusan duplikat percakapan dan artefak sintetis (`[EOS]`, tag mentah).
-2. **Audit Cutoff Deterministik**: Seluruh baris `APPLY_SKIP` / `CANCEL_SKIP` diverifikasi terhadap `decisive_clock` (08:30 lunch, 15:00 dinner WIB); 70 baris salah label `None` -> `QUERY_ONLY` diperbaiki.
-3. **Targeted Gap Augmentation**: Penambahan 1.290 skenario sintetis untuk menutup kelemahan compound multi-policy, negasi kompleks, slang/typo IPB, dan adversarial prompt injection / subtle hazard.
-4. **Automated Blind Zero-Leakage Gate**: Seluruh sampel latih dengan char n-gram TF-IDF cosine >= 0.72 terhadap `datasets/sealed/*` otomatis dibuang tanpa inspeksi manusia (`max_cosine_kept = 0.7129`).
+### B. 4-Stage Sanitization &amp; Blind Zero-Leakage Gate (`reports/clean_dataset_audit.json`)
+1. **Stage 1 — Deduplikasi &amp; Audit Cutoff (`2.680 -> 2.177`)**: Membuang `500` duplikat percakapan dan `3` baris pelanggaran cutoff deterministik (`08:30` lunch / `15:00` dinner WIB), serta memperbaiki `40` indeks `deciding_turn_index` yang hilang.
+2. **Stage 2 — Temporal Date-Shifting &amp; Spoiler Stripping (`2.177 -> 4.243`)**: Menggeser kalender lintas 18 bulan berbeda (`2.066` sampel tergeser, `1.085` base shifted in-place, `834` original) agar model tidak menghafal tanggal tetap, serta menghapus `1.343` balasan admin yang membocorkan jawaban (*spoiler stripping*).
+3. **Stage 3 — Targeted Gap Augmentation (`4.243 -> 5.533`)**: Penambahan `1.290` skenario tervalidasi (`0` dropped) untuk menutup kelemahan compound multi-policy, negasi kompleks, slang/typo IPB, dan adversarial prompt injection / subtle hazard.
+4. **Stage 4 — Automated Blind Zero-Leakage Gate (`5.533 -> 5.517`)**: Membuang `16` sampel dengan char n-gram TF-IDF cosine >= 0.72 terhadap `datasets/sealed/*` tanpa inspeksi manusia (`max_cosine_kept = 0.7129`), lalu dipecah via *StratifiedGroupKFold* menjadi `4.827` train + `690` val.
 
 ### C. Lima Rubrik Wajib Validitas Data
 1. **Turn Depth**: Percakapan multi-turn autentik mahasiswa IPB Dramaga (User <-> Admin, burst typing, slang alami).
@@ -393,7 +400,7 @@ Jika `llama-server` mengalami crash/timeout (HTTP 503):
 
 ### A. Konfigurasi Training (`palipi/train_slm.py` &amp; `palipi/train_slm_colab.ipynb`)
 - **Base Model**: `Qwen/Qwen3-1.7B` (dense causal decoder, `bf16` pada Colab Pro A100-SXM4-40GB).
-- **Adapter**: LoRA (`r=32`, `alpha=64`, `lora_dropout=0.1`, `weight_decay=0.02`) selama 2 epoch.
+- **Adapter &amp; Optimasi (`qwen3_17b_clean_v2`)**: LoRA (`r=32`, `alpha=64`, `lora_dropout=0.1`, target 7 proyeksi linear `q/k/v/o/gate/up/down_proj`), AdamW fused (`lr=1.5e-4`, `weight_decay=0.02`, cosine schedule 5% warmup), `batch_size=8`, `max_tokens=6000`, `grad_accum=4`, selama **2 epoch**.
 - **Regularisasi &amp; Loss Masking**: Assistant-only cross-entropy loss (`labels = -100` untuk seluruh prompt), NEFTune (`alpha=5.0`), label smoothing (`0.03`).
 - **Context Budget**: `max_len=1536`, `max_prompt_tokens=1440`, `truncation_side="left"`, turn-preserving `format_prompt()`.
 
@@ -421,7 +428,8 @@ LLAMA_SERVER_URL=http://127.0.0.1:8081 \
 PALIPI_CONFIDENCE_THRESHOLD=0.55 \
 .venv/bin/uvicorn palipi.serve_api:app --host 0.0.0.0 --port 8000
 
-# 4. Evaluasi ulang 600 skenario tersegel terhadap llama-server aktif:
+# 4. Evaluasi ulang 600 skenario tersegel terhadap llama-server aktif
+# (dengan -np 1 request antre serial; gunakan -np 4 -c 8192 untuk paralel penuh):
 .venv/bin/python palipi/eval_gguf.py --url http://127.0.0.1:8081 --workers 4
 ```
 
