@@ -1,0 +1,248 @@
+# Namirims Catering — Master Feature Checklist, Backlog DAG & Progress Tracker
+
+- **Team:** `A26-CS120` (Asah 2026 Capstone — 2 FS, 2 AE, 2 DS)
+- **Technical Architecture & Frozen Contracts:** See [`docs/TECHNICAL_BLUEPRINT.md`](./TECHNICAL_BLUEPRINT.md).
+- **Last Updated:** 2026-11-28
+
+---
+
+## 0. Tech Lead Final Decision Sign-Off (`CONF-01..05`)
+
+Lock or override before Day-2 sprint kickoff:
+
+- [x] **CONF-01 (FE Hosting / Mobile Cookies):** **LOCKED** — Serve React+Vite SPA directly from **Caddy on Oracle A1** (`infra/Dockerfile.caddy`) on the same domain as `/api/v1/*` (guarantees same-origin HttpOnly cookies + SSE on iOS Safari).
+- [x] **CONF-02 (Git Repo Topology):** **LOCKED (Ownership-First Monorepo)** — Single private GitHub monorepo (`fs/`, `ae/`, `ds/`, `infra/`, `docs/` — relocating research `palipi/`, `datasets/`, `reports/` inside `ae/`) matching Playbook single `.ZIP` (`100–200 MB`), plus separate tiny `namirims-sim` repo for offline webhook simulation.
+- [x] **CONF-03 (9router Proprietary LLM):** **LOCKED** — Standard OpenAI-compatible `POST /v1/chat/completions` via `9router` (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`) routed to a proprietary model (`gemini-2.5-flash` / `gpt-4o-mini`) satisfying `Playbook:266`.
+- [x] **CONF-04 (Dev/Demo WA Number & Demo Window):** **LOCKED** — Pair WAHA GOWS with Tech Lead's secondary WA number during dev & video recording (guarded by `WAHA_DEV_ALLOWLIST` so it never collides with existing personal AI assistant agent); pair Owner's phone only during controlled UMKM demo. *(Briefing 2 Dec 2 action item: confirm `Playbook:660` Dec 14–21 vs `Playbook:935` Dec 24–31.)*
+- [x] **CONF-05 (Allergen NER Fallback):** **LOCKED** — AE ships a ~20-line stdlib Indonesian allergen baseline inside `ae/palipi/pipeline.py` on Day 1; `ds/allergen_ner.py` overrides automatically on drop-in.
+
+---
+
+## 1. Master Feature Checklist
+
+> **Core Rule:** Every P0 feature MUST work cleanly on mobile (`375px`) and desktop. Every Admin operation MUST work 100% manually even when AI services are offline.
+
+### 1.1 Authentication, Identity & RBAC (`[FS]` + `[AE]`)
+- [ ] **F-AUTH-01 (`P0` `[FS]`):** Phone-rooted Student Registration (`628...` normalized, no email required) with synchronous 6-digit WhatsApp OTP verification (`POST /api/v1/auth/otp/request` -> `ae-api /internal/wa/send`, 5s timeout, 5m TTL, max 5 attempts, rate-limited `1/60s/phone` & `10/15m/IP`).
+- [ ] **F-AUTH-02 (`P0` `[FS]`):** Password reset via WhatsApp OTP (`POST /api/v1/auth/reset-password`, `purpose='RESET_PASSWORD'`, sends only to registered phones with generic `200 OK`).
+- [ ] **F-AUTH-03 (`P0` `[FS]`):** HttpOnly `SameSite=Lax; Secure` JWT cookie Login/Logout/`GET /auth/me` with `bcrypt` hashing and strict `STUDENT` vs `ADMIN` RBAC route guards (`401`/`403`).
+- [ ] **F-AUTH-04 (`P0` `[FS]`):** Non-prod `DEV_OTP_BYPASS=true` toggle hard-blocked whenever `NODE_ENV=production`.
+
+### 1.2 Student Web Portal — Mobile-First (`[FS]`)
+- [ ] **F-STU-01 (`P0` `[FS]`):** Student Dashboard showing active subscription, derived `remaining_quota` (`COUNT(SCHEDULED)`), upcoming meal calendar, and dietary/allergen profile.
+- [ ] **F-STU-02 (`P0` `[FS]`):** Package Catalog & Subscription Request form (`POST /api/v1/student/subscriptions` -> `PENDING_PAYMENT` awaiting Admin approval).
+- [ ] **F-STU-03 (`P0` `[FS]`):** Interactive Skip Calendar (`POST /api/v1/student/skips`) enforcing deterministic `Asia/Jakarta` WIB cutoff (`lunch < 08:30`, `dinner < 15:00`) + atomic `+1` tail rollover slot on next valid `delivery_days`.
+- [ ] **F-STU-04 (`P0` `[FS]`):** Cancel Skip (`DELETE /api/v1/student/skips/:deliveryId`) before cutoff flipping `SKIPPED -> SCHEDULED` + removing the single latest `SCHEDULED` tail row (strict meal conservation).
+- [ ] **F-STU-05 (`P0` `[FS]`):** Self-service Dietary & Allergen Editor (`PATCH /api/v1/student/dietary`) updating `dietary_notes` & `allergens[]`.
+
+### 1.3 Admin Kitchen Manifest & Operations — Mobile-First (`[FS]`)
+- [ ] **F-ADM-01 (`P0` `[FS]`):** Live Kitchen Manifest (`GET /api/v1/admin/manifest?date=YYYY-MM-DD`) showing total portions per session (`lunch`/`dinner`), grouped by `dorm_cluster` (Asrama IPB, Asrama Cifor, Kost), with highlighted dietary/allergen badges.
+- [ ] **F-ADM-02 (`P0` `[FS]`):** Manual Delivery Override (`PATCH /api/v1/admin/deliveries/:id`) to toggle any meal (`SCHEDULED`/`SKIPPED`/`DELIVERED`/`CANCELLED`) with `ae-api` offline.
+- [ ] **F-ADM-03 (`P0` `[FS]`):** Session Finalization: 1-click "Mark Session Delivered" (`POST /api/v1/admin/deliveries/finalize-session`) + automatic midnight WIB cron flipping past `SCHEDULED` rows to `DELIVERED` & marking zero-meal subscriptions `EXHAUSTED`.
+- [ ] **F-ADM-04 (`P0` `[FS]`):** Pending Subscription Queue (`GET /api/v1/admin/subscriptions` + `approve`/`reject`) that activates subscriptions and pre-materializes `N` `SCHEDULED` rows after `COALESCE(MAX(existing SCHEDULED date), today_wib)`.
+- [ ] **F-ADM-05 (`P0` `[FS]`):** Customer Directory & CRUD (`GET/POST/PATCH /api/v1/admin/customers`) including quick manual registration for WhatsApp-only customers.
+- [ ] **F-ADM-06 (`P0` `[FS]`):** Realtime SSE stream (`GET /api/v1/admin/stream`) pushing `hitl.updated`, `manifest.updated`, `wa.status` (<3s UI refresh, 25s heartbeat, 5s polling fallback).
+- [ ] **F-ADM-07 (`P0` `[FS]`):** Admin WA Onboarding & Settings Tab: Mobile 8-char Pairing Code (`ABCD-ABCD` copy flow, no camera), Desktop QR fallback tab, live WAHA `WORKING` badge, Bot Mode Override (`AUTO`/`PASSIVE`/`AGENTIC`), and Today's Menu + SOP/FAQ editor (`PUT /api/v1/admin/config`).
+- [ ] **F-ADM-08 (`P1` `[FS]`):** Manifest CSV export & optional `POST /api/v1/admin/analytics/upload` CSV refresh.
+
+### 1.4 Admin HITL Review Queue ("Super Friendly Autofill") — Mobile-First (`[FS]` + `[AE]`)
+- [ ] **F-HITL-01 (`P0` `[FS]`):** Mobile-first HITL Queue cards (stacked on `375px`, side-by-side on desktop): Digital Double chat transcript + Customer Dossier (dorm, quota, allergies) + AI pre-filled editable action form.
+- [ ] **F-HITL-02 (`P0` `[FS]`):** Support granular `target_slots[]` (including partial-cutoff `session="mixed"`), visible `rejected_slots[]` notice, `validation_warnings[]` badges, `retraction_hint` banner, `P0` red banner for `ESCALATE_OWNER`, and `PROCESSING_DEGRADED` manual mode when AI is offline.
+- [ ] **F-HITL-03 (`P0` `[FS]`):** `RENEW_PACKAGE` HITL card shows AI-detected tier + `package_id` selector so 1-click Approve activates subscription and schedules `N` rollover-safe meals immediately.
+- [ ] **F-HITL-04 (`P0` `[FS]`):** Quick-Link / Quick-Register flow (`POST /api/v1/admin/hitl/:id/link-customer`) for unregistered WhatsApp senders (`customer_id = NULL`).
+- [ ] **F-HITL-05 (`P0` `[FS]`):** Race-safe 1-Click Approve TX (`expected_version` + `last_turn_id` watermark under `pg_advisory_xact_lock`, returns `409 Conflict` + `latest_draft` on stale approve), soft-archives `chat_messages` (never deletes), and optionally enqueues `APPROVE_RECEIPT` WhatsApp confirmation.
+- [ ] **F-HITL-06 (`P0` `[FS]`):** Reject draft action (`POST /api/v1/admin/hitl/:id/reject`, soft-archives turns, leaves manifest untouched).
+
+### 1.5 WhatsApp Gateway, Living Buffer, `PaLiPi` & Night Bot (`[AE]` + `[FS]`)
+- [ ] **F-AI-01 (`P0` `[AE]`):** WAHA GOWS (`gows-arm-2026.10.1`) ingress on private Docker LAN with `HMAC-SHA512` verification, `message.any` + `session.status` only, `config.ignore` for groups/status/broadcast/channels, bot-echo drop (`fromMe && source=="api"`), `@lid` resolution, and media caption capture (`[MEDIA:<mime>]`).
+- [ ] **F-AI-02 (`P0` `[AE]` + `[FS]`):** Crash-safe Living Buffer: immediate turn persist (`POST /internal/chat/turns`, `wamid` dedup, `<=12h` window), 2.5s `asyncio` trailing-edge debounce per `chat_key`, turn-watermark epoch guard, and startup orphan recovery (`GET /internal/chat/pending-episodes`).
+- [ ] **F-AI-03 (`P0` `[AE]`):** Patched `PaLiPiEngine` (`Qwen3-1.7B Q4_K_M` via ARM64 `llama-server`) with WIB `ZoneInfo` cutoffs, ISO-8601 `T`/`Z` timestamps, `role="bot"` support, `X-Internal-Api-Key` auth, `0.55` confidence abstention gate, and `UPDATE_DIETARY` allergen extraction.
+- [ ] **F-AI-04 (`P0` `[AE]` + `[FS]`):** Passive-Mode `QUERY_ONLY` noise filter (logs to `ai_decision_logs`, suppresses card creation if no open draft; sets `retraction_hint=true` on existing non-hazard draft).
+- [ ] **F-AI-05 (`P0` `[AE]`):** Two-Step Night Agentic Bot (21:00–08:00 WIB or manual `AGENTIC`): Step 1 `PaLiPi` intent/slot extraction -> Step 2 `9router` proprietary LLM grounded reply with Customer Dossier + 1-doc Menu/SOP, PVE phrasing (never claims approved), skips reply if latest turn is `admin`, 8s timeout + static Indonesian fallback.
+- [ ] **F-AI-06 (`P0` `[AE]`):** Out-of-Context (OOC) Refusal Guardrail verified by automated test suite (>=10 OOC prompts + outputs documented in `README.md`).
+- [ ] **F-AI-07 (`P0` `[FS]`):** Transactional Outbox Worker (`FOR UPDATE SKIP LOCKED`, exponential backoff capped at `attempts >= 8 -> FAILED`) sending `APPROVE_RECEIPT` and `NIGHT_BOT_REPLY` via `ae-api /internal/wa/send` and recording `chat_messages(sender_role='bot')` only after WAHA `200 OK`.
+- [ ] **F-AI-08 (`P0` `[AE]`):** OpenAPI / Swagger UI at `/ai/docs` + `/ai/openapi.json` exposing key-gated `/ai/v1/decision` and `/ai/v1/predict-intent` (`APIKeyHeader`, `Playbook:341-343`).
+
+### 1.6 Data Science Analytics & Allergen NER (`[DS]` + `[FS]`)
+- [ ] **F-DS-01 (`P0` `[DS]`):** Raw `2026-2027 Catering Namirims.xlsx` Gathering & Assessing report proving why raw spreadsheet is unusable.
+- [ ] **F-DS-02 (`P0` `[DS]`):** Explicitly labeled synthetic operational dataset (`ds/data/namirims_synthetic_ops.csv`, `is_synthetic=true`) + `ds/DATA_DICTIONARY.md` + Business Q&A findings & actionable kitchen recommendations.
+- [ ] **F-DS-03 (`P0` `[DS]`):** 7-Day Kitchen Demand Forecast comparing >=2 models on chronological holdout (MAE, RMSE, MAPE, limitations) + SQL upsert seed into `ds_demand_forecasts` & `ds_skip_metrics`.
+- [ ] **F-DS-04 (`P0` `[FS]`):** Mobile-first Admin DS Analytics tab rendering 7-day demand forecast and skip-rate-by-dorm/session charts in Recharts directly from Postgres.
+- [ ] **F-DS-05 (`P0` `[DS]`):** Pure-Python `ds/allergen_ner.py` matching Contract 5 signature + >=20 Indonesian dietary/allergy unit tests.
+- [ ] **F-DS-06 (`P0` `[DS]`):** AE `clean_v2` dataset audit summary + final metrics accuracy verification across notebook, DB, slides, and Brief (`Playbook:285,354-359`).
+
+### 1.7 Infrastructure, Security & Capstone Deliverables (`[OPS]` + All Tracks)
+- [ ] **F-INF-01 (`P0` `[OPS]`):** Single-VPS Oracle Ampere A1 Docker Compose stack (`caddy`, `fs-api`, `postgres`, `ae-api`, `llama-server`, `waha`), HTTPS via Caddy, `/internal/* -> 404`, `waha_sessions` volume, daily `pg_dump` cron.
+- [ ] **F-INF-02 (`P0` `[OPS]`):** Separate `namirims-sim` repo (~40-line HMAC-SHA512 webhook sender CLI) — zero sim code in prod repo.
+- [ ] **F-INF-03 (`P0` `[ALL]`):** Final Capstone Package by Dec 20 23:59 WIB (Project Brief PDF, Slides, 10-min Video, Owner User Guide PDF, GDrive model shared with `capstone@student.devacademy.id`, GitHub `.ZIP` `100–200 MB`, zero real PII/secrets) + individual 360 Feedback by Dec 22 17:00 WIB.
+
+### Explicit Out-of-Scope / YAGNI Cuts (Do Not Build)
+- Payment gateway / QRIS / auto-debit; GPS live courier tracking; financial P&L accounting; separate Streamlit dashboard; Vector DB (FAISS/ChromaDB); 2nd sentiment classification model; commuter stress test; `Q8_0` swap before ARM64 latency benchmark; double-entry `quota_ledger` table.
+
+---
+
+## 2. Asah 2026 Playbook Rubric Compliance (`docs/Asah_2026_Capstone_Playbook.md:245-367`)
+
+### Main Quest (Mandatory)
+- [ ] **FS Main:** Real UMKM problem solved, >=2 working core features (Student Portal + Admin Manifest/HITL), clear loading/success/error UI feedback, mobile+desktop live public URL (Oracle Cloud Always Free), Owner User Guide, zero dead buttons/secrets/real PII.
+- [ ] **AE Main:** Problem & before/after in README, custom fine-tuned `Qwen3-1.7B` (`clean_v2`) + preprocessing + 9-model benchmark table in README, **proprietary LLM API feature (`9router` -> Gemini/OpenAI Night Bot)**, FastAPI REST API integrated with Express backend.
+- [ ] **DS Main:** Business questions formulated, Gathering/Assessing/Cleaning documented (raw `.xlsx` audit + clearly labeled synthetic data), analysis + recommendations, usable output handed off to FS & AE (`ds_demand_forecasts`, `ds_skip_metrics`, `ds/allergen_ner.py`), accuracy cross-checked.
+
+### Side Quest (Value-Add Included)
+- [ ] **FS Side:** Decoupled Vite+React+Tailwind+Shadcn+Axios FE + Express `/api/v1/*` + Joi + PostgreSQL; backend proxy to AE; stores `ai_decision_logs`; renders DS charts; graceful AI failure boundary; App Mockup (`P1`); deployed on free tier.
+- [ ] **AE Side:** Class balance + hyperparameter/eval documentation in README; 8-intent router (`PaLiPi` -> Night Bot / Escalation / HITL); structured prompt + >=10 OOC refusal tests in README; WhatsApp integration (WAHA GOWS); live OpenAPI/Swagger (`/ai/docs`); local open-source SLM bonus (`llama-server`).
+- [ ] **DS Side:** Interactive business charts embedded in web app; `DATA_DICTIONARY.md` + `clean_v2` split/leakage doc; >=2 forecasting models compared on chronological holdout + integrated into web dashboard.
+
+---
+
+## 3. Critical Path Dependency Graph (Blocking Backlog DAG)
+
+**Ownership:** Blue = `FS` · Purple = `AE` · Green = `DS` · Amber = `OPS` · Gray = `Milestone`
+
+```mermaid
+flowchart LR
+    subgraph P1["Day 1-2 (Nov 28-30): Foundations"]
+        OPS01["OPS-01<br/>Oracle A1 Compose"]:::ops
+        OPS02["OPS-02<br/>namirims-sim CLI"]:::ops
+        AE01["AE-01<br/>Patch palipi/"]:::ae
+        FS01["FS-01<br/>12-Table DDL + Express"]:::fs
+        DS01["DS-01<br/>Assessing + Synthetic Ops"]:::ds
+    end
+
+    subgraph P2["Day 3-6 (Dec 1-6): Mid-Checkpoint Loop"]
+        FS02["FS-02<br/>Cookie Auth + OTP Stub"]:::fs
+        FS03["FS-03<br/>AE Callbacks + Outbox"]:::fs
+        AE02["AE-02<br/>WAHA + 2.5s Buffer"]:::ae
+        FS04["FS-04<br/>Mobile Student Portal"]:::fs
+        AE03["AE-03<br/>Night Bot + 10 OOC Tests"]:::ae
+        M1(("MID-CHECKPOINT<br/>Dec 4-6")):::mile
+    end
+
+    subgraph P3["Day 7-12 (Dec 5-10): HITL, Ops & Freeze"]
+        DS02["DS-02<br/>7-Day Forecast + Seed"]:::ds
+        DS03["DS-03<br/>ds/allergen_ner.py"]:::ds
+        AE04["AE-04<br/>Recovery + Bench + Docs"]:::ae
+        FS05["FS-05<br/>Admin HITL + 409 TX"]:::fs
+        FS06["FS-06<br/>Manifest + Subs + SSE"]:::fs
+        FS07["FS-07<br/>WA Pairing + Settings"]:::fs
+        FS08["FS-08<br/>DS Recharts Tab"]:::fs
+        M2(("FEATURE FREEZE<br/>Dec 10")):::mile
+    end
+
+    subgraph P4["Day 13-22 (Dec 11-22) & UMKM Demo"]
+        AE05["AE-05<br/>GDrive + Doc Sync"]:::ae
+        DS04["DS-04<br/>clean_v2 Audit + QA"]:::ds
+        OPS03["OPS-03<br/>Failure Drill + Mentoring"]:::ops
+        OPS04["OPS-04<br/>Brief, Guide, Video, ZIP"]:::ops
+        OPS05["OPS-05<br/>UMKM Demo + Survey"]:::ops
+    end
+
+    OPS01 --> OPS02
+    OPS01 --> FS01
+    OPS01 --> AE02
+    AE01 --> AE02
+    FS01 --> FS02
+    FS01 --> FS03
+    FS03 --> AE02
+    FS02 --> FS04
+    AE02 --> AE03
+
+    FS04 --> M1
+    AE03 --> M1
+    DS01 --> M1
+
+    DS01 --> DS02
+    DS01 --> DS03
+    AE03 --> AE04
+    DS03 --> AE04
+    FS03 --> FS05
+    AE02 --> FS05
+    FS02 --> FS06
+    FS06 --> FS07
+    AE02 --> FS07
+    DS02 --> FS08
+    FS01 --> FS08
+
+    AE04 --> M2
+    FS05 --> M2
+    FS07 --> M2
+    FS08 --> M2
+
+    AE04 --> AE05
+    DS02 --> DS04
+    AE04 --> DS04
+    M2 --> OPS03
+    OPS03 --> OPS04
+    AE05 --> OPS04
+    DS04 --> OPS04
+    OPS04 --> OPS05
+
+    style P1 fill:transparent,stroke:#94a3b8,stroke-width:1.5px,stroke-dasharray:6 4
+    style P2 fill:transparent,stroke:#94a3b8,stroke-width:1.5px,stroke-dasharray:6 4
+    style P3 fill:transparent,stroke:#94a3b8,stroke-width:1.5px,stroke-dasharray:6 4
+    style P4 fill:transparent,stroke:#94a3b8,stroke-width:1.5px,stroke-dasharray:6 4
+    classDef fs fill:#dbeafe,stroke:#2563eb,color:#0f172a,stroke-width:2px
+    classDef ae fill:#ede9fe,stroke:#7c3aed,color:#0f172a,stroke-width:2px
+    classDef ds fill:#d1fae5,stroke:#059669,color:#0f172a,stroke-width:2px
+    classDef ops fill:#fef3c7,stroke:#d97706,color:#0f172a,stroke-width:2px
+    classDef mile fill:#f1f5f9,stroke:#475569,color:#0f172a,stroke-width:2px
+```
+
+---
+
+## 4. Track Blocking Backlogs & Progression Status
+
+Status values: `TODO` | `IN_PROGRESS` | `BLOCKED` | `DONE`
+
+### 4.1 Infrastructure & Tech Lead (`OPS`)
+| ID | Status | Task | Target | Depends On | Unblocks | Priority | Acceptance Criteria (DoD) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **OPS-01** | `TODO` | Provision Oracle A1 `docker-compose.yml` (`caddy`, `postgres:16`, `waha:gows-arm-2026.10.1`, `llama-server` arm64, `ae-api`, `fs-api`) + `Caddyfile` + `.env.example` | Nov 30 | CONF-01..03 | AE-02, FS-01 | **P0** | HTTPS resolves via Caddy; `/internal/*` returns 404 publicly; `llama-server` serves `Q4_K_M` on `:8080`; `waha_sessions` persists across restart. |
+| **OPS-02** | `TODO` | Create separate `namirims-sim` repo (~40-line HMAC-SHA512 WAHA webhook sender CLI) | Dec 01 | OPS-01 | AE-02, FS-05 | **P0** | Sends customer, `fromMe+app`, media-only, and burst turns to local/tunneled `ae-api`. Zero sim code in prod repo. |
+| **OPS-03** | `TODO` | Full E2E failure-mode drill + Security/PII audit + daily `pg_dump` cron + Advisor Mentoring (by Dec 13) | Dec 13 | AE-04, FS-05, FS-07, FS-08 | OPS-04 | **P0** | Verified: AI-down manual fallback, 409 Approve race, `CANCEL_SKIP` conservation, midnight delivery finalization, zero secrets/PII in repo/logs. |
+| **OPS-04** | `TODO` | Final Deliverables Package (Brief PDF, Slides, 10-min Video, **P0 Owner User Guide PDF** co-authored with FS, GDrive model shared with `capstone@student.devacademy.id`, GitHub ZIP <=200MB) + 360 Feedback (Dec 20–22) | Dec 20 | OPS-03, AE-05, DS-04 | Submission | **P0** | All Playbook Main + Side Quest items verified green before Dec 20 23:59 WIB; 360 Feedback submitted by Dec 22 17:00 WIB. |
+| **OPS-05** | `TODO` | Controlled Namirims UMKM Demo & Final Survey *(confirm exact window Dec 14–21 vs Dec 24–31 at Briefing 2 on Dec 2)* | Dec 24–31* | OPS-04 | Exit | **P0** | Owner pairs WA via mobile Pairing Code, runs live skip + HITL approve + manifest check, submits survey. |
+
+### 4.2 AI Engineering Track (`AE`)
+| ID | Status | Task | Target | Depends On | Unblocks | Priority | Acceptance Criteria (DoD) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **AE-01** | `TODO` | Patch `palipi/common.py`, `palipi/pipeline.py`, `palipi/serve_api.py` (WIB `ZoneInfo`, ISO `T`/`Z` ts, `bot` role, `X-Internal-Api-Key`, baseline `UPDATE_DIETARY` allergen extractor; verify existing `0.55` threshold) | Nov 30 | None | AE-02 | **P0** | Unit tests pass for UTC->WIB cutoff reject/pass, ISO `T` WIB turn format, `role="bot"`, allergen extraction, and `401`/`200` API key check. |
+| **AE-02** | `TODO` | Build `ae-api` WAHA GOWS Gateway + Living Buffer (`POST /internal/webhooks/waha`, HMAC-SHA512, `fromMe/source` filter, `@lid` resolver, media caption, duplicate `wamid` short-circuit, 2.5s `asyncio` debounce + epoch guard, `CUTOFF_REJECTED` normalization, `target_slots`/`rejected_slots` ingest, `/internal/wa/*`, `WAHA_DRY_RUN`) | Dec 03 | AE-01, OPS-01, FS-03 | AE-03, FS-05, FS-07 | **P0** | 3-message burst produces 1 `PaLiPi` call + 1 `/internal/hitl/ingest`; bot echo never loops; Pairing Code returns `XXXX-XXXX`. |
+| **AE-03** | `TODO` | Build Two-Step Night Agentic Bot via `9router` proprietary model (Step 1 `PaLiPi` -> dossier + 1-doc Menu/SOP -> Step 2 grounded Indonesian reply, PVE wording, skip if latest turn is `admin`, 8s timeout + fallback) + **>=10 OOC refusal test suite** | Dec 06 | AE-02 | Mid-Checkpoint, Playbook:266 | **P0** | `pytest tests/test_ooc_refusal.py` passes >=10 OOC refusals + 5 in-domain queries; real outputs logged in `README.md`; never claims approval. |
+| **AE-04** | `TODO` | Add `ae-api` startup orphan recovery (`GET /internal/chat/pending-episodes`), integrate DS `ds/allergen_ner.py`, run live ARM64 latency benchmark on Oracle A1 (`Q4_K_M` vs optional `Q8_0`), expose read-only Swagger `/ai/docs` | Dec 09 | AE-03, DS-03 | Freeze (Dec 10) | **P0** | Restarting `ae-api` mid-debounce recovers pending chats within 10s; ARM64 p50/p95 latency documented in `docs/AE_BIBLE.md`. |
+| **AE-05** | `TODO` | Share final GGUF + LoRA on GDrive (`capstone@student.devacademy.id`) & sync `README.md`, `PRODUCT_BIBLE.md`, `AE_BIBLE.md`, and `Project Plan` | Dec 14 | AE-04 | OPS-04 | **P0** | GDrive link verified accessible; zero stale `Intern-Decision-4B` or `[TEMP]` DDL references left in submission docs. |
+
+### 4.3 Full Stack Track (`FS`)
+| ID | Status | Task | Target | Depends On | Unblocks | Priority | Acceptance Criteria (DoD) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **FS-01** | `TODO` | Confirm `[FS DEFAULT]` choices, initialize Express + 12-table PG16 SQL migration + seed (`packages`, Admin user, `app_config` defaults) + Joi & standard error envelope middleware | Nov 30 | OPS-01 | FS-02..FS-08 | **P0** | Fresh DB migrates cleanly from 0; `GET /api/v1/health` returns 200. |
+| **FS-02** | `TODO` | Implement Phone-Rooted Auth & RBAC (HttpOnly `SameSite=Lax; Secure` cookie JWT, `bcrypt`, sync WAHA 6-digit OTP + `POST /auth/reset-password`, `1/60s/phone` + IP rate limit, `DEV_OTP_BYPASS` non-prod guard, Admin/Student guards — built against Contract 2 stub, wired live to `AE-02` Dec 3) | Dec 02 | FS-01 | FS-04, FS-06 | **P0** | Unauthenticated `/admin/*` returns 401; student gets 403 on admin routes; signup & reset verify OTP; rate limit returns 429. |
+| **FS-03** | `TODO` | Build Internal AE Callbacks (`POST /internal/chat/turns`, `POST /internal/hitl/ingest` with advisory lock + `target_slots`/`rejected_slots` + `QUERY_ONLY` filter + stale-outbox guard + `validation_warnings`, `GET /internal/chat/pending-episodes` using `ai_decision_logs` watermark, `POST /internal/wa/status-event`) + **Outbox Worker** (`FOR UPDATE SKIP LOCKED`, cap `attempts >= 8`, `record_as_bot_turn`) | Dec 02 | FS-01 | AE-02, FS-05 | **P0** | Idempotent on duplicate `wamid`; stale `last_turn_id` skips draft & outbox; Outbox retries failures & writes `sender_role='bot'` only after WAHA 200 OK. |
+| **FS-04** | `TODO` | Build Mobile-First **Student Web Portal** (Auth/OTP, Dashboard with derived quota & dietary edit, Package Request, Interactive Skip Calendar with WIB `08:30`/`15:00` cutoff + rollover/cancel-skip conservation) | Dec 05 | FS-02 | Mid-Checkpoint | **P0** | Works on `375px` mobile; skip after 08:30 lunch rejected; skip + cancel-skip conserves exact `SCHEDULED` count. |
+| **FS-05** | `TODO` | Build Mobile-First **Admin HITL Queue** (Digital Double transcript, Customer Dossier, editable pre-filled form with `target_slots` + `rejected_slots` + `package_id` for renewals, `P0` hazard banner, `PROCESSING_DEGRADED` manual mode, **1-Click Approve TX with `expected_version` `409` guard**, Reject, Quick-Link unregistered phone) | Dec 08 | FS-03, AE-02 | Freeze (Dec 10) | **P0** | Concurrent new message during Approve returns 409 + `latest_draft`; Approve soft-archives chat (0 rows deleted) & enqueues WA receipt. |
+| **FS-06** | `TODO` | Build Mobile-First **Admin Kitchen Manifest + Subscription Approval + Session Finalization & Midnight WIB Cron (`EXHAUSTED` transition) + Customer CRUD + SSE `/admin/stream`** *(runs in parallel with `FS-05`)* | Dec 08 | FS-02 | FS-07, Freeze (Dec 10) | **P0** | Manifest updates `<3s` via SSE; `finalize-session` & midnight cron flip past `SCHEDULED -> DELIVERED` & mark 0-meal subs `EXHAUSTED`; works with `ae-api` stopped. |
+| **FS-07** | `TODO` | Build Mobile-First **Admin WA Setup & Settings Tab** (Mobile Pairing Code `XXXX-XXXX`, Desktop QR fallback, live `wa.status` badge, Passive/Agentic toggle, Today's Menu + SOP editor) | Dec 09 | FS-06, AE-02 | Freeze (Dec 10) | **P0** | Owner pairs WA from single phone via Pairing Code; editing Menu updates Night Bot context immediately. |
+| **FS-08** | `TODO` | Build Mobile-First **Admin DS Analytics Tab** (Recharts 7-day demand forecast + skip rate by dorm/session reading `ds_demand_forecasts` & `ds_skip_metrics`) | Dec 10 | FS-01, DS-02 | Freeze (Dec 10) | **P0** | Renders live DB forecast & skip charts cleanly on `375px` mobile & desktop; handles empty state gracefully. |
+| **FS-09** | `TODO` | *(P1)* Add `POST /api/v1/admin/analytics/upload` CSV refresh + Manifest CSV export + App Mockup *(Owner User Guide PDF is P0 under `OPS-04`)* | Dec 14 | FS-08 | OPS-04 | **P1** | Playbook:313,351 bonus polish complete. |
+
+### 4.4 Data Science Track (`DS`)
+| ID | Status | Task | Target | Depends On | Unblocks | Priority | Acceptance Criteria (DoD) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **DS-01** | `TODO` | Document raw `2026-2027 Catering Namirims.xlsx` Gathering/Assessing findings (proving why unusable) + produce labeled synthetic ops dataset (`ds/data/namirims_synthetic_ops.csv`, `is_synthetic=true`) + `ds/DATA_DICTIONARY.md` | Dec 03 | None | DS-02, DS-03 | **P0** | Audit notebook + synthetic CSV matching Namirims dorms/packages/sessions; zero real PII. |
+| **DS-02** | `TODO` | Business Q&A Analysis + **7-Day Kitchen Demand Forecast** (>=2 models on chronological holdout, MAE/RMSE/MAPE, limitations) + SQL upsert seed for `ds_demand_forecasts` & `ds_skip_metrics` | Dec 07 | DS-01, FS-01 | FS-08 | **P0** | SQL seed loads cleanly into Postgres; FS Recharts renders real forecast + skip trends; business recs backed by verified metrics. |
+| **DS-03** | `TODO` | Deliver pure-Python `ds/allergen_ner.py` (`extract_dietary_allergens(turns_text) -> {"dietary_notes", "allergens"}`) + unit tests | Dec 07 | DS-01 | AE-04 | **P0** | Zero heavy ML deps; passes >=20 Indonesian allergen/dietary test cases (udang, seafood, kacang, pedas, sayur, telur, santan, etc.). |
+| **DS-04** | `TODO` | Co-author `clean_v2` AE dataset audit summary (`reports/clean_dataset_audit.json` -> Playbook:354-359) + final analytics accuracy verification | Dec 14 | DS-02, AE-04 | OPS-04 | **P0** | Every number in Brief, Slides, and Dashboard cross-checked against notebook & DB queries (`Playbook:285`). |
+
+---
+
+## 5. Milestone Progress Board
+
+| Milestone | Target Date | Status | Exit Gate |
+| :--- | :--- | :--- | :--- |
+| **M0 — Architecture & Contracts Lock** | 2026-11-28 | `DONE` | `TECHNICAL_BLUEPRINT.md` + `PROJECT_TRACKER.md` finalized; `CONF-01..05` locked. |
+| **M1 — Mid-Checkpoint (Laporan Kemajuan)** | 2026-12-04 to 12-06 | `TODO` | Live Oracle A1 URL; Student Portal (Path 1) + WAHA -> Living Buffer -> PaLiPi -> HITL Draft + Night Bot OOC tests + DS synthetic dataset ready. |
+| **M2 — Feature Freeze** | 2026-12-10 | `TODO` | All `P0` features (`OPS-01..02`, `AE-01..04`, `FS-01..08`, `DS-01..03`) merged and verified on live HTTPS URL. |
+| **M3 — Advisor Mentoring & Hardening** | 2026-12-13 | `TODO` | Mandatory advisor mentoring done; E2E failure-mode drill + security/PII audit + backup cron complete. |
+| **M4 — Final Deliverables Submission** | 2026-12-20 23:59 WIB | `TODO` | Project Brief PDF, Slides, 10-min Video, Owner User Guide PDF, GDrive model share, GitHub `.ZIP` (`100–200 MB`) submitted. |
+| **M4b — 360 Peer Feedback** | 2026-12-20 to 12-22 17:00 WIB | `TODO` | Every team member submits individual 360 Feedback form (`Playbook:724`). |
+| **M5 — UMKM Controlled Demo & Survey** | 2026-12-24 to 12-31* | `TODO` | Namirims Owner live demo completed + final survey submitted. *Confirm `Playbook:660` (Dec 14–21) vs `Playbook:935` (Dec 24–31) at Briefing 2 (Dec 2).* |
