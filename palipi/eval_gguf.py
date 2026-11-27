@@ -63,11 +63,51 @@ def run_split(url: str, rows: List[Dict[str, Any]], workers: int) -> Tuple[List[
     return preds, round(100.0 * ok_cnt / max(1, len(rows)), 2), min_probs, lat_ms
 
 
+def eval_gated(
+    rows: List[Dict[str, Any]],
+    preds: List[Dict[str, Any]],
+    min_probs: List[float],
+    threshold: float,
+) -> Dict[str, Any]:
+    """Evaluate predictions with the shipped confidence abstention gate enabled."""
+    gated_preds: List[Dict[str, Any]] = []
+    abstained = 0
+    review_cnt = 0
+    for row, pred, mp in zip(rows, preds, min_probs):
+        out = C.resolve_decision(row, pred)
+        if threshold > 0.0 and out["action"] in P.MUTATING_ACTIONS and mp < threshold:
+            abstained += 1
+            gp = dict(pred)
+            gp["intent"] = "NEEDS_REVIEW_CLARIFY"
+            gp["dates"] = []
+            gp["dates_vec"] = [0] * C.WINDOW_DAYS
+            gated_preds.append(gp)
+            review_cnt += 1
+        else:
+            gated_preds.append(pred)
+            if out["action"] in {"NEEDS_REVIEW_CLARIFY", "ESCALATE_OWNER"}:
+                review_cnt += 1
+    m = C.evaluate(rows, gated_preds)
+    n = max(1, len(rows))
+    return {
+        "threshold": threshold,
+        "exact_acc": m["exact_acc"],
+        "action_acc": m["action_acc"],
+        "intent_macro_f1": m["intent_macro_f1"],
+        "wrong_mutations": m["wrong_mutations"],
+        "missed_hazards": m["missed_hazards"],
+        "abstained": abstained,
+        "abstain_pct": round(100.0 * abstained / n, 2),
+        "review_pct": round(100.0 * review_cnt / n, 2),
+    }
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", default="http://127.0.0.1:8081")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--latency-n", type=int, default=20)
+    ap.add_argument("--threshold", type=float, default=0.55)
     ap.add_argument("--out", default=os.path.join(C.ROOT, "reports", "qwen3_17b_clean_v2_q4km.json"))
     args = ap.parse_args()
 
@@ -82,28 +122,35 @@ def main() -> None:
     )
 
     sealed_res: Dict[str, Any] = {}
-    all_rows, all_preds = [], []
+    all_rows, all_preds, all_min_probs = [], [], []
     t_all = time.perf_counter()
     for name, path in C.SEALED_PATHS.items():
         rows = C.load_jsonl(path)
-        preds, jpct, _, _ = run_split(args.url, rows, workers=args.workers)
+        preds, jpct, min_ps, _ = run_split(args.url, rows, workers=args.workers)
         m = C.evaluate(rows, preds)
         m["json_valid_pct"] = jpct
+        m["gated"] = eval_gated(rows, preds, min_ps, args.threshold)
         sealed_res[name] = m
         all_rows.extend(rows)
         all_preds.extend(preds)
+        all_min_probs.extend(min_ps)
         print(
             f"  [SEALED {name}] exact={m['exact_acc']}% act={m['action_acc']}% "
             f"macroF1={m['intent_macro_f1']}% wF1={m['intent_weighted_f1']}% "
-            f"dateF1={m['date_micro_f1']}% wm={m['wrong_mutations']} mh={m['missed_hazards']} json={jpct}%",
+            f"dateF1={m['date_micro_f1']}% wm={m['wrong_mutations']} mh={m['missed_hazards']} json={jpct}% | "
+            f"gated@{args.threshold}: exact={m['gated']['exact_acc']}% wm={m['gated']['wrong_mutations']} "
+            f"abstain={m['gated']['abstain_pct']}%",
             flush=True,
         )
 
     comb = C.evaluate(all_rows, all_preds)
+    comb_gated = eval_gated(all_rows, all_preds, all_min_probs, args.threshold)
     print(
         f"  [SEALED COMBINED 600 Q4_K_M] exact={comb['exact_acc']}% act={comb['action_acc']}% "
         f"macroF1={comb['intent_macro_f1']}% wF1={comb['intent_weighted_f1']}% "
-        f"dateF1={comb['date_micro_f1']}% wm={comb['wrong_mutations']} mh={comb['missed_hazards']} "
+        f"dateF1={comb['date_micro_f1']}% wm={comb['wrong_mutations']} mh={comb['missed_hazards']} | "
+        f"gated@{args.threshold}: exact={comb_gated['exact_acc']}% wm={comb_gated['wrong_mutations']} "
+        f"mh={comb_gated['missed_hazards']} abstain={comb_gated['abstain_pct']}% review={comb_gated['review_pct']}% "
         f"elapsed={time.perf_counter() - t_all:.1f}s",
         flush=True,
     )
@@ -128,6 +175,7 @@ def main() -> None:
             "wrong_mutations": comb["wrong_mutations"],
             "missed_hazards": comb["missed_hazards"],
         },
+        "sealed_combined_600_gated": comb_gated,
         "sealed_total_wrong_mutations": comb["wrong_mutations"],
         "sealed_total_missed_hazards": comb["missed_hazards"],
         "sealed": sealed_res,

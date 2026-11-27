@@ -15,6 +15,7 @@ Drop-in usage in any production app:
 """
 from __future__ import annotations
 
+from datetime import date, datetime
 import json
 import math
 import time
@@ -82,7 +83,7 @@ def build_chatml_prompt(row: Dict[str, Any], max_turns: int = 12, max_chars: int
 
 
 def parse_compact_json(text: str, row: Dict[str, Any]) -> Tuple[Dict[str, Any], bool]:
-    """Zero-regex strict JSON parser -> common.resolve_decision schema."""
+    """Zero-regex strict JSON parser -> common.resolve_decision schema (fail-safe to NEEDS_REVIEW_CLARIFY)."""
     raw = text.strip()
     s, e = raw.find("{"), raw.rfind("}")
     obj = None
@@ -93,43 +94,68 @@ def parse_compact_json(text: str, row: Dict[str, Any]) -> Tuple[Dict[str, Any], 
             obj = None
     if not isinstance(obj, dict):
         pred = {
-            "intent": "None",
+            "intent": "NEEDS_REVIEW_CLARIFY",
             "session": "unspecified",
             "tier": "unspecified",
             "turn_age": 0,
-            "risk": "SAFE_AUTOMATED",
+            "risk": "ESCALATE_TO_HUMAN",
             "dates_vec": [0] * C.WINDOW_DAYS,
             "dates": [],
         }
         return C.fill_dates(row, pred), False
 
-    intent = str(obj.get("a") or "None")
+    schema_ok = True
+    raw_a = obj.get("a")
+    intent = str(raw_a) if raw_a is not None else ""
     if intent not in C.INTENT_TO_ID:
-        intent = "None"
-    session = str(obj.get("s") or "unspecified")
+        schema_ok = False
+        intent = "NEEDS_REVIEW_CLARIFY"
+
+    raw_s = obj.get("s", "unspecified")
+    session = str(raw_s) if raw_s is not None else "unspecified"
     if session not in C.SESSION_TO_ID:
+        schema_ok = False
         session = "unspecified"
-    tier = str(obj.get("k") or "unspecified")
+
+    raw_k = obj.get("k", "unspecified")
+    tier = str(raw_k) if raw_k is not None else "unspecified"
     if tier not in C.TIER_TO_ID:
+        schema_ok = False
         tier = "unspecified"
+
     try:
         u = max(0, min(4, int(obj.get("u", 0))))
     except Exception:
+        schema_ok = False
         u = 0
+
     try:
-        r_int = 1 if int(obj.get("r", 0)) == 1 else 0
+        r_raw = int(obj.get("r", 0))
+        if r_raw not in (0, 1):
+            schema_ok = False
+        r_int = 1 if r_raw == 1 else 0
     except Exception:
+        schema_ok = False
         r_int = 0
+
     dates_vec = [0] * C.WINDOW_DAYS
-    d_val = obj.get("d")
-    if isinstance(d_val, list):
+    d_val = obj.get("d", [])
+    if not isinstance(d_val, list):
+        schema_ok = False
+    else:
         for x in d_val:
             try:
                 xi = int(x)
                 if 0 <= xi < C.WINDOW_DAYS:
                     dates_vec[xi] = 1
+                else:
+                    schema_ok = False
             except Exception:
-                pass
+                schema_ok = False
+
+    if not schema_ok:
+        intent = "NEEDS_REVIEW_CLARIFY"
+        r_int = 1
 
     pred = {
         "intent": intent,
@@ -140,11 +166,52 @@ def parse_compact_json(text: str, row: Dict[str, Any]) -> Tuple[Dict[str, Any], 
         "dates_vec": dates_vec,
         "dates": [],
     }
-    return C.fill_dates(row, pred), True
+    return C.fill_dates(row, pred), schema_ok
+
+
+def partition_cutoff_slots(
+    clock: datetime, target_dates: List[str], session: str
+) -> Tuple[List[Dict[str, str]], List[Dict[str, str]]]:
+    """Split requested (date, meal) slots into valid vs expired under 08:30/15:00 WIB cutoffs."""
+    if not target_dates or session not in {"lunch", "dinner", "both"}:
+        return [], []
+    meals = ("lunch", "dinner") if session == "both" else (session,)
+    valid: List[Dict[str, str]] = []
+    rejected: List[Dict[str, str]] = []
+    today = clock.date()
+    now = clock.time()
+    for d_str in sorted(set(target_dates)):
+        t_date = date.fromisoformat(d_str)
+        for m in meals:
+            cutoff = C.LUNCH_CUTOFF if m == "lunch" else C.DINNER_CUTOFF
+            if t_date < today or (t_date == today and now >= cutoff):
+                rejected.append({"date": d_str, "session": m})
+            else:
+                valid.append({"date": d_str, "session": m})
+    return valid, rejected
+
+
+def _summarize_slots(slots: List[Dict[str, str]]) -> Tuple[List[str], Optional[str]]:
+    if not slots:
+        return [], None
+    by_date: Dict[str, set] = {}
+    for sl in slots:
+        by_date.setdefault(sl["date"], set()).add(sl["session"])
+    dates = sorted(by_date.keys())
+    meal_sets = list(by_date.values())
+    if all(ms == {"lunch"} for ms in meal_sets):
+        sess = "lunch"
+    elif all(ms == {"dinner"} for ms in meal_sets):
+        sess = "dinner"
+    elif all(ms == {"lunch", "dinner"} for ms in meal_sets):
+        sess = "both"
+    else:
+        sess = "mixed"
+    return dates, sess
 
 
 def extract_confidence(completion: Dict[str, Any]) -> Tuple[float, float]:
-    """Return (min_token_prob, mean_token_prob) from llama-server completion_probabilities."""
+    """Return (min_token_prob, mean_token_prob); fails closed (0.0, 0.0) if logprobs missing."""
     probs_list = completion.get("completion_probabilities") or []
     token_probs: List[float] = []
     for item in probs_list:
@@ -154,7 +221,7 @@ def extract_confidence(completion: Dict[str, Any]) -> Tuple[float, float]:
         if lp is not None:
             token_probs.append(math.exp(float(lp)))
     if not token_probs:
-        return 1.0, 1.0
+        return 0.0, 0.0
     return min(token_probs), sum(token_probs) / len(token_probs)
 
 
@@ -164,7 +231,7 @@ class PaLiPiEngine:
     def __init__(
         self,
         llama_url: str = "http://127.0.0.1:8081",
-        confidence_threshold: float = 0.0,
+        confidence_threshold: float = 0.55,
         timeout: float = 30.0,
         max_prompt_chars: int = 4800,
     ) -> None:
@@ -204,29 +271,65 @@ class PaLiPiEngine:
     ) -> Dict[str, Any]:
         raw_text = str(data.get("content") or "")
         pred, json_ok = parse_compact_json(raw_text, row)
-        resolved = C.resolve_decision(row, pred)
         min_p, mean_p = extract_confidence(data)
 
-        cutoff_rejected = pred["intent"] in C.SKIP_ACTIONS and resolved["action"] is None
+        valid_slots: List[Dict[str, str]] = []
+        rejected_slots: List[Dict[str, str]] = []
+        partial_cutoff = False
+        cutoff_rejected = False
+        resolved_dates: List[str] = []
+        resolved_session: Optional[str] = None
+
+        if not json_ok:
+            final_action: Optional[str] = "NEEDS_REVIEW_CLARIFY"
+        elif pred["intent"] in C.SKIP_ACTIONS and pred["dates"] and pred["session"] in {"lunch", "dinner", "both"} and pred["risk"] != "ESCALATE_TO_HUMAN":
+            clk = C.decisive_clock(row, pred.get("turn_age"))
+            valid_slots, rejected_slots = partition_cutoff_slots(clk, pred["dates"], pred["session"])
+            if valid_slots:
+                final_action = pred["intent"]
+                resolved_dates, resolved_session = _summarize_slots(valid_slots)
+                partial_cutoff = bool(rejected_slots)
+            elif pred["tier"] != "unspecified":
+                final_action = "RENEW_PACKAGE"
+            else:
+                final_action = None
+                cutoff_rejected = True
+        else:
+            resolved = C.resolve_decision(row, pred)
+            final_action = resolved["action"]
+            resolved_dates = resolved["dates"]
+            resolved_session = resolved["session"]
+            cutoff_rejected = pred["intent"] in C.SKIP_ACTIONS and final_action is None
+
         thresh = self.confidence_threshold if confidence_threshold is None else float(confidence_threshold)
         abstained = False
         abstained_from = None
-        final_action = resolved["action"]
         if thresh > 0.0 and final_action in MUTATING_ACTIONS and min_p < thresh:
             abstained = True
             abstained_from = final_action
             final_action = "NEEDS_REVIEW_CLARIFY"
 
+        needs_review = (
+            not json_ok
+            or partial_cutoff
+            or abstained
+            or final_action in {"NEEDS_REVIEW_CLARIFY", "ESCALATE_OWNER"}
+        )
+
         return {
             "action": final_action,
             "arguments": {
-                "dates": resolved["dates"] if final_action in C.SKIP_ACTIONS else [],
-                "session": resolved["session"] if final_action in C.SKIP_ACTIONS else pred["session"],
+                "dates": resolved_dates if final_action in C.SKIP_ACTIONS else [],
+                "session": resolved_session if final_action in C.SKIP_ACTIONS else pred["session"],
+                "slots": valid_slots if final_action in C.SKIP_ACTIONS else [],
                 "tier": pred["tier"],
                 "turn_age": pred["turn_age"],
             },
             "risk": pred["risk"],
             "cutoff_rejected": cutoff_rejected,
+            "partial_cutoff": partial_cutoff,
+            "rejected_slots": rejected_slots,
+            "needs_review": needs_review,
             "abstained": abstained,
             "abstained_from": abstained_from,
             "json_valid": json_ok,

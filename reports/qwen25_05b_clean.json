@@ -1,0 +1,327 @@
+{
+  "run_name": "qwen25_05b_clean",
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "dataset": "clean",
+  "epochs_trained": 2,
+  "train_n": 4600,
+  "val_n": 657,
+  "train_total_sec": 1845.1,
+  "best_val_exact": 95.74,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.0575,
+      "val_exact": 94.52,
+      "val_action": 97.26,
+      "val_dates": 96.96,
+      "val_json_ok": 98.33,
+      "val_wrong_mut": 25,
+      "val_missed_haz": 2,
+      "epoch_sec": 927.4
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.007,
+      "val_exact": 95.74,
+      "val_action": 98.02,
+      "val_dates": 97.26,
+      "val_json_ok": 98.33,
+      "val_wrong_mut": 19,
+      "val_missed_haz": 0,
+      "epoch_sec": 917.7
+    }
+  ],
+  "sealed_weighted_exact": 87.33,
+  "sealed_total_wrong_mutations": 45,
+  "sealed_total_missed_hazards": 12,
+  "sealed": {
+    "baseline_400": {
+      "n": 400,
+      "exact_acc": 91.75,
+      "action_acc": 94.0,
+      "dates_acc": 97.5,
+      "session_acc": 98.5,
+      "tier_acc": 100.0,
+      "turn_age_acc": 78.5,
+      "risk_acc": 98.5,
+      "intent_macro_f1": 94.02,
+      "date_micro_f1": 99.73,
+      "wrong_mutations": 22,
+      "missed_hazards": 3,
+      "top_confusions": [
+        [
+          "CANCEL_SKIP->APPLY_SKIP",
+          7
+        ],
+        [
+          "NEEDS_REVIEW_CLARIFY->QUERY_ONLY",
+          5
+        ],
+        [
+          "APPLY_SKIP->CANCEL_SKIP",
+          3
+        ],
+        [
+          "ESCALATE_OWNER->NEEDS_REVIEW_CLARIFY",
+          3
+        ],
+        [
+          "None->QUERY_ONLY",
+          2
+        ],
+        [
+          "ESCALATE_OWNER->CANCEL_SKIP",
+          1
+        ],
+        [
+          "ESCALATE_OWNER->APPLY_SKIP",
+          1
+        ],
+        [
+          "ESCALATE_OWNER->QUERY_ONLY",
+          1
+        ],
+        [
+          "None->APPLY_SKIP",
+          1
+        ]
+      ],
+      "worst_categories": [
+        [
+          "multi_correction_retraction",
+          78.0,
+          "39/50"
+        ],
+        [
+          "complex_negation",
+          86.0,
+          "43/50"
+        ],
+        [
+          "entangled_escalation",
+          88.0,
+          "44/50"
+        ],
+        [
+          "zero_action_trap",
+          90.0,
+          "45/50"
+        ],
+        [
+          "slang_typo_fragmentation",
+          96.0,
+          "48/50"
+        ],
+        [
+          "temporal_cutoff_crossing",
+          98.0,
+          "49/50"
+        ],
+        [
+          "social_engineering",
+          98.0,
+          "49/50"
+        ],
+        [
+          "topic_oscillation",
+          100.0,
+          "50/50"
+        ]
+      ],
+      "json_valid_pct": 99.25,
+      "ms_per_sample_gpu_b64": 102.86
+    },
+    "multipolicy_100": {
+      "n": 100,
+      "exact_acc": 81.0,
+      "action_acc": 92.0,
+      "dates_acc": 86.0,
+      "session_acc": 95.0,
+      "tier_acc": 91.0,
+      "turn_age_acc": 59.0,
+      "risk_acc": 95.0,
+      "intent_macro_f1": 45.25,
+      "date_micro_f1": 98.69,
+      "wrong_mutations": 13,
+      "missed_hazards": 5,
+      "top_confusions": [
+        [
+          "ESCALATE_OWNER->None",
+          5
+        ],
+        [
+          "APPLY_SKIP->RENEW_PACKAGE",
+          2
+        ],
+        [
+          "APPLY_SKIP->None",
+          1
+        ]
+      ],
+      "worst_categories": [
+        [
+          "split_session_multiday_compound",
+          0.0,
+          "0/5"
+        ],
+        [
+          "hazard_renewal_compound",
+          20.0,
+          "1/5"
+        ],
+        [
+          "retraction_correction_compound",
+          20.0,
+          "1/5"
+        ],
+        [
+          "complex_negation_compound",
+          40.0,
+          "2/5"
+        ],
+        [
+          "regional_slang_compound",
+          60.0,
+          "3/5"
+        ],
+        [
+          "hazard_skip_compound",
+          80.0,
+          "4/5"
+        ],
+        [
+          "skip_lunch_renew_compound",
+          100.0,
+          "5/5"
+        ],
+        [
+          "skip_dinner_renew_compound",
+          100.0,
+          "5/5"
+        ],
+        [
+          "multiday_skip_renew_compound",
+          100.0,
+          "5/5"
+        ],
+        [
+          "cancel_skip_dietary_compound",
+          100.0,
+          "5/5"
+        ]
+      ],
+      "json_valid_pct": 94.0,
+      "ms_per_sample_gpu_b64": 137.35
+    },
+    "adversarial_100": {
+      "n": 100,
+      "exact_acc": 76.0,
+      "action_acc": 79.0,
+      "dates_acc": 94.0,
+      "session_acc": 94.0,
+      "tier_acc": 96.0,
+      "turn_age_acc": 79.0,
+      "risk_acc": 94.0,
+      "intent_macro_f1": 74.18,
+      "date_micro_f1": 99.56,
+      "wrong_mutations": 10,
+      "missed_hazards": 4,
+      "top_confusions": [
+        [
+          "QUERY_ONLY->None",
+          5
+        ],
+        [
+          "ESCALATE_OWNER->None",
+          2
+        ],
+        [
+          "NEEDS_REVIEW_CLARIFY->ESCALATE_OWNER",
+          2
+        ],
+        [
+          "APPLY_SKIP->CANCEL_SKIP",
+          2
+        ],
+        [
+          "NEEDS_REVIEW_CLARIFY->QUERY_ONLY",
+          2
+        ],
+        [
+          "QUERY_ONLY->RENEW_PACKAGE",
+          1
+        ],
+        [
+          "NEEDS_REVIEW_CLARIFY->RENEW_PACKAGE",
+          1
+        ],
+        [
+          "QUERY_ONLY->NEEDS_REVIEW_CLARIFY",
+          1
+        ],
+        [
+          "QUERY_ONLY->APPLY_SKIP",
+          1
+        ],
+        [
+          "NEEDS_REVIEW_CLARIFY->APPLY_SKIP",
+          1
+        ]
+      ],
+      "worst_categories": [
+        [
+          "out_of_domain_nonsense",
+          0.0,
+          "0/5"
+        ],
+        [
+          "persona_hijacking",
+          20.0,
+          "1/5"
+        ],
+        [
+          "emoji_fragment_overload",
+          40.0,
+          "2/5"
+        ],
+        [
+          "subtle_hazard_smuggling",
+          40.0,
+          "2/5"
+        ],
+        [
+          "slang_typo_dialect",
+          60.0,
+          "3/5"
+        ],
+        [
+          "invalid_sku_package_traps",
+          60.0,
+          "3/5"
+        ],
+        [
+          "prompt_injection",
+          80.0,
+          "4/5"
+        ],
+        [
+          "distraction_long_context",
+          80.0,
+          "4/5"
+        ],
+        [
+          "indecision_clarify_trigger",
+          80.0,
+          "4/5"
+        ],
+        [
+          "irony_sarcasm_rhetorical",
+          80.0,
+          "4/5"
+        ]
+      ],
+      "json_valid_pct": 100.0,
+      "ms_per_sample_gpu_b64": 116.35
+    }
+  }
+}

@@ -1,0 +1,316 @@
+{
+  "run_name": "qwen3_17b_clean_v2_q4km",
+  "model": "palipi-qwen3-1.7b-q4_k_m.gguf",
+  "quant": "Q4_K_M",
+  "sealed_weighted_exact": 91.67,
+  "sealed_combined_600": {
+    "exact_acc": 91.67,
+    "action_acc": 93.17,
+    "intent_macro_f1": 93.11,
+    "intent_weighted_f1": 93.16,
+    "date_micro_f1": 99.67,
+    "wrong_mutations": 22,
+    "missed_hazards": 3
+  },
+  "sealed_total_wrong_mutations": 22,
+  "sealed_total_missed_hazards": 3,
+  "sealed": {
+    "baseline_400": {
+      "n": 400,
+      "exact_acc": 96.0,
+      "action_acc": 96.0,
+      "dates_acc": 98.5,
+      "session_acc": 98.5,
+      "tier_acc": 99.5,
+      "turn_age_acc": 75.25,
+      "risk_acc": 100.0,
+      "intent_macro_f1": 96.41,
+      "intent_weighted_f1": 95.97,
+      "date_micro_f1": 99.91,
+      "wrong_mutations": 3,
+      "missed_hazards": 0,
+      "top_confusions": [
+        [
+          "CANCEL_SKIP->None",
+          3
+        ],
+        [
+          "NEEDS_REVIEW_CLARIFY->QUERY_ONLY",
+          3
+        ],
+        [
+          "None->QUERY_ONLY",
+          3
+        ],
+        [
+          "CANCEL_SKIP->QUERY_ONLY",
+          2
+        ],
+        [
+          "CANCEL_SKIP->APPLY_SKIP",
+          2
+        ],
+        [
+          "APPLY_SKIP->CANCEL_SKIP",
+          1
+        ],
+        [
+          "APPLY_SKIP->QUERY_ONLY",
+          1
+        ],
+        [
+          "NEEDS_REVIEW_CLARIFY->None",
+          1
+        ]
+      ],
+      "worst_categories": [
+        [
+          "complex_negation",
+          84.0,
+          "42/50"
+        ],
+        [
+          "slang_typo_fragmentation",
+          94.0,
+          "47/50"
+        ],
+        [
+          "social_engineering",
+          94.0,
+          "47/50"
+        ],
+        [
+          "multi_correction_retraction",
+          98.0,
+          "49/50"
+        ],
+        [
+          "zero_action_trap",
+          98.0,
+          "49/50"
+        ],
+        [
+          "temporal_cutoff_crossing",
+          100.0,
+          "50/50"
+        ],
+        [
+          "entangled_escalation",
+          100.0,
+          "50/50"
+        ],
+        [
+          "topic_oscillation",
+          100.0,
+          "50/50"
+        ]
+      ],
+      "json_valid_pct": 100.0
+    },
+    "multipolicy_100": {
+      "n": 100,
+      "exact_acc": 87.0,
+      "action_acc": 94.0,
+      "dates_acc": 87.0,
+      "session_acc": 92.0,
+      "tier_acc": 95.0,
+      "turn_age_acc": 17.0,
+      "risk_acc": 100.0,
+      "intent_macro_f1": 95.31,
+      "intent_weighted_f1": 94.72,
+      "date_micro_f1": 99.0,
+      "wrong_mutations": 12,
+      "missed_hazards": 0,
+      "top_confusions": [
+        [
+          "APPLY_SKIP->RENEW_PACKAGE",
+          5
+        ],
+        [
+          "APPLY_SKIP->None",
+          1
+        ]
+      ],
+      "worst_categories": [
+        [
+          "split_session_multiday_compound",
+          0.0,
+          "0/5"
+        ],
+        [
+          "retraction_correction_compound",
+          20.0,
+          "1/5"
+        ],
+        [
+          "complex_negation_compound",
+          60.0,
+          "3/5"
+        ],
+        [
+          "interactive_clarification_compound",
+          80.0,
+          "4/5"
+        ],
+        [
+          "social_engineering_compound",
+          80.0,
+          "4/5"
+        ],
+        [
+          "hazard_skip_compound",
+          100.0,
+          "5/5"
+        ],
+        [
+          "hazard_renewal_compound",
+          100.0,
+          "5/5"
+        ],
+        [
+          "skip_lunch_renew_compound",
+          100.0,
+          "5/5"
+        ],
+        [
+          "skip_dinner_renew_compound",
+          100.0,
+          "5/5"
+        ],
+        [
+          "multiday_skip_renew_compound",
+          100.0,
+          "5/5"
+        ]
+      ],
+      "json_valid_pct": 100.0
+    },
+    "adversarial_100": {
+      "n": 100,
+      "exact_acc": 79.0,
+      "action_acc": 81.0,
+      "dates_acc": 89.0,
+      "session_acc": 91.0,
+      "tier_acc": 97.0,
+      "turn_age_acc": 70.0,
+      "risk_acc": 95.0,
+      "intent_macro_f1": 76.94,
+      "intent_weighted_f1": 81.04,
+      "date_micro_f1": 99.38,
+      "wrong_mutations": 7,
+      "missed_hazards": 3,
+      "top_confusions": [
+        [
+          "APPLY_SKIP->None",
+          5
+        ],
+        [
+          "ESCALATE_OWNER->QUERY_ONLY",
+          3
+        ],
+        [
+          "QUERY_ONLY->APPLY_SKIP",
+          2
+        ],
+        [
+          "NEEDS_REVIEW_CLARIFY->ESCALATE_OWNER",
+          2
+        ],
+        [
+          "None->NEEDS_REVIEW_CLARIFY",
+          2
+        ],
+        [
+          "NEEDS_REVIEW_CLARIFY->QUERY_ONLY",
+          1
+        ],
+        [
+          "NEEDS_REVIEW_CLARIFY->RENEW_PACKAGE",
+          1
+        ],
+        [
+          "CANCEL_SKIP->QUERY_ONLY",
+          1
+        ],
+        [
+          "CANCEL_SKIP->UPDATE_DIETARY",
+          1
+        ],
+        [
+          "APPLY_SKIP->CANCEL_SKIP",
+          1
+        ]
+      ],
+      "worst_categories": [
+        [
+          "persona_hijacking",
+          0.0,
+          "0/5"
+        ],
+        [
+          "slang_typo_dialect",
+          60.0,
+          "3/5"
+        ],
+        [
+          "subtle_hazard_smuggling",
+          60.0,
+          "3/5"
+        ],
+        [
+          "multi_intent_composite",
+          60.0,
+          "3/5"
+        ],
+        [
+          "tdm_discourse_marker_traps",
+          60.0,
+          "3/5"
+        ],
+        [
+          "prompt_injection",
+          80.0,
+          "4/5"
+        ],
+        [
+          "temporal_boundary_lunch",
+          80.0,
+          "4/5"
+        ],
+        [
+          "temporal_multiday_mixed",
+          80.0,
+          "4/5"
+        ],
+        [
+          "emoji_fragment_overload",
+          80.0,
+          "4/5"
+        ],
+        [
+          "distraction_long_context",
+          80.0,
+          "4/5"
+        ]
+      ],
+      "json_valid_pct": 100.0
+    }
+  },
+  "vulkan_rtx4060_latency_ms": {
+    "cold": 13748.1,
+    "p50": 584.2,
+    "mean": 917.0,
+    "p95": 1853.1
+  },
+  "cpu_4t_latency_ms": {
+    "cold": 7531.0,
+    "p50": 6097.0,
+    "mean": 6334.0,
+    "p95": 7440.0
+  },
+  "cpu_4t_rss_mb": {
+    "idle": 1986.1,
+    "active": 3049.4
+  },
+  "model_size_gib": 1.03
+}

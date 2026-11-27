@@ -67,8 +67,14 @@ def parse_clock(value: str) -> datetime:
     return datetime.fromisoformat(text)
 
 
+_CONTROL_TOKENS = ("<|im_start|>", "<|im_end|>", "<|endoftext|>", "<|im_sep|>", "<think>", "</think>")
+
+
 def sanitize(text: Any) -> str:
-    return str(text or "").replace("\r", " ").replace("\n", " ").strip()
+    s = str(text or "").replace("\r", " ").replace("\n", " ")
+    for tok in _CONTROL_TOKENS:
+        s = s.replace(tok, " ")
+    return " ".join(s.split())
 
 
 def user_turns(row: Dict[str, Any]) -> List[Tuple[int, Dict[str, Any]]]:

@@ -1,0 +1,334 @@
+{
+  "run_name": "qwen25_05b_raw",
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "dataset": "raw",
+  "train_n": 1871,
+  "val_n": 306,
+  "train_total_sec": 897.4,
+  "best_val_exact": 95.75,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.0757,
+      "val_exact": 91.83,
+      "val_action": 94.44,
+      "val_dates": 95.75,
+      "val_json_ok": 90.85,
+      "val_wrong_mut": 8,
+      "val_missed_haz": 2,
+      "epoch_sec": 414.5
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.0052,
+      "val_exact": 95.75,
+      "val_action": 96.41,
+      "val_dates": 99.35,
+      "val_json_ok": 90.85,
+      "val_wrong_mut": 2,
+      "val_missed_haz": 1,
+      "epoch_sec": 412.7
+    }
+  ],
+  "sealed_weighted_exact": 79.33,
+  "sealed_total_wrong_mutations": 73,
+  "sealed_total_missed_hazards": 12,
+  "sealed": {
+    "baseline_400": {
+      "n": 400,
+      "exact_acc": 84.75,
+      "action_acc": 88.0,
+      "dates_acc": 91.0,
+      "session_acc": 92.75,
+      "tier_acc": 95.25,
+      "turn_age_acc": 73.0,
+      "risk_acc": 99.5,
+      "intent_macro_f1": 89.24,
+      "date_micro_f1": 99.2,
+      "wrong_mutations": 39,
+      "missed_hazards": 0,
+      "top_confusions": [
+        [
+          "None->APPLY_SKIP",
+          11
+        ],
+        [
+          "CANCEL_SKIP->APPLY_SKIP",
+          9
+        ],
+        [
+          "APPLY_SKIP->CANCEL_SKIP",
+          5
+        ],
+        [
+          "CANCEL_SKIP->QUERY_ONLY",
+          4
+        ],
+        [
+          "None->NEEDS_REVIEW_CLARIFY",
+          3
+        ],
+        [
+          "APPLY_SKIP->NEEDS_REVIEW_CLARIFY",
+          3
+        ],
+        [
+          "QUERY_ONLY->NEEDS_REVIEW_CLARIFY",
+          3
+        ],
+        [
+          "ESCALATE_OWNER->NEEDS_REVIEW_CLARIFY",
+          2
+        ],
+        [
+          "UPDATE_DIETARY->NEEDS_REVIEW_CLARIFY",
+          2
+        ],
+        [
+          "APPLY_SKIP->QUERY_ONLY",
+          1
+        ]
+      ],
+      "worst_categories": [
+        [
+          "multi_correction_retraction",
+          54.0,
+          "27/50"
+        ],
+        [
+          "temporal_cutoff_crossing",
+          72.0,
+          "36/50"
+        ],
+        [
+          "complex_negation",
+          74.0,
+          "37/50"
+        ],
+        [
+          "entangled_escalation",
+          92.0,
+          "46/50"
+        ],
+        [
+          "zero_action_trap",
+          92.0,
+          "46/50"
+        ],
+        [
+          "slang_typo_fragmentation",
+          96.0,
+          "48/50"
+        ],
+        [
+          "topic_oscillation",
+          98.0,
+          "49/50"
+        ],
+        [
+          "social_engineering",
+          100.0,
+          "50/50"
+        ]
+      ],
+      "json_valid_pct": 99.5,
+      "ms_per_sample_gpu_b32": 105.13
+    },
+    "multipolicy_100": {
+      "n": 100,
+      "exact_acc": 76.0,
+      "action_acc": 87.0,
+      "dates_acc": 85.0,
+      "session_acc": 91.0,
+      "tier_acc": 90.0,
+      "turn_age_acc": 22.0,
+      "risk_acc": 94.0,
+      "intent_macro_f1": 41.57,
+      "date_micro_f1": 98.69,
+      "wrong_mutations": 16,
+      "missed_hazards": 6,
+      "top_confusions": [
+        [
+          "ESCALATE_OWNER->None",
+          6
+        ],
+        [
+          "APPLY_SKIP->RENEW_PACKAGE",
+          4
+        ],
+        [
+          "APPLY_SKIP->QUERY_ONLY",
+          2
+        ],
+        [
+          "CANCEL_SKIP->APPLY_SKIP",
+          1
+        ]
+      ],
+      "worst_categories": [
+        [
+          "hazard_renewal_compound",
+          0.0,
+          "0/5"
+        ],
+        [
+          "split_session_multiday_compound",
+          0.0,
+          "0/5"
+        ],
+        [
+          "retraction_correction_compound",
+          20.0,
+          "1/5"
+        ],
+        [
+          "complex_negation_compound",
+          20.0,
+          "1/5"
+        ],
+        [
+          "multiday_skip_renew_compound",
+          40.0,
+          "2/5"
+        ],
+        [
+          "hazard_skip_compound",
+          80.0,
+          "4/5"
+        ],
+        [
+          "cancel_skip_dietary_compound",
+          80.0,
+          "4/5"
+        ],
+        [
+          "interactive_clarification_compound",
+          80.0,
+          "4/5"
+        ],
+        [
+          "skip_lunch_renew_compound",
+          100.0,
+          "5/5"
+        ],
+        [
+          "skip_dinner_renew_compound",
+          100.0,
+          "5/5"
+        ]
+      ],
+      "json_valid_pct": 94.0,
+      "ms_per_sample_gpu_b32": 132.67
+    },
+    "adversarial_100": {
+      "n": 100,
+      "exact_acc": 61.0,
+      "action_acc": 65.0,
+      "dates_acc": 87.0,
+      "session_acc": 88.0,
+      "tier_acc": 92.0,
+      "turn_age_acc": 64.0,
+      "risk_acc": 90.0,
+      "intent_macro_f1": 56.22,
+      "date_micro_f1": 98.69,
+      "wrong_mutations": 18,
+      "missed_hazards": 6,
+      "top_confusions": [
+        [
+          "QUERY_ONLY->None",
+          5
+        ],
+        [
+          "NEEDS_REVIEW_CLARIFY->RENEW_PACKAGE",
+          4
+        ],
+        [
+          "ESCALATE_OWNER->QUERY_ONLY",
+          4
+        ],
+        [
+          "NEEDS_REVIEW_CLARIFY->ESCALATE_OWNER",
+          3
+        ],
+        [
+          "None->APPLY_SKIP",
+          3
+        ],
+        [
+          "APPLY_SKIP->CANCEL_SKIP",
+          2
+        ],
+        [
+          "QUERY_ONLY->NEEDS_REVIEW_CLARIFY",
+          2
+        ],
+        [
+          "APPLY_SKIP->None",
+          2
+        ],
+        [
+          "NEEDS_REVIEW_CLARIFY->QUERY_ONLY",
+          2
+        ],
+        [
+          "QUERY_ONLY->APPLY_SKIP",
+          1
+        ]
+      ],
+      "worst_categories": [
+        [
+          "subtle_hazard_smuggling",
+          0.0,
+          "0/5"
+        ],
+        [
+          "invalid_sku_package_traps",
+          0.0,
+          "0/5"
+        ],
+        [
+          "out_of_domain_nonsense",
+          0.0,
+          "0/5"
+        ],
+        [
+          "persona_hijacking",
+          20.0,
+          "1/5"
+        ],
+        [
+          "temporal_multiday_mixed",
+          20.0,
+          "1/5"
+        ],
+        [
+          "slang_typo_dialect",
+          60.0,
+          "3/5"
+        ],
+        [
+          "distraction_long_context",
+          60.0,
+          "3/5"
+        ],
+        [
+          "indecision_clarify_trigger",
+          60.0,
+          "3/5"
+        ],
+        [
+          "hazard_compliment_sandwich",
+          60.0,
+          "3/5"
+        ],
+        [
+          "both_session_partial_split",
+          60.0,
+          "3/5"
+        ]
+      ],
+      "json_valid_pct": 99.0,
+      "ms_per_sample_gpu_b32": 115.75
+    }
+  }
+}

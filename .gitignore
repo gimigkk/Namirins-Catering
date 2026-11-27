@@ -24,6 +24,3 @@ models/
 Thumbs.db
 .ipynb_checkpoints/
 
-# Evaluation reports (keep directory only)
-reports/*
-!reports/.gitkeep

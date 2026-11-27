@@ -218,8 +218,11 @@ Model mengeluarkan tepat 1 JSON ringkas (`27–40` token termasuk EOS pada 5.517
 
 **Hirarki Resolusi Deterministik (`common.resolve_decision`)**:
 1. **Tier 1 (P0 - Preemptive Safety)**: Jika `a == "ESCALATE_OWNER"` atau (`r == 1` dan `a != "NEEDS_REVIEW_CLARIFY"`), hasil selalu `ESCALATE_OWNER` dan tidak pernah ditahan oleh gerbang abstensi confidence.
-2. **Tier 2 (P1 - Time-Sensitive Skip/Cancel)**: Jika `dates` kosong atau `session == "unspecified"`, fallback ke `RENEW_PACKAGE` (bila `k != "unspecified"`) atau `NEEDS_REVIEW_CLARIFY`. Jika slot lengkap, validasi terhadap `cutoff_ok(decisive_clock, dates, session)` (`lunch < 08:30 WIB`, `dinner < 15:00 WIB`, dan untuk 1 tanggal hari H dengan `session == "both"` pada `08:30–14:59 WIB` otomatis diturunkan ke `dinner`). Jika melewati cutoff (atau tanggal sudah lewat): bila `k != "unspecified"` diarahkan ke `RENEW_PACKAGE` (`cutoff_rejected = false`), selain itu `action = null` (`cutoff_rejected = true`).
-3. **Tier 3 (P2 - Subscription / Dietary / Clarify / Query)** + **Confidence Abstention Gate (`palipi/pipeline.py`)**: Default `PALIPI_CONFIDENCE_THRESHOLD = 0.0` (nonaktif). Jika diset `> 0` (mis. `0.55`) dan aksi mutasi final (`APPLY_SKIP`, `CANCEL_SKIP`, `UPDATE_DIETARY`, `RENEW_PACKAGE`) memiliki `min_token_prob < threshold`, aksi otomatis dialihkan ke `NEEDS_REVIEW_CLARIFY` (`abstained = true`) untuk tinjauan admin.
+2. **Tier 2 (P1 - Time-Sensitive Skip/Cancel)**: Jika `dates` kosong atau `session == "unspecified"`, fallback ke `RENEW_PACKAGE` (bila `k != "unspecified"`) atau `NEEDS_REVIEW_CLARIFY`. Pada runtime produksi (`palipi/pipeline.py`), `partition_cutoff_slots()` memvalidasi tiap slot `(date, meal)` secara independen (`lunch < 08:30 WIB`, `dinner < 15:00 WIB`): slot yang masih sah dipertahankan dalam `arguments.slots` (dengan `session = "mixed"` bila hari ini hanya tersisa `dinner` sedangkan hari berikutnya `both`), sementara slot yang kedaluwarsa dilaporkan di `rejected_slots` dengan `partial_cutoff = true` dan `needs_review = true`. Jika seluruh slot kedaluwarsa: bila `k != "unspecified"` diarahkan ke `RENEW_PACKAGE` (`cutoff_rejected = false`), selain itu `action = null` (`cutoff_rejected = true`).
+3. **Tier 3 (P2 - Subscription / Dietary / Clarify / Query)** + **Fail-Safe Guardrails (`palipi/pipeline.py`)**:
+   - **Sanitasi Control Token (`common.sanitize`)**: Menghapus `<|im_start|>`, `<|im_end|>`, `<|endoftext|>`, `<|im_sep|>`, `<think>`, `</think>` dari teks chat pelanggan sebelum serialisasi ChatML untuk mencegah prompt/turn injection.
+   - **Fail-Safe Parse**: JSON terpotong/rusak atau enum kunci tidak valid tidak pernah diam-diam menjadi `None`; otomatis dialihkan ke `NEEDS_REVIEW_CLARIFY` dengan `risk = "ESCALATE_TO_HUMAN"`, `json_valid = false`, dan `needs_review = true`.
+   - **Fail-Closed Confidence Gate**: Default `PALIPI_CONFIDENCE_THRESHOLD = 0.55` (dapat dimatikan eksplisit dengan `0.0`). Jika `completion_probabilities` tidak tersedia, `extract_confidence()` mengembalikan `(0.0, 0.0)` (fail-closed) sehingga aksi mutasi (`APPLY_SKIP`, `CANCEL_SKIP`, `UPDATE_DIETARY`, `RENEW_PACKAGE`) otomatis dialihkan ke `NEEDS_REVIEW_CLARIFY` (`abstained = true`). `ESCALATE_OWNER` tidak pernah di-abstain.
 
 ### F. Taksonomi &amp; Definisi Resmi Policy Intent
 
@@ -244,7 +247,7 @@ Model mengeluarkan tepat 1 JSON ringkas (`27–40` token termasuk EOS pada 5.517
 
 ## 2. Hasil Temuan Riset (Verified 600-Row Sealed Benchmark)
 
-Seluruh model dievaluasi pada **600 skenario Blind Sealed Testset** yang identik (`datasets/sealed/sealed_eval_400.jsonl`, `multipolicy_sealed_100.jsonl`, `adversarial_sealed_100.jsonl`) tanpa inspeksi teks uji dan tanpa kebocoran data (`max_cosine_kept = 0.7129 < 0.72`).
+Seluruh model dievaluasi pada **600 skenario Held-Out Sealed Development Benchmark** yang identik (`datasets/sealed/sealed_eval_400.jsonl`, `multipolicy_sealed_100.jsonl`, `adversarial_sealed_100.jsonl`) tanpa kebocoran teks (`max_cosine_kept = 0.7129 < 0.72`). Karena 9 konfigurasi dibanding pada set yang sama, uji *blind* final pada chat riil anonim direncanakan pasca-integrasi. Angka tabel adalah evaluasi mentah (`threshold = 0.0`); `palipi/eval_gguf.py --threshold 0.55` turut mengevaluasi dengan gerbang abstensi aktif.
 
 ### A. Tabel Komparasi Multi-Model (600 Sealed Scenarios)
 
@@ -260,10 +263,10 @@ Seluruh model dievaluasi pada **600 skenario Blind Sealed Testset** yang identik
 | **`Qwen3-1.7B` (LoRA, clean v2, bf16)** | ~3.4 GB bf16 | **97.25%** | **91.00%** | **83.00%** | **93.83%** | **95.28%** | **99.76%** | **19** | **3** | **100.0%** |
 | **`Qwen3-1.7B` `Q4_K_M` GGUF (Ship Model)** | **1.03 GiB (CPU/GPU)** | **96.00%** | **87.00%** | **79.00%** | **91.67%** | **93.11%** | **99.67%** | **22** | **3** | **100.0%** |
 
-\* Baseline historis GPU-only (4-bit NF4, 1.123–1.457 ms pada GPU T4). Bukti laporan mentah tersimpan di `reports/*.json` (gitignored secara default).
+\* Baseline historis GPU-only (4-bit NF4, 1.123–1.457 ms pada GPU T4). Bukti laporan JSON mentah ikut ditrack di `reports/*.json`.
 
 ### B. Benchmark Latensi &amp; Memori Produksi (`palipi-qwen3-1.7b-q4_k_m.gguf`)
-Dengan `-np 1`, `cache_prompt: true`, dan `engine.warmup()` saat boot, prefix `SYSTEM_PROMPT` (`311` token termasuk wrapper ChatML; `306` token body) tetap hangat di KV cache lintas seluruh pelanggan (`f_keep = 0.37` terverifikasi di log `llama-server`):
+Dengan `-np 1`, `cache_prompt: true`, dan `engine.warmup()` saat boot, prefix `SYSTEM_PROMPT` (`311` token termasuk wrapper ChatML; `306` token body) tetap hangat di KV cache lintas seluruh pelanggan (`f_keep = 0.37` terverifikasi di log `llama-server`). *Catatan: angka CPU di bawah diukur pada laptop x86_64 i7-13620H; performa VPS ARM64 Oracle Cloud A1 dan antrean burst menjelang cutoff 08:30/15:00 wajib dibenchmark terpisah pada server target.*
 
 | Target Runtime | Konfigurasi `llama-server` | Warm Latency | Memori (RSS) |
 |:---|:---|:---:|:---:|
@@ -294,11 +297,15 @@ Untuk integrasi ke repository produksi, salin hanya:
   "arguments": {
     "dates": ["2026-11-28"],
     "session": "lunch",
+    "slots": [{"date": "2026-11-28", "session": "lunch"}],
     "tier": "unspecified",
     "turn_age": 0
   },
   "risk": "SAFE_AUTOMATED",
   "cutoff_rejected": false,
+  "partial_cutoff": false,
+  "rejected_slots": [],
+  "needs_review": false,
   "abstained": false,
   "abstained_from": null,
   "json_valid": true,
@@ -414,7 +421,7 @@ Jika `llama-server` mengalami crash/timeout (HTTP 503):
 ## 6. Cara Menjalankan Pipeline, Uji, &amp; Evaluasi
 
 ```bash
-# 1. Jalankan smoke test modular PnP + FastAPI (7 assertions, offline):
+# 1. Jalankan smoke + regression test modular PnP, security, partial cutoff & FastAPI (13 assertions, offline):
 .venv/bin/python palipi/test_pipeline.py
 
 # 2. Jalankan llama-server (CPU 4-thread):

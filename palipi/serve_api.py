@@ -13,7 +13,7 @@ from .pipeline import PaLiPiEngine
 
 engine = PaLiPiEngine(
     llama_url=os.environ.get("LLAMA_SERVER_URL", "http://127.0.0.1:8081"),
-    confidence_threshold=float(os.environ.get("PALIPI_CONFIDENCE_THRESHOLD", "0.0")),
+    confidence_threshold=float(os.environ.get("PALIPI_CONFIDENCE_THRESHOLD", "0.55")),
     max_prompt_chars=int(os.environ.get("PALIPI_MAX_PROMPT_CHARS", "4800")),
 )
 

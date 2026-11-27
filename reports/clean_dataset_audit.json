@@ -1,0 +1,157 @@
+{
+  "stage1": {
+    "raw": 2680,
+    "dropped_cutoff_violation": 3,
+    "dups": 500,
+    "fixed_missing_dti": 40,
+    "clean": 2177
+  },
+  "stage2": {
+    "kept_original": 834,
+    "base_shifted_inplace": 1085,
+    "spoiler_stripped": 1343,
+    "shifted_ok": 2066,
+    "shift_skipped_safety": 11,
+    "skipped_owner_double": 100,
+    "stage2_total": 4243
+  },
+  "stage3": {
+    "loaded": 1290,
+    "valid": 1290,
+    "dropped": 0
+  },
+  "zero_leakage_gate": {
+    "dropped_cosine_ge_072": 16,
+    "max_cosine_kept": 0.7129,
+    "after_leak_filter": 5517
+  },
+  "split": {
+    "train": 4827,
+    "val": 690
+  },
+  "audit_all": {
+    "total_rows": 5517,
+    "invalid_rows": {},
+    "user_ending_pct": 76.3,
+    "assistant_ending_pct": 23.7,
+    "action_counts": {
+      "APPLY_SKIP": 1594,
+      "None": 730,
+      "QUERY_ONLY": 669,
+      "NEEDS_REVIEW_CLARIFY": 556,
+      "ESCALATE_OWNER": 550,
+      "RENEW_PACKAGE": 531,
+      "CANCEL_SKIP": 497,
+      "UPDATE_DIETARY": 390
+    },
+    "skip_date_lengths": {
+      "1": 1610,
+      "2": 276,
+      "3": 86,
+      "4": 63,
+      "5": 56
+    },
+    "pure_relative_skips": 122,
+    "pure_relative_skip_pct": 5.8,
+    "distinct_months": 18,
+    "month_counts": {
+      "2025-10": 100,
+      "2025-11": 58,
+      "2025-12": 76,
+      "2026-01": 344,
+      "2026-02": 173,
+      "2026-03": 360,
+      "2026-04": 303,
+      "2026-05": 293,
+      "2026-06": 432,
+      "2026-07": 254,
+      "2026-08": 393,
+      "2026-09": 320,
+      "2026-10": 286,
+      "2026-11": 1125,
+      "2026-12": 512,
+      "2027-01": 347,
+      "2027-02": 137,
+      "2027-03": 4
+    },
+    "shortcut_purity": {
+      "owner->ESCALATE_OWNER": {
+        "precision": 76.0,
+        "recall_in_action": 53.1,
+        "count": 384
+      },
+      "eskalasi->ESCALATE_OWNER": {
+        "precision": 91.4,
+        "recall_in_action": 15.5,
+        "count": 93
+      },
+      "paket_->RENEW_PACKAGE": {
+        "precision": 86.2,
+        "recall_in_action": 56.5,
+        "count": 348
+      }
+    }
+  },
+  "audit_val": {
+    "total_rows": 690,
+    "invalid_rows": {},
+    "user_ending_pct": 74.2,
+    "assistant_ending_pct": 25.8,
+    "action_counts": {
+      "APPLY_SKIP": 200,
+      "None": 91,
+      "QUERY_ONLY": 84,
+      "NEEDS_REVIEW_CLARIFY": 69,
+      "ESCALATE_OWNER": 68,
+      "RENEW_PACKAGE": 66,
+      "CANCEL_SKIP": 63,
+      "UPDATE_DIETARY": 49
+    },
+    "skip_date_lengths": {
+      "1": 209,
+      "2": 27,
+      "3": 14,
+      "4": 5,
+      "5": 8
+    },
+    "pure_relative_skips": 18,
+    "pure_relative_skip_pct": 6.8,
+    "distinct_months": 17,
+    "month_counts": {
+      "2025-10": 9,
+      "2025-11": 9,
+      "2025-12": 6,
+      "2026-01": 34,
+      "2026-02": 24,
+      "2026-03": 53,
+      "2026-04": 37,
+      "2026-05": 36,
+      "2026-06": 56,
+      "2026-07": 30,
+      "2026-08": 44,
+      "2026-09": 48,
+      "2026-10": 35,
+      "2026-11": 143,
+      "2026-12": 59,
+      "2027-01": 49,
+      "2027-02": 18
+    },
+    "shortcut_purity": {
+      "owner->ESCALATE_OWNER": {
+        "precision": 75.5,
+        "recall_in_action": 54.4,
+        "count": 49
+      },
+      "eskalasi->ESCALATE_OWNER": {
+        "precision": 100.0,
+        "recall_in_action": 10.3,
+        "count": 7
+      },
+      "paket_->RENEW_PACKAGE": {
+        "precision": 78.6,
+        "recall_in_action": 66.7,
+        "count": 56
+      }
+    }
+  }
+}

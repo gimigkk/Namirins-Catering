@@ -11,7 +11,7 @@ Repositori riset, kalibrasi dataset, fine-tuning, dan evaluasi **PaLiPi (Passive
 
 Pipeline mengubah percakapan WhatsApp multi-turn menjadi keputusan operasional terstruktur tanpa regex ekstraksi:
 - `APPLY_SKIP` / `CANCEL_SKIP` multi-hari (`[D0]..[D15]`) dengan cutoff deterministik (`08:30 WIB` makan siang, `15:00 WIB` makan malam)
-- `UPDATE_DIETARY` (alergi/pantangan), `RENEW_PACKAGE` (perpanjangan paket)
+- `UPDATE_DIETARY` (pantangan/alergi -> tinjauan HITL; ekstraksi taksonomi alergen NER menjadi cakupan jalur DS per `docs/AE_BIBLE.md` Bagian 0), `RENEW_PACKAGE` (perpanjangan paket)
 - `ESCALATE_OWNER` (preemptive hazard/komplain kritis — tidak pernah di-abstain)
 - `NEEDS_REVIEW_CLARIFY` (ambiguitas + gerbang abstensi HITL ber-confidence rendah) & `QUERY_ONLY` (tanya jawab/basa-basi/retraction)
 
@@ -84,9 +84,9 @@ Endpoint: `GET /health`, `POST /v1/decision`, `POST /v1/predict-intent`.
 
 ---
 
-## Tabel Perbandingan Model (600 Sealed Scenarios)
+## Tabel Perbandingan Model (600-Row Held-Out Dev Benchmark)
 
-Seluruh model dievaluasi pada 600 skenario tersegel yang identik (`datasets/sealed/*`) tanpa kebocoran data (`max_cosine_kept = 0.7129 < 0.72`).
+Seluruh model dievaluasi pada 600 skenario tersegel yang identik (`datasets/sealed/*`, bebas kebocoran `max_cosine_kept = 0.7129 < 0.72`). Karena 9 konfigurasi dibanding pada set evaluasi yang sama, metrik ini berfungsi sebagai *held-out development benchmark* (evaluasi *blind* final pada chat riil anonim dilakukan pasca-integrasi). Metrik tabel di bawah adalah skor mentah tanpa gerbang abstensi (`threshold = 0.0`); `palipi/eval_gguf.py` juga melaporkan metrik tergerbang (`--threshold 0.55`).
 
 | Model / Konfigurasi | Ukuran / Runtime | Baseline 400 Exact | Multipolicy 100 Exact | Adversarial 100 Exact | All 600 Exact | Macro F1 (600) | Date F1 (600) | Wrong Mutations | Missed Hazards | Valid JSON |
 |:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
@@ -103,7 +103,7 @@ Seluruh model dievaluasi pada 600 skenario tersegel yang identik (`datasets/seal
 \* Baseline historis GPU-only (4-bit NF4, 1.123–1.457 ms pada GPU T4). Bukti laporan mentah tersimpan di `reports/*.json`.
 
 ### Benchmark Latensi & Memori (`palipi-qwen3-1.7b-q4_k_m.gguf`)
-Dengan `-np 1` dan `cache_prompt: true` (ditambah `engine.warmup()` saat startup), prefix `SYSTEM_PROMPT` (`311` token) tetap hangat di KV cache lintas pelanggan:
+Dengan `-np 1` dan `cache_prompt: true` (ditambah `engine.warmup()` saat startup), prefix `SYSTEM_PROMPT` (`311` token) tetap hangat di KV cache lintas pelanggan. *Catatan: angka CPU di bawah diukur pada laptop x86_64 i7-13620H; target VPS ARM64 Oracle Cloud A1 dan antrean burst menjelang cutoff 08:30/15:00 belum dibenchmark dan wajib diuji beban sebelum go-live.*
 
 | Target Runtime | Konfigurasi `llama-server` | Warm Latency | Memori (RSS) |
 |:---|:---|:---:|:---:|
@@ -116,17 +116,17 @@ Dengan `-np 1` dan `cache_prompt: true` (ditambah `engine.warmup()` saat startup
 ## Verifikasi & Evaluasi (Riset)
 
 ```bash
-# 1. Smoke test modular PnP + FastAPI (7 assertions)
+# 1. Smoke + regression test modular PnP, security, partial cutoff & FastAPI (13 assertions)
 .venv/bin/python palipi/test_pipeline.py
 
-# 2. Evaluasi ulang 600 skenario tersegel terhadap llama-server aktif
-.venv/bin/python palipi/eval_gguf.py --url http://127.0.0.1:8081 --workers 4
+# 2. Evaluasi ulang 600 skenario (ungated + gated threshold=0.55) terhadap llama-server aktif
+.venv/bin/python palipi/eval_gguf.py --url http://127.0.0.1:8081 --workers 4 --threshold 0.55
 ```
 
 ---
 
 ## Tautan Model & Dokumentasi Pendukung
-- **Google Drive Evaluator Share**: `https://drive.google.com/drive/folders/1Namirims-Intern-Decision-4B-AsahCapstone2026?usp=sharing` (Viewer: `capstone@student.devacademy.id`)
+- **Google Drive Evaluator Share (`palipi-qwen3-1.7b-q4_k_m.gguf`)**: *Pending upload — link share resmi (Viewer: `capstone@student.devacademy.id`) akan ditautkan setelah unggahan artefak GGUF final.*
 - [AE Bible](docs/AE_BIBLE.md)
 - [Product Bible](docs/PRODUCT_BIBLE.md)
 - [Asah 2026 Capstone Playbook](docs/Asah_2026_Capstone_Playbook.md)
