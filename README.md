@@ -1,71 +1,77 @@
-# Namirims AI — PaLiPi Research Repository
+# Namirims Catering — Asah 2026 Capstone (`A26-CS120`)
 
-![Asah 2026 Playbook](https://img.shields.io/badge/Asah%202026-Playbook%20Compliant-10B981?style=flat-square&labelColor=0F172A) ![Ship Model](https://img.shields.io/badge/Model-Qwen3--1.7B%20Q4__K__M%20(1.03%20GiB)-615CED?style=flat-square&labelColor=0F172A&logo=qwen&logoColor=white) ![Sealed 600 Accuracy](https://img.shields.io/badge/Sealed%20600-93.83%25%20bf16%20%7C%2091.67%25%20Q4__K__M-059669?style=flat-square&labelColor=0F172A) ![Runtime](https://img.shields.io/badge/Runtime-CPU%20llama.cpp%20%2B%20PnP-2563EB?style=flat-square&labelColor=0F172A&logo=python&logoColor=white)
+![Asah 2026 Playbook](https://img.shields.io/badge/Asah%202026-Playbook%20Compliant-10B981?style=flat-square&labelColor=0F172A) ![Ship Model](https://img.shields.io/badge/Model-Qwen3--1.7B%20Q4__K__M%20(1.03%20GiB)-615CED?style=flat-square&labelColor=0F172A&logo=qwen&logoColor=white) ![Sealed 600 Accuracy](https://img.shields.io/badge/Sealed%20600-93.83%25%20bf16%20%7C%2091.67%25%20Q4__K__M-059669?style=flat-square&labelColor=0F172A) ![Runtime](https://img.shields.io/badge/Runtime-Oracle%20A1%20Docker%20Compose-2563EB?style=flat-square&labelColor=0F172A&logo=docker&logoColor=white)
 
 > **Submission Share Recipient**: `capstone@student.devacademy.id` (Asah Lead Academic Evaluator & Industry Auditor)
 
 ---
 
 ## Ringkasan Proyek
-Repositori riset, kalibrasi dataset, fine-tuning, dan evaluasi **PaLiPi (Passive Listening Pipeline)** untuk operasional WhatsApp katering mahasiswa **Namirims Catering** (klaster kos & asrama IPB Dramaga Bogor).
+Monorepo produksi lintas jalur (**Full-Stack**, **AI Engineering**, **Data Science**) untuk **Namirims Catering** (operasional katering mahasiswa klaster kos & asrama IPB Dramaga Bogor).
 
-Pipeline mengubah percakapan WhatsApp multi-turn menjadi keputusan operasional terstruktur tanpa regex ekstraksi:
-- `APPLY_SKIP` / `CANCEL_SKIP` multi-hari (`[D0]..[D15]`) dengan cutoff deterministik (`08:30 WIB` makan siang, `15:00 WIB` makan malam)
-- `UPDATE_DIETARY` (pantangan/alergi -> tinjauan HITL; ekstraksi taksonomi alergen NER menjadi cakupan jalur DS per `docs/AE_BIBLE.md` Bagian 0), `RENEW_PACKAGE` (perpanjangan paket)
-- `ESCALATE_OWNER` (preemptive hazard/komplain kritis — tidak pernah di-abstain)
-- `NEEDS_REVIEW_CLARIFY` (ambiguitas + gerbang abstensi HITL ber-confidence rendah) & `QUERY_ONLY` (tanya jawab/basa-basi/retraction)
+- **Mobile-First Web App (`fs/`)**: Portal Mahasiswa (daftar via WA OTP, pilih paket, skip/batal skip dengan cutoff WIB, pantangan/alergi) + Admin Dashboard (Kitchen Manifest realtime SSE, approval langganan, antrean HITL, pairing WhatsApp, analitik DS). 100% beroperasi manual meski modul AI mati.
+- **Hybrid AI & WhatsApp Gateway (`ae/`)**:
+  - **PaLiPi (Passive Listening Pipeline)**: SLM lokal `Qwen3-1.7B Q4_K_M` (`llama-server` CPU 24/7) mengubah chat multi-turn WA menjadi draf keputusan terstruktur (`APPLY_SKIP`, `CANCEL_SKIP`, `UPDATE_DIETARY`, `RENEW_PACKAGE`, `ESCALATE_OWNER`, `NEEDS_REVIEW_CLARIFY`, `QUERY_ONLY`) dengan cutoff deterministik (`08:30 WIB` makan siang, `15:00 WIB` makan malam).
+  - **Day Mode (`06:00–20:00 WIB`)**: *Passive autofill* — staging draf HITL tanpa auto-reply agar Admin selalu pegang kendali.
+  - **Night Mode (`20:00–06:00 WIB`)**: *Two-Step Agentic Bot* — PaLiPi mengekstrak draf, lalu LLM proprietary via `9router` membalas sopan dalam Bahasa Indonesia (tanpa mengklaim approval, menolak topik di luar konteks).
+- **Data Science & Forecasting (`ds/`)**: Assessment data mentah UMKM, dataset operasional sintetis berlabel, peramalan permintaan 7 hari ke depan + analitik skip, serta modul pure-Python `ds/allergen_ner.py`.
 
 ---
 
-## Struktur Repositori
+## Struktur Monorepo (Ownership-First)
 
 ```text
-Capstone/
-├── README.md
-├── requirements.txt
-├── palipi/                         # Paket modular PaLiPi
-│   ├── __init__.py                 # Ekspor PaLiPiEngine (PnP)
-│   ├── common.py                   # Skema, serializer kalender [D0]..[D15], cutoff & subsumpsi
-│   ├── pipeline.py                 # Core PnP PaLiPiEngine (stdlib + httpx, zero FastAPI/PyTorch)
-│   ├── serve_api.py                # Adapter HTTP FastAPI opsional (/health, /v1/decision, /v1/predict-intent)
-│   ├── test_pipeline.py            # Smoke test PnP + FastAPI
-│   ├── train_slm.py                # Script fine-tuning LoRA & evaluasi 600 sealed (riset)
-│   ├── train_slm_colab.ipynb       # Notebook Colab A100 (riset)
-│   └── eval_gguf.py                # Evaluator GGUF 600 sealed via llama-server (riset)
-├── datasets/
-│   ├── clean_train.jsonl           # 4.827 baris train v2 (clean, zero-leakage < 0.72 cosine)
-│   ├── clean_val.jsonl             # 690 baris validasi v2
-│   └── sealed/                     # 600 baris evaluasi tersegel (immutable)
-├── models/                         # Artefak model pemenang (gitignored)
-│   ├── palipi-qwen3-1.7b-q4_k_m.gguf   # 1.03 GiB ship artifact (CPU/GPU)
-│   └── qwen3_17b_clean_v2/             # Adapter LoRA pemenang (bf16, untuk re-kuantisasi)
-├── reports/                        # Laporan JSON terverifikasi 600-row (bukti rubrik)
-└── docs/                           # Dokumentasi Capstone (Bibles, Playbook, Interview, Project Plan)
+Namirims-Catering/
+├── README.md                       # Dokumen utama & bukti rubrik Asah 2026
+├── .env.example                    # Template seluruh variabel Contract 6 (tanpa secret)
+├── .gitignore                      # Abaikan .env, **/models/, *.gguf, node_modules/, *.xlsx
+├── .dockerignore                   # Kecualikan **/models/, .venv/, node_modules/ dari build Docker
+├── .github/CODEOWNERS              # Kepemilikan 1-to-1 per track (/fs/, /ae/, /ds/, /infra/)
+│
+├── fs/                             # [FS] Full-Stack (100% milik tim FS)
+│   ├── frontend/                   # React + Vite + Tailwind + Shadcn + Recharts (mobile-first 375px)
+│   └── backend/                    # Node.js 20 + Express (/api/v1/*) — satu-satunya penulis PostgreSQL
+│
+├── ae/                             # [AE] AI Engineering (100% milik tim AE)
+│   ├── requirements.txt            # Dependensi produksi serving (httpx, fastapi, uvicorn, pydantic)
+│   ├── requirements-train.txt      # Dependensi riset/fine-tuning & evaluasi
+│   ├── app/                        # FastAPI ae-api (WAHA GOWS webhook, 2.5s Living Buffer, Night Bot)
+│   ├── palipi/                     # Paket inti PaLiPiEngine, adapter FastAPI, training & evaluasi
+│   │   ├── __init__.py             # Ekspor PaLiPiEngine
+│   │   ├── common.py               # Skema, kalender [D0]..[D15], cutoff WIB & subsumpsi
+│   │   ├── pipeline.py             # Core PnP PaLiPiEngine (stdlib + httpx)
+│   │   ├── serve_api.py            # Adapter FastAPI (/health, /v1/decision, /v1/predict-intent)
+│   │   ├── train_slm.py            # Script fine-tuning LoRA & evaluasi 600 sealed
+│   │   ├── train_slm_colab.ipynb   # Notebook Colab A100
+│   │   └── eval_gguf.py            # Evaluator GGUF 600 sealed via llama-server
+│   ├── datasets/                   # clean_train (4.827), clean_val (690), sealed/ (600, immutable)
+│   ├── reports/                    # Laporan JSON terverifikasi 600-row (bukti rubrik)
+│   ├── models/                     # GITIGNORED — palipi-qwen3-1.7b-q4_k_m.gguf (1.03 GiB, via GDrive)
+│   └── tests/                      # test_pipeline.py (+ test_ooc_refusal.py)
+│
+├── ds/                             # [DS] Data Science (allergen_ner.py, notebooks, data sintetis, seed SQL)
+├── infra/                          # [OPS] Caddyfile, Dockerfile.caddy, backup_pg.sh
+└── docs/                           # SSOT Arsitektur, Tracker, Bibles, Playbook & arsip submisi
 ```
 
 ---
 
-## Migrasi Plug-and-Play (PnP) ke Production Repo
-
-Repositori ini khusus riset. Untuk migrasi ke repository produksi, cukup salin **3 file Python** + **1 file GGUF**:
-1. `palipi/__init__.py`, `palipi/common.py`, `palipi/pipeline.py` *(+ `palipi/serve_api.py` jika butuh HTTP microservice terpisah)*
-2. `models/palipi-qwen3-1.7b-q4_k_m.gguf` (`1.03 GiB`)
-3. Dependensi runtime hanya **`httpx`** (tanpa PyTorch, Transformers, atau NumPy!).
+## Menjalankan Modul AE (`PaLiPi`) Secara Lokal
 
 ### 1. Jalankan `llama-server` (CPU 24/7 — mis. Oracle Cloud Ampere A1 4 OCPU / 24 GB RAM)
 ```bash
 llama-server \
-  -m models/palipi-qwen3-1.7b-q4_k_m.gguf \
+  -m ae/models/palipi-qwen3-1.7b-q4_k_m.gguf \
   --host 127.0.0.1 --port 8081 \
   -t 4 -tb 4 -c 2048 -np 1 -fa on --no-webui
 ```
 
-### 2. Pemakaian Langsung di Aplikasi Python (Direct PnP)
+### 2. Pemakaian Langsung di Python (`PYTHONPATH=ae`)
 ```python
 from palipi import PaLiPiEngine
 
 engine = PaLiPiEngine(llama_url="http://127.0.0.1:8081", confidence_threshold=0.55)
-await engine.warmup()  # isi KV cache system prompt 1x saat boot (zero cold start untuk user)
+await engine.warmup()  # isi KV cache system prompt 1x saat boot
 
 decision = await engine.decide(
     clock="2026-11-28 07:45:00",
@@ -73,8 +79,9 @@ decision = await engine.decide(
 )
 ```
 
-### 3. Atau Jalankan sebagai HTTP Microservice (FastAPI)
+### 3. Jalankan Adapter HTTP FastAPI (`ae/palipi/serve_api.py`)
 ```bash
+PYTHONPATH=ae \
 LLAMA_SERVER_URL=http://127.0.0.1:8081 \
 PALIPI_CONFIDENCE_THRESHOLD=0.55 \
 uvicorn palipi.serve_api:app --host 0.0.0.0 --port 8000
@@ -86,7 +93,7 @@ Endpoint: `GET /health`, `POST /v1/decision`, `POST /v1/predict-intent`.
 
 ## Tabel Perbandingan Model (600-Row Held-Out Dev Benchmark)
 
-Seluruh model dievaluasi pada 600 skenario tersegel yang identik (`datasets/sealed/*`, bebas kebocoran `max_cosine_kept = 0.7129 < 0.72`). Karena 9 konfigurasi dibanding pada set evaluasi yang sama, metrik ini berfungsi sebagai *held-out development benchmark* (evaluasi *blind* final pada chat riil anonim dilakukan pasca-integrasi). Metrik tabel di bawah adalah skor mentah tanpa gerbang abstensi (`threshold = 0.0`); `palipi/eval_gguf.py` juga melaporkan metrik tergerbang (`--threshold 0.55`).
+Seluruh model dievaluasi pada 600 skenario tersegel yang identik (`ae/datasets/sealed/*`, bebas kebocoran `max_cosine_kept = 0.7129 < 0.72`). Karena 9 konfigurasi dibanding pada set evaluasi yang sama, metrik ini berfungsi sebagai *held-out development benchmark* (evaluasi *blind* final pada chat riil anonim dilakukan pasca-integrasi). Metrik tabel di bawah adalah skor mentah tanpa gerbang abstensi (`threshold = 0.0`); `ae/palipi/eval_gguf.py` juga melaporkan metrik tergerbang (`--threshold 0.55`).
 
 | Model / Konfigurasi | Ukuran / Runtime | Baseline 400 Exact | Multipolicy 100 Exact | Adversarial 100 Exact | All 600 Exact | Macro F1 (600) | Date F1 (600) | Wrong Mutations | Missed Hazards | Valid JSON |
 |:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
@@ -100,10 +107,10 @@ Seluruh model dievaluasi pada 600 skenario tersegel yang identik (`datasets/seal
 | **`Qwen3-1.7B` (LoRA, clean v2, bf16)** | ~3.4 GB bf16 | **97.25%** | **91.00%** | **83.00%** | **93.83%** | **95.28%** | **99.76%** | **19** | **3** | **100.0%** |
 | **`Qwen3-1.7B` `Q4_K_M` GGUF (Ship Model)** | **1.03 GiB (CPU/GPU)** | **96.00%** | **87.00%** | **79.00%** | **91.67%** | **93.11%** | **99.67%** | **22** | **3** | **100.0%** |
 
-\* Baseline historis GPU-only (4-bit NF4, 1.123–1.457 ms pada GPU T4). Bukti laporan mentah tersimpan di `reports/*.json`.
+\* Baseline historis GPU-only (4-bit NF4, 1.123–1.457 ms pada GPU T4). Bukti laporan mentah tersimpan di `ae/reports/*.json`.
 
 ### Benchmark Latensi & Memori (`palipi-qwen3-1.7b-q4_k_m.gguf`)
-Dengan `-np 1` dan `cache_prompt: true` (ditambah `engine.warmup()` saat startup), prefix `SYSTEM_PROMPT` (`311` token) tetap hangat di KV cache lintas pelanggan. *Catatan: angka CPU di bawah diukur pada laptop x86_64 i7-13620H; target VPS ARM64 Oracle Cloud A1 dan antrean burst menjelang cutoff 08:30/15:00 belum dibenchmark dan wajib diuji beban sebelum go-live.*
+Dengan `-np 1` dan `cache_prompt: true` (ditambah `engine.warmup()` saat startup), prefix `SYSTEM_PROMPT` (`311` token) tetap hangat di KV cache lintas pelanggan. *Catatan: angka CPU di bawah diukur pada laptop x86_64 i7-13620H; target VPS ARM64 Oracle Cloud A1 dan antrean burst menjelang cutoff 08:30/15:00 wajib dibenchmark pada tahap `AE-04` sebelum go-live.*
 
 | Target Runtime | Konfigurasi `llama-server` | Warm Latency | Memori (RSS) |
 |:---|:---|:---:|:---:|
@@ -113,22 +120,24 @@ Dengan `-np 1` dan `cache_prompt: true` (ditambah `engine.warmup()` saat startup
 
 ---
 
-## Verifikasi & Evaluasi (Riset)
+## Verifikasi & Evaluasi
 
 ```bash
 # 1. Smoke + regression test modular PnP, security, partial cutoff & FastAPI (13 assertions)
-.venv/bin/python palipi/test_pipeline.py
+.venv/bin/python ae/tests/test_pipeline.py
 
 # 2. Evaluasi ulang 600 skenario (ungated + gated threshold=0.55) terhadap llama-server aktif
-.venv/bin/python palipi/eval_gguf.py --url http://127.0.0.1:8081 --workers 4 --threshold 0.55
+.venv/bin/python ae/palipi/eval_gguf.py --url http://127.0.0.1:8081 --workers 4 --threshold 0.55
 ```
 
 ---
 
-## Tautan Model & Dokumentasi Pendukung
+## Tautan Model & Dokumentasi Utama
 - **Google Drive Evaluator Share (`palipi-qwen3-1.7b-q4_k_m.gguf`)**: `[will add later]` (Viewer: `capstone@student.devacademy.id`)
-- [AE Bible](docs/AE_BIBLE.md)
+- [Technical Blueprint (SSOT Arsitektur & Kontrak)](docs/TECHNICAL_BLUEPRINT.md)
+- [Project Tracker (Checklist Fitur, DAG & Milestone)](docs/PROJECT_TRACKER.md)
 - [Product Bible](docs/PRODUCT_BIBLE.md)
+- [AE Bible](docs/AE_BIBLE.md)
 - [Asah 2026 Capstone Playbook](docs/Asah_2026_Capstone_Playbook.md)
-- [Project Plan A26-CS120](docs/%5BAsah%202026%5D%20Project%20Plan%20-%20A26-CS120.md)
-- [Catatan Wawancara UMKM](docs/INTERVIEW.md)
+- [Project Plan A26-CS120](docs/Submission%20Stuff/%5BAsah%202026%5D%20Project%20Plan%20-%20A26-CS120.md)
+- [Catatan Wawancara UMKM](docs/Submission%20Stuff/INTERVIEW.md)
