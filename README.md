@@ -12,8 +12,8 @@ Monorepo produksi lintas jalur (**Full-Stack**, **AI Engineering**, **Data Scien
 - **Mobile-First Web App (`fs/`)**: Portal Mahasiswa (daftar via WA OTP, pilih paket, skip/batal skip dengan cutoff WIB, pantangan/alergi) + Admin Dashboard (Kitchen Manifest realtime SSE, approval langganan, antrean HITL, pairing WhatsApp, analitik DS). 100% beroperasi manual meski modul AI mati.
 - **Hybrid AI & WhatsApp Gateway (`ae/`)**:
   - **PaLiPi (Passive Listening Pipeline)**: SLM lokal `Qwen3-1.7B Q4_K_M` (`llama-server` CPU 24/7) mengubah chat multi-turn WA menjadi draf keputusan terstruktur (`APPLY_SKIP`, `CANCEL_SKIP`, `UPDATE_DIETARY`, `RENEW_PACKAGE`, `ESCALATE_OWNER`, `NEEDS_REVIEW_CLARIFY`, `QUERY_ONLY`) dengan cutoff deterministik (`08:30 WIB` makan siang, `15:00 WIB` makan malam).
-  - **Day Mode (`06:00–20:00 WIB`)**: *Passive autofill* — staging draf HITL tanpa auto-reply agar Admin selalu pegang kendali.
-  - **Night Mode (`20:00–06:00 WIB`)**: *Two-Step Agentic Bot* — PaLiPi mengekstrak draf, lalu LLM proprietary via `9router` membalas sopan dalam Bahasa Indonesia (tanpa mengklaim approval, menolak topik di luar konteks).
+  - **Day Mode (`08:00–21:00 WIB`)**: *Passive autofill* — staging draf HITL tanpa auto-reply agar Admin selalu pegang kendali.
+  - **Night Mode (`21:00–08:00 WIB`)**: *Two-Step Agentic Bot* — PaLiPi mengekstrak draf, lalu LLM proprietary via `9router` membalas sopan dalam Bahasa Indonesia (tanpa mengklaim approval, menolak topik di luar konteks).
 - **Data Science & Forecasting (`ds/`)**: Assessment data mentah UMKM, dataset operasional sintetis berlabel, peramalan permintaan 7 hari ke depan + analitik skip, serta modul pure-Python `ds/allergen_ner.py`.
 
 ---
