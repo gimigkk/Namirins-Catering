@@ -1,0 +1,8 @@
+# --- AE Research / Fine-Tuning & Sealed Evaluation Only ---
+-r requirements.txt
+numpy>=1.26.0
+torch>=2.1.0
+transformers>=4.51.0
+peft>=0.14.0
+accelerate>=0.30.0
+scikit-learn>=1.5.0

@@ -1,3 +1,8 @@
+# Secrets & Env
+.env
+.env.*
+!.env.example
+
 # Python
 __pycache__/
 *.py[cod]
@@ -6,7 +11,12 @@ dist/
 build/
 .venv/
 venv/
-.env
+.pytest_cache/
+
+# Node / Frontend
+node_modules/
+fs/frontend/dist/
+npm-debug.log*
 
 # Large model weights & archives (host on Drive / HF Hub)
 *.gguf
@@ -15,7 +25,10 @@ venv/
 *.bin
 *.tar.gz
 *.zip
-models/
+**/models/
+
+# Raw UMKM spreadsheets (potential PII)
+*.xlsx
 
 # IDE & OS
 .vscode/
@@ -23,4 +36,3 @@ models/
 .DS_Store
 Thumbs.db
 .ipynb_checkpoints/
-

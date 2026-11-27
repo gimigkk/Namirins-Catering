@@ -1,0 +1,5 @@
+# Ownership-first monorepo boundaries (replace teammate placeholders with GitHub @handles)
+/ae/        @gimigkk
+/infra/     @gimigkk
+# /fs/      @fs-teammate-1 @fs-teammate-2
+# /ds/      @ds-teammate-1 @ds-teammate-2
