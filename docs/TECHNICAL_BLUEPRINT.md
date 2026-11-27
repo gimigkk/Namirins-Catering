@@ -641,6 +641,7 @@ Per `docs/Asah_2026_Capstone_Playbook.md:69-75,687-705`: the repository MUST be 
 ```text
 namirims-catering/                  # Private GitHub Monorepo (~15-20 MB zipped; models/ gitignored)
 ├── README.md                       # [ALL] Playbook-mandatory root README (problem, setup, GDrive model link, run, 9-model bench, 10 OOC tests)
+├── AGENTS.md                       # [ALL] Coding-agent guardrails (SSOT hierarchy, invariants, ownership, bans) + 1-line CLAUDE.md pointer
 ├── .env.example                    # [OPS] Full Contract 6 env template (zero real secrets)
 ├── .gitignore                      # [OPS] Ignores .env, **/models/, *.gguf, node_modules/, .venv/, fs/frontend/dist/, raw *.xlsx PII
 ├── .dockerignore                   # [OPS] Excludes **/models/ (1.2 GB+), .venv/, **/node_modules/, .git/ from root Docker builds

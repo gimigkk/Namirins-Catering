@@ -23,6 +23,7 @@ Monorepo produksi lintas jalur (**Full-Stack**, **AI Engineering**, **Data Scien
 ```text
 Namirims-Catering/
 ├── README.md                       # Dokumen utama & bukti rubrik Asah 2026
+├── AGENTS.md                       # Guardrails coding agent lintas track (+ CLAUDE.md -> @AGENTS.md)
 ├── .env.example                    # Template seluruh variabel Contract 6 (tanpa secret)
 ├── .gitignore                      # Abaikan .env, **/models/, *.gguf, node_modules/, *.xlsx
 ├── .dockerignore                   # Kecualikan **/models/, .venv/, node_modules/ dari build Docker
