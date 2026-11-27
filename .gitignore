@@ -1,7 +1,6 @@
 # Python
 __pycache__/
-*.pyc
-*.pyo
+*.py[cod]
 *.egg-info/
 dist/
 build/
@@ -9,26 +8,22 @@ build/
 venv/
 .env
 
-# Model checkpoints & large binaries
+# Large model weights & archives (host on Drive / HF Hub)
+*.gguf
 *.safetensors
+*.pt
+*.bin
 *.tar.gz
 *.zip
-models/checkpoints/
-models/Intern-Decision-4B
+models/
 
-# Tokenized datasets (reproducible)
-datasets/tokenized_*.json.gz
-
-# IDE
+# IDE & OS
 .vscode/
 .idea/
-
-# OS
 .DS_Store
 Thumbs.db
-
-# Jupyter
 .ipynb_checkpoints/
 
-# benchmark_colab.py (166MB embedded notebook)
-benchmark_colab.py
+# Evaluation reports (keep directory only)
+reports/*
+!reports/.gitkeep

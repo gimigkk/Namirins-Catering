@@ -1,14 +1,15 @@
-torch>=2.1.0
-transformers>=4.40.0
-accelerate>=0.28.0
-bitsandbytes>=0.43.0
-peft>=0.10.0
+# --- Production PnP Core (palipi/common.py + palipi/pipeline.py) ---
+httpx>=0.27.0
+
+# --- Optional FastAPI HTTP Adapter (palipi/serve_api.py) ---
 fastapi>=0.110.0
 uvicorn>=0.28.0
 pydantic>=2.6.0
-python-dotenv>=1.0.0
-httpx>=0.27.0
-pytest>=8.0.0
-requests>=2.31.0
+
+# --- Research / Fine-Tuning & Sealed Evaluation Only ---
 numpy>=1.26.0
-tqdm>=4.66.0
+torch>=2.1.0
+transformers>=4.51.0
+peft>=0.14.0
+accelerate>=0.30.0
+scikit-learn>=1.5.0

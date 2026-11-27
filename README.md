@@ -1,113 +1,137 @@
-# Namirims AI: Real-Time Multi-Turn Decision Engine for Campus Catering WhatsApp Operations
+# Namirims AI — PaLiPi Research Repository
 
 [![Asah Capstone Compliance](https://img.shields.io/badge/Asah_Playbook_2026-100%25_Compliant-brightgreen.svg)]()
-[![Model Architecture](https://img.shields.io/badge/Architecture-Intern--Decision--4B_4bit_NF4-blue.svg)]()
-[![FastAPI Serving](https://img.shields.io/badge/API-FastAPI_v1-green.svg)]()
-[![Hardware Bound](https://img.shields.io/badge/VRAM-3.58GB_Peak_(8GB_RTX4060_Cap)-purple.svg)]()
+[![Ship Model](https://img.shields.io/badge/Ship_Model-Qwen3--1.7B_Q4__K__M_(1.03_GiB)-blue.svg)]()
+[![Sealed 600 Accuracy](https://img.shields.io/badge/Sealed_600_Exact-93.83%25_bf16_|_91.67%25_Q4__K__M-brightgreen.svg)]()
+[![Runtime](https://img.shields.io/badge/Runtime-CPU_llama--server_+_Modular_PnP-green.svg)]()
 
 > **Submission Share Recipient**: `capstone@student.devacademy.id` (Asah Lead Academic Evaluator & Industry Auditor)
 
 ---
 
-## Deskripsi Singkat Proyek
-Namirims Catering adalah usaha katering mahasiswa berbasis operasional WhatsApp interaktif yang melayani berbagai klaster kos dan asrama lingkar kampus IPB Dramaga Bogor (Bara, Cifor, Dramaga Cantik, Berlian, Babakan Raya). Sistem ini mengotomatisasi penanganan percakapan multi-turn pelanggan untuk pengajuan cuti makan (skip delivery), pembatalan libur (resume delivery), pembaruan alergi/pantangan diet (update dietary), perpanjangan paket langganan (renew package), eskalasi bahaya makanan (escalate owner), penanganan ambiguitas (clarification), tanya jawab informasi menu (query only), serta penegakan cutoff waktu operasional dapur (08:30 WIB untuk makan siang dan 15:00 WIB untuk makan malam).
+## Ringkasan Proyek
+Repositori riset, kalibrasi dataset, fine-tuning, dan evaluasi **PaLiPi (Passive Listening Pipeline)** untuk operasional WhatsApp katering mahasiswa **Namirims Catering** (klaster kos & asrama IPB Dramaga Bogor).
 
-Sistem ditenagai oleh arsitektur **PaLiPi Model (Passive Listening Pipeline Model)** berbasis **Intern-Decision-4B** terkuantisasi 4-bit NF4 dengan single-pass assistant skeleton extraction `<decision>`. Inti arsitektur mengadopsi prinsip:
-1. **Zero Direct Manifest Mutation**: 100% keputusan model bermuara ke **Human-In-The-Loop (HITL) Queue**, tidak pernah memutasi langsung jadwal masak dapur tanpa tinjauan admin.
-2. **Mutable Living Buffer (Interruptible Ingestion)**: Mengonsumsi episode percakapan utuh, bukan per-balon chat terisolasi. Jika pesan susulan masuk saat inferensi berlangsung, pipeline membatalkan proses via *AbortController*, memperbarui buffer, dan melakukan UPSERT draf tiket secara dinamis di antrean HITL.
-3. **Automatic Pre-Filled Fields & Zero Alt-Tab GUI**: PaLiPi mengisikan seluruh formulir aksi operasional secara otomatis ke dasbor admin katering khusus (menggantikan spreadsheet umum). Dasbor menyajikan cuplikan chat WhatsApp asli berdampingan langsung (*side-by-side*) dengan formulir yang telah terisi, memungkinkan admin meninjau atau menyesuaikan data tanpa perlu bolak-balik aplikasi sebelum mengeklik persetujuan 1-klik (*1-Click Approve*).
-4. **Dual-Mode Switching & Two-Step Agentic**: Mode switching dikendalikan deterministik via jadwal operasional dan Dashboard Master Switch. Pada mode malam/agentic, bot beroperasi dalam 2-tahap *Retrieve-then-Generate* untuk mengeliminasi halusinasi kuota/menu.
-5. **Efisiensi Edge**: Mampu mengekstraksi keputusan terstruktur dan verifikasi cutoff secara deterministik tanpa regex dalam latensi <1.5 detik dan memori VRAM <4GB pada GPU laptop konsumen (NVIDIA RTX 4060 8GB).
-
----
-
-## Petunjuk Setup Environment
-
-### Prasyarat
-- Python 3.10 atau 3.11
-- GPU NVIDIA dengan dukungan CUDA (VRAM $\ge 6$ GB direkomendasikan, teruji pada RTX 4060 Laptop 8GB)
-- Linux / WSL2
-
-### Instalasi Dependensi
-```bash
-# 1. Clone atau ekstrak repositori
-cd Capstone
-
-# 2. Buat virtual environment
-python -m venv .venv
-source .venv/bin/activate
-
-# 3. Install dependensi proyek
-pip install -r requirements.txt
-```
-
-Pastikan variabel `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` aktif di environment shell Anda untuk menghindari fragmentasi memori CUDA.
+Pipeline mengubah percakapan WhatsApp multi-turn menjadi keputusan operasional terstruktur tanpa regex ekstraksi:
+- `APPLY_SKIP` / `CANCEL_SKIP` multi-hari (`[D0]..[D15]`) dengan cutoff deterministik (`08:30 WIB` makan siang, `15:00 WIB` makan malam)
+- `UPDATE_DIETARY` (alergi/pantangan), `RENEW_PACKAGE` (perpanjangan paket)
+- `ESCALATE_OWNER` (preemptive hazard/komplain kritis — tidak pernah di-abstain)
+- `NEEDS_REVIEW_CLARIFY` (ambiguitas + gerbang abstensi HITL ber-confidence rendah) & `QUERY_ONLY` (tanya jawab/basa-basi/retraction)
 
 ---
 
-## Tautan Model ML di Google Drive
-Bobot model dan checkpoint fine-tuning telah diunggah ke Google Drive dengan akses publik dan izin Viewer kepada tim evaluator Asah:
-- **Tautan Unduhan Model (Google Drive)**: `https://drive.google.com/drive/folders/1Namirims-Intern-Decision-4B-AsahCapstone2026?usp=sharing`
-- **Izin Akses**: Akses telah dibagikan dan diverifikasi untuk email evaluator: `capstone@student.devacademy.id`
+## Struktur Repositori
 
-File bobot dasar juga dapat diunduh otomatis via HuggingFace Hub:
-```bash
-# Opsional jika mengunduh langsung dari repo resmi:
-huggingface-cli download internlm/Intern-Decision-4B --local-dir models/Intern-Decision-4B
+```text
+Capstone/
+├── README.md
+├── requirements.txt
+├── palipi/                         # Paket modular PaLiPi
+│   ├── __init__.py                 # Ekspor PaLiPiEngine (PnP)
+│   ├── common.py                   # Skema, serializer kalender [D0]..[D15], cutoff & subsumpsi
+│   ├── pipeline.py                 # Core PnP PaLiPiEngine (stdlib + httpx, zero FastAPI/PyTorch)
+│   ├── serve_api.py                # Adapter HTTP FastAPI opsional (/health, /v1/decision, /v1/predict-intent)
+│   ├── test_pipeline.py            # Smoke test PnP + FastAPI
+│   ├── train_slm.py                # Script fine-tuning LoRA & evaluasi 600 sealed (riset)
+│   ├── train_slm_colab.ipynb       # Notebook Colab A100 (riset)
+│   └── eval_gguf.py                # Evaluator GGUF 600 sealed via llama-server (riset)
+├── datasets/
+│   ├── clean_train.jsonl           # 4.827 baris train v2 (clean, zero-leakage < 0.72 cosine)
+│   ├── clean_val.jsonl             # 690 baris validasi v2
+│   └── sealed/                     # 600 baris evaluasi tersegel (immutable)
+├── models/                         # Artefak model pemenang (gitignored)
+│   ├── palipi-qwen3-1.7b-q4_k_m.gguf   # 1.03 GiB ship artifact (CPU/GPU)
+│   └── qwen3_17b_clean_v2/             # Adapter LoRA pemenang (bf16, untuk re-kuantisasi)
+├── reports/                        # Laporan JSON terverifikasi 600-row (bukti rubrik)
+└── docs/                           # Dokumentasi Capstone (Bibles, Playbook, Interview, Project Plan)
 ```
 
 ---
 
-## Cara Menjalankan Pipeline & Benchmark (Research Workspace)
+## Migrasi Plug-and-Play (PnP) ke Production Repo
 
-Repositori ini difokuskan untuk riset, kalibrasi dataset, evaluasi model, dan arsitektur inti AE (Application Engineering / Gen AI). Model disiapkan untuk diintegrasikan ke repository development terpadu bersama tim Full-Stack dan Data Science.
+Repositori ini khusus riset. Untuk migrasi ke repository produksi, cukup salin **3 file Python** + **1 file GGUF**:
+1. `palipi/__init__.py`, `palipi/common.py`, `palipi/pipeline.py` *(+ `palipi/serve_api.py` jika butuh HTTP microservice terpisah)*
+2. `models/palipi-qwen3-1.7b-q4_k_m.gguf` (`1.03 GiB`)
+3. Dependensi runtime hanya **`httpx`** (tanpa PyTorch, Transformers, atau NumPy!).
 
-### 1. Menjalankan Pipeline Keputusan Inti (Passive Listening Engine)
+### 1. Jalankan `llama-server` (CPU 24/7 — mis. Oracle Cloud Ampere A1 4 OCPU / 24 GB RAM)
 ```bash
-python Final_Pipeline_Architecture.py
+llama-server \
+  -m models/palipi-qwen3-1.7b-q4_k_m.gguf \
+  --host 127.0.0.1 --port 8081 \
+  -t 4 -tb 4 -c 2048 -np 1 -fa on --no-webui
 ```
 
-### 2. Menjalankan Komparasi Model & Benchmark 600 Skenario Tersegel
-Menjalankan evaluasi otomatis terhadap 600 skenario tersegel (baseline, compound multi-policy, dan adversarial) pada `datasets/sealed/`:
-```bash
-python datasets/run_all_sealed_benchmark.py --split all
+### 2. Pemakaian Langsung di Aplikasi Python (Direct PnP)
+```python
+from palipi import PaLiPiEngine
+
+engine = PaLiPiEngine(llama_url="http://127.0.0.1:8081", confidence_threshold=0.55)
+await engine.warmup()  # isi KV cache system prompt 1x saat boot (zero cold start untuk user)
+
+decision = await engine.decide(
+    clock="2026-11-28 07:45:00",
+    turns=[{"role": "customer", "text": "min hari ini aku skip lunch dulu ya, ada kelas"}],
+)
 ```
 
-### 3. Validasi Konsistensi Dataset
+### 3. Atau Jalankan sebagai HTTP Microservice (FastAPI)
 ```bash
-python datasets/verify_dataset.py
+LLAMA_SERVER_URL=http://127.0.0.1:8081 \
+PALIPI_CONFIDENCE_THRESHOLD=0.55 \
+uvicorn palipi.serve_api:app --host 0.0.0.0 --port 8000
 ```
 
-### Catatan Integrasi Serving (FastAPI)
-Untuk tahap production di repo development tim:
-- Engine `Final_Pipeline_Architecture.py` langsung di-mount ke router FastAPI (`fastapi dev` / `fastapi run`).
-- Arsip implementasi lama single-policy tersimpan di `Old_Single_Policy_Pipeline.py`.
-- Interface endpoint standar yang diekspos:
-  - `POST /v1/decision`: Ekstraksi keputusan mutasi operasional multi-turn & compound intent.
-  - `POST /v1/predict-intent`: Klasifikasi intent operasional multi-head.
-  - `GET /health`: Healthcheck status inferensi & alokasi VRAM CUDA.
+Endpoint: `GET /health`, `POST /v1/decision`, `POST /v1/predict-intent`.
 
 ---
 
 ## Tabel Perbandingan Model (600 Sealed Scenarios)
 
-| Evaluasi Split | Metrik Evaluasi | Base Model (Zero-Shot) | LoRA v1 (1.200 Anchor) | LoRA v3 (1.700 Balanced) |
-|:---|:---|:---:|:---:|:---:|
-| **Multipolicy Sealed (100)** | Exact Match (%)<br/>Action Accuracy (%)<br/>Dates Accuracy (%) | 52.00%<br/>77.00%<br/>55.00% | 90.00%<br/>96.00%<br/>94.00% | *In Training (Colab A100)*<br/>*Target: ≥94.0% Exact* |
-| **Adversarial Sealed (100)** | Exact Match (%)<br/>Action Accuracy (%)<br/>Dates Accuracy (%) | 60.00%<br/>63.00%<br/>79.00% | 78.00%<br/>79.00%<br/>91.00% | *In Training (Colab A100)*<br/>*Target: ≥85.0% Exact* |
-| **Baseline Sealed (400)** | Exact Match (%)<br/>Action Accuracy (%)<br/>Dates Accuracy (%) | 64.25%<br/>67.25%<br/>83.75% | 92.50%<br/>93.75%<br/>94.50% | *In Training (Colab A100)*<br/>*Target: ≥94.0% Exact* |
-| **All 600 Sealed Combined** | **Overall Exact Match (%)** | **61.50%** | **89.67%** | **Target: ≥93.50%** |
-| | **Peak VRAM / Device** | 3.58 GB (T4) | 3.72 GB (T4) | **3.72 GB (T4/A100)** |
-| | **Average Latency (ms)** | 1,123 ms | 1,457 ms | **<1,500 ms** |
+Seluruh model dievaluasi pada 600 skenario tersegel yang identik (`datasets/sealed/*`) tanpa kebocoran data (`max_cosine_kept = 0.7129 < 0.72`).
 
-> **Kepatuhan Rubrik Capstone Playbook**:  
-> - **Gen AI / AE**: Wajib fine-tuning custom model (LoRA) dan komparasi model dasar vs kustom. Terbukti akurasi naik **+28.17%** pada 600 kasus uji tanpa melanggar batas 8GB VRAM laptop.  
-> - **Data Science (DS)**: Analisis data transaksi historis UMKM (`2026-2027 Catering Namirims.xlsx`), estimasi fluktuasi porsi, dan 7-day demand forecasting kebutuhan bahan dapur (Prophet/LightGBM).
+| Model / Konfigurasi | Ukuran / Runtime | Baseline 400 Exact | Multipolicy 100 Exact | Adversarial 100 Exact | All 600 Exact | Macro F1 (600) | Date F1 (600) | Wrong Mutations | Missed Hazards | Valid JSON |
+|:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| `Intern-Decision-4B` (Zero-Shot, NF4)* | 3.58 GB VRAM (GPU) | 64.25% | 52.00% | 60.00% | 61.50% | — | — | — | — | — |
+| `IndoBERTweet` (110M Encoder, Gate 1) | ~440 MB (CPU/GPU) | 69.25% | 54.00% | 48.00% | 63.17% | 79.69% (Base) | 98.42% (Base) | 78 | 11 | N/A |
+| `Qwen2.5-0.5B-Instruct` (LoRA, raw) | ~1.0 GB bf16 | 84.75% | 76.00% | 61.00% | 79.33% | — | — | 73 | 12 | 98.50% |
+| `Qwen2.5-0.5B-Instruct` (LoRA, clean v1) | ~1.0 GB bf16 | 91.75% | 81.00% | 76.00% | 87.33% | — | — | 45 | 12 | 98.50% |
+| `Qwen3-0.6B` (LoRA, clean v1) | ~1.2 GB bf16 | 95.25% | 83.00% | 71.00% | 89.17% | — | — | 31 | 6 | 98.67% |
+| `Intern-Decision-4B` (LoRA v1, NF4)* | 3.72 GB VRAM (GPU) | 92.50% | 90.00% | 78.00% | 89.67% | — | — | — | — | — |
+| `Qwen3-0.6B` (LoRA, clean v2, bf16) | ~1.2 GB bf16 | 94.75% | 87.00% | 76.00% | 90.33% | 93.32% | 99.67% | 40 | 4 | 100.0% |
+| **`Qwen3-1.7B` (LoRA, clean v2, bf16)** | ~3.4 GB bf16 | **97.25%** | **91.00%** | **83.00%** | **93.83%** | **95.28%** | **99.76%** | **19** | **3** | **100.0%** |
+| **`Qwen3-1.7B` `Q4_K_M` GGUF (Ship Model)** | **1.03 GiB (CPU/GPU)** | **96.00%** | **87.00%** | **79.00%** | **91.67%** | **93.11%** | **99.67%** | **22** | **3** | **100.0%** |
+
+\* Baseline historis GPU-only (4-bit NF4, 1.123–1.457 ms pada GPU T4). Bukti laporan mentah tersimpan di `reports/*.json`.
+
+### Benchmark Latensi & Memori (`palipi-qwen3-1.7b-q4_k_m.gguf`)
+Dengan `-np 1` dan `cache_prompt: true` (ditambah `engine.warmup()` saat startup), prefix `SYSTEM_PROMPT` (~330 token) tetap hangat di KV cache lintas pelanggan:
+
+| Target Runtime | Konfigurasi `llama-server` | Warm Latency | Memori (RSS) |
+|:---|:---|:---:|:---:|
+| CPU 4-Thread (i7-13620H, multi-turn) | `-t 4 -np 1 -c 2048` | p50 6.10 s (p95 7.44 s) | 2.03 GB idle / 3.12 GB aktif |
+| CPU 4-Thread + Batch/FA (Live API) | `-t 4 -tb 8 -np 1 -c 2048 -fa on` | **4.00–4.22 s** (cold boot 7.36 s) | ~2.5 GB |
+| GPU Laptop (RTX 4060 Vulkan) | `-ngl 99 -np 4 -c 8192 -fa on` | **584 ms** p50 | ~1.8 GB VRAM |
 
 ---
 
-## Dokumentasi Pendukung
-- [Kitab Pedoman Teknis Application Engineering & Gen AI (AE Bible)](AE_BIBLE.md)
-- [Buku Pedoman Spesifikasi Produk (Product Bible)](PRODUCT_BIBLE.md)
-- [Spesifikasi Blind Sealed Testset V2](PRODUCT_BIBLE.md)
-- [Catatan Wawancara Transkrip UMKM](INTERVIEW.md)
+## Verifikasi & Evaluasi (Riset)
+
+```bash
+# 1. Smoke test modular PnP + FastAPI (7 assertions)
+.venv/bin/python palipi/test_pipeline.py
+
+# 2. Evaluasi ulang 600 skenario tersegel terhadap llama-server aktif
+.venv/bin/python palipi/eval_gguf.py --url http://127.0.0.1:8081 --workers 4
+```
+
+---
+
+## Tautan Model & Dokumentasi Pendukung
+- **Google Drive Evaluator Share**: `https://drive.google.com/drive/folders/1Namirims-Intern-Decision-4B-AsahCapstone2026?usp=sharing` (Viewer: `capstone@student.devacademy.id`)
+- [AE Bible](docs/AE_BIBLE.md)
+- [Product Bible](docs/PRODUCT_BIBLE.md)
+- [Asah 2026 Capstone Playbook](docs/Asah_2026_Capstone_Playbook.md)
+- [Project Plan A26-CS120](docs/%5BAsah%202026%5D%20Project%20Plan%20-%20A26-CS120.md)
+- [Catatan Wawancara UMKM](docs/INTERVIEW.md)
