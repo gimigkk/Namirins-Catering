@@ -126,7 +126,7 @@ Dengan `-np 1` dan `cache_prompt: true` (ditambah `engine.warmup()` saat startup
 ---
 
 ## Tautan Model & Dokumentasi Pendukung
-- **Google Drive Evaluator Share (`palipi-qwen3-1.7b-q4_k_m.gguf`)**: *Pending upload — link share resmi (Viewer: `capstone@student.devacademy.id`) akan ditautkan setelah unggahan artefak GGUF final.*
+- **Google Drive Evaluator Share (`palipi-qwen3-1.7b-q4_k_m.gguf`)**: `[will add later]` (Viewer: `capstone@student.devacademy.id`)
 - [AE Bible](docs/AE_BIBLE.md)
 - [Product Bible](docs/PRODUCT_BIBLE.md)
 - [Asah 2026 Capstone Playbook](docs/Asah_2026_Capstone_Playbook.md)
