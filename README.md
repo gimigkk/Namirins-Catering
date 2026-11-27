@@ -99,6 +99,7 @@ Seluruh model dievaluasi pada 600 skenario tersegel yang identik (`ae/datasets/s
 | Model / Konfigurasi | Size / Runtime | All 600 Exact | Macro F1 | Date F1 | Valid JSON |
 |:---|:---:|:---:|:---:|:---:|:---:|
 | `IndoBERTweet` (110M Encoder) | ~440 MB CPU | 63.17% | 79.69%* | 98.42%* | N/A |
+| `Intern-Decision-4B` (LoRA v1, NF4) | 3.72 GB GPU | 89.67% | — | — | — |
 | `Qwen3-0.6B` (LoRA `clean_v2`, bf16) | ~1.2 GB bf16 | 90.33% | 93.32% | 99.67% | 100.0% |
 | **`Qwen3-1.7B` (LoRA `clean_v2`, bf16)** | ~3.4 GB bf16 | **93.83%** | **95.28%** | **99.76%** | **100.0%** |
 | **`Qwen3-1.7B Q4_K_M` (Ship Model)** | **1.03 GiB CPU** | **91.67%** | **93.11%** | **99.67%** | **100.0%** |
