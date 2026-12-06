@@ -9,12 +9,17 @@
 ## Ringkasan Proyek
 Monorepo produksi lintas jalur (**Full-Stack**, **AI Engineering**, **Data Science**) untuk **Namirims Catering** (operasional katering mahasiswa klaster kos & asrama IPB Dramaga Bogor).
 
+### Latar Belakang Masalah & Kondisi Sebelum vs Sesudah Solusi
+- **Pengguna sasaran:** Owner/Admin dapur Namirims Catering (pengguna utama) serta mahasiswa pelanggan katering harian di Asrama IPB, Asrama Cifor, dan kos sekitar IPB Dramaga.
+- **Penanganan sebelum solusi:** Seluruh pesanan rutin, pengajuan skip jadwal makan, ralat tanggal, dan catatan pantangan/alergi masuk melalui chat WhatsApp yang tidak terstruktur lalu disalin manual oleh Owner ke spreadsheet. Menjelang batas cutoff (`08:30 WIB` makan siang, `15:00 WIB` makan malam), pesan sering terbaca namun terlupa dicatat sehingga porsi tetap dimasak (risiko pemborosan bahan), sisa kuota pelanggan tidak sinkron, dan ~1–2 jam kerja per hari tersita untuk rekap manual (lihat `docs/Submission Stuff/INTERVIEW.md`).
+- **Pendekatan sesudah solusi:** Arsitektur **Dual-Intake** (Web Portal Mandiri + WhatsApp `PaLiPi`) dengan mekanisme **Human-in-the-Loop (HITL)** — model AI hanya menyusun draf keputusan terstruktur secara pasif agar Owner cukup memverifikasi dan menyetujui dengan 1 klik tanpa mutasi manifes dapur secara otonom.
+
 - **Mobile-First Web App (`fs/`)**: Portal Mahasiswa (daftar via WA OTP, pilih paket, skip/batal skip dengan cutoff WIB, pantangan/alergi) + Admin Dashboard (Kitchen Manifest realtime SSE, approval langganan, antrean HITL, pairing WhatsApp, analitik DS). 100% beroperasi manual meski modul AI mati.
 - **Hybrid AI & WhatsApp Gateway (`ae/`)**:
   - **PaLiPi (Passive Listening Pipeline)**: SLM lokal `Qwen3-1.7B Q4_K_M` (`llama-server` CPU 24/7) mengubah chat multi-turn WA menjadi draf keputusan terstruktur (`APPLY_SKIP`, `CANCEL_SKIP`, `UPDATE_DIETARY`, `RENEW_PACKAGE`, `ESCALATE_OWNER`, `NEEDS_REVIEW_CLARIFY`, `QUERY_ONLY`) dengan cutoff deterministik (`08:30 WIB` makan siang, `15:00 WIB` makan malam).
   - **Day Mode (`08:00–21:00 WIB`)**: *Passive autofill* — staging draf HITL tanpa auto-reply agar Admin selalu pegang kendali.
   - **Night Mode (`21:00–08:00 WIB`)**: *Two-Step Agentic Bot* — PaLiPi mengekstrak draf, lalu LLM proprietary via `9router` membalas sopan dalam Bahasa Indonesia (tanpa mengklaim approval, menolak topik di luar konteks).
-- **Data Science & Forecasting (`ds/`)**: Assessment data mentah UMKM, dataset operasional sintetis berlabel, peramalan permintaan 7 hari ke depan + analitik skip, serta modul pure-Python `ds/allergen_ner.py`.
+- **Data Science & Forecasting (`ds/`)**: Assessment data mentah UMKM, dataset operasional sintetis berlabel, peramalan permintaan 7 hari ke depan + analitik skip, serta modul pure-Python `ds/allergens/allergen_ner.py`.
 
 ---
 
@@ -131,6 +136,49 @@ Dengan `-np 1` dan `cache_prompt: true` (ditambah `engine.warmup()` saat startup
 | CPU 4-Thread (i7-13620H, multi-turn) | `-t 4 -np 1 -c 2048` | p50 6.10 s (p95 7.44 s) | 1.94 GiB idle / 2.98 GiB aktif |
 | CPU 4-Thread + Batch/FA (Live API) | `-t 4 -tb 8 -np 1 -c 2048 -fa on` | **4.00–4.22 s** (cold boot 7.36 s) | ~2.5 GB |
 | GPU Laptop (RTX 4060 Vulkan) | `-ngl 99 -np 4 -c 8192 -fa on` | **584 ms** p50 | ~1.8 GB VRAM |
+
+---
+
+## Preprocessing, Keseimbangan Kelas & Penyetelan Model (`clean_v2`)
+
+Seluruh statistik bersumber dari `ae/reports/clean_dataset_audit.json`, `ae/palipi/common.py`, `ae/palipi/train_slm.py`, dan `ae/reports/qwen3_17b_clean_v2.json`.
+
+### 1. Tahapan Preprocessing & Augmentasi Data
+- **Stage 1 — Pembersihan:** Dari `2.680` baris mentah, dibuang `500` duplikat dan `3` pelanggaran cutoff serta diperbaiki `40` `days_to_impact` hilang -> `2.177` baris bersih.
+- **Stage 2 — Augmentasi Temporal & Anti-Shortcut:** Pergeseran tanggal melintasi `18` bulan kalender berbeda (`2025-10` s.d. `2027-03`: `1.085` `base_shifted_inplace` + `2.066` sampel geser baru) dan penghapusan spoiler balasan admin (`1.343` `spoiler_stripped`) agar model membaca maksud pelanggan, bukan menyontek jawaban admin -> `4.243` baris.
+- **Stage 3 — Ekspansi Kasus Tepi & Gerbang Bebas Kebocoran:** Penambahan `1.290` skenario valid (multi-turn, ralat, eskalasi, diet) lalu penyaringan kebocoran terhadap 600 skenario tersegel (`16` baris dengan cosine similarity `>= 0.72` dibuang; `max_cosine_kept = 0.7129 < 0.72`) -> total `5.517` baris (`4.827` latih / `690` validasi).
+- **Serialisasi Input (`ae/palipi/common.py`):** Normalisasi peran (`customer`/`admin`), pemotongan turn terlama bila melewati `max_prompt_tokens = 1440`, serta injeksi tabel kalender deterministik `[D0]..[D15]` agar ungkapan relatif ("besok", "lusa", "Jumat") selalu terikat ke tanggal WIB.
+
+### 2. Pemeriksaan & Penanganan Keseimbangan Kelas (`5.517` sampel)
+| Kelas Keputusan | Jumlah (`Train+Val`) | Proporsi |
+|:---|:---:|:---:|
+| `APPLY_SKIP` | 1.594 | 28.9% |
+| `None` (cutoff ditolak) | 730 | 13.2% |
+| `QUERY_ONLY` | 669 | 12.1% |
+| `NEEDS_REVIEW_CLARIFY` | 556 | 10.1% |
+| `ESCALATE_OWNER` | 550 | 10.0% |
+| `RENEW_PACKAGE` | 531 | 9.6% |
+| `CANCEL_SKIP` | 497 | 9.0% |
+| `UPDATE_DIETARY` | 390 | 7.1% |
+
+`APPLY_SKIP` secara natural paling dominan (~4,1× kelas terkecil `UPDATE_DIETARY`) karena merepresentasikan mayoritas transaksi harian. Untuk mencegah bias mayoritas tanpa menimbulkan overfitting dari oversampling duplikat mentah, 7 kelas non-mayoritas diperkuat melalui generasi terarah Stage 3 (`390–730` sampel per kelas), dan seluruh evaluasi memantau **Macro F1** (bobot setara lintas kelas: `95.28%` bf16 / `93.11%` `Q4_K_M`) serta **Missed Hazards** (`3` dari 600) guna menjaga sensitivitas kelas minoritas dan keamanan bahaya makanan.
+
+### 3. Hyperparameter Fine-Tuning & Pengaruhnya
+- **Konfigurasi `Qwen3-1.7B` (`clean_v2`):** LoRA `r = 32`, `lora_alpha = 64`, `lora_dropout = 0.1` pada seluruh 7 modul proyeksi (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`), `AdamW` (`lr = 2e-4`, `weight_decay = 0.02`, cosine schedule + 5% warmup), `NEFTune` embedding noise (`alpha = 5.0`), `label_smoothing = 0.03`, `bf16` + SDPA, 2 epoch (`train_loss` turun `0.6669 -> 0.5076`, `best_val_exact = 96.38%`, waktu latih `925.3` detik).
+- **Dampak terukur pada 600 skenario tersegel:** Pembersihan & augmentasi `raw -> clean v1` menaikkan `Qwen2.5-0.5B` dari `79.33%` ke `87.33%` (+8,00 poin; Wrong Mutations turun `73 -> 45`). Penyempurnaan `clean v1 -> clean v2` menaikkan `Qwen3-0.6B` dari `89.17%` ke `90.33%` (Missed Hazards turun `6 -> 4`). Penskalaan ke `Qwen3-1.7B` mencapai `93.83%` bf16 dan `91.67%` `Q4_K_M` (Wrong Mutations `19`/`22`, Missed Hazards `3`).
+
+---
+
+## Sumber Dataset, Model & Library
+
+| Kategori | Item | Sumber / Keterangan |
+|:---|:---|:---|
+| **Dataset Percakapan AE** | `ae/datasets/clean_train.jsonl` (4.827), `clean_val.jsonl` (690), `ae/datasets/sealed/*` (600) | Dataset sintetis buatan tim berbasis struktur wawancara UMKM Namirims Catering (bebas PII pelanggan asli). |
+| **Dataset Operasional DS** | `2026-2027 Catering Namirims.xlsx` (privat lokal) & `ds/data_public/namirims_synthetic_ops.csv` (2.016 baris) | Workbook UMKM digunakan secara lokal dengan izin Owner untuk assessment/cleaning (diabaikan Git); CSV publik berlabel eksplisit `is_synthetic=true` (seed `42`, lihat `ds/DATA_DICTIONARY.md`). |
+| **Base Model Open-Source** | `Qwen/Qwen3-1.7B` (ship model), `Qwen/Qwen3-0.6B`, `Qwen/Qwen2.5-0.5B-Instruct`, `indolem/indobertweet-base-uncased`, `Intern-Decision-4B` | Hugging Face (Qwen lisensi Apache-2.0; IndoBERTweet & Intern-Decision-4B sebagai pembanding benchmark). |
+| **Proprietary LLM API** | Model proprietary (`gemini-2.5-flash` / `gpt-4o-mini`) via `9router` (OpenAI-compatible) | Digunakan khusus untuk fitur generatif Night Mode (`AE-03`, `CONF-03`) — bukan pengganti model inti. |
+| **Library AE & Runtime** | `llama.cpp` (`llama-server`), `FastAPI`, `Uvicorn`, `Pydantic`, `httpx`, `PyTorch`, `Transformers`, `PEFT`, `Accelerate`, `NumPy`, `scikit-learn`, `WAHA GOWS` | Open-source (`ae/requirements.txt` & `ae/requirements-train.txt`). |
+| **Library DS & Full-Stack** | Python stdlib (`ds/allergens/allergen_ner.py`), `pandas`, `LightGBM`, `pytest`, `React`, `Vite`, `Tailwind CSS`, `Shadcn UI`, `Recharts`, `Axios`, `Node.js`, `Express`, `Joi`, `PostgreSQL 16`, `Docker Compose`, `Caddy` | Open-source (`ds/requirements.txt` & arsitektur `docs/TECHNICAL_BLUEPRINT.md`). |
 
 ---
 

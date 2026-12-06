@@ -1,10 +1,10 @@
 # Namirims Catering Operations Platform — Technical Blueprint & Frozen Contracts (SSOT)
 
-- **Team:** `A26-CS120` (Asah 2026 Capstone — 2 FS, 2 AE, 2 DS)
+- **Team:** `A26-CS120` (Asah 2026 Capstone — 3 FS, 2 AE, 1 DS)
 - **UMKM Partner:** Namirims Catering (Asrama IPB, Asrama Cifor, Kost Mahasiswa)
 - **Document Scope:** System Architecture, ADRs, Failure-Mode Ledger, Frozen Cross-Track Contracts, and Team Engineering Protocol.
 - **Living Feature Checklist, Backlog DAG & Progress:** See [`docs/PROJECT_TRACKER.md`](./PROJECT_TRACKER.md).
-- **Last Updated:** 2026-11-28
+- **Last Updated:** 2026-12-06
 
 ---
 
@@ -23,9 +23,9 @@
 
 | Track | Main Quest (Mandatory) | Side Quest Included | Explicit YAGNI Cuts |
 | :--- | :--- | :--- | :--- |
-| **FS (2)** | Mobile-first Student Portal + Admin Dashboard (HITL, Manifest, Subscription Approval, Customer CRUD, Manual Override, WA Pairing), responsive UI, clear feedback, live public URL (Oracle Cloud Always Free Tier), Owner User Guide. | Decoupled React+Vite+Tailwind+Shadcn+Recharts+Axios FE; Express `/api/v1/*` + Joi + Postgres; backend proxy to AE API; stores `ai_decision_logs`; renders DS analytics; graceful AI degradation. | Live payment auto-debit (optional **Sandbox-only** payment gateway allowed as `P1` FS-only post-`FS-07` with manual Admin approve fallback); GPS courier; double-entry `quota_ledger` table; P0 CSV upload (DB seed/refresh first, CSV upload P1). |
+| **FS (3)** | Mobile-first Student Portal + Admin Dashboard (HITL, Manifest, Subscription Approval, Customer CRUD, Manual Override, WA Pairing), responsive UI, clear feedback, live public URL (Oracle Cloud Always Free Tier), Owner User Guide. | Decoupled React+Vite+Tailwind+Shadcn+Recharts+Axios FE; Express `/api/v1/*` + Joi + Postgres; backend proxy to AE API; stores `ai_decision_logs`; renders DS analytics; graceful AI degradation. | Live payment auto-debit (optional **Sandbox-only** payment gateway allowed as `P1` FS-only post-`FS-07` with manual Admin approve fallback); GPS courier; double-entry `quota_ledger` table; P0 CSV upload (DB seed/refresh first, CSV upload P1). |
 | **AE (2)** | Custom `PaLiPi v2` (`Qwen3-1.7B Q4_K_M` GGUF, 600-row 9-model benchmark) + FastAPI REST API + **Mandatory Proprietary LLM feature** (`9router` routing to proprietary API e.g. Gemini 2.5 Flash / GPT-4o-mini for Two-Step Night Agentic Bot + >=10 OOC refusal tests in README). | 8-intent router (`PaLiPi` -> Night Bot / Escalation / HITL); WAHA GOWS (`gows-arm-2026.10.1`) ingress/outbox + Living Buffer (2.5s debounce, <=12h window, epoch guard) + OpenAPI/Swagger (`/v1/decision`, `/v1/predict-intent`). | Vector DB / FAISS / ChromaDB (Namirims Menu+SOP is 1 doc <600 tokens injected directly); 2nd sentiment model; commuter stress test; `Q8_0` until ARM64 latency benchmarked. |
-| **DS (2)** | Gathering/Assessing/Cleaning (documenting why raw `2026-2027 Catering Namirims.xlsx` is unusable) + labeled synthetic ops dataset + `DATA_DICTIONARY.md` + Business Q&A & recs + accuracy verification. | 7-day demand forecasting (>=2 model comparison on chronological holdout) seeding `ds_demand_forecasts` & `ds_skip_metrics`; `ds/allergens/allergen_ner.py`; AE `clean_v2` dataset audit summary. | Separate Streamlit app/iframe (render DS outputs natively in React Recharts). |
+| **DS (1)** | Gathering/Assessing/Cleaning (documenting why raw `2026-2027 Catering Namirims.xlsx` is unusable) + labeled synthetic ops dataset + `DATA_DICTIONARY.md` + Business Q&A & recs + accuracy verification. | 7-day demand forecasting (>=2 model comparison on chronological holdout) seeding `ds_demand_forecasts` & `ds_skip_metrics`; `ds/allergens/allergen_ner.py`; AE `clean_v2` dataset audit summary. | Separate Streamlit app/iframe (render DS outputs natively in React Recharts). |
 
 ---
 
@@ -78,17 +78,19 @@ flowchart TB
     classDef ext fill:#f1f5f9,stroke:#64748b,color:#0f172a,stroke-dasharray:4 3
 ```
 
-### 2.2 Oracle Ampere A1 Resource Budget (4 OCPU / 24 GB RAM)
+### 2.2 Oracle Ampere A1 Resource Budget (2 OCPU / 12 GB Always Free Baseline; 4 OCPU / 24 GB PAYG/Grandfathered)
+
+> **Oct 2026 Quota & Fallback Note:** Oracle Cloud Always Free Ampere A1 accounts now default to **2 OCPU / 12 GB RAM** (`1,500 OCPU-h / 9,000 GB-h/mo`; PAYG/grandfathered tenancies may still hold `4 OCPU / 24 GB`) and popular regions may hit `"Out of host capacity"`. Size `llama-server` threads strictly to actual provisioned cores (`-t 2 --threads-batch 2 -np 1 -c 2048` on 2-OCPU; `-t 4 --threads-batch 4 -np 2 -c 4096` only on 4-OCPU) and pin a concrete `llama.cpp:server-bXXXX` build tag. If Oracle A1 is unavailable on Day 1, the entire stack (`~3.7 GB` RAM) drops cleanly onto any 2+ vCPU / 4–8 GB Linux VPS (swap WAHA tag to `devlikeapro/waha:gows-2026.10.1` on `amd64`).
 
 | Service | Image / Runtime | CPU Allocation | RAM Budget | Publicly Exposed? |
 | :--- | :--- | :--- | :--- | :--- |
-| `llama-server` | `ghcr.io/ggml-org/llama.cpp:server` (pinned `linux/arm64`) | `-t 4 --threads-batch 4 -np 2 -c 4096` | ~2.2 GB (`Q4_K_M`) | No (`namirims-net` only) |
-| `ae-api` | Python 3.11+ + FastAPI + Uvicorn (`--workers 1`) | 1 core | ~350 MB | `/ai/docs`, `/ai/openapi.json`, key-gated `/ai/v1/*` via Caddy |
-| `fs-api` | Node.js 20 + Express (1 replica) | 1 core | ~300 MB | `/api/v1/*` via Caddy |
-| `postgres` | `postgres:16-alpine` (volume `pg_data`) | 1 core | ~512 MB | No (`namirims-net` only) |
-| `waha` | `devlikeapro/waha:gows-arm-2026.10.1` (volume `waha_sessions:/app/.sessions`) | 0.5 core | ~250 MB | No (`namirims-net` only) |
-| `caddy` | `caddy:2-alpine` (Auto TLS + static React/Vite SPA `/srv` with `try_files {path} /index.html`, 0 MB extra RAM) | 0.25 core | ~64 MB | **Yes (`:80`, `:443`)** |
-| **Total** | | **4 OCPU shared** | **~3.7 GB / 24 GB** | |
+| `llama-server` | `ghcr.io/ggml-org/llama.cpp:server-bXXXX` (pinned build tag; multi-arch `linux/arm64` & `amd64`) | 2-OCPU: `-t 2 --threads-batch 2 -np 1 -c 2048` · 4-OCPU: `-t 4 --threads-batch 4 -np 2 -c 4096` | ~2.2 GB (`Q4_K_M`) | No (`namirims-net` only) |
+| `ae-api` | Python 3.11+ + FastAPI + Uvicorn (`--workers 1`) | shared | ~350 MB | `/ai/docs`, `/ai/openapi.json`, key-gated `/ai/v1/*` via Caddy |
+| `fs-api` | Node.js 20 + Express (1 replica) | shared | ~300 MB | `/api/v1/*` via Caddy |
+| `postgres` | `postgres:16-alpine` (volume `pg_data`) | shared | ~512 MB | No (`namirims-net` only) |
+| `waha` | `devlikeapro/waha:gows-arm-2026.10.1` (or `gows-2026.10.1` on `amd64`; volume `waha_sessions:/app/.sessions`) | shared | ~250 MB | No (`namirims-net` only) |
+| `caddy` | `caddy:2-alpine` (Auto TLS + static React/Vite SPA `/srv` with `try_files {path} /index.html`, 0 MB extra RAM) | shared | ~64 MB | **Yes (`:80`, `:443`)** |
+| **Total** | | **2–4 OCPU shared** | **~3.7 GB / 12–24 GB** | |
 
 > **Critical Deployment Note:** Run `ae-api` with **`--workers 1`** (single Python `asyncio` process). Multiple Uvicorn workers split the in-memory Living Buffer debounce timer map across processes. A single `asyncio` process handles hundreds of concurrent webhooks while `llama-server` executes compute in its separate C++ process.
 
@@ -191,7 +193,7 @@ sequenceDiagram
 
 | ID | Decision | Rationale & Evidence | Ceiling / Upgrade Path (`ponytail:`) |
 | :--- | :--- | :--- | :--- |
-| **ADR-01** | **Single-VPS Oracle A1 Co-location** (Caddy + FE + Express + PG + FastAPI + `llama-server` + WAHA) | 4 OCPU / 24 GB ARM64 Oracle Cloud Always Free Tier; ~3.7/24 GB RAM; sub-1ms Docker LAN; zero Render cold-start; same-origin cookies/SSE on iOS Safari. | Single VM SPOF -> daily `pg_dump` cron + Docker `restart: unless-stopped`. |
+| **ADR-01** | **Single-VPS Co-location (Oracle A1 Primary, 2+ vCPU VPS Fallback)** (Caddy + FE + Express + PG + FastAPI + `llama-server` + WAHA) | 2–4 OCPU / 12–24 GB ARM64 Oracle Cloud Always Free (or 2+ vCPU / 4–8 GB Linux VPS fallback if `"Out of host capacity"`); ~3.7 GB RAM total; sub-1ms Docker LAN; zero Render cold-start; same-origin cookies/SSE on iOS Safari. | Single VM SPOF -> daily `pg_dump` cron + Docker `restart: unless-stopped`. |
 | **ADR-02** | **`ae-api` = WAHA/Buffer/AI Gateway; `fs-api` = Sole Postgres Writer + Auth + CRUD + Outbox + SSE** | Isolates WAHA quirks (`@lid`, `fromMe`, `source`), 2.5s debounce, and Night Bot inside AE. Satisfies `Playbook:305,307,340`. Cycle-free bidirectional localhost HTTP. | `ponytail:` swap in-memory `asyncio` debounce dict for Redis/BullMQ only if `ae-api` scales beyond 1 worker. |
 | **ADR-03** | **AI = Assistive Autofill Only (PVE Invariant)** | 100% manual CRUD works with AI offline (`Playbook:311`); zero silent manifest corruption from model error (`22/600` wrong mutations in sealed eval). | Path 1 Student Web Portal bypasses HITL deterministically. |
 | **ADR-04** | **Phone-Rooted Identity + Synchronous WAHA OTP + HttpOnly Cookie Auth** | Customers are WhatsApp-native (`628...`); sync WA OTP prevents phone hijacking with zero SMTP server; HttpOnly `SameSite=Lax; Secure` cookie works natively with mobile `EventSource` SSE. | `DEV_OTP_BYPASS=true` strictly blocked when `NODE_ENV=production`. |
@@ -539,9 +541,16 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
 
 ### Contract 3 — WAHA GOWS & Proprietary Night Bot Spec (AE Owned)
 
-- **Docker Image:** `devlikeapro/waha:gows-arm-2026.10.1` (`WHATSAPP_DEFAULT_ENGINE=GOWS`, volume `waha_sessions:/app/.sessions`).
+- **Docker Image:** `devlikeapro/waha:gows-arm-2026.10.1` (or `gows-2026.10.1` on `amd64`; since `2026.6`, WAHA Core includes all Plus features including GOWS, HMAC webhooks, retries, and pairing code). Mount volume `waha_sessions:/app/.sessions`.
+- **Global Session & Ignore Env Vars (in `docker-compose.yml`):**
+  - `WHATSAPP_DEFAULT_ENGINE=GOWS`
+  - `WHATSAPP_START_SESSION=default` (auto-starts session `default` on container restart so WA does not stay `STOPPED`)
+  - `WAHA_SESSION_CONFIG_IGNORE_STATUS=true`, `WAHA_SESSION_CONFIG_IGNORE_GROUPS=true`, `WAHA_SESSION_CONFIG_IGNORE_CHANNELS=true`, `WAHA_SESSION_CONFIG_IGNORE_BROADCAST=true`
 - **Webhook Config:** `WHATSAPP_HOOK_URL=http://ae-api:8000/internal/webhooks/waha`, `WHATSAPP_HOOK_EVENTS=message.any,session.status`, `WHATSAPP_HOOK_HMAC_KEY=<secret>`, `WHATSAPP_HOOK_RETRIES_POLICY=exponential`, `WHATSAPP_HOOK_RETRIES_ATTEMPTS=8`.
-- **Session Ignore Config:** `{"status": true, "groups": true, "channels": true, "broadcast": true}`.
+- **Pairing, QR & `@lid` Guardrails:**
+  - `POST /api/default/auth/request-code` (`{"phoneNumber": "628..."}` digits only, no `+`): do **NOT** set a custom `config.client.deviceName` (breaks pairing code auth). Surface `PASSKEY_REQUIRED` / `PASSKEY_CONFIRMATION_REQUIRED` statuses cleanly if WAHA GOWS emits them during pairing.
+  - `GET /api/default/auth/qr` returns binary PNG by default -> `ae-api` MUST pass header `Accept: application/json` to receive `{ "mimetype": "image/png", "data": "<base64>" }`.
+  - `GET /api/default/lids/{lid}`: URL-encode `@` as `%40` (or pass digits only), and catch `{"pn": null}` or HTTP `500` gracefully by falling back to `@lid` as `chat_key` without failing webhook ingest.
 - **Dry-Run Flag:** `WAHA_DRY_RUN=true` logs outbound messages and returns synthetic `wamid` without calling WAHA (for local dev/CI).
 - **9router Night Bot Rules (`Playbook:266,331-333,339`):**
   - OpenAI-compatible client (`httpx` / `openai`) calling `LLM_BASE_URL/chat/completions` routed to a **genuine proprietary model** (`LLM_MODEL`, e.g. `gemini-2.5-flash` or `gpt-4o-mini`), `timeout=8.0s`, 1 retry.
@@ -587,9 +596,9 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
 | **Auth** | `POST /auth/otp/request`, `POST /auth/register`, `POST /auth/reset-password`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` | Normalize phone (`strip non-digits; leading 0 -> 62`), coerce empty `email=""` -> `NULL`. `otp/request` enforces `1 OTP / 60s / phone` + `10 req / 15m / IP`, sends only existing phones on `RESET_PASSWORD` (generic `200`), and calls `ae-api /internal/wa/send` **synchronously** (5s timeout). `register` & `reset-password` verify `phone_otps` (`attempts <= 5`, TTL 5m). `DEV_OTP_BYPASS` blocked when `NODE_ENV=production`. |
 | **Student** | `GET /student/dashboard`, `POST /student/subscriptions`, `POST /student/skips`, `DELETE /student/skips/:deliveryId`, `PATCH /student/profile` | `GET /dashboard` returns active sub, derived `remaining_quota`, upcoming `deliveries[]`, `skip_history[]`, and profile/dietary fields. Acquire `pg_advisory_xact_lock(hashtext('cust:' || customer_id::text))` on skip mutations; enforce WIB cutoff (`lunch < 08:30`, `dinner < 15:00`). `POST /skips` requires `status='SCHEDULED'`, flips -> `SKIPPED` + appends next free `delivery_days x sessions_allowed` tail row. `DELETE /skips/:id` requires `status='SKIPPED'`, before cutoff, and `tail.id != target.id`, flips -> `SCHEDULED` + deletes latest tail row. `PATCH /profile` accepts partial `{ full_name, dorm_cluster, room_detail, dietary_notes, allergens[] }`. |
 | **Admin HITL** | `GET /admin/hitl`, `POST /admin/hitl/:id/approve`, `POST /admin/hitl/:id/reject`, `POST /admin/hitl/:id/link-customer` | Approve runs in PG TX under `pg_advisory_xact_lock(hashtext(chat_key))` (+ customer delivery lock if mutating slots), checks `expected_version` & `last_turn_id` watermark (else **`409 Conflict`** + `latest_draft`), applies `override_payload` (`target_slots[]` or `package_id` for `RENEW_PACKAGE`), soft-archives `chat_messages`, enqueues `APPROVE_RECEIPT` outbox (capped at `attempts >= 8 -> FAILED`). `link-customer` attaches/creates `users` row (requiring canonical `628...` phone if `chat_key` is unresolved `@lid`). |
-| **Admin Subs, Manifest & Log** | `GET /admin/manifest?date=YYYY-MM-DD`, `PATCH /admin/deliveries/:id`, `POST /admin/deliveries/finalize-session`, `GET /admin/subscriptions`, `POST /admin/subscriptions/:id/approve`, `POST /admin/subscriptions/:id/reject`, `GET/POST/PATCH /admin/customers`, `GET /admin/audit-logs?limit=50` | 100% functional manually with `ae-api` stopped. `subscriptions/:id/approve` locks customer, sets `ACTIVE`, and walks `delivery_days x sessions_allowed` after `COALESCE(MAX(existing SCHEDULED slot), today_wib)` skipping active occupied slots. `finalize-session` (`{ date, session }`) and midnight WIB cron BOTH flip `SCHEDULED -> DELIVERED` and mark subscriptions `EXHAUSTED` when 0 `SCHEDULED` rows remain. |
-| **Admin WA & Config** | `GET /admin/config`, `PUT /admin/config`, `POST /admin/wa/pair-code`, `GET /admin/wa/qr`, `GET /admin/wa/status` | Reads/updates `app_config` (`bot_mode_override`, `today_menu`, `sop_faq`); proxies WA pairing/status via `ae-api`. |
-| **Admin DS** | `GET /admin/analytics/forecast?days=7`, `GET /admin/analytics/skips` *(P1: `POST /admin/analytics/upload`)* | Reads `ds_demand_forecasts` & `ds_skip_metrics` directly from Postgres. |
+| **Admin Subs, Manifest & Log** | `GET /admin/manifest?date=YYYY-MM-DD`, `PATCH /admin/deliveries/:id`, `POST /admin/deliveries/finalize-session`, `GET /admin/subscriptions`, `POST /admin/subscriptions/:id/approve`, `POST /admin/subscriptions/:id/reject`, `GET/POST/PATCH /admin/customers`, `GET /admin/audit-logs?limit=50` | 100% functional manually with `ae-api` stopped. `subscriptions/:id/approve` locks customer, sets `ACTIVE`, and walks `delivery_days x sessions_allowed` after `COALESCE(MAX(existing SCHEDULED slot), today_wib)` skipping active occupied slots. `finalize-session` (`{ date, session }`) and midnight WIB cron BOTH flip `SCHEDULED -> DELIVERED` and mark subscriptions `EXHAUSTED` when 0 `SCHEDULED` rows remain. `GET /admin/audit-logs?limit=50` is computed via a **read-only SQL `UNION ALL`** over `hitl_drafts` (`resolved_at IS NOT NULL`), `subscriptions` (`approved_at IS NOT NULL`), and `catering_deliveries` (`source = 'ADMIN_MANUAL'`) ordered by timestamp DESC — zero extra 13th table required. |
+| **Admin WA & Config** | `GET /admin/config`, `PUT /admin/config`, `POST /admin/wa/pair-code`, `GET /admin/wa/qr`, `GET /admin/wa/status` | Reads/updates `app_config` (`bot_mode_override`, `today_menu`, `sop_faq`); proxies WA pairing/status via `ae-api` (displays `WORKING`, `SCAN_QR_CODE`, `STOPPED`, `FAILED`, or `PASSKEY_*` statuses clearly). |
+| **Admin DS** | `GET /admin/analytics/forecast?days=7`, `GET /admin/analytics/skips` *(P1: `POST /admin/analytics/upload`)* | Reads `ds_demand_forecasts` & `ds_skip_metrics` directly from Postgres. **Forecast Date Window Rule:** `GET /admin/analytics/forecast?days=7` MUST query the latest `days` distinct available `forecast_date` values (`WHERE forecast_date > (SELECT MAX(forecast_date) - $1::int FROM ds_demand_forecasts)`) rather than `>= CURRENT_DATE`, so the Dec 7–13 synthetic seed stays visible during Dec 14–31 grading & UMKM demo (display explicit date range + synthetic badge). |
 | **Realtime SSE** | `GET /admin/stream` (Admin Cookie Auth) | `Content-Type: text/event-stream`, 25s `: keepalive`, Caddy `flush_interval -1`. Events: `hitl.updated`, `manifest.updated`, `wa.status` (`data: {"id":"...","ts":"..."}` -> FE refetches affected view; 5s polling fallback). |
 
 ---
@@ -620,7 +629,7 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
 
 | Env Var | Service(s) | Purpose & Guardrail |
 | :--- | :--- | :--- |
-| `DOMAIN` | `caddy` | Public HTTPS domain pointing to Oracle A1 (Auto Let's Encrypt) |
+| `DOMAIN` | `caddy` | Dedicated public HTTPS domain/subdomain pointing to VPS (Auto Let's Encrypt; use DuckDNS or custom domain — avoid `nip.io`/`sslip.io` rate limits) |
 | `DATABASE_URL` | `fs-api` | PostgreSQL 16 connection string (`postgres://...`) |
 | `JWT_SECRET` | `fs-api` | Signing secret for HttpOnly session cookie |
 | `INTERNAL_API_KEY` | `fs-api`, `ae-api` | Shared secret verified in `X-Internal-Api-Key` header |

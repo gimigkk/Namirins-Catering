@@ -12,6 +12,7 @@ venv/
 *.pt
 *.bin
 *.xlsx
+ds/data_privat/
 docs/
 ae/datasets/
 ae/reports/

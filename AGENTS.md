@@ -17,7 +17,7 @@ Do not edit files outside your track folder unless fixing an approved cross-trac
 | `fs/frontend/` | `FS` | React + Vite + Tailwind + Shadcn + Recharts SPA | Mobile-first (`375px` primary); `Axios` with `withCredentials: true`. |
 | `fs/backend/` | `FS` | Node.js 20 + Express (`/api/v1/*`) + PG16 migrations/workers | **SOLE PostgreSQL writer.** Never bypass via `ae/` or `ds/`. |
 | `ae/` | `AE` | FastAPI `ae-api` (`--workers 1`), `palipi/`, `datasets/`, `reports/`, `tests/` | **NEVER connect `ae-api` to PostgreSQL.** All persistence goes via `fs-api /internal/*`. Keep `palipi/`, `datasets/`, `reports/`, `models/` together under `ae/` (`C.ROOT` invariant). |
-| `ds/` | `DS` | `allergen_ner.py`, notebooks, synthetic CSV, `DATA_DICTIONARY.md`, `seed_analytics.sql` | `ds/allergen_ner.py` MUST be **pure Python stdlib** (zero PyTorch/spaCy/pandas) matching Contract 5 signature. |
+| `ds/` | `DS` | `allergens/allergen_ner.py`, notebooks, synthetic CSV, `DATA_DICTIONARY.md`, `seed_analytics.sql` | `ds/allergens/allergen_ner.py` MUST be **pure Python stdlib** (zero PyTorch/spaCy/pandas) matching Contract 5 signature. |
 | `infra/` & root configs | `OPS` | `docker-compose.yml`, `infra/Caddyfile`, `infra/Dockerfile.caddy`, `.env.example`, `.gitignore`, `.dockerignore` | Caddy serves SPA + `/api/v1/*` + `/ai/docs` + `/ai/openapi.json` + key-gated `/ai/v1/*`; MUST return `404` for `/internal/*`. |
 
 ## 3. Non-Negotiable Architecture Invariants (Do Not Break)
