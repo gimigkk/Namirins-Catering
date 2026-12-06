@@ -1,0 +1,35 @@
+# Kamus data operasional sintetis Namirims
+
+Dataset `data_public/namirims_synthetic_ops.csv` berisi **2.016 baris sintetis** untuk 12 minggu kalender lengkap, dari Senin **14 September 2026** sampai Minggu **6 Desember 2026** WIB. Setiap baris mewakili satu kombinasi tanggal layanan, sesi, kelompok asrama, dan paket. [Contract 5](../docs/TECHNICAL_BLUEPRINT.md#contract-5--ds-track-handoff-contract)
+
+| Kolom | Tipe | Definisi |
+| --- | --- | --- |
+| `service_date` | Tanggal `YYYY-MM-DD` | Tanggal layanan pada kalender `Asia/Jakarta`. |
+| `session` | Teks | `lunch` atau `dinner`. |
+| `dorm_cluster` | Teks | `Asrama IPB`, `Asrama Cifor`, atau `Kost`. |
+| `package` | Teks | `Paket Harian`, `Paket Hemat`, `Paket Nikmat`, atau `Paket Kenyang`. |
+| `scheduled_count` | Bilangan bulat ≥ 0 | Porsi yang dijadwalkan sebelum skip pada kombinasi tersebut. |
+| `skipped_count` | Bilangan bulat ≥ 0 | Porsi terjadwal yang disimulasikan sebagai skip, maksimal sebesar `scheduled_count`. |
+| `is_synthetic` | Boolean dalam teks CSV | Bernilai `true` pada setiap baris. |
+
+Kunci gabungan terdiri dari `service_date`, `session`, `dorm_cluster`, dan `package`. CSV UTF-8 memuat semua kombinasi. Pada hari Minggu, jumlah jadwal dan skip untuk semua kombinasi adalah nol.
+
+## Cara pembuatan
+
+Jalankan bagian simulasi di [Notebook 01b](notebooks/01b_raw_xlsx_cleaning.ipynb). Generator menggunakan seed `42` dan asumsi ilustratif berikut.
+
+| Faktor | Nilai simulasi |
+| --- | --- |
+| Jumlah dasar per asrama | Asrama IPB 14, Asrama Cifor 9, Kost 7. |
+| Pengali menurut paket | Harian 1,00, Hemat 0,80, Nikmat 0,60, Kenyang 0,45. |
+| Pengali menurut sesi | Lunch 1,00 dan dinner 0,80. |
+| Pengali Senin sampai Minggu | 1,08 · 1,02 · 1,00 · 1,00 · 1,07 · 0,75 · 0,00. |
+| Peluang skip per slot | Lunch 7% dan dinner 10%, dengan tambahan 2 poin persentase pada Jumat dan 3 poin pada Sabtu. |
+
+Untuk Senin sampai Sabtu, generator membulatkan hasil perkalian jumlah dasar dan pengali, menambahkan bilangan acak dari −2 sampai +2, lalu membatasi hasil minimum pada nol. Setiap slot terjadwal menjalani satu percobaan skip dengan peluang sesuai sesi dan hari. Hari Minggu langsung mendapat nol jadwal dan skip. Generator berjalan tanpa workbook privat.
+
+## Pemakaian dan batasan
+
+Untuk analisis DS-02, jumlahkan jadwal dan skip lintas paket untuk setiap tanggal, sesi, dan asrama. Porsi bersih adalah jadwal dikurangi skip. Tingkat skip adalah total skip dibagi total jadwal. Saat total jadwal nol, simpan tingkat `0` dan tampilkan **tidak ada jadwal**. Gunakan label sintetis pada hasil analisis dan grafik.
+
+Besaran dan pola di atas merupakan asumsi simulasi tanpa kalibrasi terhadap data pelanggan. Data ini mendukung pengujian pipeline, perbandingan model pada skenario yang sama, dan demo dashboard. Keputusan persiapan porsi aktual memakai manifest operasional. Ringkasan agregat tersedia di [Notebook 01 untuk assessment](notebooks/01_raw_xlsx_assessment.ipynb) dan [Notebook 01b untuk cleaning](notebooks/01b_raw_xlsx_cleaning.ipynb).
