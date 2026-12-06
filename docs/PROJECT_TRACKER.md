@@ -14,7 +14,7 @@ Lock or override before Day-2 sprint kickoff:
 - [x] **CONF-02 (Git Repo Topology):** **LOCKED (Ownership-First Monorepo)** — Single private GitHub monorepo (`fs/`, `ae/`, `ds/`, `infra/`, `docs/` — `ae/palipi/`, `ae/datasets/`, `ae/reports/` inside `ae/`) matching Playbook single `.ZIP` (`100–200 MB`), plus separate tiny `namirims-sim` repo for offline webhook simulation.
 - [x] **CONF-03 (9router Proprietary LLM):** **LOCKED** — Standard OpenAI-compatible `POST /v1/chat/completions` via `9router` (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`) routed to a proprietary model (`gemini-2.5-flash` / `gpt-4o-mini`) satisfying `Playbook:266`.
 - [x] **CONF-04 (Dev/Demo WA Number & Demo Window):** **LOCKED** — Pair WAHA GOWS with Tech Lead's secondary WA number during dev & video recording (guarded by `WAHA_DEV_ALLOWLIST` so it never collides with existing personal AI assistant agent); pair Owner's phone only during controlled UMKM demo. *(Briefing 2 Dec 2 action item: confirm `Playbook:660` Dec 14–21 vs `Playbook:935` Dec 24–31.)*
-- [x] **CONF-05 (Allergen NER Fallback):** **LOCKED** — AE ships a ~20-line stdlib Indonesian allergen baseline inside `ae/palipi/pipeline.py` on Day 1; `ds/allergen_ner.py` overrides automatically on drop-in.
+- [x] **CONF-05 (Allergen NER Fallback):** **LOCKED** — AE ships a ~20-line stdlib Indonesian allergen baseline inside `ae/palipi/pipeline.py` on Day 1; `ds/allergens/allergen_ner.py` overrides automatically on drop-in.
 
 ---
 
@@ -66,11 +66,11 @@ Lock or override before Day-2 sprint kickoff:
 - [ ] **F-AI-08 (`P0` `[AE]`):** OpenAPI / Swagger UI at `/ai/docs` + `/ai/openapi.json` exposing key-gated `/ai/v1/decision` and `/ai/v1/predict-intent` (`APIKeyHeader`, `Playbook:341-343`).
 
 ### 1.6 Data Science Analytics & Allergen NER (`[DS]` + `[FS]`)
-- [ ] **F-DS-01 (`P0` `[DS]`):** Raw `2026-2027 Catering Namirims.xlsx` Gathering & Assessing report proving why raw spreadsheet is unusable.
-- [ ] **F-DS-02 (`P0` `[DS]`):** Explicitly labeled synthetic operational dataset (`ds/data/namirims_synthetic_ops.csv`, `is_synthetic=true`) + `ds/DATA_DICTIONARY.md` + Business Q&A findings & actionable kitchen recommendations.
+- [x] **F-DS-01 (`P0` `[DS]`):** Workbook [assessment](../ds/notebooks/01_raw_xlsx_assessment.ipynb) and [cleaning](../ds/notebooks/01b_raw_xlsx_cleaning.ipynb) document why the available form responses cannot establish daily portions or skip rates.
+- [x] **F-DS-02 (`P0` `[DS]`):** Explicitly labeled synthetic operational dataset (`ds/data_public/namirims_synthetic_ops.csv`, `is_synthetic=true`) + `ds/DATA_DICTIONARY.md` + verified [Business Q&A findings and kitchen recommendations](../ds/notebooks/02_demand_forecasting.ipynb) for the simulation.
 - [ ] **F-DS-03 (`P0` `[DS]`):** 7-Day Kitchen Demand Forecast comparing >=2 models on chronological holdout (MAE, RMSE, MAPE, limitations) + SQL upsert seed into `ds_demand_forecasts` & `ds_skip_metrics`.
 - [ ] **F-DS-04 (`P0` `[FS]`):** Mobile-first Admin DS Analytics tab rendering 7-day demand forecast and skip-rate-by-dorm/session charts in Recharts directly from Postgres.
-- [ ] **F-DS-05 (`P0` `[DS]`):** Pure-Python `ds/allergen_ner.py` matching Contract 5 signature + >=20 Indonesian dietary/allergy unit tests.
+- [x] **F-DS-05 (`P0` `[DS]`):** [Stdlib allergen extractor](../ds/allergens/allergen_ner.py) matches Contract 5 and supports nine canonical labels. [Notebook 03](../ds/notebooks/03_allergen_extraction.ipynb) records 50 passing synthetic cases and the local PaLiPi handoff.
 - [ ] **F-DS-06 (`P0` `[DS]`):** AE `clean_v2` dataset audit summary + final metrics accuracy verification across notebook, DB, slides, and Brief (`Playbook:285,354-359`).
 
 ### 1.7 Infrastructure, Security & Capstone Deliverables (`[OPS]` + All Tracks)
@@ -88,7 +88,7 @@ Lock or override before Day-2 sprint kickoff:
 ### Main Quest (Mandatory)
 - [ ] **FS Main:** Real UMKM problem solved, >=2 working core features (Student Portal + Admin Manifest/HITL), clear loading/success/error UI feedback, mobile+desktop live public URL (Oracle Cloud Always Free), Owner User Guide, zero dead buttons/secrets/real PII.
 - [ ] **AE Main:** Problem & before/after in README, custom fine-tuned `Qwen3-1.7B` (`clean_v2`) + preprocessing + 9-model benchmark table in README, **proprietary LLM API feature (`9router` -> Gemini/OpenAI Night Bot)**, FastAPI REST API integrated with Express backend.
-- [ ] **DS Main:** Business questions formulated, Gathering/Assessing/Cleaning documented (raw `.xlsx` audit + clearly labeled synthetic data), analysis + recommendations, usable output handed off to FS & AE (`ds_demand_forecasts`, `ds_skip_metrics`, `ds/allergen_ner.py`), accuracy cross-checked.
+- [ ] **DS Main:** Business questions formulated, Gathering/Assessing/Cleaning documented (raw `.xlsx` audit + clearly labeled synthetic data), analysis + recommendations, usable output handed off to FS & AE (`ds_demand_forecasts`, `ds_skip_metrics`, `ds/allergens/allergen_ner.py`), accuracy cross-checked.
 
 ### Side Quest (Value-Add Included)
 - [ ] **FS Side:** Decoupled Vite+React+Tailwind+Shadcn+Axios FE + Express `/api/v1/*` + Joi + PostgreSQL; backend proxy to AE; stores `ai_decision_logs`; renders DS charts; graceful AI failure boundary; App Mockup (`P1`); deployed on free tier.
@@ -122,7 +122,7 @@ flowchart LR
 
     subgraph P3["Day 7-12 (Dec 5-10): HITL, Ops & Freeze"]
         DS02["DS-02<br/>7-Day Forecast + Seed"]:::ds
-        DS03["DS-03<br/>ds/allergen_ner.py"]:::ds
+        DS03["DS-03<br/>ds/allergens/allergen_ner.py"]:::ds
         AE04["AE-04<br/>Recovery + Bench + Docs"]:::ae
         FS05["FS-05<br/>Admin HITL + 409 TX"]:::fs
         FS06["FS-06<br/>Manifest + Subs + SSE"]:::fs
@@ -211,7 +211,7 @@ Status values: `TODO` | `IN_PROGRESS` | `BLOCKED` | `DONE`
 | **AE-01** | `TODO` | Patch `ae/palipi/common.py`, `ae/palipi/pipeline.py`, `ae/palipi/serve_api.py` (WIB `ZoneInfo`, ISO `T`/`Z` ts, `bot` role, `X-Internal-Api-Key`, baseline `UPDATE_DIETARY` allergen extractor; verify existing `0.55` threshold) | Nov 30 | None | AE-02 | **P0** | Unit tests pass for UTC->WIB cutoff reject/pass, ISO `T` WIB turn format, `role="bot"`, allergen extraction, and `401`/`200` API key check. |
 | **AE-02** | `TODO` | Build `ae-api` WAHA GOWS Gateway + Living Buffer (`POST /internal/webhooks/waha`, HMAC-SHA512, `fromMe/source` filter, `@lid` resolver, media caption, duplicate `wamid` short-circuit, 2.5s `asyncio` debounce + epoch guard, `CUTOFF_REJECTED` normalization, `target_slots`/`rejected_slots` ingest, `/internal/wa/*`, `WAHA_DRY_RUN`) | Dec 03 | AE-01, OPS-01, FS-03 | AE-03, FS-05, FS-07 | **P0** | 3-message burst produces 1 `PaLiPi` call + 1 `/internal/hitl/ingest`; bot echo never loops; Pairing Code returns `XXXX-XXXX`. |
 | **AE-03** | `TODO` | Build Two-Step Night Agentic Bot via `9router` proprietary model (Step 1 `PaLiPi` -> dossier + 1-doc Menu/SOP -> Step 2 grounded Indonesian reply, PVE wording, skip if latest turn is `admin`, 8s timeout + fallback) + **>=10 OOC refusal test suite** | Dec 06 | AE-02 | Mid-Checkpoint, Playbook:266 | **P0** | `pytest ae/tests/test_ooc_refusal.py` passes >=10 OOC refusals + 5 in-domain queries; real outputs logged in `README.md`; never claims approval. |
-| **AE-04** | `TODO` | Add `ae-api` startup orphan recovery (`GET /internal/chat/pending-episodes`), integrate DS `ds/allergen_ner.py`, run live ARM64 latency benchmark on Oracle A1 (`Q4_K_M` vs optional `Q8_0`), expose read-only Swagger `/ai/docs` | Dec 09 | AE-03, DS-03 | Freeze (Dec 10) | **P0** | Restarting `ae-api` mid-debounce recovers pending chats within 10s; ARM64 p50/p95 latency documented in `docs/AE_BIBLE.md`. |
+| **AE-04** | `TODO` | Add `ae-api` startup orphan recovery (`GET /internal/chat/pending-episodes`), integrate DS `ds/allergens/allergen_ner.py`, run live ARM64 latency benchmark on Oracle A1 (`Q4_K_M` vs optional `Q8_0`), expose read-only Swagger `/ai/docs` | Dec 09 | AE-03, DS-03 | Freeze (Dec 10) | **P0** | Restarting `ae-api` mid-debounce recovers pending chats within 10s; ARM64 p50/p95 latency documented in `docs/AE_BIBLE.md`. |
 | **AE-05** | `TODO` | Share final GGUF + LoRA on GDrive (`capstone@student.devacademy.id`) & sync `README.md`, `PRODUCT_BIBLE.md`, `AE_BIBLE.md`, and `Project Plan` | Dec 14 | AE-04 | OPS-04 | **P0** | GDrive link verified accessible; zero stale `Intern-Decision-4B` or `[TEMP]` DDL references left in submission docs. |
 
 ### 4.3 Full Stack Track (`FS`)
@@ -230,9 +230,9 @@ Status values: `TODO` | `IN_PROGRESS` | `BLOCKED` | `DONE`
 ### 4.4 Data Science Track (`DS`)
 | ID | Status | Task | Target | Depends On | Unblocks | Priority | Acceptance Criteria (DoD) |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **DS-01** | `TODO` | Document raw `2026-2027 Catering Namirims.xlsx` Gathering/Assessing findings (proving why unusable) + produce labeled synthetic ops dataset (`ds/data/namirims_synthetic_ops.csv`, `is_synthetic=true`) + `ds/DATA_DICTIONARY.md` | Dec 03 | None | DS-02, DS-03 | **P0** | Audit notebook + synthetic CSV matching Namirims dorms/packages/sessions; zero real PII. |
-| **DS-02** | `TODO` | Business Q&A Analysis + **7-Day Kitchen Demand Forecast** (>=2 models on chronological holdout, MAE/RMSE/MAPE, limitations) + SQL upsert seed for `ds_demand_forecasts` & `ds_skip_metrics` | Dec 07 | DS-01, FS-01 | FS-08 | **P0** | SQL seed loads cleanly into Postgres; FS Recharts renders real forecast + skip trends; business recs backed by verified metrics. |
-| **DS-03** | `TODO` | Deliver pure-Python `ds/allergen_ner.py` (`extract_dietary_allergens(turns_text) -> {"dietary_notes", "allergens"}`) + unit tests | Dec 07 | DS-01 | AE-04 | **P0** | Zero heavy ML deps; passes >=20 Indonesian allergen/dietary test cases (udang, seafood, kacang, pedas, sayur, telur, santan, etc.). |
+| **DS-01** | `DONE` | Document workbook gathering, assessment, and cleaning. Deliver labeled synthetic ops CSV and `ds/DATA_DICTIONARY.md`. | Dec 03 | None | DS-02, DS-03 | **P0** | Verified Dec 05. [Notebook](../ds/notebooks/01b_raw_xlsx_cleaning.ipynb) retained 179 responses and generated 2,016 unique combinations with the contracted categories. Reproduction without private input yielded identical CSV bytes. DS tests passed. |
+| **DS-02** | `IN_PROGRESS` | Business Q&A Analysis + **7-Day Kitchen Demand Forecast** (>=2 models on chronological holdout, MAE/RMSE/MAPE, limitations) + SQL upsert seed for `ds_demand_forecasts` & `ds_skip_metrics` | Dec 07 | DS-01, FS-01 | FS-08 | **P0** | DS verified the [simulation findings and forecast](../ds/notebooks/02_demand_forecasting.ipynb), leakage checks, and [seed](../ds/seed_analytics.sql) contents (42 forecasts for Dec 07–13 WIB and 504 skip rows). Two clean kernels produced identical SQL. Nine DS tests passed. Pending FS verification of seed load and replay in migrated PostgreSQL 16 (FS-01), both Admin DS routes, and labeled Recharts views at 375 px and desktop (FS-08). |
+| **DS-03** | `DONE` | Deliver pure-Python `ds/allergens/allergen_ner.py`, unit tests, and [Notebook 03](../ds/notebooks/03_allergen_extraction.ipynb) | Dec 07 | DS-01 | AE-04 | **P0** | [50 synthetic cases](../ds/tests/test_allergen_ner.py) passed. PaLiPi smoke and local `UPDATE_DIETARY` handoff passed with `ikan`, `cumi`, and `kedelai`. Notebook ran in two clean kernels. |
 | **DS-04** | `TODO` | Co-author `clean_v2` AE dataset audit summary (`ae/reports/clean_dataset_audit.json` -> Playbook:354-359) + final analytics accuracy verification | Dec 14 | DS-02, AE-04 | OPS-04 | **P0** | Every number in Brief, Slides, and Dashboard cross-checked against notebook & DB queries (`Playbook:285`). |
 
 ---

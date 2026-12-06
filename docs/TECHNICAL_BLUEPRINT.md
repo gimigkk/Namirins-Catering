@@ -25,7 +25,7 @@
 | :--- | :--- | :--- | :--- |
 | **FS (2)** | Mobile-first Student Portal + Admin Dashboard (HITL, Manifest, Subscription Approval, Customer CRUD, Manual Override, WA Pairing), responsive UI, clear feedback, live public URL (Oracle Cloud Always Free Tier), Owner User Guide. | Decoupled React+Vite+Tailwind+Shadcn+Recharts+Axios FE; Express `/api/v1/*` + Joi + Postgres; backend proxy to AE API; stores `ai_decision_logs`; renders DS analytics; graceful AI degradation. | Live payment auto-debit (optional **Sandbox-only** payment gateway allowed as `P1` FS-only post-`FS-07` with manual Admin approve fallback); GPS courier; double-entry `quota_ledger` table; P0 CSV upload (DB seed/refresh first, CSV upload P1). |
 | **AE (2)** | Custom `PaLiPi v2` (`Qwen3-1.7B Q4_K_M` GGUF, 600-row 9-model benchmark) + FastAPI REST API + **Mandatory Proprietary LLM feature** (`9router` routing to proprietary API e.g. Gemini 2.5 Flash / GPT-4o-mini for Two-Step Night Agentic Bot + >=10 OOC refusal tests in README). | 8-intent router (`PaLiPi` -> Night Bot / Escalation / HITL); WAHA GOWS (`gows-arm-2026.10.1`) ingress/outbox + Living Buffer (2.5s debounce, <=12h window, epoch guard) + OpenAPI/Swagger (`/v1/decision`, `/v1/predict-intent`). | Vector DB / FAISS / ChromaDB (Namirims Menu+SOP is 1 doc <600 tokens injected directly); 2nd sentiment model; commuter stress test; `Q8_0` until ARM64 latency benchmarked. |
-| **DS (2)** | Gathering/Assessing/Cleaning (documenting why raw `2026-2027 Catering Namirims.xlsx` is unusable) + labeled synthetic ops dataset + `DATA_DICTIONARY.md` + Business Q&A & recs + accuracy verification. | 7-day demand forecasting (>=2 model comparison on chronological holdout) seeding `ds_demand_forecasts` & `ds_skip_metrics`; `ds/allergen_ner.py`; AE `clean_v2` dataset audit summary. | Separate Streamlit app/iframe (render DS outputs natively in React Recharts). |
+| **DS (2)** | Gathering/Assessing/Cleaning (documenting why raw `2026-2027 Catering Namirims.xlsx` is unusable) + labeled synthetic ops dataset + `DATA_DICTIONARY.md` + Business Q&A & recs + accuracy verification. | 7-day demand forecasting (>=2 model comparison on chronological holdout) seeding `ds_demand_forecasts` & `ds_skip_metrics`; `ds/allergens/allergen_ner.py`; AE `clean_v2` dataset audit summary. | Separate Streamlit app/iframe (render DS outputs natively in React Recharts). |
 
 ---
 
@@ -597,17 +597,22 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
 ### Contract 5 — DS Track Handoff Contract
 
 1. **Data Wrangling & Synthetic Ops (`Playbook:278-289`):**
-   - `ds/notebooks/01_raw_xlsx_assessment.ipynb` (or `.md` report): Documents Gathering + Assessing findings on raw `2026-2027 Catering Namirims.xlsx` proving why unusable.
-   - `ds/data/namirims_synthetic_ops.csv` + `ds/DATA_DICTIONARY.md`: Clean labeled synthetic dataset (`is_synthetic=true`) covering Asrama IPB, Asrama Cifor, Kost, Paket Harian/Hemat/Nikmat/Kenyang, lunch/dinner, realistic skip patterns; zero real PII.
+   - `ds/notebooks/01_raw_xlsx_assessment.ipynb` documents gathering, assessment, and exploratory analysis for the authorized workbook. `ds/notebooks/01b_raw_xlsx_cleaning.ipynb` documents cleaning and generates the synthetic CSV. If the workbook is unavailable, record the access gap and use the synthetic pipeline. Publish only aggregate assessment results.
+   - `ds/data_public/namirims_synthetic_ops.csv` + `ds/DATA_DICTIONARY.md`: 12 complete calendar weeks (84 days) ending on an explicit WIB reference date, generated from a fixed seed. Grain is `service_date × session × dorm_cluster × package`, covering Asrama IPB, Asrama Cifor, Kost, Paket Harian/Hemat/Nikmat/Kenyang, and lunch/dinner. Each row contains `scheduled_count` (original slots), `skipped_count`, and `is_synthetic=true`. Sundays have zero slots in the simulation. Missing keys fail validation.
 2. **7-Day Forecasting & Skip Analytics (`Playbook:360-366`):**
-   - `ds/notebooks/02_demand_forecasting.ipynb` + `ds/seed_analytics.sql` (or `ds/export_to_pg.py`): Compares >=2 models (e.g. Seasonal Naive Baseline vs LightGBM / Prophet) on chronological holdout (MAE, RMSE, MAPE + explicit limitations) and generates idempotent `INSERT ... ON CONFLICT DO UPDATE` SQL matching `ds_demand_forecasts` and `ds_skip_metrics`.
-3. **Allergen / Dietary Extractor (`ds/allergen_ner.py`):**
+   - `ds/notebooks/02_demand_forecasting.ipynb`: Analyzes portion variation, weighted skip rates and excess portions under a schedule-before-skips scenario. Aggregate across packages per date, dorm and session. Net portions are scheduled minus skipped. Skip rate is total skipped divided by total scheduled. At zero scheduled slots, store rate 0 and display “tidak ada jadwal”.
+   - Compare Seasonal Naive (lag 7) and LightGBM using chronological 8-week training, 2-week validation and 2-week holdout splits. Evaluate aligned 7-day origins with recursive LightGBM lags, choose the lower validation MAE (Seasonal Naive wins ties) and report both holdout MAE, RMSE and MAPE of positive actuals with the number excluded. Refit the winner on all history and forecast the seven dates after the WIB reference date.
+   - DS exports `ds/seed_analytics.sql` with transactional, idempotent upserts using Contract 1 keys. Forecasts contain nonnegative integer portions, model name and nullable interval bounds. FS applies the seed and reads it via the existing Admin DS routes. Label both charts as synthetic for this seed and keep the live kitchen manifest sourced from operational deliveries.
+3. **Allergen / Dietary Extractor (`ds/allergens/allergen_ner.py`):**
    - Pure Python stdlib (zero PyTorch/spaCy inside `ae-api`). Imported directly by `ae-api` on `UPDATE_DIETARY` (overrides AE's built-in Day-1 baseline automatically).
    - **Frozen Signature:**
      ```python
      def extract_dietary_allergens(turns_text: str) -> dict:
          """Return {"dietary_notes": str, "allergens": list[str]}."""
      ```
+   - AE supplies customer turns in chronological order. DS keeps the note text, returns distinct canonical names for supported explicit allergy declarations, and handles explicit denials and corrections. The Owner reviews the draft before approval.
+   - `ds/notebooks/03_allergen_extraction.ipynb` documents the supported vocabulary, synthetic regression cases, and local PaLiPi handoff.
+4. **Dataset audit and release QA:** DS and AE verify the `clean_v2` split, overlap and five quality rubrics against the checked-out JSONL and audit report. DS and FS reconcile periods, filters, units and rounding across notebook, PostgreSQL, dashboard, Brief and slides before updating tracker status.
 
 ---
 
@@ -678,7 +683,7 @@ namirims-catering/                  # Private GitHub Monorepo (~15-20 MB zipped;
 │           └── workers/            # Outbox worker (FOR UPDATE SKIP LOCKED) + midnight WIB delivery finalization cron
 │
 ├── ae/                             # [AE] AI Engineering Track (100% AE-owned: serving + PaLiPi + training + evals)
-│   ├── Dockerfile                  # Build context = repo root (copies ae/ + ds/allergen_ner.py; PYTHONPATH=/app/ae:/app)
+│   ├── Dockerfile                  # Build context = repo root (copies ae/ + ds/allergens/ to /app/ds/allergens/; PYTHONPATH=/app/ae:/app)
 │   ├── requirements.txt            # FastAPI, httpx, pydantic (serving deps)
 │   ├── requirements-train.txt      # Optional Colab/GPU training deps
 │   ├── app/                        # FastAPI ae-api (:8000, --workers 1)
@@ -689,7 +694,7 @@ namirims-catering/                  # Private GitHub Monorepo (~15-20 MB zipped;
 │   │   └── config.py               # Contract 6 env config
 │   ├── palipi/                     # Relocated from research repo root: PaLiPi v2 engine + training/eval (Playbook:693)
 │   │   ├── common.py               # Calendar [D0]..[D15], WIB ZoneInfo cutoff, serializer
-│   │   ├── pipeline.py             # PaLiPiEngine + ds.allergen_ner / fallback hook
+│   │   ├── pipeline.py             # PaLiPiEngine + ds.allergens.allergen_ner / fallback hook
 │   │   ├── serve_api.py            # /v1/decision & /v1/predict-intent router
 │   │   ├── train_slm.py            # QLoRA fine-tuning (+ train_slm_colab.ipynb)
 │   │   └── eval_gguf.py            # Sealed 600-row benchmark harness
@@ -702,13 +707,19 @@ namirims-catering/                  # Private GitHub Monorepo (~15-20 MB zipped;
 │
 ├── ds/                             # [DS] Data Science Track (100% DS-owned)
 │   ├── DATA_DICTIONARY.md          # Dataset schema, synthetic generation notes & limitations
-│   ├── allergen_ner.py             # Pure-Python stdlib Contract 5 extractor (imported directly by ae-api)
+│   ├── allergens/
+│   │   └── allergen_ner.py         # Pure-Python stdlib Contract 5 extractor (imported directly by ae-api)
+│   ├── requirements.txt            # Isolated notebook and test dependencies
 │   ├── seed_analytics.sql          # Idempotent upsert into ds_demand_forecasts & ds_skip_metrics
-│   ├── data/
+│   ├── data_privat/               # Local client workbook and raw CSV excluded from Git
+│   ├── data_public/
 │   │   └── namirims_synthetic_ops.csv  # Labeled synthetic ops dataset (is_synthetic=true, zero real PII)
 │   ├── notebooks/
-│   │   ├── 01_raw_xlsx_assessment.ipynb # Gathering + Assessing proof why raw .xlsx is unusable
-│   │   └── 02_demand_forecasting.ipynb  # >=2 model comparison on chronological holdout
+│   │   ├── 01_raw_xlsx_assessment.ipynb  # Workbook assessment and exploratory analysis
+│   │   ├── 01b_raw_xlsx_cleaning.ipynb   # Cleaning and synthetic data generation
+│   │   ├── 02_demand_forecasting.ipynb  # Analysis, chronological model comparison, SQL export
+│   │   ├── 03_allergen_extraction.ipynb  # Vocabulary, regression cases, and local PaLiPi handoff
+│   │   └── 04_clean_v2_audit.ipynb       # Dataset reconciliation and structural quality audit
 │   └── tests/
 │       └── test_allergen_ner.py    # >=20 Indonesian allergen/dietary unit tests
 │
