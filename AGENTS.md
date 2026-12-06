@@ -8,6 +8,7 @@ Read this BEFORE editing any file. Violations cause cross-track breakage or Asah
 3. **`docs/Asah_2026_Capstone_Playbook.md`** — Grading rubrics & submission limits.
 4. **Historical Reference Only:** `docs/PRODUCT_BIBLE.md`, `docs/AE_BIBLE.md`, and `docs/Submission Stuff/*` may contain superseded drafts (e.g. `Intern-Decision-4B`, `[TEMP]` DDL). **If anything conflicts with `docs/TECHNICAL_BLUEPRINT.md`, `TECHNICAL_BLUEPRINT.md` wins.**
 5. **Contract Change Rule:** Need a new field, route, or env var? Update `docs/TECHNICAL_BLUEPRINT.md` (and `.env.example` if env var) FIRST and get Tech Lead sign-off. Never silently diverge in code. Do NOT spawn extra docs/notes when updating existing docs suffices.
+6. **Zero Legacy & Zero Compat-Shim Rule (Pre-Launch 4-Week Greenfield):** Never leave deprecated aliases, backwards-compatibility shims, dual-schema fallbacks, dead flags, or stale terminology in code or active docs. When a name, enum, route, or schema changes, delete/update every reference cleanly in the same PR. *(Only keep frozen rubric evidence: historical 9-model benchmark tables, `docs/Logbook/`, `docs/Screenshot Interview/`, and `docs/Submission Stuff/`.)*
 
 ## 2. Strict Track Ownership Boundaries
 Do not edit files outside your track folder unless fixing an approved cross-track contract:
