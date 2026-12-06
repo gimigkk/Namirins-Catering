@@ -58,7 +58,7 @@ Seluruh pipeline telah saya paketkan menjadi modul plug-and-play ae/palipi/ (com
 
 ## 6. Naufal Indra Rizky (AE001B6Y1350), Next-Gen AI Engineer
 
-Pada periode Checkpoint 2 (16 November - 6 Desember 2026), saya melanjutkan perancangan taksonomi intent percakapan katering dan mematangkan spesifikasi produksi Two-Step Night Agentic Bot (beroperasi pada 21.00-08.00 WIB atau mode manual AGENTIC) yang menjadi fitur generatif berbasis LLM proprietary wajib dalam proyek Capstone A26-CS120 (Namirims Catering).
+Pada periode Checkpoint 2 (16 November - 6 Desember 2026), saya melanjutkan perancangan taksonomi intent percakapan katering dan mematangkan spesifikasi produksi Two-Step Agentic Reply Bot (aktif fleksibel mengikuti jadwal mingguan multi-aturan admin atau mode override AUTO/PASSIVE/AGENTIC) yang menjadi fitur generatif berbasis LLM proprietary wajib dalam proyek Capstone A26-CS120 (Namirims Catering).
 
 Melanjutkan taksonomi 7 intent dari Checkpoint 1, skema label keputusan pada dataset clean_v2 telah dimatangkan menjadi 8 keluaran terstruktur yang terdistribusi dan teraudit pada 5.517 sampel latih dan validasi (ae/reports/clean_dataset_audit.json): APPLY_SKIP (1.594), None/penolakan cutoff (730), QUERY_ONLY (669), NEEDS_REVIEW_CLARIFY (556), ESCALATE_OWNER (550), RENEW_PACKAGE (531), CANCEL_SKIP (497), dan UPDATE_DIETARY (390), dilengkapi cakupan kasus tepi dan penyangkalan pada set uji tersegel adversarial (100 skenario) serta multipolicy (100 skenario).
 
