@@ -1,0 +1,322 @@
+"""Unit & integration tests for ae-api (WAHA GOWS gateway, Living Buffer, Night Bot, Swagger)."""
+from __future__ import annotations
+
+import asyncio
+from datetime import datetime, timezone
+import hashlib
+import hmac
+import json
+import os
+import sys
+from unittest.mock import AsyncMock, MagicMock, patch
+
+from fastapi.testclient import TestClient
+import httpx
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
+os.environ["PALIPI_SKIP_WARMUP"] = "1"
+os.environ["AE_SKIP_RECOVERY"] = "1"
+os.environ["INTERNAL_API_KEY"] = "test-internal-key"
+os.environ["WHATSAPP_HOOK_HMAC_KEY"] = "test-waha-hmac"
+
+from app import main as M
+from app.buffer import LivingBuffer, normalize_decision_for_ingest
+from app.night_bot import (
+    NightBotClient,
+    STATIC_NIGHT_FALLBACK,
+    build_night_messages,
+    is_night_window,
+    should_reply_night,
+)
+from app.waha import (
+    WahaClient,
+    extract_chat_jid,
+    extract_message_body,
+    is_allowed_by_dev_allowlist,
+    is_bot_echo,
+    is_ignored_jid,
+    verify_waha_hmac,
+)
+
+
+def _sign(body: bytes, secret: str = "test-waha-hmac") -> str:
+    return hmac.new(secret.encode("utf-8"), body, hashlib.sha512).hexdigest()
+
+
+def _sample_turn_resp(turn_id: int, mode: str = "PASSIVE", duplicate: bool = False, turns=None):
+    return {
+        "duplicate": duplicate,
+        "turn_id": turn_id,
+        "active_mode": mode,
+        "clock_wib": "2026-11-28 07:45:00",
+        "turns": turns or [{"role": "user", "content": f"pesan #{turn_id}", "timestamp": "2026-11-28 07:45:00"}],
+        "customer_dossier": {"registered": True, "full_name": "Budi", "dorm_cluster": "Asrama IPB", "remaining_quota": 10},
+        "context_doc": {"today_menu": {"lunch": "Ayam Bakar", "dinner": "Telur Balado"}, "sop_faq": "Cutoff 08:30/15:00 WIB"},
+    }
+
+
+def test_waha_helpers_and_hmac() -> None:
+    raw = b'{"event":"message.any"}'
+    sig = _sign(raw)
+    assert verify_waha_hmac(raw, sig, "test-waha-hmac") is True
+    assert verify_waha_hmac(raw, "bad", "test-waha-hmac") is False
+    assert verify_waha_hmac(raw, sig, "") is False
+
+    assert is_ignored_jid("120363@g.us") is True
+    assert is_ignored_jid("status@broadcast") is True
+    assert is_ignored_jid("123@newsletter") is True
+    assert is_ignored_jid("6281234567890@c.us") is False
+
+    assert is_bot_echo({"fromMe": True, "source": "api"}) is True
+    assert is_bot_echo({"fromMe": True, "source": "app"}) is False
+    assert is_bot_echo({"fromMe": False, "source": "api"}) is False
+
+    # Failure-Mode #1: fromMe=true with payload.to=null keeps payload.from
+    ev_null_to = {"me": {"id": "628111@c.us"}, "payload": {"fromMe": True, "from": "628999@c.us", "to": None}}
+    assert extract_chat_jid(ev_null_to) == "628999@c.us"
+    # When from == me.id and to is populated, use payload.to
+    ev_from_me = {"me": {"id": "628111@c.us"}, "payload": {"fromMe": True, "from": "628111@c.us", "to": "628999@c.us"}}
+    assert extract_chat_jid(ev_from_me) == "628999@c.us"
+
+    assert extract_message_body({"hasMedia": True, "body": "", "media": {"mimetype": "image/jpeg"}}) == (
+        "[MEDIA:image/jpeg]",
+        "image/jpeg",
+    )
+    assert extract_message_body({"hasMedia": True, "body": "bukti tf", "media": {"mimetype": "image/png"}}) == (
+        "[MEDIA:image/png] bukti tf",
+        "image/png",
+    )
+
+    assert is_allowed_by_dev_allowlist("628123", "") is True
+    assert is_allowed_by_dev_allowlist("628123", "08123, 628999") is True
+    assert is_allowed_by_dev_allowlist("628555", "08123, 628999") is False
+
+
+def test_waha_client_lid_and_qr_headers() -> None:
+    async def _run() -> None:
+        client = WahaClient(base_url="http://waha:3000", api_key="k", dry_run=False)
+        mock_http = AsyncMock()
+
+        # 1. @lid resolves via URL-encoded %40
+        ok_resp = MagicMock(status_code=200)
+        ok_resp.json.return_value = {"lid": "12345@lid", "pn": "6281234567890@c.us"}
+        mock_http.get.return_value = ok_resp
+        with patch.object(client, "_http", return_value=mock_http):
+            ck, jid = await client.resolve_chat_key("12345@lid")
+            assert (ck, jid) == ("6281234567890", "6281234567890@c.us")
+            called_url = mock_http.get.call_args[0][0]
+            assert "12345%40lid" in called_url
+
+            # 2. @lid fallback on pn=None and on HTTP 500
+            null_resp = MagicMock(status_code=200)
+            null_resp.json.return_value = {"lid": "999@lid", "pn": None}
+            mock_http.get.return_value = null_resp
+            assert await client.resolve_chat_key("999@lid") == ("999@lid", "999@lid")
+
+            mock_http.get.side_effect = httpx.ConnectError("boom")
+            assert await client.resolve_chat_key("999@lid") == ("999@lid", "999@lid")
+
+            # 3. QR passes Accept: application/json
+            mock_http.get.side_effect = None
+            qr_resp = MagicMock(status_code=200)
+            qr_resp.raise_for_status = MagicMock()
+            qr_resp.json.return_value = {"mimetype": "image/png", "data": "iVBORw0KGgo="}
+            mock_http.get.return_value = qr_resp
+            qr = await client.get_qr()
+            assert qr == {"mimetype": "image/png", "data": "iVBORw0KGgo="}
+            assert mock_http.get.call_args.kwargs["headers"]["Accept"] == "application/json"
+
+    asyncio.run(_run())
+
+
+def test_night_bot_window_takeover_and_fallback() -> None:
+    assert is_night_window(datetime(2026, 11, 28, 20, 59)) is False
+    assert is_night_window(datetime(2026, 11, 28, 21, 0)) is True
+    assert is_night_window(datetime(2026, 11, 29, 0, 30)) is True
+    assert is_night_window(datetime(2026, 11, 29, 7, 59)) is True
+    assert is_night_window(datetime(2026, 11, 29, 8, 0)) is False
+    assert is_night_window(datetime(2026, 11, 28, 14, 30, tzinfo=timezone.utc)) is True  # 21:30 WIB
+
+    # Never talks over admin even in AGENTIC mode
+    turns_admin = [{"role": "user", "content": "skip besok"}, {"role": "admin", "content": "siap kak"}]
+    assert should_reply_night("AGENTIC", turns_admin) is False
+    assert should_reply_night("AGENTIC", [{"role": "user", "content": "skip besok"}]) is True
+    assert should_reply_night("PASSIVE", [{"role": "user", "content": "skip besok"}]) is False
+
+    msgs = build_night_messages(
+        [{"role": "user", "content": "menu besok apa?"}],
+        {"action": "QUERY_ONLY", "risk_flag": "SAFE_AUTOMATED"},
+        {"registered": True, "full_name": "Siti", "dorm_cluster": "Asrama Cifor", "remaining_quota": 5, "allergens": ["udang"]},
+        {"today_menu": {"lunch": "Soto Ayam", "dinner": "Lele"}, "sop_faq": "Cutoff 08:30 WIB"},
+    )
+    assert msgs[0]["role"] == "system"
+    assert "Soto Ayam" in msgs[0]["content"] and "Siti" in msgs[0]["content"]
+
+    async def _run_llm() -> None:
+        # Missing creds -> static fallback
+        nb_empty = NightBotClient(base_url="", api_key="")
+        text, fb = await nb_empty.generate_reply([{"role": "user", "content": "halo"}], {"action": "QUERY_ONLY"})
+        assert text == STATIC_NIGHT_FALLBACK and fb is True
+
+        # Retry once on 500 then succeed
+        nb = NightBotClient(base_url="https://9router.test/v1", api_key="sk-test", model="gemini-2.5-flash", timeout=8.0, max_retries=1)
+        req = httpx.Request("POST", "https://9router.test/v1/chat/completions")
+        r500 = httpx.Response(500, request=req)
+        r200 = MagicMock(status_code=200)
+        r200.raise_for_status = MagicMock()
+        r200.json.return_value = {"choices": [{"message": {"content": "Sudah kami catat untuk dikonfirmasi Admin ya kak!"}}]}
+        mock_http = AsyncMock()
+        mock_http.post.side_effect = [r500, r200]
+        with patch.object(nb, "_http", return_value=mock_http):
+            reply, used_fb = await nb.generate_reply([{"role": "user", "content": "skip besok"}], {"action": "APPLY_SKIP"})
+            assert used_fb is False and "dikonfirmasi Admin" in reply
+            assert mock_http.post.call_count == 2
+
+        # Repeated timeout -> static fallback
+        mock_http.post.side_effect = httpx.ReadTimeout("timeout")
+        with patch.object(nb, "_http", return_value=mock_http):
+            reply2, used_fb2 = await nb.generate_reply([{"role": "user", "content": "skip besok"}], {"action": "APPLY_SKIP"})
+            assert used_fb2 is True and reply2 == STATIC_NIGHT_FALLBACK
+
+    asyncio.run(_run_llm())
+
+
+def test_living_buffer_burst_dedup_cutoff_degraded_and_recovery() -> None:
+    async def _run() -> None:
+        mock_palipi = AsyncMock()
+        mock_fs = AsyncMock()
+        mock_nb = AsyncMock()
+        mock_fs.ingest_hitl.return_value = {"ignored_stale": False, "draft_id": "d1", "draft_status": "DRAFT_PENDING", "draft_version": 1}
+
+        buf = LivingBuffer(mock_palipi, mock_fs, mock_nb, debounce_seconds=0.05)
+
+        # 1. 3-message rapid burst -> exactly 1 PaLiPi call + 1 ingest with turn_id=3
+        mock_palipi.decide.return_value = {
+            "action": "APPLY_SKIP",
+            "arguments": {"slots": [{"date": "2026-11-29", "session": "lunch"}], "session": "lunch", "tier": "unspecified", "dietary_notes": None, "allergens": []},
+            "rejected_slots": [],
+            "risk": "SAFE_AUTOMATED",
+            "min_token_prob": 0.92,
+            "abstained": False,
+            "cutoff_rejected": False,
+            "latency_ms": 120.0,
+            "raw_output": '{"a":"APPLY_SKIP","d":[1],"s":"lunch","k":"unspecified","u":0,"r":0}',
+        }
+        await buf.on_turn_persisted("628123", "628123@c.us", _sample_turn_resp(1))
+        await buf.on_turn_persisted("628123", "628123@c.us", _sample_turn_resp(2))
+        await buf.on_turn_persisted("628123", "628123@c.us", _sample_turn_resp(3))
+        # Duplicate wamid MUST NOT bump epoch or reset timer
+        dup_res = await buf.on_turn_persisted("628123", "628123@c.us", _sample_turn_resp(3, duplicate=True))
+        assert dup_res == {"queued": False, "duplicate": True}
+
+        await buf.drain()
+        assert mock_palipi.decide.call_count == 1
+        assert mock_fs.ingest_hitl.call_count == 1
+        ingest_arg = mock_fs.ingest_hitl.call_args[0][0]
+        assert ingest_arg["last_turn_id"] == 3
+        assert ingest_arg["decision"]["action"] == "APPLY_SKIP"
+        assert ingest_arg["agent_reply_text"] is None
+
+        # 2. Cutoff-rejected action=None normalized to CUTOFF_REJECTED + session="unspecified"
+        norm = normalize_decision_for_ingest(
+            {
+                "action": None,
+                "arguments": {"slots": [], "session": None, "tier": "unspecified", "dietary_notes": None, "allergens": []},
+                "rejected_slots": [{"date": "2026-11-28", "session": "lunch"}],
+                "risk": "SAFE_AUTOMATED",
+                "min_token_prob": 0.95,
+                "abstained": False,
+                "cutoff_rejected": True,
+                "raw_output": '{"a":"APPLY_SKIP"}',
+            }
+        )
+        assert norm["action"] == "CUTOFF_REJECTED" and norm["session"] == "unspecified" and norm["cutoff_blocked"] is True
+
+        # 3. Degraded llama-server in AGENTIC mode -> DEGRADED_MANUAL + STATIC_NIGHT_FALLBACK
+        mock_palipi.decide.side_effect = RuntimeError("llama down")
+        mock_fs.ingest_hitl.reset_mock()
+        await buf.on_turn_persisted("628999", "628999@c.us", _sample_turn_resp(10, mode="AGENTIC"))
+        await buf.drain()
+        deg_arg = mock_fs.ingest_hitl.call_args[0][0]
+        assert deg_arg["degraded"] is True
+        assert deg_arg["decision"]["action"] == "DEGRADED_MANUAL"
+        assert deg_arg["agent_reply_text"] == STATIC_NIGHT_FALLBACK
+
+        # 4. Startup orphan recovery
+        mock_palipi.decide.side_effect = None
+        mock_fs.ingest_hitl.reset_mock()
+        ep = {"chat_key": "628777", "wa_chat_id": "628777@c.us", **_sample_turn_resp(55, mode="PASSIVE")}
+        mock_fs.fetch_pending_episodes.return_value = [ep]
+        recovered = await buf.recover_pending_episodes()
+        assert recovered == 1
+        await buf.drain()
+        assert mock_fs.ingest_hitl.call_args[0][0]["last_turn_id"] == 55
+
+    asyncio.run(_run())
+
+
+def test_fastapi_endpoints_webhook_and_swagger() -> None:
+    client = TestClient(M.app)
+    hdr = {"X-Internal-Api-Key": "test-internal-key"}
+
+    # Swagger /ai/docs & /ai/openapi.json expose /v1/* with /ai server prefix, hide /internal/*
+    assert client.get("/ai/docs").status_code == 200
+    spec = client.get("/ai/openapi.json").json()
+    assert "/v1/decision" in spec["paths"] and "/v1/predict-intent" in spec["paths"]
+    assert "/internal/webhooks/waha" not in spec["paths"]
+    assert spec["servers"][0]["url"] == "/ai"
+
+    # Internal WA routes require X-Internal-Api-Key
+    assert client.post("/internal/wa/pair-code", json={"phone_number": "08123456789"}).status_code == 401
+    M.waha_client.dry_run = True
+    r_pair = client.post("/internal/wa/pair-code", headers=hdr, json={"phone_number": "08123456789"})
+    assert r_pair.status_code == 200 and r_pair.json()["code"] == "DRY0-CODE"
+    r_send = client.post("/internal/wa/send", headers=hdr, json={"chat_id": "628123@c.us", "text": "OTP 123456"})
+    assert r_send.status_code == 200 and r_send.json()["dry_run"] is True
+
+    # Webhook HMAC check
+    bad_wh = client.post("/internal/webhooks/waha", content=b"{}", headers={"X-Webhook-Hmac": "invalid"})
+    assert bad_wh.status_code == 401
+
+    # Webhook bot echo dropped before hitting fs-api
+    echo_body = json.dumps(
+        {"event": "message.any", "payload": {"id": "m1", "fromMe": True, "source": "api", "from": "6281@c.us", "body": "hi"}}
+    ).encode("utf-8")
+    with patch.object(M.fs_client, "persist_turn", new_callable=AsyncMock) as mock_persist:
+        r_echo = client.post("/internal/webhooks/waha", content=echo_body, headers={"X-Webhook-Hmac": _sign(echo_body)})
+        assert r_echo.status_code == 200 and r_echo.json()["reason"] == "bot_echo"
+        assert mock_persist.call_count == 0
+
+    # Webhook session.status forwarded to fs-api
+    status_body = json.dumps(
+        {"event": "session.status", "session": "default", "me": {"id": "628111@c.us"}, "payload": {"status": "WORKING"}}
+    ).encode("utf-8")
+    with patch.object(M.fs_client, "post_wa_status", new_callable=AsyncMock) as mock_stat:
+        r_st = client.post("/internal/webhooks/waha", content=status_body, headers={"X-Webhook-Hmac": _sign(status_body)})
+        assert r_st.status_code == 200 and r_st.json()["wa_status"] == "WORKING"
+        assert mock_stat.call_args[0][0]["me_phone"] == "628111"
+
+    # Webhook message.any persists turn & enqueues buffer
+    msg_body = json.dumps(
+        {
+            "event": "message.any",
+            "payload": {
+                "id": "false_628123@c.us_ABC",
+                "fromMe": False,
+                "source": "app",
+                "from": "628123@c.us",
+                "body": "Min besok skip lunch",
+                "timestamp": 1764290700,
+            },
+        }
+    ).encode("utf-8")
+    with (
+        patch.object(M.fs_client, "persist_turn", new_callable=AsyncMock, return_value=_sample_turn_resp(77)) as mock_persist,
+        patch.object(M.living_buffer, "on_turn_persisted", new_callable=AsyncMock, return_value={"queued": True, "duplicate": False, "epoch": 1}) as mock_buf,
+    ):
+        r_msg = client.post("/internal/webhooks/waha", content=msg_body, headers={"X-Webhook-Hmac": _sign(msg_body)})
+        assert r_msg.status_code == 200 and r_msg.json()["queued"] is True
+        assert mock_persist.call_args[0][0]["chat_key"] == "628123"
+        assert mock_persist.call_args[0][0]["sender_role"] == "user"
+        assert mock_buf.call_count == 1
