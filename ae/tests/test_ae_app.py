@@ -1,4 +1,4 @@
-"""Unit & integration tests for ae-api (WAHA GOWS gateway, Living Buffer, Night Bot, Swagger)."""
+"""Unit & integration tests for ae-api (WAHA GOWS gateway, Living Buffer, Agentic Reply Bot, Swagger)."""
 from __future__ import annotations
 
 import asyncio
@@ -21,14 +21,15 @@ os.environ["INTERNAL_API_KEY"] = "test-internal-key"
 os.environ["WHATSAPP_HOOK_HMAC_KEY"] = "test-waha-hmac"
 
 from app import main as M
-from app.buffer import LivingBuffer, normalize_decision_for_ingest
-from app.night_bot import (
-    NightBotClient,
-    STATIC_NIGHT_FALLBACK,
-    build_night_messages,
-    is_night_window,
-    should_reply_night,
+from app.agent_bot import (
+    AGENT_SYSTEM_PROMPT,
+    AgentBotClient,
+    STATIC_AGENT_FALLBACK,
+    build_agent_messages,
+    is_in_active_schedule,
+    should_reply_agent,
 )
+from app.buffer import LivingBuffer, normalize_decision_for_ingest
 from app.waha import (
     WahaClient,
     extract_chat_jid,
@@ -130,21 +131,48 @@ def test_waha_client_lid_and_qr_headers() -> None:
     asyncio.run(_run())
 
 
-def test_night_bot_window_takeover_and_fallback() -> None:
-    assert is_night_window(datetime(2026, 11, 28, 20, 59)) is False
-    assert is_night_window(datetime(2026, 11, 28, 21, 0)) is True
-    assert is_night_window(datetime(2026, 11, 29, 0, 30)) is True
-    assert is_night_window(datetime(2026, 11, 29, 7, 59)) is True
-    assert is_night_window(datetime(2026, 11, 29, 8, 0)) is False
-    assert is_night_window(datetime(2026, 11, 28, 14, 30, tzinfo=timezone.utc)) is True  # 21:30 WIB
+def test_agent_bot_schedule_takeover_and_fallback() -> None:
+    # Default schedule (Shift Malam 21:00-08:00 Mon-Sun)
+    assert is_in_active_schedule(datetime(2026, 11, 28, 20, 59)) is False
+    assert is_in_active_schedule(datetime(2026, 11, 28, 21, 0)) is True
+    assert is_in_active_schedule(datetime(2026, 11, 29, 0, 30)) is True
+    assert is_in_active_schedule(datetime(2026, 11, 29, 7, 59)) is True
+    assert is_in_active_schedule(datetime(2026, 11, 29, 8, 0)) is False
+    assert is_in_active_schedule(datetime(2026, 11, 28, 14, 30, tzinfo=timezone.utc)) is True  # 21:30 WIB
 
-    # Never talks over admin even in AGENTIC mode
+    # Multi-rule weekly schedule matching Admin UI mockup (Shift Malam + Weekend Standby + disabled Istirahat Siang)
+    weekly_rules = [
+        {"id": "shift-malam", "label": "Shift Malam", "days": ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"], "start": "21:00", "end": "08:00", "enabled": True},
+        {"id": "weekend-standby", "label": "Weekend Standby", "days": ["SAT", "SUN"], "start": "08:00", "end": "21:00", "enabled": True},
+        {"id": "istirahat-siang", "label": "Istirahat Siang", "days": ["MON", "TUE", "WED", "THU", "FRI"], "start": "12:00", "end": "13:00", "enabled": False},
+    ]
+    # 2026-11-28 is Saturday -> active 14:00 via Weekend Standby
+    assert is_in_active_schedule(datetime(2026, 11, 28, 14, 0), weekly_rules) is True
+    # 2026-11-29 is Sunday -> full 24h coverage (03:00 Shift Malam, 10:00 Weekend Standby, 22:00 Shift Malam)
+    assert is_in_active_schedule(datetime(2026, 11, 29, 3, 0), weekly_rules) is True
+    assert is_in_active_schedule(datetime(2026, 11, 29, 10, 0), weekly_rules) is True
+    # 2026-11-30 is Monday -> 12:30 disabled rule stays False; enabling it turns True
+    assert is_in_active_schedule(datetime(2026, 11, 30, 12, 30), weekly_rules) is False
+    weekly_rules[2]["enabled"] = True
+    assert is_in_active_schedule(datetime(2026, 11, 30, 12, 30), weekly_rules) is True
+    # Overnight carry: FRI-only 21:00-08:00 matches SAT 02:00, not SUN 02:00
+    fri_only = [{"id": "fri", "days": ["FRI"], "start": "21:00", "end": "08:00", "enabled": True}]
+    assert is_in_active_schedule(datetime(2026, 11, 28, 2, 0), fri_only) is True   # Sat 02:00 (after Fri)
+    assert is_in_active_schedule(datetime(2026, 11, 29, 2, 0), fri_only) is False  # Sun 02:00 (after Sat)
+
+    # Prompt & fallback are strictly time-neutral (never hardcode "malam" or "besok pagi")
+    assert "besok pagi" not in AGENT_SYSTEM_PROMPT.lower()
+    assert "layanan malam" not in AGENT_SYSTEM_PROMPT.lower()
+    assert "besok pagi" not in STATIC_AGENT_FALLBACK.lower()
+
+    # Never talks over admin even in AGENTIC mode; AUTO respects bot_schedule
     turns_admin = [{"role": "user", "content": "skip besok"}, {"role": "admin", "content": "siap kak"}]
-    assert should_reply_night("AGENTIC", turns_admin) is False
-    assert should_reply_night("AGENTIC", [{"role": "user", "content": "skip besok"}]) is True
-    assert should_reply_night("PASSIVE", [{"role": "user", "content": "skip besok"}]) is False
+    assert should_reply_agent("AGENTIC", turns_admin) is False
+    assert should_reply_agent("AGENTIC", [{"role": "user", "content": "skip besok"}]) is True
+    assert should_reply_agent("PASSIVE", [{"role": "user", "content": "skip besok"}]) is False
+    assert should_reply_agent("AUTO", [{"role": "user", "content": "skip besok"}], now_wib=datetime(2026, 11, 28, 14, 0), bot_schedule=weekly_rules) is True
 
-    msgs = build_night_messages(
+    msgs = build_agent_messages(
         [{"role": "user", "content": "menu besok apa?"}],
         {"action": "QUERY_ONLY", "risk_flag": "SAFE_AUTOMATED"},
         {"registered": True, "full_name": "Siti", "dorm_cluster": "Asrama Cifor", "remaining_quota": 5, "allergens": ["udang"]},
@@ -155,29 +183,29 @@ def test_night_bot_window_takeover_and_fallback() -> None:
 
     async def _run_llm() -> None:
         # Missing creds -> static fallback
-        nb_empty = NightBotClient(base_url="", api_key="")
-        text, fb = await nb_empty.generate_reply([{"role": "user", "content": "halo"}], {"action": "QUERY_ONLY"})
-        assert text == STATIC_NIGHT_FALLBACK and fb is True
+        ab_empty = AgentBotClient(base_url="", api_key="")
+        text, fb = await ab_empty.generate_reply([{"role": "user", "content": "halo"}], {"action": "QUERY_ONLY"})
+        assert text == STATIC_AGENT_FALLBACK and fb is True
 
         # Retry once on 500 then succeed
-        nb = NightBotClient(base_url="https://9router.test/v1", api_key="sk-test", model="gemini-2.5-flash", timeout=8.0, max_retries=1)
+        ab = AgentBotClient(base_url="https://9router.test/v1", api_key="sk-test", model="gemini-2.5-flash", timeout=8.0, max_retries=1)
         req = httpx.Request("POST", "https://9router.test/v1/chat/completions")
         r500 = httpx.Response(500, request=req)
         r200 = MagicMock(status_code=200)
         r200.raise_for_status = MagicMock()
-        r200.json.return_value = {"choices": [{"message": {"content": "Sudah kami catat untuk dikonfirmasi Admin ya kak!"}}]}
+        r200.json.return_value = {"choices": [{"message": {"content": "Sudah kami catat untuk segera dikonfirmasi Admin ya kak!"}}]}
         mock_http = AsyncMock()
         mock_http.post.side_effect = [r500, r200]
-        with patch.object(nb, "_http", return_value=mock_http):
-            reply, used_fb = await nb.generate_reply([{"role": "user", "content": "skip besok"}], {"action": "APPLY_SKIP"})
+        with patch.object(ab, "_http", return_value=mock_http):
+            reply, used_fb = await ab.generate_reply([{"role": "user", "content": "skip besok"}], {"action": "APPLY_SKIP"})
             assert used_fb is False and "dikonfirmasi Admin" in reply
             assert mock_http.post.call_count == 2
 
         # Repeated timeout -> static fallback
         mock_http.post.side_effect = httpx.ReadTimeout("timeout")
-        with patch.object(nb, "_http", return_value=mock_http):
-            reply2, used_fb2 = await nb.generate_reply([{"role": "user", "content": "skip besok"}], {"action": "APPLY_SKIP"})
-            assert used_fb2 is True and reply2 == STATIC_NIGHT_FALLBACK
+        with patch.object(ab, "_http", return_value=mock_http):
+            reply2, used_fb2 = await ab.generate_reply([{"role": "user", "content": "skip besok"}], {"action": "APPLY_SKIP"})
+            assert used_fb2 is True and reply2 == STATIC_AGENT_FALLBACK
 
     asyncio.run(_run_llm())
 
@@ -233,7 +261,7 @@ def test_living_buffer_burst_dedup_cutoff_degraded_and_recovery() -> None:
         )
         assert norm["action"] == "CUTOFF_REJECTED" and norm["session"] == "unspecified" and norm["cutoff_blocked"] is True
 
-        # 3. Degraded llama-server in AGENTIC mode -> DEGRADED_MANUAL + STATIC_NIGHT_FALLBACK
+        # 3. Degraded llama-server in AGENTIC mode -> DEGRADED_MANUAL + STATIC_AGENT_FALLBACK
         mock_palipi.decide.side_effect = RuntimeError("llama down")
         mock_fs.ingest_hitl.reset_mock()
         await buf.on_turn_persisted("628999", "628999@c.us", _sample_turn_resp(10, mode="AGENTIC"))
@@ -241,7 +269,7 @@ def test_living_buffer_burst_dedup_cutoff_degraded_and_recovery() -> None:
         deg_arg = mock_fs.ingest_hitl.call_args[0][0]
         assert deg_arg["degraded"] is True
         assert deg_arg["decision"]["action"] == "DEGRADED_MANUAL"
-        assert deg_arg["agent_reply_text"] == STATIC_NIGHT_FALLBACK
+        assert deg_arg["agent_reply_text"] == STATIC_AGENT_FALLBACK
 
         # 4. Startup orphan recovery
         mock_palipi.decide.side_effect = None

@@ -40,7 +40,7 @@ Do not edit files outside your track folder unless fixing an approved cross-trac
    - Normalize `PaLiPi` `action=None` -> `"CUTOFF_REJECTED"` and `session=None` -> `"unspecified"` before `/internal/hitl/ingest`.
    - If ingest returns `ignored_stale: true`, skip BOTH `hitl_drafts` upsert and `outbox_messages` insert.
    - Never `DELETE` `chat_messages` (soft-archive via `consumed_by_draft_id`). Write `sender_role='bot'` ONLY after WAHA `200 OK`. Cap outbox retries at `attempts >= 8 -> FAILED`.
-   - Night Mode (`21:00–08:00 WIB`) calls a genuine proprietary LLM via `9router` (`LLM_BASE_URL`/`LLM_MODEL`), never claims approval, refuses out-of-context prompts, and falls back after 8s timeout.
+   - Agentic Reply Mode (active per Admin-configured weekly `bot_schedule` rules or manual `AGENTIC` override, any time of day) calls a genuine proprietary LLM via `9router` (`LLM_BASE_URL`/`LLM_MODEL`), uses time-neutral wording, never claims approval, refuses out-of-context prompts, skips reply when latest turn is `admin`, and falls back after 8s timeout.
 6. **Auth, Input Hygiene & Security:**
    - Same-origin HttpOnly `SameSite=Lax; Secure` JWT cookie (required for iOS Safari `EventSource` SSE).
    - Normalize all phone inputs (`strip non-digits; leading 0 -> 62`); coerce empty `email=""` -> `NULL`.

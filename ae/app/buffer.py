@@ -12,7 +12,7 @@ import httpx
 from palipi.common import parse_clock
 from palipi.pipeline import PaLiPiEngine
 
-from .night_bot import NightBotClient, STATIC_NIGHT_FALLBACK, should_reply_night
+from .agent_bot import AgentBotClient, STATIC_AGENT_FALLBACK, should_reply_agent
 
 log = logging.getLogger(__name__)
 
@@ -131,13 +131,13 @@ class LivingBuffer:
         self,
         palipi_engine: PaLiPiEngine,
         fs_client: FsApiClient,
-        night_bot: NightBotClient,
+        agent_bot: AgentBotClient,
         debounce_seconds: float = 2.5,
         model_name: str = "palipi-qwen3-1.7b-q4_k_m",
     ) -> None:
         self.palipi = palipi_engine
         self.fs = fs_client
-        self.night_bot = night_bot
+        self.agent_bot = agent_bot
         self.debounce_seconds = float(debounce_seconds)
         self.model_name = model_name
         self._epochs: Dict[str, int] = {}
@@ -162,6 +162,7 @@ class LivingBuffer:
             "wa_chat_id": wa_chat_id,
             "last_turn_id": turn_resp["turn_id"],
             "active_mode": str(turn_resp.get("active_mode") or "PASSIVE").upper(),
+            "bot_schedule": turn_resp.get("bot_schedule"),
             "clock_wib": str(turn_resp.get("clock_wib") or ""),
             "turns": list(turn_resp.get("turns") or []),
             "customer_dossier": turn_resp.get("customer_dossier") or {},
@@ -212,11 +213,11 @@ class LivingBuffer:
         mode = str(ctx.get("active_mode") or "PASSIVE").upper()
         clock_dt = parse_clock(ctx["clock_wib"]) if ctx.get("clock_wib") else None
         agent_reply_text: Optional[str] = None
-        if should_reply_night(mode, ctx["turns"], now_wib=clock_dt):
+        if should_reply_agent(mode, ctx["turns"], now_wib=clock_dt, bot_schedule=ctx.get("bot_schedule")):
             if degraded:
-                agent_reply_text = STATIC_NIGHT_FALLBACK
+                agent_reply_text = STATIC_AGENT_FALLBACK
             else:
-                agent_reply_text, _ = await self.night_bot.generate_reply(
+                agent_reply_text, _ = await self.agent_bot.generate_reply(
                     turns=ctx["turns"],
                     palipi_decision=decision,
                     customer_dossier=ctx.get("customer_dossier"),

@@ -13,8 +13,8 @@ from pydantic import BaseModel, Field
 from palipi import serve_api as palipi_api
 from palipi.serve_api import verify_internal_api_key
 
+from .agent_bot import AgentBotClient
 from .buffer import FsApiClient, LivingBuffer
-from .night_bot import NightBotClient
 from .waha import (
     WahaClient,
     extract_chat_jid,
@@ -51,17 +51,17 @@ fs_client = FsApiClient(
     internal_api_key=os.environ.get("INTERNAL_API_KEY", ""),
 )
 
-night_bot = NightBotClient(
+agent_bot = AgentBotClient(
     base_url=os.environ.get("LLM_BASE_URL", ""),
     api_key=os.environ.get("LLM_API_KEY", ""),
     model=os.environ.get("LLM_MODEL", "gemini-2.5-flash"),
-    timeout=float(os.environ.get("NIGHT_BOT_TIMEOUT_SEC", "8.0")),
+    timeout=float(os.environ.get("AGENT_BOT_TIMEOUT_SEC", "8.0")),
 )
 
 living_buffer = LivingBuffer(
     palipi_engine=palipi_engine,
     fs_client=fs_client,
-    night_bot=night_bot,
+    agent_bot=agent_bot,
     debounce_seconds=float(os.environ.get("LIVING_BUFFER_DEBOUNCE_SEC", "2.5")),
 )
 
@@ -81,11 +81,11 @@ async def _lifespan(_app: FastAPI):
         await palipi_engine.aclose()
         await waha_client.aclose()
         await fs_client.aclose()
-        await night_bot.aclose()
+        await agent_bot.aclose()
 
 
 app = FastAPI(
-    title="Namirims Catering AI Gateway (PaLiPi v2 + WAHA + Night Bot)",
+    title="Namirims Catering AI Gateway (PaLiPi v2 + WAHA + Agentic Reply Bot)",
     version="2.0.0",
     lifespan=_lifespan,
     docs_url="/ai/docs",

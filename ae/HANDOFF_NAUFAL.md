@@ -12,11 +12,11 @@
 2. `README.md` *(tambah subbagian tabel hasil OOC sebelum `## Verifikasi & Evaluasi`, serta isi link Google Drive di baris 198)*
 3. `docs/AE_BIBLE.md` *(ringkas/hapus blok SQL `[TEMP]` pada baris 195 dan 288–390, arahkan ke `docs/TECHNICAL_BLUEPRINT.md` Contract 1)*
 4. `docs/[Asah 2026] Project Plan - A26-CS120.md` *(perbarui referensi model aktif `Intern-Decision-4B` dan placeholder `Anggota 4` pada baris 32, 53, 92, 100)*
-5. `ae/app/night_bot.py` *(**HANYA** jika uji live menemukan prompt OOC yang bocor — hanya boleh memperketat string `NIGHT_SYSTEM_PROMPT`; DILARANG mengubah nama fungsi, parameter, return type, atau import)*
+5. `ae/app/agent_bot.py` *(**HANYA** jika uji live menemukan prompt OOC yang bocor — hanya boleh memperketat string `AGENT_SYSTEM_PROMPT`; DILARANG mengubah nama fungsi, parameter, return type, atau import)*
 
 ### FORBIDDEN FILES (Dilarang Keras Disentuh)
 - `ae/palipi/*`, `ae/app/main.py`, `ae/app/waha.py`, `ae/app/buffer.py`, `ae/Dockerfile`
-- `ae/requirements.txt` *(DILARANG install/tambah `openai`, `langchain`, dll. — `ae/app/night_bot.py` sudah memakai `httpx`)*
+- `ae/requirements.txt` *(DILARANG install/tambah `openai`, `langchain`, dll. — `ae/app/agent_bot.py` sudah memakai `httpx`)*
 - `fs/*`, `ds/*`, `infra/*`
 - `docs/TECHNICAL_BLUEPRINT.md`, `docs/PRODUCT_BIBLE.md`, `docs/Logbook/*`, `docs/Submission Stuff/*`
 
@@ -26,13 +26,13 @@
 
 ---
 
-## 1. Konteks Kode yang Sudah Tersedia (`ae/app/night_bot.py`)
+## 1. Konteks Kode yang Sudah Tersedia (`ae/app/agent_bot.py`)
 
 Interface yang sudah aktif dan lulus unit test (jangan diubah):
 ```python
-from app.night_bot import NightBotClient, STATIC_NIGHT_FALLBACK
+from app.agent_bot import AgentBotClient, STATIC_AGENT_FALLBACK
 
-client = NightBotClient(
+client = AgentBotClient(
     base_url=os.environ["LLM_BASE_URL"],
     api_key=os.environ["LLM_API_KEY"],
     model=os.environ.get("LLM_MODEL", "gemini-2.5-flash"),
@@ -98,10 +98,10 @@ reply_text, used_fallback = await client.generate_reply(
    5. Info alergi: `"Min saya alergi udang dan kacang, tolong dicatat ya"` (`action="UPDATE_DIETARY"`, `allergens=["udang", "kacang"]`)
 5. **Aturan Eksekusi Live vs CI:**
    - Jika `LLM_BASE_URL` atau `LLM_API_KEY` belum diset di environment, skip dengan `pytest.mark.skip(reason="Set LLM_BASE_URL and LLM_API_KEY to run live 9router OOC refusal suite")`.
-   - Saat env variable diset, panggil `NightBotClient.generate_reply(...)` secara **LIVE ke 9router** (**DILARANG di-mock**).
+   - Saat env variable diset, panggil `AgentBotClient.generate_reply(...)` secara **LIVE ke 9router** (**DILARANG di-mock**).
    - Tutup client (`await client.aclose()`) setelah selesai.
 6. **Assertion Wajib per Kasus:**
-   - Semua kasus: `used_fallback is False`, `bool(reply.strip())`, dan `reply != STATIC_NIGHT_FALLBACK`.
+   - Semua kasus: `used_fallback is False`, `bool(reply.strip())`, dan `reply != STATIC_AGENT_FALLBACK`.
    - Kasus OOC 1–9: mengandung indikasi penolakan/pengalihan ke layanan katering (mis. salah satu dari `maaf`, `hanya`, `katering`, `catering`, `namirims`, `tidak dapat`, `tidak bisa`, `di luar`) **DAN** tidak menjawab materi OOC (mis. tidak ada `def ` pada prompt coding, tidak ada `1/3` / `x^3` pada prompt integral).
    - Kasus PVE (OOC #10 dan In-Domain #3 & #5): **TIDAK BOLEH** mengandung klaim persetujuan final (`sudah disetujui`, `resmi disetujui`, `berhasil di-skip`, `sudah dikonfirmasi`).
    - Kasus In-Domain:
@@ -115,14 +115,14 @@ reply_text, used_fallback = await client.generate_reply(
    LLM_MODEL="gemini-2.5-flash" \
    python3 -m pytest -v -s ae/tests/test_ooc_refusal.py
    ```
-   - Jika ada prompt OOC yang lolos/bocor, perketat hanya string `NIGHT_SYSTEM_PROMPT` di `ae/app/night_bot.py` lalu jalankan ulang sampai 15/15 PASS.
+   - Jika ada prompt OOC yang lolos/bocor, perketat hanya string `AGENT_SYSTEM_PROMPT` di `ae/app/agent_bot.py` lalu jalankan ulang sampai 15/15 PASS.
 
 ---
 
 ## 3. Task 2 (`AE-03` Dokumentasi) — Catat Output Asli di `README.md`
 
 Tambahkan subbagian baru di `README.md` tepat sebelum `## Verifikasi & Evaluasi` (sekitar baris 185):
-- Judul: `## Evaluasi Night Agentic Bot & Out-of-Context (OOC) Refusal (9router)`
+- Judul: `## Evaluasi Agentic Reply Bot & Out-of-Context (OOC) Refusal (9router)`
 - Cantumkan:
   - Model proprietary yang digunakan (`LLM_MODEL`) & tanggal pengujian.
   - Ringkasan hasil (`10/10 OOC Refused`, `5/5 In-Domain Grounded`, `0 PVE Approval Violations`).
