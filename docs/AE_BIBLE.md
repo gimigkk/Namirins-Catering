@@ -57,8 +57,8 @@ flowchart LR
     subgraph SG2 ["<b>2. Mode Router (Schedule + Override)</b>"]
         Debounce --> ModeSwitch{"Conversation<br/>Mode?"}:::nodeStyle
         ModeSwitch -.->|"Read setting"| DB_Config[("DB: system_settings<br/>[TEMP - FS CONTRACT]")]:::dbStyle
-        ModeSwitch -->|"PASSIVE (Siang)"| PassiveObs["Passive Copilot<br/>(Package Buffered Episode)"]:::nodeStyle
-        ModeSwitch -->|"AGENTIC (Malam)"| AgentTwoStep["2-Step Agentic Bot<br/>(Hydrate, Reply, Append)"]:::nodeStyle
+        ModeSwitch -->|"PASSIVE (Manual)"| PassiveObs["Passive Copilot<br/>(Package Buffered Episode)"]:::nodeStyle
+        ModeSwitch -->|"AGENTIC (Scheduled / Override)"| AgentTwoStep["2-Step Agentic Reply Bot<br/>(Hydrate, Reply, Append)"]:::nodeStyle
     end
 
     subgraph SG3 ["<b>3. PaLiPi Neural Engine (palipi/)</b>"]
@@ -129,7 +129,7 @@ flowchart LR
     Pack --> OutP1([To PaLiPiEngine]):::term
 ```
 
-#### 2. Sub-Pipeline 2: Two-Step Agentic Bot Lifecycle (Night / Inactive Window)
+#### 2. Sub-Pipeline 2: Two-Step Agentic Reply Bot Lifecycle (Admin-Scheduled / Override Window)
 ```mermaid
 flowchart LR
     classDef proc fill:#F8FAFC,stroke:#2563EB,stroke-width:1.5px,color:#0F172A;
@@ -243,7 +243,7 @@ Model mengeluarkan tepat 1 JSON ringkas (`27–40` token termasuk EOS pada 5.517
 ### G. Arsitektur Dual-Mode, Living Draft Buffer, &amp; HITL GUI
 1. **Propose-Validate-Execute (PVE)**: Baik mode Passive maupun Agentic dilarang memutasi langsung `catering_deliveries`; seluruh proposal masuk ke `hitl_queue` (`DRAFT_PENDING`).
 2. **Mutable Living Buffer**: Balon chat terfragmentasi (*"Min"* -> *"Mau libur besok"* -> *"Eh jumat aja"*) dikumpulkan dalam `chat_threads` dengan *trailing-edge debounce* 2.5s, *AbortController* saat pesan susulan masuk, dan SQL `UPSERT` pada `hitl_queue`. Buffer hanya di-drain setelah admin menekan **1-Click Approve**.
-3. **Dual-Mode Switching &amp; Two-Step Agentic**: Jam kerja (`08:00–21:00 WIB`) = `PASSIVE`; malam = `AGENTIC` dengan Master Toggle di dasbor. Mode Agentic wajib menggunakan *Retrieve-then-Generate* agar tidak berhalusinasi kuota/menu.
+3. **Dual-Mode Switching &amp; Two-Step Agentic Reply Bot**: Mode aktif mengikuti jadwal mingguan multi-aturan yang diatur Admin (`app_config['bot_schedule']`, bisa pagi/siang/malam/akhir pekan) serta Master Override (`AUTO` / `PASSIVE` / `AGENTIC`) di dasbor. Mode Agentic wajib menggunakan *Retrieve-then-Generate* (netral waktu, mundur otomatis saat Admin membalas) agar tidak berhalusinasi kuota/menu.
 4. **Zero Alt-Tab HITL GUI**: Menyajikan cuplikan chat asli (*Digital Double*) + profil pelanggan (*Customer Dossier*) berdampingan dengan formulir pra-isi otomatis (*Automatic Pre-Filled Fields*) untuk verifikasi/edit inline &amp; 1-Click Approve.
 
 ---

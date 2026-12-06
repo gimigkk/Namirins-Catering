@@ -1,5 +1,5 @@
 > **HISTORICAL REFERENCE ONLY — SUPERSEDED BY `docs/TECHNICAL_BLUEPRINT.md`**  
-> Arsip formulir interview & use-case proposal Asah 2026. Untuk arsitektur produksi, 12-table PG16 DDL, WAHA GOWS, Night Mode, route `/api/v1/*`, dan batas scope terbaru, **SELALU ikuti `docs/TECHNICAL_BLUEPRINT.md` & `docs/PROJECT_TRACKER.md`**.
+> Arsip formulir interview & use-case proposal Asah 2026. Untuk arsitektur produksi, 12-table PG16 DDL, WAHA GOWS, Agentic Reply Bot (`bot_schedule` & override), route `/api/v1/*`, dan batas scope terbaru, **SELALU ikuti `docs/TECHNICAL_BLUEPRINT.md` & `docs/PROJECT_TRACKER.md`**.
 
 # PRODUCT BIBLE: NAMIRIMS CATERING SYSTEM (Historical Proposal Archive)
 
