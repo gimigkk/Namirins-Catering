@@ -6,6 +6,9 @@ import os
 from collections import Counter, defaultdict
 from datetime import date, datetime, time as dt_time, timedelta
 from typing import Any, Dict, List, Optional, Tuple
+from zoneinfo import ZoneInfo
+
+WIB = ZoneInfo("Asia/Jakarta")
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 CLEAN_TRAIN_PATH = os.path.join(ROOT, "datasets", "clean_train.jsonl")
@@ -57,6 +60,11 @@ def load_jsonl(path: str) -> List[Dict[str, Any]]:
         return [json.loads(line) for line in f if line.strip()]
 
 
+def to_wib_naive(dt: datetime) -> datetime:
+    """Convert tz-aware timestamps to Asia/Jakarta wall-clock naive datetime."""
+    return dt.astimezone(WIB).replace(tzinfo=None) if dt.tzinfo is not None else dt
+
+
 def parse_clock(value: str) -> datetime:
     text = str(value or "").strip()
     for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
@@ -64,7 +72,9 @@ def parse_clock(value: str) -> datetime:
             return datetime.strptime(text, fmt)
         except ValueError:
             pass
-    return datetime.fromisoformat(text)
+    if text.endswith(("Z", "z")):
+        text = text[:-1] + "+00:00"
+    return to_wib_naive(datetime.fromisoformat(text))
 
 
 _CONTROL_TOKENS = ("<|im_start|>", "<|im_end|>", "<|endoftext|>", "<|im_sep|>", "<think>", "</think>")
@@ -119,6 +129,7 @@ def cutoff_ok(clock: datetime, target_dates: List[str], session: str) -> Tuple[b
     """Deterministic kitchen cutoff rule (08:30 lunch, 15:00 dinner WIB)."""
     if not target_dates or session not in {"lunch", "dinner", "both"}:
         return False, None
+    clock = to_wib_naive(clock)
     uniq = sorted(set(target_dates))
     for d_str in uniq:
         t_date = date.fromisoformat(d_str)
@@ -232,8 +243,13 @@ def serialize(row: Dict[str, Any], max_turns: int = 10) -> str:
     start = max(0, len(turns) - max_turns)
     for i, turn in enumerate(turns[start:]):
         role = "Pelanggan" if turn.get("role") in ("user", "CUSTOMER") else "Admin"
-        ts = str(turn.get("timestamp") or "")
-        hhmmss = ts.split(" ")[-1][:8] if " " in ts else ""
+        ts = str(turn.get("timestamp") or "").strip()
+        hhmmss = ""
+        if ":" in ts:
+            try:
+                hhmmss = parse_clock(ts).strftime("%H:%M:%S")
+            except ValueError:
+                hhmmss = ts.split(" ")[-1][:8] if " " in ts else ""
         lines.append(f"T{start + i} [{hhmmss}] {role}: {sanitize(turn.get('content'))}")
     return "\n".join(lines)
 

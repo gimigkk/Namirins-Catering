@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+import hmac
 import os
 from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Security
+from fastapi.security import APIKeyHeader
 from pydantic import BaseModel, Field, model_validator
 
 from . import common as C
@@ -16,6 +18,14 @@ engine = PaLiPiEngine(
     confidence_threshold=float(os.environ.get("PALIPI_CONFIDENCE_THRESHOLD", "0.55")),
     max_prompt_chars=int(os.environ.get("PALIPI_MAX_PROMPT_CHARS", "4800")),
 )
+
+api_key_header = APIKeyHeader(name="X-Internal-Api-Key", auto_error=False)
+
+
+def verify_internal_api_key(api_key: Optional[str] = Security(api_key_header)) -> None:
+    expected = os.environ.get("INTERNAL_API_KEY", "").strip()
+    if not expected or not api_key or not hmac.compare_digest(api_key, expected):
+        raise HTTPException(status_code=401, detail="Invalid or missing X-Internal-Api-Key")
 
 
 @asynccontextmanager
@@ -28,11 +38,18 @@ async def _lifespan(_app: FastAPI):
         await engine.aclose()
 
 
-app = FastAPI(title="PaLiPi Decision Engine (Qwen3-1.7B Q4_K_M)", version="2.0.0", lifespan=_lifespan)
+app = FastAPI(
+    title="PaLiPi Decision Engine (Qwen3-1.7B Q4_K_M)",
+    version="2.0.0",
+    lifespan=_lifespan,
+    docs_url="/ai/docs",
+    openapi_url="/ai/openapi.json",
+)
+router = APIRouter()
 
 
 class Turn(BaseModel):
-    role: Literal["user", "customer", "CUSTOMER", "admin", "assistant", "ADMIN"]
+    role: Literal["user", "customer", "CUSTOMER", "admin", "assistant", "ADMIN", "bot", "BOT"]
     content: Optional[str] = None
     text: Optional[str] = None
     timestamp: Optional[str] = None
@@ -67,7 +84,7 @@ async def health() -> Dict[str, Any]:
     return await engine.health()
 
 
-@app.post("/v1/decision")
+@router.post("/v1/decision", dependencies=[Depends(verify_internal_api_key)])
 async def decide(req: DecisionRequest) -> Dict[str, Any]:
     try:
         return await engine.decide(
@@ -81,7 +98,7 @@ async def decide(req: DecisionRequest) -> Dict[str, Any]:
         raise HTTPException(status_code=503, detail=f"llama-server error: {exc}") from exc
 
 
-@app.post("/v1/predict-intent")
+@router.post("/v1/predict-intent", dependencies=[Depends(verify_internal_api_key)])
 async def predict_intent(req: DecisionRequest) -> Dict[str, Any]:
     res = await decide(req)
     return {
@@ -91,3 +108,6 @@ async def predict_intent(req: DecisionRequest) -> Dict[str, Any]:
         "abstained": res["abstained"],
         "latency_ms": res["latency_ms"],
     }
+
+
+app.include_router(router)

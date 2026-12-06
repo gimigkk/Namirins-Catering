@@ -16,16 +16,68 @@ Drop-in usage in any production app:
 from __future__ import annotations
 
 from datetime import date, datetime
+import importlib.util
 import json
 import math
+import os
 import time
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import httpx
 
 from . import common as C
 
 MUTATING_ACTIONS = frozenset({"APPLY_SKIP", "CANCEL_SKIP", "UPDATE_DIETARY", "RENEW_PACKAGE"})
+_ALLERGEN_LABELS = ("udang", "seafood", "kacang", "telur", "susu", "gluten", "ikan", "cumi", "kedelai")
+_NEGATION_WORDS = frozenset({"tidak", "tak", "nggak", "enggak", "gak", "ga", "bukan"})
+_ALLERGEN_EXTRACTOR: Optional[Callable[[str], Dict[str, Any]]] = None
+
+
+def _fallback_extract_dietary_allergens(turns_text: str) -> Dict[str, Any]:
+    """CONF-05 stdlib baseline when ds/allergens/allergen_ner.py is absent."""
+    found: Dict[str, None] = {}
+    low = turns_text.casefold().replace("cumi-cumi", "cumi")
+    for raw_seg in low.replace("!", ".").replace(";", ".").replace("\n", ".").split("."):
+        seg = raw_seg.strip()
+        if not seg or "?" in seg or "alergi" not in seg:
+            continue
+        words = [w.strip(",:()\"'") for w in seg.split()]
+        negated = any(w in _NEGATION_WORDS for w in words[: words.index("alergi")] if "alergi" in words)
+        for label in _ALLERGEN_LABELS:
+            if label in words:
+                if negated:
+                    found.pop(label, None)
+                else:
+                    found[label] = None
+    return {"dietary_notes": turns_text, "allergens": list(found)}
+
+
+def get_allergen_extractor() -> Callable[[str], Dict[str, Any]]:
+    """Prefer DS ds/allergens/allergen_ner.py (Contract 5); fall back to CONF-05 stdlib baseline."""
+    global _ALLERGEN_EXTRACTOR
+    if _ALLERGEN_EXTRACTOR is not None:
+        return _ALLERGEN_EXTRACTOR
+    try:
+        from ds.allergens.allergen_ner import extract_dietary_allergens  # type: ignore[import-not-found]
+        _ALLERGEN_EXTRACTOR = extract_dietary_allergens
+        return _ALLERGEN_EXTRACTOR
+    except Exception:
+        pass
+    ds_path = os.path.abspath(os.path.join(C.ROOT, "..", "ds", "allergens", "allergen_ner.py"))
+    if os.path.isfile(ds_path):
+        try:
+            spec = importlib.util.spec_from_file_location("ds_allergen_ner", ds_path)
+            if spec and spec.loader:
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                fn = getattr(mod, "extract_dietary_allergens", None)
+                if callable(fn):
+                    _ALLERGEN_EXTRACTOR = fn
+                    return _ALLERGEN_EXTRACTOR
+        except Exception:
+            pass
+    _ALLERGEN_EXTRACTOR = _fallback_extract_dietary_allergens
+    return _ALLERGEN_EXTRACTOR
 
 SYSTEM_PROMPT = (
     "Ekstraktor aksi katering PaLiPi. Baca WAKTU, KALENDER [D0]..[D15], dan CHAT. "
@@ -51,7 +103,7 @@ def normalize_row(clock: str, turns: Sequence[Dict[str, Any]]) -> Dict[str, Any]
         raw_role = str(t.get("role") or "").strip()
         if raw_role in ("user", "customer", "CUSTOMER"):
             role = "user"
-        elif raw_role in ("admin", "assistant", "ADMIN"):
+        elif raw_role in ("admin", "assistant", "ADMIN", "bot", "BOT"):
             role = "assistant"
         else:
             raise ValueError(f"unsupported turn role: {raw_role!r}")
@@ -178,6 +230,7 @@ def partition_cutoff_slots(
     meals = ("lunch", "dinner") if session == "both" else (session,)
     valid: List[Dict[str, str]] = []
     rejected: List[Dict[str, str]] = []
+    clock = C.to_wib_naive(clock)
     today = clock.date()
     now = clock.time()
     for d_str in sorted(set(target_dates)):
@@ -316,6 +369,18 @@ class PaLiPiEngine:
             or final_action in {"NEEDS_REVIEW_CLARIFY", "ESCALATE_OWNER"}
         )
 
+        dietary_notes: Optional[str] = None
+        allergens: List[str] = []
+        if final_action == "UPDATE_DIETARY":
+            customer_text = "\n".join(
+                str(t.get("content") or "").strip()
+                for t in (row.get("turns") or [])
+                if t.get("role") == "user" and str(t.get("content") or "").strip()
+            )
+            extracted = get_allergen_extractor()(customer_text)
+            dietary_notes = extracted.get("dietary_notes") if extracted.get("dietary_notes") is not None else customer_text
+            allergens = list(extracted.get("allergens") or [])
+
         return {
             "action": final_action,
             "arguments": {
@@ -324,6 +389,8 @@ class PaLiPiEngine:
                 "slots": valid_slots if final_action in C.SKIP_ACTIONS else [],
                 "tier": pred["tier"],
                 "turn_age": pred["turn_age"],
+                "dietary_notes": dietary_notes,
+                "allergens": allergens,
             },
             "risk": pred["risk"],
             "cutoff_rejected": cutoff_rejected,
