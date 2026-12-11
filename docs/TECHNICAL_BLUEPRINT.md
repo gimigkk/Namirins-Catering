@@ -4,7 +4,7 @@
 - **UMKM Partner:** Namirims Catering (Asrama IPB, Asrama Cifor, Kost Mahasiswa)
 - **Document Scope:** System Architecture, ADRs, Failure-Mode Ledger, Frozen Cross-Track Contracts, and Team Engineering Protocol.
 - **Living Feature Checklist, Backlog DAG & Progress:** See [`docs/PROJECT_TRACKER.md`](./PROJECT_TRACKER.md).
-- **Last Updated:** 2026-12-06
+- **Last Updated:** 2026-12-11
 
 ---
 
@@ -38,11 +38,13 @@
 ```mermaid
 flowchart TB
     Clients["Student & Admin Phones<br/>Mobile Browser"]:::ext
+    Cloudflare["Cloudflare<br/>namirims.raftfeed.dev"]:::ext
     WA["WhatsApp"]:::ext
     Router9["9router<br/>Proprietary LLM"]:::ext
 
     subgraph VPS["Oracle Ampere A1 VPS — Private Docker LAN (namirims-net)"]
-        Caddy["Caddy :443<br/>Auto TLS • Blocks /internal/*"]:::ops
+        Edge["Existing Traefik :443<br/>TLS • HTTP redirect"]:::ops
+        Caddy["Caddy :80 (Docker only)<br/>Blocks /internal/*"]:::ops
         FE["React + Vite SPA<br/>Mobile-First UI"]:::fs
         FS["fs-api :4000<br/>Express • Sole DB Writer"]:::fs
         PG[("PostgreSQL 16<br/>12 Tables")]:::fs
@@ -54,7 +56,9 @@ flowchart TB
 
     DSJobs["DS Pipelines<br/>Forecast + Allergen NER"]:::ds
 
-    Clients -->|HTTPS / SSE| Caddy
+    Clients -->|HTTPS / SSE| Cloudflare
+    Cloudflare -->|HTTPS| Edge
+    Edge -->|HTTP / coolify network| Caddy
     Caddy -->|"/"| FE
     Caddy -->|"/api/v1/*"| FS
     Caddy -.->|"/ai/docs, /ai/v1/*"| AE
@@ -78,6 +82,10 @@ flowchart TB
     classDef ext fill:#f1f5f9,stroke:#64748b,color:#0f172a,stroke-dasharray:4 3
 ```
 
+**Authorized VPS topology (Dec 11, Project Lead):** The backend origin for the target hostname `namirims.raftfeed.dev` is deployed on the existing ARM64 Oracle A1 VPS (2 CPU / 12 GB), which already has Coolify/Traefik occupying host ports 80/443. The configured target ingress is Cloudflare DNS/proxy -> existing Traefik HTTPS -> Caddy HTTP `:80` -> `fs-api:4000`; DNS activation and public certificate verification remain pending Cloudflare dashboard access. Only Caddy joins the existing `coolify` network; backend and PostgreSQL remain on the private `namirims-net` with no host port bindings. Traefik manages the public certificate and HTTP-to-HTTPS redirect; Caddy retains the application route boundary, `/internal` + `/internal/*` denial and unbuffered SSE. Caddy trusts forwarded headers only from the existing Coolify network (`10.0.2.0/24`, `fdda:f090:6cd4::/64`). This preserves a single public origin without replacing the VPS proxy.
+
+The first deployment contains only `postgres`, `fs-api`, and `caddy`. Until FS frontend and AE services are ready, `/` returns 404 and the documented AI paths return 503; no placeholder application or autonomous AI flow is deployed. OPS-01 remains in progress until its full stack acceptance criteria pass. Deployment secrets live outside Git under `/opt/namirims`: `.env` uses Contract 6 variables; `secrets/postgres_password` supplies the same password used in `DATABASE_URL` to PostgreSQL through Docker Compose secrets. The vendor image's fixed `POSTGRES_USER=namirims`, `POSTGRES_DB=namirims`, and `POSTGRES_PASSWORD_FILE=/run/secrets/postgres_password` are image-local initialization settings, not additional operator `.env` variables. Apply the initial FS migration explicitly once before starting public ingress.
+
 ### 2.2 Oracle Ampere A1 Resource Budget (2 OCPU / 12 GB Always Free Baseline; 4 OCPU / 24 GB PAYG/Grandfathered)
 
 > **Oct 2026 Quota & Fallback Note:** Oracle Cloud Always Free Ampere A1 accounts now default to **2 OCPU / 12 GB RAM** (`1,500 OCPU-h / 9,000 GB-h/mo`; PAYG/grandfathered tenancies may still hold `4 OCPU / 24 GB`) and popular regions may hit `"Out of host capacity"`. Size `llama-server` threads strictly to actual provisioned cores (`-t 2 --threads-batch 2 -np 1 -c 2048` on 2-OCPU; `-t 4 --threads-batch 4 -np 2 -c 4096` only on 4-OCPU) and pin a concrete `llama.cpp:server-bXXXX` build tag. If Oracle A1 is unavailable on Day 1, the entire stack (`~3.7 GB` RAM) drops cleanly onto any 2+ vCPU / 4–8 GB Linux VPS (swap WAHA tag to `devlikeapro/waha:gows-2026.10.1` on `amd64`).
@@ -89,7 +97,7 @@ flowchart TB
 | `fs-api` | Node.js 20 + Express (1 replica) | shared | ~300 MB | `/api/v1/*` via Caddy |
 | `postgres` | `postgres:16-alpine` (volume `pg_data`) | shared | ~512 MB | No (`namirims-net` only) |
 | `waha` | `devlikeapro/waha:gows-arm-2026.10.1` (or `gows-2026.10.1` on `amd64`; volume `waha_sessions:/app/.sessions`) | shared | ~250 MB | No (`namirims-net` only) |
-| `caddy` | `caddy:2-alpine` (Auto TLS + static React/Vite SPA `/srv` with `try_files {path} /index.html`, 0 MB extra RAM) | shared | ~64 MB | **Yes (`:80`, `:443`)** |
+| `caddy` | `caddy:2-alpine` (application routing; React/Vite SPA serving follows frontend delivery) | shared | ~64 MB | Via existing Traefik on the `coolify` network; no host port bindings |
 | **Total** | | **2–4 OCPU shared** | **~3.7 GB / 12–24 GB** | |
 
 > **Critical Deployment Note:** Run `ae-api` with **`--workers 1`** (single Python `asyncio` process). Multiple Uvicorn workers split the in-memory Living Buffer debounce timer map across processes. A single `asyncio` process handles hundreds of concurrent webhooks while `llama-server` executes compute in its separate C++ process.
@@ -633,7 +641,7 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
 
 | Env Var | Service(s) | Purpose & Guardrail |
 | :--- | :--- | :--- |
-| `DOMAIN` | `caddy` | Dedicated public HTTPS domain/subdomain pointing to VPS (Auto Let's Encrypt; use DuckDNS or custom domain — avoid `nip.io`/`sslip.io` rate limits) |
+| `DOMAIN` | `caddy` ingress labels | Dedicated public HTTPS domain/subdomain pointing to VPS; existing Traefik manages Let's Encrypt and forwards to Caddy (avoid `nip.io`/`sslip.io` rate limits) |
 | `DATABASE_URL` | `fs-api` | PostgreSQL 16 connection string (`postgres://...`) |
 | `JWT_SECRET` | `fs-api` | Signing secret for HttpOnly session cookie |
 | `INTERNAL_API_KEY` | `fs-api`, `ae-api` | Shared secret verified in `X-Internal-Api-Key` header |
@@ -669,7 +677,7 @@ namirims-catering/                  # Private GitHub Monorepo (~15-20 MB zipped;
 │
 ├── infra/                          # [OPS] Reverse proxy, build & ops scripts
 │   ├── Dockerfile.caddy            # Multi-stage build (node:20-alpine builds fs/frontend -> caddy:2-alpine /srv)
-│   ├── Caddyfile                   # Auto TLS, static SPA + try_files, /api/v1/*, /ai/docs, /ai/v1/*, /internal/* -> 404
+│   ├── Caddyfile                   # Internal HTTP behind Traefik; application routing + /internal/* -> 404; SPA pending
 │   └── backup_pg.sh                # Daily pg_dump cron script
 │
 ├── fs/                             # [FS] Full-Stack Track (100% FS-owned)

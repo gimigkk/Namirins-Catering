@@ -1,0 +1,29 @@
+{
+	auto_https off
+	servers {
+		trusted_proxies static 10.0.2.0/24 fdda:f090:6cd4::/64
+		trusted_proxies_strict
+	}
+}
+
+:80 {
+	@internal path /internal /internal/*
+	handle @internal {
+		respond 404
+	}
+
+	handle /api/v1/* {
+		reverse_proxy fs-api:4000 {
+			flush_interval -1
+		}
+	}
+
+	@ai path /ai/docs /ai/openapi.json /ai/v1/*
+	handle @ai {
+		respond "AI service is not deployed." 503
+	}
+
+	handle {
+		respond 404
+	}
+}

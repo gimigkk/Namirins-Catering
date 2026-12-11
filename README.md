@@ -116,6 +116,27 @@ npm audit
 docker build -f fs/backend/Dockerfile -t namirims-fs-api .
 ```
 
+## Deployment VPS Namirims
+
+Stack awal di `/opt/namirims` memakai `docker-compose.yml`: PostgreSQL 16, `fs-api`, dan Caddy. Traefik milik Coolify sudah dikonfigurasi untuk menangani HTTPS bagi `namirims.raftfeed.dev` (DNS dan sertifikat publik masih menunggu akses Cloudflare); Caddy mempertahankan routing aplikasi dan mengembalikan 404 untuk `/internal` serta `/internal/*`. Backend dan DB tidak memublikasikan port host. Hanya Caddy terhubung ke network eksternal `coolify`.
+
+Sebelum deployment baru, buat `.env` privat dari `.env.example` dan `secrets/postgres_password` dengan permission 600. Gunakan password acak yang sama pada file secret dan `DATABASE_URL=postgres://namirims:<password>@postgres:5432/namirims`. Set `DOMAIN`, `JWT_SECRET`, dan `INTERNAL_API_KEY`; Compose menetapkan `NODE_ENV=production` serta menonaktifkan bypass OTP. Jangan menimpa kredensial atau menghapus volume `namirims_pg_data` saat memperbarui deployment.
+
+```bash
+cd /opt/namirims
+docker compose config --quiet
+docker compose build fs-api
+docker compose up -d --wait postgres
+# Hanya pada database baru, bukan saat update:
+docker compose run --rm fs-api node src/db/cli.js migrate
+docker compose up -d --wait fs-api caddy
+docker compose ps
+```
+
+Pada update aplikasi, ulangi build dan `docker compose up -d --wait fs-api caddy` tanpa migrasi awal. Pembuatan admin dan katalog paket melalui `db:seed` menunggu data operasional yang dikonfirmasi; deployment awal tidak membuat akun/password default atau paket rekaan.
+
+Cloudflare membutuhkan record A `namirims` ke alamat publik VPS. Terbitkan dan verifikasi sertifikat origin terlebih dahulu sebelum mengaktifkan proxy Cloudflare; jangan mengubah mode SSL seluruh zona untuk satu aplikasi. Setelah DNS/HTTPS aktif, periksa `https://namirims.raftfeed.dev/api/v1/health` (200), `/internal` dan `/internal/test` (404). Frontend belum dibangun sehingga `/` mengembalikan 404; path AI yang terdokumentasi mengembalikan 503 sampai layanan AE tersedia. Status DNS/HTTPS dan sisa OPS-01 dicatat di `docs/PROJECT_TRACKER.md`.
+
 ## Menjalankan Modul AE (`PaLiPi`) Secara Lokal
 
 ### 1. Jalankan `llama-server` (CPU 24/7 — mis. Oracle Cloud Ampere A1 4 OCPU / 24 GB RAM)
