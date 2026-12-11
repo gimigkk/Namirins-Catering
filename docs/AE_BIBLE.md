@@ -192,7 +192,7 @@ flowchart LR
     InP3([From PaLiPiEngine]):::term --> UpsertQueue["Dynamic SQL UPSERT Draft<br/>(status: DRAFT_PENDING)"]:::proc
     UpsertQueue --> DB_HITL[("DB: hitl_queue<br/>[TEMP - FS CONTRACT]")]:::db
     DB_HITL --> HITLGUI["Admin Reviews in HITL GUI<br/>(Digital Double + Dossier)"]:::proc
-    DB_Buf[("DB: chat_threads [TEMP]<br/>(Buffer Retained)")]:::db -.->|"Render transcript"| HITLGUI
+    DB_Buf[("DB: chat_messages (TECHNICAL_BLUEPRINT Contract 1)<br/>(Buffer Retained)")]:::db -.->|"Render transcript"| HITLGUI
 
     HITLGUI --> AdminAction{"Admin Action<br/>(Zero-Vomiting)"}:::dec
     AdminAction -->|"Sesuai"| ApproveDirect["1-Click Approve"]:::action
@@ -285,7 +285,7 @@ Dengan `-np 1`, `cache_prompt: true`, dan `engine.warmup()` saat boot, prefix `S
 
 ---
 
-## 3. Kontrak Integrasi Modular Plug-and-Play (PnP) &amp; Skema DB [TEMP]
+## 3. Kontrak Integrasi Modular Plug-and-Play (PnP) &amp; Skema DB
 
 ### A. Migrasi PnP ke Production Repo
 Untuk integrasi ke repository produksi, salin hanya:
@@ -319,68 +319,12 @@ Untuk integrasi ke repository produksi, salin hanya:
 }
 ```
 
-### C. Draf Skema Tabel PostgreSQL Sementara [TEMP - FS CONTRACT]
-Arsitektur DB murni single-instance PostgreSQL (tanpa Redis/RabbitMQ):
-```sql
--- [TEMP] 1. Deduplikasi Pesan Masuk
-CREATE TABLE IF NOT EXISTS inbound_events (
-    wamid VARCHAR(128) PRIMARY KEY,
-    remote_jid VARCHAR(64) NOT NULL,
-    sender_name VARCHAR(128),
-    received_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
+### C. Skema Database &amp; Kontrak Integrasi Final
+Seluruh draf skema SQL `[TEMP]` sebelumnya (`inbound_events`, `chat_threads`, `system_settings`, `hitl_queue`, `catering_deliveries`) telah dikonsolidasikan dan dibekukan pada **`docs/TECHNICAL_BLUEPRINT.md` Contract 1** (12-tabel PostgreSQL 16 DDL final, termasuk `chat_messages`, `hitl_drafts`, `outbox_messages`, dan `catering_deliveries`) serta **Contract 2** (kontrak endpoint `/internal/*` antara `ae-api` dan `fs-api`).
 
--- [TEMP] 2. Living Buffer Percakapan Aktif
-CREATE TABLE IF NOT EXISTS chat_threads (
-    id BIGSERIAL PRIMARY KEY,
-    remote_jid VARCHAR(64) NOT NULL,
-    sender_role VARCHAR(16) NOT NULL, -- 'customer' | 'admin' | 'bot' (map 'bot' -> 'assistant' saat kirim ke PaLiPiEngine)
-    message_text TEXT NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-CREATE INDEX IF NOT EXISTS idx_chat_threads_jid ON chat_threads(remote_jid, created_at ASC);
-
--- [TEMP] 3. Pengaturan Global & Switch Mode Operasional
-CREATE TABLE IF NOT EXISTS system_settings (
-    key VARCHAR(64) PRIMARY KEY,
-    value JSONB NOT NULL,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
--- [TEMP] 4. Antrean Draf Review Human-In-The-Loop
-CREATE TABLE IF NOT EXISTS hitl_queue (
-    id BIGSERIAL PRIMARY KEY,
-    remote_jid VARCHAR(64) NOT NULL,
-    customer_id INT REFERENCES customer_profiles(id), -- tabel customer_profiles milik skema FS
-    action_type VARCHAR(32),          -- 'APPLY_SKIP' | 'CANCEL_SKIP' | 'UPDATE_DIETARY' | dll.
-    target_dates DATE[] NOT NULL DEFAULT '{}',
-    session VARCHAR(16),
-    confidence NUMERIC(4,3) NOT NULL,
-    status VARCHAR(32) NOT NULL DEFAULT 'DRAFT_PENDING', -- 'DRAFT_PENDING' | 'COMMITTED' | 'PROCESSING_DEGRADED'
-    gui_dossier JSONB NOT NULL DEFAULT '{}',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-CREATE UNIQUE INDEX IF NOT EXISTS uq_hitl_pending_draft
-    ON hitl_queue (remote_jid) WHERE (status = 'DRAFT_PENDING');
-
--- [TEMP] 5. Manifes Produksi Dapur (Hanya Dimutasi Setelah Admin Approve)
-CREATE TABLE IF NOT EXISTS catering_deliveries (
-    id BIGSERIAL PRIMARY KEY,
-    customer_id INT REFERENCES customer_profiles(id),
-    delivery_date DATE NOT NULL,
-    session VARCHAR(16) NOT NULL,     -- 'LUNCH' | 'DINNER'
-    portion_count INT NOT NULL DEFAULT 1,
-    status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',
-    dietary_notes TEXT,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT uq_customer_delivery_slot UNIQUE(customer_id, delivery_date, session)
-);
-```
-
-### D. Penanganan Kegagalan Model &amp; Retry Lifecycle di HITL GUI [TEMP]
+### D. Penanganan Kegagalan Model &amp; Retry Lifecycle di HITL GUI
 Jika `llama-server` mengalami crash/timeout (HTTP 503):
-- Prinsip **Zero-Vomiting** tetap berlaku: tiket masuk `hitl_queue` dengan status `PROCESSING_DEGRADED`, field AI kosong, namun **Digital Double chat &amp; Customer Dossier tetap tampil 100% utuh** agar admin dapat memproses manual tanpa menunggu pemulihan AI.
+- Prinsip **Zero-Vomiting** tetap berlaku: tiket tetap masuk `hitl_drafts` dengan status `PROCESSING_DEGRADED` melalui `fs-api` (`/internal/hitl/ingest`), field AI kosong, namun **Digital Double chat &amp; Customer Dossier tetap tampil 100% utuh** agar admin dapat memproses manual tanpa menunggu pemulihan AI.
 
 ---
 
