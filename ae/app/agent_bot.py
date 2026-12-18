@@ -1,4 +1,4 @@
-"""Two-Step Agentic Reply Bot via 9router OpenAI-compatible proprietary LLM (Contract 3)."""
+"""Two-Step Agentic Reply Bot via 9router-go OpenAI-compatible proprietary LLM (Contract 3)."""
 from __future__ import annotations
 
 from datetime import datetime, time as dt_time
@@ -199,7 +199,7 @@ def build_agent_messages(
 
 
 class AgentBotClient:
-    """OpenAI-compatible 9router client for proprietary Agentic Reply Bot (timeout 8s, 1 retry)."""
+    """OpenAI-compatible 9router-go client for proprietary Agentic Reply Bot (timeout 8s, 1 retry)."""
 
     def __init__(
         self,

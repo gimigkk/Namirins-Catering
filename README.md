@@ -18,7 +18,7 @@ Monorepo produksi lintas jalur (**Full-Stack**, **AI Engineering**, **Data Scien
 - **Hybrid AI & WhatsApp Gateway (`ae/`)**:
   - **PaLiPi (Passive Listening Pipeline)**: SLM lokal `Qwen3-1.7B Q4_K_M` (`llama-server` CPU 24/7) mengubah chat multi-turn WA menjadi draf keputusan terstruktur (`APPLY_SKIP`, `CANCEL_SKIP`, `UPDATE_DIETARY`, `RENEW_PACKAGE`, `ESCALATE_OWNER`, `NEEDS_REVIEW_CLARIFY`, `QUERY_ONLY`) dengan cutoff deterministik (`08:30 WIB` makan siang, `15:00 WIB` makan malam).
   - **Mode Pasif (`PASSIVE`)**: *Passive autofill* — staging draf HITL tanpa auto-reply agar Admin selalu pegang kendali saat sedang aktif membalas.
-  - **Mode Agentic (`AGENTIC` / sesuai `bot_schedule` mingguan Admin)**: *Two-Step Agentic Reply Bot* (dapat aktif pagi, siang, malam, akhir pekan, atau 24 jam sesuai jadwal & toggle Admin) — PaLiPi mengekstrak draf, lalu LLM proprietary via `9router` membalas sopan dalam Bahasa Indonesia (netral waktu, tanpa mengklaim approval, menolak topik di luar konteks, dan otomatis mundur saat Admin ikut membalas).
+  - **Mode Agentic (`AGENTIC` / sesuai `bot_schedule` mingguan Admin)**: *Two-Step Agentic Reply Bot* (dapat aktif pagi, siang, malam, akhir pekan, atau 24 jam sesuai jadwal & toggle Admin) — PaLiPi mengekstrak draf, lalu LLM proprietary via `9router-go` membalas sopan dalam Bahasa Indonesia (netral waktu, tanpa mengklaim approval, menolak topik di luar konteks, dan otomatis mundur saat Admin ikut membalas).
 - **Data Science & Forecasting (`ds/`)**: Assessment data mentah UMKM, dataset operasional sintetis berlabel, peramalan permintaan 7 hari ke depan + analitik skip, serta modul pure-Python `ds/allergens/allergen_ner.py`.
 
 ---
@@ -96,6 +96,12 @@ uvicorn palipi.serve_api:app --host 0.0.0.0 --port 8000
 Endpoint: `GET /health`, `POST /v1/decision`, `POST /v1/predict-intent`.
 
 ---
+
+### 4. Hubungkan Agentic Reply Bot ke `9router-go`
+
+Jalankan [9router-go](https://github.com/luqman-v1/9router-go) di gateway privat, lalu hubungkan provider proprietary dan buat client API key di dashboard. Untuk gateway lokal, gunakan `LLM_BASE_URL=http://localhost:20130/v1`; dari container, gunakan alamat gateway yang dapat dijangkau container. Isi `LLM_API_KEY` dengan client key dan `LLM_MODEL` dengan ID model yang tersedia di gateway. Simpan secret di `.env` yang tidak dikomit.
+
+Verifikasi langsung dengan `LLM_BASE_URL` dan `LLM_API_KEY` terpasang di environment, lalu jalankan `.venv/bin/python -m pytest ae/tests/test_ooc_refusal.py -v -s`. Tanpa konfigurasi tersebut, tes live dilewati.
 
 ## Tabel Perbandingan Model (600-Row Held-Out Dev Benchmark)
 
@@ -176,7 +182,7 @@ Seluruh statistik bersumber dari `ae/reports/clean_dataset_audit.json`, `ae/pali
 | **Dataset Percakapan AE** | `ae/datasets/clean_train.jsonl` (4.827), `clean_val.jsonl` (690), `ae/datasets/sealed/*` (600) | Dataset sintetis buatan tim berbasis struktur wawancara UMKM Namirims Catering (bebas PII pelanggan asli). |
 | **Dataset Operasional DS** | `2026-2027 Catering Namirims.xlsx` (privat lokal) & `ds/data_public/namirims_synthetic_ops.csv` (2.016 baris) | Workbook UMKM digunakan secara lokal dengan izin Owner untuk assessment/cleaning (diabaikan Git); CSV publik berlabel eksplisit `is_synthetic=true` (seed `42`, lihat `ds/DATA_DICTIONARY.md`). |
 | **Base Model Open-Source** | `Qwen/Qwen3-1.7B` (ship model), `Qwen/Qwen3-0.6B`, `Qwen/Qwen2.5-0.5B-Instruct`, `indolem/indobertweet-base-uncased`, `Intern-Decision-4B` | Hugging Face (Qwen lisensi Apache-2.0; IndoBERTweet & Intern-Decision-4B sebagai pembanding benchmark). |
-| **Proprietary LLM API** | Model proprietary (`gemini-2.5-flash` / `gpt-4o-mini`) via `9router` (OpenAI-compatible) | Digunakan khusus untuk fitur generatif **Agentic Reply Bot** (`AE-03`, `CONF-03`) sesuai jadwal/toggle Admin — bukan pengganti model inti. |
+| **Proprietary LLM API** | Model proprietary (`gemini-2.5-flash` / `gpt-4o-mini`) via `9router-go` (OpenAI-compatible) | Digunakan khusus untuk fitur generatif **Agentic Reply Bot** (`AE-03`, `CONF-03`) sesuai jadwal/toggle Admin — bukan pengganti model inti. |
 | **Library AE & Runtime** | `llama.cpp` (`llama-server`), `FastAPI`, `Uvicorn`, `Pydantic`, `httpx`, `PyTorch`, `Transformers`, `PEFT`, `Accelerate`, `NumPy`, `scikit-learn`, `WAHA GOWS` | Open-source (`ae/requirements.txt` & `ae/requirements-train.txt`). |
 | **Library DS & Full-Stack** | Python stdlib (`ds/allergens/allergen_ner.py`), `pandas`, `LightGBM`, `pytest`, `React`, `Vite`, `Tailwind CSS`, `Shadcn UI`, `Recharts`, `Axios`, `Node.js`, `Express`, `Joi`, `PostgreSQL 16`, `Docker Compose`, `Caddy` | Open-source (`ds/requirements.txt` & arsitektur `docs/TECHNICAL_BLUEPRINT.md`). |
 

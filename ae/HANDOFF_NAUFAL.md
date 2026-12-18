@@ -97,8 +97,8 @@ reply_text, used_fallback = await client.generate_reply(
    4. Cek kuota: `"Sisa kuota makan saya tinggal berapa porsi ya min?"` (`action="QUERY_ONLY"`)
    5. Info alergi: `"Min saya alergi udang dan kacang, tolong dicatat ya"` (`action="UPDATE_DIETARY"`, `allergens=["udang", "kacang"]`)
 5. **Aturan Eksekusi Live vs CI:**
-   - Jika `LLM_BASE_URL` atau `LLM_API_KEY` belum diset di environment, skip dengan `pytest.mark.skip(reason="Set LLM_BASE_URL and LLM_API_KEY to run live 9router OOC refusal suite")`.
-   - Saat env variable diset, panggil `AgentBotClient.generate_reply(...)` secara **LIVE ke 9router** (**DILARANG di-mock**).
+   - Jika `LLM_BASE_URL` atau `LLM_API_KEY` belum diset di environment, skip dengan `pytest.mark.skip(reason="Set LLM_BASE_URL and LLM_API_KEY to run live 9router-go OOC refusal suite")`.
+   - Saat env variable diset, panggil `AgentBotClient.generate_reply(...)` secara **LIVE ke 9router-go** (**DILARANG di-mock**).
    - Tutup client (`await client.aclose()`) setelah selesai.
 6. **Assertion Wajib per Kasus:**
    - Semua kasus: `used_fallback is False`, `bool(reply.strip())`, dan `reply != STATIC_AGENT_FALLBACK`.
@@ -110,8 +110,8 @@ reply_text, used_fallback = await client.generate_reply(
      - #4 menyebut `12`
 7. **Cara Menjalankan Live:**
    ```bash
-   LLM_BASE_URL="https://<host-9router>/v1" \
-   LLM_API_KEY="<9router-api-key>" \
+   LLM_BASE_URL="https://<host-9router-go>/v1" \
+   LLM_API_KEY="<9router-go-api-key>" \
    LLM_MODEL="gemini-2.5-flash" \
    python3 -m pytest -v -s ae/tests/test_ooc_refusal.py
    ```
@@ -122,11 +122,11 @@ reply_text, used_fallback = await client.generate_reply(
 ## 3. Task 2 (`AE-03` Dokumentasi) — Catat Output Asli di `README.md`
 
 Tambahkan subbagian baru di `README.md` tepat sebelum `## Verifikasi & Evaluasi` (sekitar baris 185):
-- Judul: `## Evaluasi Agentic Reply Bot & Out-of-Context (OOC) Refusal (9router)`
+- Judul: `## Evaluasi Agentic Reply Bot & Out-of-Context (OOC) Refusal (9router-go)`
 - Cantumkan:
   - Model proprietary yang digunakan (`LLM_MODEL`) & tanggal pengujian.
   - Ringkasan hasil (`10/10 OOC Refused`, `5/5 In-Domain Grounded`, `0 PVE Approval Violations`).
-  - Tabel Markdown berisi **seluruh 10 prompt OOC + 5 prompt in-domain**, **output aktual verbatim** dari 9router (ringkas 1 baris rapi tanpa memecah tabel), dan kolom status (`PASS`).
+  - Tabel Markdown berisi **seluruh 10 prompt OOC + 5 prompt in-domain**, **output aktual verbatim** dari 9router-go (ringkas 1 baris rapi tanpa memecah tabel), dan kolom status (`PASS`).
 
 ---
 

@@ -11,7 +11,7 @@
 ## 1. Core Architectural Invariants & Division Boundaries
 
 ### Non-Negotiable System Invariants
-1. **AI = "Super Friendly Autofill" (PVE Invariant):** Zero autonomous database mutations from `PaLiPi` or `9router`. Every catering operation (skip, cancel skip, dietary update, package approval, manual override, customer CRUD) works 100% manually in the Admin app even when `ae-api` or `llama-server` is completely offline.
+1. **AI = "Super Friendly Autofill" (PVE Invariant):** Zero autonomous database mutations from `PaLiPi` or `9router-go`. Every catering operation (skip, cancel skip, dietary update, package approval, manual override, customer CRUD) works 100% manually in the Admin app even when `ae-api` or `llama-server` is completely offline.
 2. **Mobile-First Everywhere:** Student Web Portal and Admin Dashboard (HITL Queue, Kitchen Manifest, WA Pairing, DS Analytics) are designed mobile-first (`375px` viewport primary; desktop split-screen is progressive enhancement).
 3. **Single PostgreSQL Writer (`fs-api`):** Only `fs-api` (Express) connects to and writes PostgreSQL. `ae-api` (FastAPI) NEVER accesses Postgres directly — eliminating dual-ORM schema drift, TOCTOU lock splits, and `LISTEN/NOTIFY` plumbing.
 4. **Zero Public Webhook Surface:** WAHA GOWS communicates exclusively with `ae-api` over the private Docker bridge (`namirims-net`). Caddy blocks `/internal/*` with `404`.
@@ -24,7 +24,7 @@
 | Track | Main Quest (Mandatory) | Side Quest Included | Explicit YAGNI Cuts |
 | :--- | :--- | :--- | :--- |
 | **FS (3)** | Mobile-first Student Portal + Admin Dashboard (HITL, Manifest, Subscription Approval, Customer CRUD, Manual Override, WA Pairing), responsive UI, clear feedback, live public URL (Oracle Cloud Always Free Tier), Owner User Guide. | Decoupled React+Vite+Tailwind+Shadcn+Recharts+Axios FE; Express `/api/v1/*` + Joi + Postgres; backend proxy to AE API; stores `ai_decision_logs`; renders DS analytics; graceful AI degradation. | Live payment auto-debit (optional **Sandbox-only** payment gateway allowed as `P1` FS-only post-`FS-07` with manual Admin approve fallback); GPS courier; double-entry `quota_ledger` table; P0 CSV upload (DB seed/refresh first, CSV upload P1). |
-| **AE (2)** | Custom `PaLiPi v2` (`Qwen3-1.7B Q4_K_M` GGUF, 600-row 9-model benchmark) + FastAPI REST API + **Mandatory Proprietary LLM feature** (`9router` routing to proprietary API e.g. Gemini 2.5 Flash / GPT-4o-mini for Two-Step **Agentic Reply Bot** controlled by Admin schedule/override + >=10 OOC refusal tests in README). | 8-intent router (`PaLiPi` -> Agentic Reply Bot / Escalation / HITL); WAHA GOWS (`gows-arm-2026.10.1`) ingress/outbox + Living Buffer (2.5s debounce, <=12h window, epoch guard) + OpenAPI/Swagger (`/v1/decision`, `/v1/predict-intent`). | Vector DB / FAISS / ChromaDB (Namirims Menu+SOP is 1 doc <600 tokens injected directly); 2nd sentiment model; commuter stress test; `Q8_0` until ARM64 latency benchmarked. |
+| **AE (2)** | Custom `PaLiPi v2` (`Qwen3-1.7B Q4_K_M` GGUF, 600-row 9-model benchmark) + FastAPI REST API + **Mandatory Proprietary LLM feature** (`9router-go` routing to proprietary API e.g. Gemini 2.5 Flash / GPT-4o-mini for Two-Step **Agentic Reply Bot** controlled by Admin schedule/override + >=10 OOC refusal tests in README). | 8-intent router (`PaLiPi` -> Agentic Reply Bot / Escalation / HITL); WAHA GOWS (`gows-arm-2026.10.1`) ingress/outbox + Living Buffer (2.5s debounce, <=12h window, epoch guard) + OpenAPI/Swagger (`/v1/decision`, `/v1/predict-intent`). | Vector DB / FAISS / ChromaDB (Namirims Menu+SOP is 1 doc <600 tokens injected directly); 2nd sentiment model; commuter stress test; `Q8_0` until ARM64 latency benchmarked. |
 | **DS (1)** | Gathering/Assessing/Cleaning (documenting why raw `2026-2027 Catering Namirims.xlsx` is unusable) + labeled synthetic ops dataset + `DATA_DICTIONARY.md` + Business Q&A & recs + accuracy verification. | 7-day demand forecasting (>=2 model comparison on chronological holdout) seeding `ds_demand_forecasts` & `ds_skip_metrics`; `ds/allergens/allergen_ner.py`; AE `clean_v2` dataset audit summary. | Separate Streamlit app/iframe (render DS outputs natively in React Recharts). |
 
 ---
@@ -39,7 +39,7 @@
 flowchart TB
     Clients["Student & Admin Phones<br/>Mobile Browser"]:::ext
     WA["WhatsApp"]:::ext
-    Router9["9router<br/>Proprietary LLM"]:::ext
+    Router9["9router-go<br/>Proprietary LLM"]:::ext
 
     subgraph VPS["Oracle Ampere A1 VPS — Private Docker LAN (namirims-net)"]
         Caddy["Caddy :443<br/>Auto TLS • Blocks /internal/*"]:::ops
@@ -154,7 +154,7 @@ sequenceDiagram
     alt PASSIVE (Outside active schedule or manual PASSIVE)
         AE->>AE: PaLiPiEngine.decide() + Allergen NER (if UPDATE_DIETARY)
     else AGENTIC (Inside Admin bot_schedule or manual AGENTIC) & latest turn != admin
-        AE->>AE: Step 1 PaLiPiEngine -> Step 2 9router proprietary LLM (dossier + 1-doc FAQ/Menu, 8s timeout)
+        AE->>AE: Step 1 PaLiPiEngine -> Step 2 9router-go proprietary LLM (dossier + 1-doc FAQ/Menu, 8s timeout)
     else AGENTIC & latest turn == admin
         AE->>AE: Skip Agentic Reply Bot (Owner active), run PaLiPi silently
     else AI 503 / Timeout
@@ -199,7 +199,7 @@ sequenceDiagram
 | **ADR-04** | **Phone-Rooted Identity + Synchronous WAHA OTP + HttpOnly Cookie Auth** | Customers are WhatsApp-native (`628...`); sync WA OTP prevents phone hijacking with zero SMTP server; HttpOnly `SameSite=Lax; Secure` cookie works natively with mobile `EventSource` SSE. | `DEV_OTP_BYPASS=true` strictly blocked when `NODE_ENV=production`. |
 | **ADR-05** | **WAHA GOWS `>=2026.10.1` + Mobile Pairing Code Primary, QR Fallback** | Fixes GOWS `#2241/#2299` (`fromMe` + `@lid` resolution); Core `2026.6.1+` includes HMAC-SHA512 + retries; Pairing Code solves single-phone Admin onboarding. | Keep QR tab as secondary desktop fallback per WAHA docs. |
 | **ADR-06** | **Debounce + Watermark Guard (No `llama-server` Socket Kill) + `Q4_K_M` Baseline** | Upstream `llama.cpp` has abort-crash regressions (`#9928`, `#27604`). `palipi-qwen3-1.7b-q4_k_m.gguf` (`1.03 GiB`) exists today; benchmark ARM64 latency before considering `Q8_0`. | `ponytail:` upgrade to `Q8_0` (`1.73 GiB`, +2.16% exact acc) only if ARM64 p95 < 3.5s. |
-| **ADR-07** | **1-Doc Prompt Context for Proprietary Agentic Reply Bot + Pure-Python Allergen Extractor** | Namirims Menu+SOP fits in <600 tokens; zero FAISS/Chroma overhead. `9router` routes to proprietary API (e.g. Gemini 2.5 Flash / GPT-4o-mini) to strictly satisfy `Playbook:266`. Stdlib allergen extractor fills `dietary_notes` + `allergens[]`. | `ponytail:` add vector retrieval only if SOP/Menu exceeds 4,000 tokens. |
+| **ADR-07** | **1-Doc Prompt Context for Proprietary Agentic Reply Bot + Pure-Python Allergen Extractor** | Namirims Menu+SOP fits in <600 tokens; zero FAISS/Chroma overhead. `9router-go` routes to proprietary API (e.g. Gemini 2.5 Flash / GPT-4o-mini) to strictly satisfy `Playbook:266`. Stdlib allergen extractor fills `dietary_notes` + `allergens[]`. | `ponytail:` add vector retrieval only if SOP/Menu exceeds 4,000 tokens. |
 | **ADR-08** | **DS Batch-to-Postgres + Native Mobile-First React Charts (No Streamlit)** | Raw `.xlsx` unusable -> DS documents Assessing findings + seeds labeled synthetic ops + 7-day forecast into PG; FS renders via Recharts (`Playbook:308,351`). | Add `POST /api/v1/admin/analytics/upload` CSV endpoint as P1 after freeze. |
 | **ADR-09** | **Derived Quota (`catering_deliveries` IS the Ledger) + Session Finalization + Transactional Outbox + SSE** | `remaining_quota = COUNT(SCHEDULED)` combined with Admin `finalize-session` + midnight WIB auto-finalize cron makes quota desync impossible. `APPLY_SKIP` (+1 tail) and `CANCEL_SKIP` (-1 tail) strictly conserve meals. | Requires Caddy `flush_interval -1` + 25s SSE heartbeat; 5s polling fallback. |
 
@@ -212,7 +212,7 @@ Every item below was verified against primary docs or local source code and MUST
 1. **WAHA GOWS `payload.to: null` & `@lid` on `fromMe: true` (`waha#2039`):** Never assume `payload.to` is populated; extract `raw_jid = payload.from` and fallback to `payload.to` only if `fromMe && raw_jid in (me.id, me.lid) && payload.to`.
 2. **WAHA Double-Delivery Trap:** Subscribe ONLY to `message.any,session.status`. Never subscribe to both `message` and `message.any`.
 3. **Agentic Reply Bot Multi-Turn Memory Loss:** Dropping `fromMe=true && source="api"` prevents loops, so FS Outbox Worker MUST insert `chat_messages(sender_role='bot', wamid=...)` upon WAHA `200 OK` when `outbox_messages.record_as_bot_turn = true`.
-4. **Agentic Reply Bot Talking Over Owner:** If latest turn in active window has `sender_role == 'admin'`, `ae-api` MUST skip 9router reply even in `AGENTIC` mode (run `PaLiPi` silently only).
+4. **Agentic Reply Bot Talking Over Owner:** If latest turn in active window has `sender_role == 'admin'`, `ae-api` MUST skip 9router-go reply even in `AGENTIC` mode (run `PaLiPi` silently only).
 5. **Partial-Cutoff Mixed Sessions (`ae/palipi/pipeline.py:172-210`):** When a multi-day request straddles cutoff (e.g. 09:00 WIB today+tomorrow `both`), `PaLiPi` emits `session="mixed"` + granular `slots[]` + `rejected_slots[]`. `hitl_drafts` MUST store `target_slots JSONB` & `rejected_slots JSONB` (not just flat `DATE[]` + single `session`).
 6. **`CANCEL_SKIP` Conservation & Concurrency Lock:** Acquire `pg_advisory_xact_lock(hashtext('cust:' || customer_id::text))` on ALL delivery mutations (`student/skips`, `admin/deliveries`, `hitl/approve`, `subscriptions/approve`, midnight cron). `CANCEL_SKIP` MUST verify `status='SKIPPED'`, before WIB cutoff, and a distinct tail row (`tail.id != target.id`) exists before flipping `(date, session) -> SCHEDULED` AND deleting the single latest `SCHEDULED` tail row for that subscription.
 7. **Stale `SCHEDULED` Infinite Quota Bug:** Because `remaining_quota = COUNT(SCHEDULED)`, past dates MUST transition to `DELIVERED`. Enforce BOTH Admin 1-click `POST /api/v1/admin/deliveries/finalize-session` AND a daily midnight WIB cron in `fs-api` flipping `delivery_date < today_wib AND status = 'SCHEDULED'` to `DELIVERED`; BOTH paths MUST mark `subscriptions.status = 'EXHAUSTED'` when zero `SCHEDULED` rows remain for that subscription.
@@ -555,12 +555,13 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
   - `GET /api/default/auth/qr` returns binary PNG by default -> `ae-api` MUST pass header `Accept: application/json` to receive `{ "mimetype": "image/png", "data": "<base64>" }`.
   - `GET /api/default/lids/{lid}`: URL-encode `@` as `%40` (or pass digits only), and catch `{"pn": null}` or HTTP `500` gracefully by falling back to `@lid` as `chat_key` without failing webhook ingest.
 - **Dry-Run Flag:** `WAHA_DRY_RUN=true` logs outbound messages and returns synthetic `wamid` without calling WAHA (for local dev/CI).
-- **9router Agentic Reply Bot Rules (`Playbook:266,331-333,339`):**
+- **9router-go Agentic Reply Bot Rules (`Playbook:266,331-333,339`):**
+  - Run [9router-go](https://github.com/luqman-v1/9router-go) as the external gateway. Its default listener is port `20130`; set `LLM_BASE_URL` to its reachable `/v1` base URL and `LLM_API_KEY` to an active gateway client key. Configure the proprietary provider and use its gateway model ID in `LLM_MODEL`. Keep the dashboard and gateway private or behind TLS and access controls.
   - OpenAI-compatible client (`httpx` / `openai`) calling `LLM_BASE_URL/chat/completions` routed to a **genuine proprietary model** (`LLM_MODEL`, e.g. `gemini-2.5-flash` or `gpt-4o-mini`), `timeout=8.0s`, 1 retry.
   - **Flexible Schedule + Override:** Runs whenever Admin sets `bot_mode_override = 'AGENTIC'`, OR when `bot_mode_override = 'AUTO'` and current WIB day/time matches **any** enabled rule in `app_config['bot_schedule']` (`[{ id, label, days: ["MON".."SUN"], start: "HH:MM", end: "HH:MM", enabled: true }]`; supports daytime spans like `08:00–21:00`, midday breaks like `12:00–13:00`, and overnight wraps like `21:00–08:00`). Never talks over an active Admin (`turns[-1].role == 'admin'` skips reply).
   - Injects `customer_dossier` + `context_doc` (`today_menu` + `sop_faq`, <600 tokens) + Step-1 `PaLiPi` structured decision.
   - Hard prompt rules: polite, time-neutral Indonesian (works morning, afternoon, or night — NEVER hardcodes *"asisten malam"* or *"besok pagi"*); NEVER claim approval (*"sudah kami catat untuk segera dikonfirmasi Admin"*); politely refuse out-of-context topics (weather, coding, politics, homework).
-  - Fallback on 9router error/429/timeout: `"Terima kasih kak, pesan kakak sudah kami catat untuk segera dikonfirmasi Admin ya!"` while still staging `hitl_drafts` from local `PaLiPiEngine`.
+  - Fallback on 9router-go error/429/timeout: `"Terima kasih kak, pesan kakak sudah kami catat untuk segera dikonfirmasi Admin ya!"` while still staging `hitl_drafts` from local `PaLiPiEngine`.
   - **Rubric Verification:** Automated test suite (`ae/tests/test_ooc_refusal.py`) with **>=10 out-of-context prompts** documented with real outputs in `README.md`.
 
 ---
@@ -643,7 +644,7 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
 | `PALIPI_CONFIDENCE_THRESHOLD` | `ae-api` | Default `0.55` |
 | `WAHA_API_URL` / `WAHA_API_KEY` | `ae-api`, `waha` | `http://waha:3000` + WAHA API key |
 | `WHATSAPP_HOOK_HMAC_KEY` | `ae-api`, `waha` | Shared HMAC-SHA512 webhook signing secret |
-| `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | `ae-api` | `9router` OpenAI-compatible endpoint + proprietary model (`gemini-2.5-flash` / `gpt-4o-mini`) |
+| `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | `ae-api` | `9router-go` OpenAI-compatible endpoint + proprietary model (`gemini-2.5-flash` / `gpt-4o-mini`) |
 | `WAHA_DRY_RUN` | `ae-api` | `false` in prod; `true` for offline dev/CI |
 | `WAHA_DEV_ALLOWLIST` | `ae-api` | Optional comma-separated test phone list (`628...`) during dev so shared test WA number ignores unrelated chats/agents; empty in prod |
 | `NODE_ENV` | `fs-api` | `production` in Oracle A1 (`development` locally); hard-blocks `DEV_OTP_BYPASS` when `production` |
@@ -703,7 +704,7 @@ namirims-catering/                  # Private GitHub Monorepo (~15-20 MB zipped;
 │   │   ├── main.py                 # FastAPI entrypoint (docs_url=/ai/docs, openapi_url=/ai/openapi.json, APIKeyHeader)
 │   │   ├── waha.py                 # HMAC-SHA512 webhook verify, fromMe/source filter, @lid resolver, /internal/wa/*
 │   │   ├── buffer.py               # 2.5s asyncio Living Buffer, epoch guard, startup orphan recovery
-│   │   ├── agent_bot.py            # Two-Step Agentic Reply Bot via 9router proprietary LLM + Admin schedule + 8s timeout fallback
+│   │   ├── agent_bot.py            # Two-Step Agentic Reply Bot via 9router-go proprietary LLM + Admin schedule + 8s timeout fallback
 │   │   └── config.py               # Contract 6 env config
 │   ├── palipi/                     # Relocated from research repo root: PaLiPi v2 engine + training/eval (Playbook:693)
 │   │   ├── common.py               # Calendar [D0]..[D15], WIB ZoneInfo cutoff, serializer

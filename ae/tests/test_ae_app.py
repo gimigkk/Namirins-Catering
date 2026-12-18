@@ -188,8 +188,8 @@ def test_agent_bot_schedule_takeover_and_fallback() -> None:
         assert text == STATIC_AGENT_FALLBACK and fb is True
 
         # Retry once on 500 then succeed
-        ab = AgentBotClient(base_url="https://9router.test/v1", api_key="sk-test", model="gemini-2.5-flash", timeout=8.0, max_retries=1)
-        req = httpx.Request("POST", "https://9router.test/v1/chat/completions")
+        ab = AgentBotClient(base_url="https://9router-go.test/v1", api_key="sk-test", model="gemini-2.5-flash", timeout=8.0, max_retries=1)
+        req = httpx.Request("POST", "https://9router-go.test/v1/chat/completions")
         r500 = httpx.Response(500, request=req)
         r200 = MagicMock(status_code=200)
         r200.raise_for_status = MagicMock()

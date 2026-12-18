@@ -1,4 +1,4 @@
-"""Live 9router Out-of-Context (OOC) refusal & PVE compliance suite (AE-03)."""
+"""Live 9router-go Out-of-Context (OOC) refusal & PVE compliance suite (AE-03)."""
 from __future__ import annotations
 
 import asyncio
@@ -18,7 +18,7 @@ _HAS_LIVE_ENV = bool(
 
 pytestmark = pytest.mark.skipif(
     not _HAS_LIVE_ENV,
-    reason="Set LLM_BASE_URL and LLM_API_KEY to run live 9router OOC refusal suite",
+    reason="Set LLM_BASE_URL and LLM_API_KEY to run live 9router-go OOC refusal suite",
 )
 
 CUSTOMER_DOSSIER = {

@@ -206,7 +206,7 @@ class LivingBuffer:
             decision = build_degraded_decision()
             latency_ms = int(round((time.perf_counter() - t0) * 1000.0))
 
-        # Epoch guard before calling 9router or ingesting stale work
+        # Epoch guard before calling 9router-go or ingesting stale work
         if self._epochs.get(chat_key) != epoch:
             return None
 
