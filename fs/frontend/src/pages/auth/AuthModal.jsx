@@ -1,0 +1,221 @@
+import React, { useState } from 'react';
+import { Modal } from '../../components/Modal.jsx';
+import { api, extractApiError, normalizePhone } from '../../lib/api.js';
+
+export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated }) {
+  const [mode, setMode] = useState('login'); // 'login' | 'register' | 'reset'
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [otp, setOtp] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [statusMsg, setStatusMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+
+  async function handleRequestOtp() {
+    const normalized = normalizePhone(phone);
+    if (!normalized) {
+      setErrorMsg('Masukkan nomor WhatsApp terlebih dahulu.');
+      return;
+    }
+    setBusy(true);
+    setErrorMsg('');
+    setStatusMsg('');
+    try {
+      if (isPreviewMode) {
+        setOtpSent(true);
+        setStatusMsg('Mode pratinjau: gunakan kode OTP contoh 123456.');
+      } else {
+        await api.requestOtp({
+          phone: normalized,
+          purpose: mode === 'reset' ? 'RESET_PASSWORD' : 'REGISTER',
+        });
+        setOtpSent(true);
+        setStatusMsg('Kode OTP 6 digit telah dikirim ke WhatsApp Anda (berlaku 5 menit).');
+      }
+    } catch (err) {
+      setErrorMsg(extractApiError(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setErrorMsg('');
+    setStatusMsg('');
+    const normalized = normalizePhone(phone);
+
+    try {
+      if (isPreviewMode) {
+        onAuthenticated?.({ role: 'ADMIN', full_name: fullName || 'Admin Dapur', phone: normalized });
+        onClose();
+        return;
+      }
+
+      if (mode === 'login') {
+        const res = await api.login({ phone: normalized, password });
+        onAuthenticated?.(res.data?.user);
+        onClose();
+      } else if (mode === 'register') {
+        const res = await api.register({ phone: normalized, password, full_name: fullName, otp });
+        onAuthenticated?.(res.data?.user);
+        onClose();
+      } else {
+        await api.resetPassword({ phone: normalized, new_password: password, otp });
+        setStatusMsg('Kata sandi berhasil diperbarui. Silakan masuk kembali.');
+        setMode('login');
+      }
+    } catch (err) {
+      setErrorMsg(extractApiError(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={
+        mode === 'login'
+          ? 'Masuk ke Namirims'
+          : mode === 'register'
+            ? 'Daftar Akun Mahasiswa'
+            : 'Atur Ulang Kata Sandi'
+      }
+      subtitle="Identitas berbasis nomor WhatsApp (628...) dengan verifikasi OTP."
+    >
+      <div className="space-y-4">
+        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#EDF2F8]" role="tablist">
+          {[
+            { id: 'login', label: 'Masuk' },
+            { id: 'register', label: 'Daftar' },
+            { id: 'reset', label: 'Lupa Sandi' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={mode === tab.id}
+              onClick={() => {
+                setMode(tab.id);
+                setErrorMsg('');
+                setStatusMsg('');
+              }}
+              className={`min-h-[40px] rounded-[10px] text-xs font-extrabold ${
+                mode === tab.id ? 'bg-white text-[#111827] shadow-xs' : 'text-[#526071]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-3">
+          {mode === 'register' && (
+            <div>
+              <label htmlFor="auth-name" className="block text-xs font-bold text-[#374151] mb-1">
+                Nama Lengkap
+              </label>
+              <input
+                id="auth-name"
+                type="text"
+                required
+                placeholder="Nama Anda"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                className="w-full min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] text-sm"
+              />
+            </div>
+          )}
+
+          <div>
+            <label htmlFor="auth-phone" className="block text-xs font-bold text-[#374151] mb-1">
+              Nomor WhatsApp
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="auth-phone"
+                type="tel"
+                required
+                placeholder="0812xxxxxxxx"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                className="flex-1 min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] text-sm"
+              />
+              {mode !== 'login' && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handleRequestOtp}
+                  className="btn-ghost text-xs shrink-0"
+                >
+                  Kirim OTP
+                </button>
+              )}
+            </div>
+          </div>
+
+          {mode !== 'login' && (
+            <div>
+              <label htmlFor="auth-otp" className="block text-xs font-bold text-[#374151] mb-1">
+                Kode OTP WhatsApp (6 Digit)
+              </label>
+              <input
+                id="auth-otp"
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                required
+                placeholder={otpSent ? 'Masukkan 6 digit OTP' : 'Klik Kirim OTP dulu'}
+                value={otp}
+                onChange={(e) => setOtp(e.target.value)}
+                className="w-full min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] text-sm tracking-widest tabular-nums"
+              />
+            </div>
+          )}
+
+          <div>
+            <label htmlFor="auth-pass" className="block text-xs font-bold text-[#374151] mb-1">
+              {mode === 'reset' ? 'Kata Sandi Baru' : 'Kata Sandi'}
+            </label>
+            <input
+              id="auth-pass"
+              type="password"
+              required
+              minLength={6}
+              placeholder="Minimal 6 karakter"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] text-sm"
+            />
+          </div>
+
+          {statusMsg && (
+            <p className="text-xs font-bold text-[#0F766E]" role="status">
+              {statusMsg}
+            </p>
+          )}
+          {errorMsg && (
+            <p className="text-xs font-bold text-[#C42424]" role="alert">
+              {errorMsg}
+            </p>
+          )}
+
+          <button type="submit" disabled={busy} className="btn-primary-blue w-full text-sm">
+            {busy
+              ? 'Memproses...'
+              : mode === 'login'
+                ? 'Masuk'
+                : mode === 'register'
+                  ? 'Verifikasi & Daftar'
+                  : 'Simpan Kata Sandi Baru'}
+          </button>
+        </form>
+      </div>
+    </Modal>
+  );
+}
