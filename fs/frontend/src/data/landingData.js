@@ -1,0 +1,203 @@
+// Static verified domain content for the Namirims Catering public landing page
+// Paired 1:1 with the 6 real Namirims kitchen photos in fs/frontend/src/assets/food/
+
+export const LANDING_PACKAGES = [
+  {
+    code: 'HARIAN_HEMAT_10',
+    category: 'siang',
+    name: 'PAKET HEMAT SIANG',
+    shortTag: '10 PORSI · SIANG',
+    meals: 10,
+    priceIdr: 130000,
+    perMealIdr: 13000,
+    sessionsLabel: 'Makan Siang saja',
+    scheduleLabel: 'Senin - Sabtu',
+    slotId: 'hero-1',
+    summary: 'Khusus sesi makan siang di kampus. Cocok buat jadwal kuliah padat pagi sampai sore.',
+  },
+  {
+    code: 'HARIAN_NIKMAT_20',
+    category: 'lengkap',
+    name: 'PAKET NIKMAT SIANG & MALAM',
+    shortTag: '20 PORSI · SIANG & MALAM',
+    meals: 20,
+    priceIdr: 290000,
+    perMealIdr: 14500,
+    sessionsLabel: 'Makan Siang & Malam',
+    scheduleLabel: 'Senin - Sabtu',
+    slotId: 'hero-2',
+    summary: 'Dua sesi makan setiap hari kerja hingga Sabtu. Siang beres, malam tidak perlu keluar kos.',
+  },
+  {
+    code: 'HARIAN_KENYANG_24',
+    category: 'lengkap',
+    name: 'PAKET KENYANG LENGKAP',
+    shortTag: '24 PORSI · 2 MINGGU',
+    meals: 24,
+    priceIdr: 360000,
+    perMealIdr: 15000,
+    sessionsLabel: 'Makan Siang & Malam',
+    scheduleLabel: 'Senin - Sabtu',
+    slotId: 'hero-4',
+    summary: 'Kuota paling panjang untuk dua minggu penuh praktikum, bebas atur skip sebelum cut-off.',
+  },
+];
+
+export const MENU_SHOWCASE_ITEMS = [
+  {
+    id: 'menu-katsu-mentai',
+    filter: ['favorit', 'bento'],
+    tag: 'BENTO FAVORIT · CUT-OFF 08:30',
+    title: 'CHICKEN KATSU SAUS MENTAI',
+    meta: '1 Porsi Bento · Selada & Timun Segar · Saus Sachet',
+    slotId: 'hero-1',
+    pkgCode: 'HARIAN_HEMAT_10',
+  },
+  {
+    id: 'menu-ayam-kecap-mie',
+    filter: ['favorit', 'ricebowl'],
+    tag: 'RICE BOWL · SIANG & MALAM',
+    title: 'RICE BOWL AYAM KECAP & MIE POKCOY',
+    meta: '1 Porsi Bowl Hangat · Ayam Glaze · Mie & Sayur Pokcoy',
+    slotId: 'hero-2',
+    pkgCode: 'HARIAN_NIKMAT_20',
+  },
+  {
+    id: 'menu-teriyaki-bowl',
+    filter: ['ricebowl'],
+    tag: 'RICE BOWL · RAMAH ALERGI',
+    title: 'RICE BOWL AYAM TERIYAKI MIX SAYUR',
+    meta: 'Jagung, Wortel & Bakso · Taburan Bawang Goreng Renyah',
+    slotId: 'hero-3',
+    pkgCode: 'HARIAN_NIKMAT_20',
+  },
+  {
+    id: 'menu-bento-asam-manis',
+    filter: ['bento'],
+    tag: 'BENTO 4 SEKAT · LENGKAP',
+    title: 'BENTO AYAM SAUS ASAM MANIS & BUNCIS',
+    meta: 'Nasi Bawang Goreng · Ayam Crispy · Saus Terpisah',
+    slotId: 'hero-4',
+    pkgCode: 'HARIAN_KENYANG_24',
+  },
+  {
+    id: 'menu-ceker-mayo',
+    filter: ['favorit', 'bento'],
+    tag: 'BENTO SPESIAL · SALAD SEGAR',
+    title: 'BENTO CEKER KECAP & SALAD MAYO',
+    meta: 'Ceker Empuk Bumbu Kecap · Selada & Salad Wortel Mayo',
+    slotId: 'menu-5',
+    pkgCode: 'HARIAN_HEMAT_10',
+  },
+  {
+    id: 'menu-kuah-tahu',
+    filter: ['ricebowl', 'bento'],
+    tag: 'PAKET KUAH TERPISAH · HANGAT',
+    title: 'NASI KUAH KARI & TAHU GORENG TEPUNG',
+    meta: 'Kuah Dikemas Terpisah Anti Tumpah · Tahu Goreng Crispy',
+    slotId: 'menu-6',
+    pkgCode: 'HARIAN_KENYANG_24',
+  },
+];
+
+export const SKIP_FEATURE_TABS = [
+  {
+    id: 'cutoff',
+    label: 'CUT-OFF WIB',
+    headline: 'Batas skip jelas: 08:30 WIB untuk Makan Siang dan 15:00 WIB untuk Makan Malam.',
+    body: 'Selama diajukan sebelum jam cut-off hari yang sama, dapur langsung menyesuaikan jumlah masak. Tidak ada lagi skip yang lupa dicatat di jam sibuk.',
+    ctaLabel: 'ATUR JADWAL DI /ORDER',
+    ctaHref: '/order',
+    stampType: 'clock',
+  },
+  {
+    id: 'rollover',
+    label: 'ROLLOVER +1 KUOTA',
+    headline: 'Skip 1 sesi berarti +1 jadwal pengganti otomatis di akhir paketmu.',
+    body: 'Kuota tidak pernah hangus. Kalau rencana kuliah berubah sebelum cut-off, klik Batalkan Skip maka porsi kembali dan slot pengganti paling akhir dihapus otomatis.',
+    ctaLabel: 'LIHAT PAKET KUOTA',
+    ctaHref: '#paket',
+    stampType: 'rollover',
+  },
+  {
+    id: 'twodoor',
+    label: 'WEB & WHATSAPP',
+    headline: 'Dua pintu masuk yang saling sinkron: Kalender Web /order dan Chat WhatsApp.',
+    body: 'Bisa pilih tanggal langsung dari kalender web, atau cukup chat santai ke WhatsApp dapur ("Min besok siang skip ya") untuk masuk antrean konfirmasi Admin.',
+    ctaLabel: 'BUKA PORTAL /ORDER',
+    ctaHref: '/order',
+    stampType: 'channels',
+  },
+  {
+    id: 'allergens',
+    label: '9 PANTANGAN ALERGI',
+    headline: 'Catatan alergi muncul jelas di manifest dapur setiap sesi masak.',
+    body: 'Mendukung 9 pantangan alergi utama: udang, telur, kacang, susu, ikan, cumi, kepiting, gluten, dan kedelai, plus catatan bebas seperti wadah terpisah atau tidak pedas.',
+    ctaLabel: 'ATUR PROFIL ALERGI',
+    ctaHref: '/order',
+    stampType: 'allergens',
+  },
+];
+
+export const DELIVERY_CLUSTERS = [
+  {
+    code: '01',
+    name: 'Asrama IPB',
+    detail: 'Pengantaran rutin ke gedung & loker Asrama Kampus IPB Dramaga.',
+  },
+  {
+    code: '02',
+    name: 'Asrama Cifor',
+    detail: 'Rute harian langsung ke Asrama & Kos sekitar Cifor.',
+  },
+  {
+    code: '03',
+    name: 'Kost Dramaga',
+    detail: 'Area Bara, Babakan Raya, dan Dramaga Cantik.',
+  },
+];
+
+export const LANDING_ALLERGENS = [
+  'udang',
+  'telur',
+  'kacang',
+  'susu',
+  'ikan',
+  'cumi',
+  'kepiting',
+  'gluten',
+  'kedelai',
+];
+
+export const LANDING_FAQS = [
+  {
+    id: 'faq-cutoff',
+    question: 'KAPAN BATAS JAM CUT-OFF KALAU MAU SKIP MAKAN?',
+    answer:
+      'Skip Makan Siang wajib diajukan sebelum 08:30 WIB, dan Skip Makan Malam sebelum 15:00 WIB di hari yang sama. Lewat dari jam tersebut dapur sudah memasak sehingga porsi tetap dihitung terkirim.',
+  },
+  {
+    id: 'faq-rollover',
+    question: 'APAKAH KUOTA HANGUS KALAU SAYA SKIP SEBELUM CUT-OFF?',
+    answer:
+      'Tidak hangus. Setiap 1 sesi skip sebelum cut-off otomatis digeser (+1 rollover) ke jadwal kosong berikutnya pada hari pengantaran Senin sampai Sabtu.',
+  },
+  {
+    id: 'faq-cancel-skip',
+    question: 'BAGAIMANA CARA BATAL SKIP KALAU JADWAL KULIAH BERUBAH?',
+    answer:
+      'Selama belum lewat cut-off sesi yang sama, klik Batalkan Skip di halaman /order atau kirim chat ke WhatsApp Namirims. Jadwal makanmu langsung dikembalikan tanpa mengubah total kuota.',
+  },
+  {
+    id: 'faq-sunday',
+    question: 'APAKAH HARI MINGGU ADA PENGANTARAN KATERING?',
+    answer:
+      'Tidak. Pengantaran rutin berlangsung Senin sampai Sabtu. Hari Minggu dapur libur dan tidak memotong kuota langgananmu.',
+  },
+  {
+    id: 'faq-payment',
+    question: 'BAGAIMANA CARA BAYAR DAN AKTIVASI PAKET LANGGANAN?',
+    answer:
+      'Pilih paket di halaman /order memakai nomor WhatsApp aktif, lalu konfirmasi transfer ke Admin Dapur. Setelah diverifikasi Admin, seluruh jadwal makanmu aktif otomatis.',
+  },
+];

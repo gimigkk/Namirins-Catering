@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import namirimsLogo from '../../assets/namirims-logo.png';
 import { Avatar } from '../../components/Avatar.jsx';
 import { Modal } from '../../components/Modal.jsx';
 import {
@@ -33,6 +34,7 @@ export function HomePage({
   onOpenDraft,
   onOpenManifest,
   onOpenAnalytics,
+  onOpenLanding,
   onOpenStudentPortal,
   onOpenAuth,
   onLogout,
@@ -139,13 +141,20 @@ export function HomePage({
           aria-label="Buka menu akun dan pindah portal"
           className="flex items-center gap-3 text-left rounded-2xl py-1 pr-2 -ml-1 hover:bg-white/70 transition-colors"
         >
-          <Avatar name="Owner Dapur" size="md" dark />
+          <img
+            src={namirimsLogo}
+            alt="Logo Namirims Catering"
+            width={46}
+            height={46}
+            fetchPriority="high"
+            className="w-[46px] h-[46px] object-contain shrink-0 select-none"
+          />
           <div>
             <p className="text-xs text-[#526071] font-medium leading-tight">
               Portal Dapur · {isPreviewMode ? 'Pratinjau' : sseStatus === 'connected' ? 'Online' : 'Sinkron'}
             </p>
             <p className="text-sm font-extrabold text-[#111827] leading-tight mt-0.5">
-              Dapur Pusat Asag
+              Namirims Catering
             </p>
           </div>
         </button>
@@ -480,7 +489,18 @@ export function HomePage({
             }}
             className="w-full btn-primary-blue"
           >
-            Buka Portal Mahasiswa (Skip &amp; Paket)
+            Buka Portal Mahasiswa (/order)
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setAccountOpen(false);
+              onOpenLanding?.();
+            }}
+            className="w-full btn-ghost"
+          >
+            Lihat Halaman Utama Publik (/)
           </button>
 
           {currentUser && !isPreviewMode ? (

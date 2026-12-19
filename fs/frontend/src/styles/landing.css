@@ -1,0 +1,761 @@
+/* Namirims Catering Public Landing Page
+ * Frame-by-frame structural & animation choreography matched to
+ * Refero video 8023132a-a21f-44ba-b10f-fea831ef928e.mp4 (00:00 -> 00:19)
+ * in Namirims Red & Yellow brand colors (all WCAG AA/AAA verified).
+ */
+
+.lp-root {
+  --lp-canvas: #2b0602;
+  --lp-surface: #470c05;
+  --lp-inset: #1c0301;
+  --lp-red: #c81d08;
+  --lp-red-hover: #a91605;
+  --lp-yellow: #fce130;
+  --lp-yellow-hover: #efd214;
+  --lp-gold: #ffe896;
+  --lp-ink: #2b0602;
+  --lp-white: #ffffff;
+  --lp-font-display: "Barlow Condensed", "Plus Jakarta Sans", sans-serif;
+  --lp-ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --lp-ease-spring: cubic-bezier(0.22, 1.12, 0.36, 1);
+
+  min-height: 100dvh;
+  background-color: var(--lp-canvas);
+  color: var(--lp-white);
+  overflow-x: clip;
+}
+
+.lp-root section[id] {
+  scroll-margin-top: 84px;
+}
+
+.lp-root :focus-visible {
+  outline: 3px solid var(--lp-yellow);
+  outline-offset: 3px;
+}
+
+.lp-light-focus :focus-visible {
+  outline: 3px solid var(--lp-red);
+  outline-offset: 3px;
+}
+
+/* Display typography */
+.lp-display {
+  font-family: var(--lp-font-display);
+  text-transform: uppercase;
+  font-weight: 900;
+  line-height: 0.78;
+  letter-spacing: 0.03em;
+}
+
+.lp-ui-caps {
+  font-family: var(--lp-font-display);
+  text-transform: uppercase;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+/* Masked Line-Up Text Reveal (00:06 THE POTLUCK, 00:12 BROWSE OUR FAQS, 00:17 LOCATOR) */
+.lp-mask-wrap {
+  display: block;
+  overflow: hidden;
+  padding-top: 0.06em;
+  padding-bottom: 0.08em;
+}
+
+.lp-mask-line {
+  display: inline-block;
+  transform: translateY(112%);
+  opacity: 0;
+  transition: transform 1100ms var(--lp-ease-out-expo), opacity 760ms ease;
+}
+
+.lp-in-view .lp-mask-line {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+/* Staggered Element Rise-In (00:03-00:04 product cards, 00:10-00:11 tabs, 00:14 FAQ pills) */
+.lp-stagger {
+  opacity: 0;
+  transform: translateY(42px) scale(0.95);
+  transition: transform 1000ms var(--lp-ease-out-expo), opacity 760ms ease;
+}
+
+.lp-in-view .lp-stagger {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.lp-stagger-left {
+  opacity: 0;
+  transform: translateX(-28px);
+  transition: transform 860ms var(--lp-ease-out-expo), opacity 660ms ease;
+}
+
+.lp-in-view .lp-stagger-left {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.lp-stamp-pop {
+  opacity: 0;
+  transform: scale(0.84) rotate(-4deg);
+  transition: transform 1050ms var(--lp-ease-spring), opacity 760ms ease;
+}
+
+.lp-in-view .lp-stamp-pop {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+/* Asymmetric Photo Scale-Rise (00:06-00:08) */
+.lp-photo-rise {
+  opacity: 0;
+  transform: translateY(56px) scale(0.92);
+  transition: transform 1150ms var(--lp-ease-out-expo), opacity 820ms ease;
+}
+
+.lp-in-view .lp-photo-rise {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+/* Bracketed Eyebrow Accent: ◂ LABEL ▸ */
+.lp-bracket {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--lp-font-display);
+  font-weight: 800;
+  font-size: 0.95rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lp-yellow);
+}
+
+.lp-bracket::before {
+  content: "◂";
+  font-size: 0.85em;
+}
+
+.lp-bracket::after {
+  content: "▸";
+  font-size: 0.85em;
+}
+
+/* Sticky Red Floating Navbar */
+.lp-nav-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 45;
+  padding: 10px 12px 0;
+  pointer-events: none;
+}
+
+@media (min-width: 768px) {
+  .lp-nav-wrap {
+    padding: 12px 18px 0;
+  }
+}
+
+.lp-nav-bar {
+  pointer-events: auto;
+  max-width: 1400px;
+  margin: 0 auto;
+  background-color: var(--lp-red);
+  color: var(--lp-white);
+  border-radius: 15px;
+  padding: 6px 8px 6px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.lp-nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 0 11px;
+  border-radius: 12px;
+  font-family: var(--lp-font-display);
+  font-weight: 800;
+  font-size: 0.98rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--lp-white);
+  text-decoration: none;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.lp-nav-link:hover {
+  background-color: rgba(43, 6, 2, 0.28);
+  color: var(--lp-yellow);
+}
+
+/* 15px Radius Signature Buttons */
+.lp-btn-filled {
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 15px;
+  border: 1px solid var(--lp-red);
+  background-color: var(--lp-red);
+  color: var(--lp-white);
+  font-family: var(--lp-font-display);
+  font-weight: 800;
+  font-size: 0.98rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background-color 150ms ease, transform 150ms var(--lp-ease-out-expo);
+}
+
+.lp-btn-filled:hover {
+  background-color: var(--lp-red-hover);
+  border-color: var(--lp-red-hover);
+  transform: translateY(-2px);
+}
+
+.lp-btn-filled:active {
+  transform: scale(0.97);
+}
+
+.lp-btn-yellow {
+  min-height: 44px;
+  padding: 10px 20px;
+  border-radius: 15px;
+  border: 1px solid var(--lp-yellow);
+  background-color: var(--lp-yellow);
+  color: var(--lp-ink);
+  font-family: var(--lp-font-display);
+  font-weight: 900;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background-color 150ms ease, transform 150ms var(--lp-ease-out-expo);
+}
+
+.lp-btn-yellow:hover {
+  background-color: var(--lp-yellow-hover);
+  border-color: var(--lp-yellow-hover);
+  transform: translateY(-2px);
+}
+
+.lp-btn-yellow:active {
+  transform: scale(0.97);
+}
+
+.lp-btn-ghost {
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 15px;
+  border: 1px solid var(--lp-white);
+  background-color: transparent;
+  color: var(--lp-white);
+  font-family: var(--lp-font-display);
+  font-weight: 800;
+  font-size: 0.98rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.lp-btn-ghost:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+  border-color: var(--lp-yellow);
+  color: var(--lp-yellow);
+}
+
+.lp-btn-dark {
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 15px;
+  border: 1px solid var(--lp-canvas);
+  background-color: var(--lp-canvas);
+  color: var(--lp-white);
+  font-family: var(--lp-font-display);
+  font-weight: 800;
+  font-size: 0.98rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background-color 150ms ease, color 150ms ease, transform 150ms ease;
+}
+
+.lp-btn-dark:hover {
+  background-color: var(--lp-inset);
+  color: var(--lp-yellow);
+  transform: translateY(-2px);
+}
+
+/* Pinned Scroll-Scrubbed Hero Track (Desktop >= 1024px) matching Refero video exit choreography:
+ * - Text rises UP & fades
+ * - 4 food cutouts fly OUTWARD sideways (left pair -> left, right pair -> right) & fade
+ * - Center logo drops DOWN & fades
+ */
+.lp-hero-track {
+  position: relative;
+}
+
+.lp-hero {
+  position: relative;
+  min-height: calc(100dvh - 76px);
+  display: flex;
+  align-items: center;
+  padding: 28px 16px 44px;
+  overflow: hidden;
+}
+
+@media (min-width: 1024px) {
+  .lp-hero-track {
+    height: 235dvh;
+  }
+
+  .lp-hero {
+    position: sticky;
+    top: 66px;
+    height: calc(100dvh - 66px);
+    min-height: 560px;
+    padding: 24px 16px 36px;
+  }
+}
+
+.lp-hero-title {
+  font-family: var(--lp-font-display);
+  font-weight: 900;
+  text-transform: uppercase;
+  font-size: clamp(3.15rem, 9.4vw, 8.2rem);
+  line-height: 0.84;
+  letter-spacing: 0.025em;
+  color: var(--lp-yellow);
+  white-space: nowrap;
+}
+
+.lp-hero-subline {
+  font-family: var(--lp-font-display);
+  font-weight: 900;
+  text-transform: uppercase;
+  font-size: clamp(2.5rem, 7.6vw, 6.4rem);
+  line-height: 0.86;
+  letter-spacing: 0.02em;
+  color: var(--lp-red);
+  white-space: nowrap;
+}
+
+@keyframes lpHeroMaskRise {
+  from {
+    opacity: 0;
+    transform: translateY(108%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes lpCenterPop {
+  from {
+    opacity: 0;
+    transform: scale(0.55) rotate(-10deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes lpStickerPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.76) translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* Organic floating + subtle wobble choreography for the 4 Hero food cutouts */
+@keyframes lpFloatA {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) rotate(-3.5deg);
+  }
+  50% {
+    transform: translate3d(6px, -14px, 0) rotate(2deg);
+  }
+}
+
+@keyframes lpFloatB {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) rotate(3deg);
+  }
+  50% {
+    transform: translate3d(-8px, 12px, 0) rotate(-2.5deg);
+  }
+}
+
+@keyframes lpFloatC {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) rotate(2.5deg);
+  }
+  50% {
+    transform: translate3d(7px, -12px, 0) rotate(-3deg);
+  }
+}
+
+@keyframes lpFloatD {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) rotate(-2.5deg);
+  }
+  50% {
+    transform: translate3d(-6px, -15px, 0) rotate(3deg);
+  }
+}
+
+.lp-float-0 {
+  animation: lpFloatA 8.8s ease-in-out infinite;
+}
+
+.lp-float-1 {
+  animation: lpFloatB 9.6s ease-in-out infinite;
+}
+
+.lp-float-2 {
+  animation: lpFloatC 10.4s ease-in-out infinite;
+}
+
+.lp-float-3 {
+  animation: lpFloatD 9.2s ease-in-out infinite;
+}
+
+.lp-hero-line-1 {
+  animation: lpHeroMaskRise 1100ms var(--lp-ease-out-expo) 90ms both;
+}
+
+.lp-hero-line-2 {
+  animation: lpHeroMaskRise 1150ms var(--lp-ease-out-expo) 260ms both;
+}
+
+.lp-hero-center-pop {
+  animation: lpCenterPop 1050ms var(--lp-ease-spring) 360ms both;
+}
+
+.lp-hero-cta-pop {
+  animation: lpHeroMaskRise 1020ms var(--lp-ease-out-expo) 480ms both;
+}
+
+/* Irregular Organic Mask-Cut Food Shapes (00:00-00:01 & 00:03-00:04) */
+.lp-cut-notched {
+  clip-path: polygon(
+    12% 0%, 88% 0%, 100% 12%, 100% 88%,
+    88% 100%, 12% 100%, 0% 88%, 0% 12%
+  );
+}
+
+.lp-cut-scallop {
+  clip-path: polygon(
+    50% 0%, 67% 6%, 84% 5%, 92% 19%, 100% 35%,
+    94% 50%, 100% 65%, 92% 81%, 84% 95%, 67% 94%,
+    50% 100%, 33% 94%, 16% 95%, 8% 81%, 0% 65%,
+    6% 50%, 0% 35%, 8% 19%, 16% 5%, 33% 6%
+  );
+}
+
+.lp-cut-ticket {
+  clip-path: polygon(
+    7% 0%, 93% 0%, 100% 9%, 100% 41%, 95% 50%, 100% 59%,
+    100% 91%, 93% 100%, 7% 100%, 0% 91%, 0% 59%, 5% 50%, 0% 41%, 0% 9%
+  );
+}
+
+.lp-cut-stamp {
+  clip-path: polygon(
+    0% 9%, 9% 0%, 40% 0%, 50% 5%, 60% 0%, 91% 0%, 100% 9%,
+    100% 91%, 91% 100%, 60% 100%, 50% 95%, 40% 100%, 9% 100%, 0% 91%
+  );
+}
+
+/* Irregular Wavy Dark Product Backdrop Frame (Exact 00:03-00:04 Refero Card Backing) */
+.lp-product-frame {
+  background-color: var(--lp-inset);
+  clip-path: polygon(
+    4% 2%, 34% 0%, 66% 3%, 96% 1%,
+    100% 24%, 98% 66%, 100% 96%,
+    68% 100%, 32% 97%, 2% 99%,
+    0% 68%, 2% 30%
+  );
+  transition: transform 320ms var(--lp-ease-out-expo);
+}
+
+.lp-product-card:hover .lp-product-frame {
+  transform: scale(1.03);
+}
+
+.lp-product-card:hover .lp-product-photo {
+  transform: scale(1.07);
+}
+
+.lp-product-photo {
+  transition: transform 420ms var(--lp-ease-out-expo);
+}
+
+/* Desktop Floating Stickers + Scroll Parallax */
+.lp-desktop-stickers {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .lp-desktop-stickers {
+    display: block;
+    position: absolute;
+    inset: 0;
+    max-width: 1380px;
+    margin: 0 auto;
+    pointer-events: none;
+  }
+
+  .lp-sticker-item {
+    position: absolute;
+    width: clamp(150px, 13.2vw, 196px);
+    will-change: transform, opacity;
+    pointer-events: auto;
+    z-index: 5;
+  }
+
+  .lp-sticker-item:hover {
+    z-index: 30;
+  }
+
+  .lp-sticker-inner {
+    animation: lpStickerPopIn 1150ms var(--lp-ease-spring) both;
+  }
+
+  .lp-sticker-float {
+    position: relative;
+    transition: transform 380ms var(--lp-ease-out-expo);
+  }
+
+  .lp-sticker-item:hover .lp-sticker-float {
+    animation-play-state: paused;
+    transform: scale(1.08) rotate(0deg) !important;
+  }
+
+  .lp-sticker-tl {
+    top: 4%;
+    left: 4.5%;
+  }
+
+  .lp-sticker-tr {
+    top: 4%;
+    right: 4.5%;
+  }
+
+  .lp-sticker-bl {
+    bottom: 4%;
+    left: 4.5%;
+  }
+
+  .lp-sticker-br {
+    bottom: 4%;
+    right: 4.5%;
+  }
+}
+
+/* Hide native horizontal scrollbars on intentional swipe strips */
+.lp-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.lp-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Mobile Horizontal Snap Strip (< 1024px) */
+.lp-mobile-strip {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding: 6px 4px 12px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.lp-mobile-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.lp-mobile-strip > * {
+  scroll-snap-align: start;
+  flex: 0 0 200px;
+}
+
+@media (min-width: 1024px) {
+  .lp-mobile-strip {
+    display: none;
+  }
+}
+
+/* Smooth Tab Cross-Fade */
+@keyframes lpFadeSwap {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.lp-fade-swap {
+  animation: lpFadeSwap 560ms var(--lp-ease-out-expo) both;
+}
+
+/* Shaped Dark Mission Stage (00:10-00:12 Refero Angled Bottom Panel) */
+.lp-mission-stage {
+  background-color: var(--lp-inset);
+  clip-path: polygon(0 0, 100% 0, 100% 94%, 50% 100%, 0 94%);
+  padding: 36px 20px 68px;
+}
+
+@media (min-width: 768px) {
+  .lp-mission-stage {
+    padding: 52px 44px 82px;
+  }
+}
+
+/* Two-Stage Arched Butter-Gold Locator Card (00:16 empty slide -> 00:17 inner cascade) */
+.lp-locator-shell {
+  border-radius: 26px;
+  overflow: hidden;
+  border: 1px solid #000000;
+  background-color: var(--lp-gold);
+  color: var(--lp-ink);
+  clip-path: polygon(0 4.5%, 50% 0, 100% 4.5%, 100% 100%, 0 100%);
+  opacity: 0;
+  transform: translateY(64px);
+  transition: transform 1100ms var(--lp-ease-out-expo), opacity 800ms ease;
+}
+
+.lp-in-view .lp-locator-shell {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.lp-pin-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  transform: scale(0.5);
+  transition: transform 760ms var(--lp-ease-spring), opacity 520ms ease;
+}
+
+.lp-in-view .lp-pin-pop {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Smooth FAQ Accordion Grid Transition (00:14 Refero Dark Pills) */
+.lp-accordion-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 400ms var(--lp-ease-out-expo);
+}
+
+.lp-accordion-body[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+.lp-accordion-inner {
+  overflow: hidden;
+}
+
+/* Mobile Nav Drawer */
+.lp-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background-color: rgba(16, 2, 1, 0.78);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.lp-drawer-panel {
+  width: min(86vw, 340px);
+  height: 100%;
+  background-color: var(--lp-canvas);
+  color: var(--lp-white);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-left: 1px solid rgba(252, 225, 48, 0.25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-hero-track {
+    height: auto !important;
+  }
+
+  .lp-hero {
+    position: relative !important;
+    top: 0 !important;
+    height: auto !important;
+  }
+
+  .lp-hero-line-1,
+  .lp-hero-line-2,
+  .lp-hero-center-pop,
+  .lp-hero-cta-pop,
+  .lp-sticker-inner,
+  .lp-float-0,
+  .lp-float-1,
+  .lp-float-2,
+  .lp-float-3,
+  .lp-fade-swap {
+    animation: none !important;
+  }
+
+  .lp-mask-line,
+  .lp-stagger,
+  .lp-stagger-left,
+  .lp-stamp-pop,
+  .lp-photo-rise,
+  .lp-locator-shell,
+  .lp-pin-pop {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .lp-sticker-item {
+    transform: none !important;
+  }
+
+  .lp-accordion-body {
+    transition: none !important;
+  }
+}

@@ -1,20 +1,24 @@
 import React, { useMemo, useState } from 'react';
+import namirimsLogo from '../../assets/namirims-logo.png';
 import { isBeforeSkipCutoff } from '../../student/skip-cutoff.mjs';
-import { Avatar } from '../../components/Avatar.jsx';
 import { IconArrowLeft, IconCheckCircle } from '../../components/Icons.jsx';
 import { CANONICAL_ALLERGENS } from '../../data/previewData.js';
 
 export function StudentPortalPage({
   studentData,
   packages,
+  initialPackageCode = null,
   isPreviewMode,
+  authRequired = false,
+  onOpenAuth,
+  onBackToLanding,
   onBackToAdmin,
   onSkipDelivery,
   onCancelSkip,
   onRequestSubscription,
   onUpdateProfile,
 }) {
-  const [tab, setTab] = useState('calendar'); // 'calendar' | 'packages' | 'profile'
+  const [tab, setTab] = useState(() => (initialPackageCode ? 'packages' : 'calendar')); // 'calendar' | 'packages' | 'profile'
   const [feedback, setFeedback] = useState('');
 
   // Profile editor state
@@ -92,7 +96,13 @@ export function StudentPortalPage({
     <div className="space-y-5">
       <header className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Avatar name={studentData.profile.full_name} size="md" />
+          <img
+            src={namirimsLogo}
+            alt="Logo Namirims Catering"
+            width={44}
+            height={44}
+            className="w-11 h-11 object-contain shrink-0 select-none"
+          />
           <div>
             <p className="text-xs font-semibold text-[#526071]">
               Portal Mahasiswa {isPreviewMode ? '· Pratinjau' : ''}
@@ -102,15 +112,45 @@ export function StudentPortalPage({
             </h1>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onBackToAdmin}
-          className="btn-ghost text-xs"
-        >
-          <IconArrowLeft className="w-4 h-4" />
-          Portal Dapur
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onBackToLanding}
+            className="btn-ghost text-xs"
+          >
+            <IconArrowLeft className="w-4 h-4" />
+            Beranda
+          </button>
+          <button
+            type="button"
+            onClick={onBackToAdmin}
+            className="btn-ghost text-xs"
+          >
+            Portal Dapur
+          </button>
+        </div>
       </header>
+
+      {!isPreviewMode && authRequired && (
+        <section
+          role="status"
+          className="surface-card p-4 border-l-4 border-l-[#BC2409] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div>
+            <p className="text-sm font-extrabold text-[#111827]">
+              Masuk atau daftar via WhatsApp OTP untuk memesan paket
+            </p>
+            <p className="text-xs text-[#526071] mt-0.5">
+              {initialPackageCode
+                ? `Paket pilihanmu (${initialPackageCode}) siap langsung diajukan setelah masuk.`
+                : 'Masuk untuk melihat jadwal makan dan kuota aktifmu.'}
+            </p>
+          </div>
+          <button type="button" onClick={onOpenAuth} className="btn-primary-blue text-xs shrink-0">
+            Masuk / Daftar OTP
+          </button>
+        </section>
+      )}
 
       {/* Active Subscription Hero Card */}
       <section className="hero-blue-card p-5 space-y-2" aria-label="Ringkasan kuota mahasiswa">
@@ -219,37 +259,58 @@ export function StudentPortalPage({
       {/* TAB 2: Package Catalog */}
       {tab === 'packages' && (
         <section className="grid grid-cols-1 sm:grid-cols-2 gap-3" aria-label="Katalog paket katering">
-          {packages.map((pkg) => (
-            <div key={pkg.id} className="surface-card p-5 flex flex-col justify-between gap-4">
-              <div>
-                <span className="inline-block px-2.5 py-0.5 rounded-md bg-[#E8F0FE] text-[#0F47B5] text-[11px] font-extrabold uppercase">
-                  {pkg.meals_included} Porsi
-                </span>
-                <h2 className="mt-2 text-base font-extrabold text-[#111827]">{pkg.name}</h2>
-                <p className="mt-1 text-lg font-extrabold text-[#125CE0] tabular-nums">
-                  Rp{pkg.price_idr.toLocaleString('id-ID')}
-                </p>
-                <p className="mt-1 text-xs text-[#526071]">
-                  Sesi: {pkg.sessions_allowed.map((s) => (s === 'lunch' ? 'Siang' : 'Malam')).join(' & ')} · Senin - Sabtu
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  try {
-                    await onRequestSubscription(pkg);
-                    showNotice(`Pengajuan ${pkg.name} dikirim ke Admin (Menunggu Pembayaran).`);
-                  } catch (err) {
-                    showNotice(err instanceof Error ? err.message : 'Gagal mengajukan langganan.');
-                  }
-                }}
-                className="btn-primary-blue text-xs w-full"
+          {packages.map((pkg) => {
+            const isPreselected =
+              initialPackageCode &&
+              String(pkg.code || '').toUpperCase() === String(initialPackageCode).toUpperCase();
+            return (
+              <div
+                key={pkg.id}
+                className={`surface-card p-5 flex flex-col justify-between gap-4 ${
+                  isPreselected ? 'ring-2 ring-[#BC2409] bg-[#FFFDF8]' : ''
+                }`}
               >
-                <IconCheckCircle className="w-4 h-4" />
-                Ajukan Langganan
-              </button>
-            </div>
-          ))}
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-block px-2.5 py-0.5 rounded-md bg-[#E8F0FE] text-[#0F47B5] text-[11px] font-extrabold uppercase">
+                      {pkg.meals_included} Porsi
+                    </span>
+                    {isPreselected && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#FCE130] text-[#2E1E12] text-[11px] font-extrabold">
+                        Paket Pilihanmu
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="mt-2 text-base font-extrabold text-[#111827]">{pkg.name}</h2>
+                  <p className="mt-1 text-lg font-extrabold text-[#125CE0] tabular-nums">
+                    Rp{pkg.price_idr.toLocaleString('id-ID')}
+                  </p>
+                  <p className="mt-1 text-xs text-[#526071]">
+                    Sesi: {pkg.sessions_allowed.map((s) => (s === 'lunch' ? 'Siang' : 'Malam')).join(' & ')} · Senin - Sabtu
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!isPreviewMode && authRequired) {
+                      onOpenAuth?.();
+                      return;
+                    }
+                    try {
+                      await onRequestSubscription(pkg);
+                      showNotice(`Pengajuan ${pkg.name} dikirim ke Admin (Menunggu Pembayaran).`);
+                    } catch (err) {
+                      showNotice(err instanceof Error ? err.message : 'Gagal mengajukan langganan.');
+                    }
+                  }}
+                  className="btn-primary-blue text-xs w-full"
+                >
+                  <IconCheckCircle className="w-4 h-4" />
+                  Ajukan Langganan
+                </button>
+              </div>
+            );
+          })}
         </section>
       )}
 

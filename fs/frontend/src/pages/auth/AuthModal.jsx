@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import namirimsLogo from '../../assets/namirims-logo.png';
 import { Modal } from '../../components/Modal.jsx';
 import { api, extractApiError, normalizePhone } from '../../lib/api.js';
 
@@ -98,6 +99,22 @@ export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated }) {
       subtitle="Identitas berbasis nomor WhatsApp (628...) dengan verifikasi OTP."
     >
       <div className="space-y-4">
+        <div className="flex items-center gap-3 p-3 rounded-2xl bg-[#F1F5FA] border border-[#DFE6EF]">
+          <img
+            src={namirimsLogo}
+            alt="Logo Namirims Catering"
+            width={48}
+            height={48}
+            className="w-12 h-12 object-contain shrink-0 select-none"
+          />
+          <div>
+            <p className="text-sm font-extrabold text-[#111827]">Namirims Catering</p>
+            <p className="text-xs text-[#526071]">
+              Asrama IPB, Asrama Cifor, &amp; Kost Mahasiswa
+            </p>
+          </div>
+        </div>
+
         <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#EDF2F8]" role="tablist">
           {[
             { id: 'login', label: 'Masuk' },

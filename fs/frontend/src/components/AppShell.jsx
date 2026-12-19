@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import namirimsLogo from '../assets/namirims-logo.png';
 import {
   IconHome,
   IconInbox,
@@ -34,17 +35,28 @@ export function AppShell({
           style={{ width: collapsed ? 84 : 248 }}
           aria-label="Navigasi utama desktop"
         >
-          <div className="flex items-center justify-between gap-2 px-2 pb-5 border-b border-white/10">
-            {!collapsed && (
-              <div className="min-w-0">
-                <p className="text-sm font-extrabold text-white tracking-tight truncate">
-                  Namirims Catering
-                </p>
-                <p className="text-xs text-[#A5B4C7] truncate">
-                  {isPreviewMode ? 'Portal Dapur · Pratinjau' : 'Portal Dapur · Online'}
-                </p>
-              </div>
-            )}
+          <div
+            className={`flex ${collapsed ? 'flex-col items-center gap-3' : 'items-center justify-between gap-2'} px-1 pb-5 border-b border-white/10`}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <img
+                src={namirimsLogo}
+                alt="Logo Namirims Catering"
+                width={38}
+                height={38}
+                className="w-[38px] h-[38px] object-contain shrink-0 select-none"
+              />
+              {!collapsed && (
+                <div className="min-w-0">
+                  <p className="text-sm font-extrabold text-white tracking-tight truncate">
+                    Namirims Catering
+                  </p>
+                  <p className="text-xs text-[#A5B4C7] truncate">
+                    {isPreviewMode ? 'Portal Dapur · Pratinjau' : 'Portal Dapur · Online'}
+                  </p>
+                </div>
+              )}
+            </div>
             <button
               type="button"
               onClick={() => setCollapsed((v) => !v)}

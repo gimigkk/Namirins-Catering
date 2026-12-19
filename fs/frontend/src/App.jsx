@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { AppShell } from './components/AppShell.jsx';
+import { LandingPage } from './pages/landing/LandingPage.jsx';
 import { HomePage } from './pages/admin/HomePage.jsx';
 import { QueuePage } from './pages/admin/QueuePage.jsx';
 import { DraftDetailPage } from './pages/admin/DraftDetailPage.jsx';
@@ -7,6 +8,7 @@ import { AgenticSettingsPage } from './pages/admin/AgenticSettingsPage.jsx';
 import { ManifestPage } from './pages/admin/ManifestPage.jsx';
 import { StudentPortalPage } from './pages/student/StudentPortalPage.jsx';
 import { AuthModal } from './pages/auth/AuthModal.jsx';
+import { useRoute } from './lib/router.js';
 
 const CustomersAnalyticsPage = lazy(() =>
   import('./pages/admin/CustomersAnalyticsPage.jsx').then((m) => ({
@@ -144,12 +146,25 @@ function nextDeliverySlot(deliveries) {
 }
 
 export default function App() {
-  const [portalMode, setPortalMode] = useState('admin'); // 'admin' | 'student'
+  const { path, pkgCode, navigate } = useRoute();
+  const portalMode = path === '/order' ? 'student' : 'admin';
+
   const [activeTab, setActiveTab] = useState('home'); // 'home' | 'queue' | 'customers' | 'settings'
   const [selectedDraftId, setSelectedDraftId] = useState(null);
   const [manifestDate, setManifestDate] = useState(null);
   const [customersSubTab, setCustomersSubTab] = useState('customers');
   const [authOpen, setAuthOpen] = useState(false);
+
+  // Sync document title with active route (R-39)
+  useEffect(() => {
+    if (path === '/') {
+      document.title = 'Namirims Catering · Katering Harian Mahasiswa IPB Dramaga';
+    } else if (path === '/order') {
+      document.title = 'Portal Pesan & Skip · Namirims Catering';
+    } else {
+      document.title = 'Portal Dapur · Namirims Catering';
+    }
+  }, [path]);
 
   const [isPreviewMode, setIsPreviewMode] = useState(true);
   const [currentUser, setCurrentUser] = useState(null);
@@ -224,7 +239,6 @@ export default function App() {
       setAuthRequired(false);
 
       if (user?.role === 'STUDENT') {
-        setPortalMode('student');
         await hydrateStudentDashboard();
         setUiState('ready');
         return;
@@ -287,12 +301,21 @@ export default function App() {
   }, [hydrateStudentDashboard]);
 
   useEffect(() => {
+    // Public landing page renders statically without blocking on API health
+    if (path === '/') return;
     hydrateFromBackend();
-  }, [hydrateFromBackend]);
+  }, [path, hydrateFromBackend]);
+
+  // Auto-open OTP Auth modal when navigating to /order?pkg=... against live API while unauthenticated
+  useEffect(() => {
+    if (path === '/order' && !isPreviewMode && authRequired) {
+      setAuthOpen(true);
+    }
+  }, [path, isPreviewMode, authRequired]);
 
   // Realtime SSE stream when authenticated as Admin against live backend
   useEffect(() => {
-    if (isPreviewMode || authRequired || currentUser?.role !== 'ADMIN' || portalMode !== 'admin') {
+    if (path !== '/admin' || isPreviewMode || authRequired || currentUser?.role !== 'ADMIN') {
       return undefined;
     }
     return subscribeAdminStream({
@@ -304,7 +327,7 @@ export default function App() {
       },
       onPollFallback: hydrateFromBackend,
     });
-  }, [isPreviewMode, authRequired, currentUser, portalMode, hydrateFromBackend]);
+  }, [path, isPreviewMode, authRequired, currentUser, hydrateFromBackend]);
 
   // Refetch manifest when viewing a specific date against live backend
   useEffect(() => {
@@ -745,8 +768,13 @@ export default function App() {
     }
     setCurrentUser(null);
     setAuthRequired(!isPreviewMode);
-    setPortalMode('admin');
+    navigate('/');
     showToast('Sesi keluar berhasil.', 'info');
+  }
+
+  // Public Landing Page at "/"
+  if (path === '/') {
+    return <LandingPage onNavigate={navigate} />;
   }
 
   return (
@@ -756,17 +784,20 @@ export default function App() {
         onSelectTab={handleSelectTab}
         pendingCount={drafts.length}
         portalMode={portalMode}
-        onTogglePortalMode={() =>
-          setPortalMode((m) => (m === 'admin' ? 'student' : 'admin'))
-        }
+        onTogglePortalMode={() => navigate(path === '/order' ? '/admin' : '/order')}
         isPreviewMode={isPreviewMode}
       >
         {portalMode === 'student' ? (
           <StudentPortalPage
+            key={pkgCode || 'order'}
             studentData={studentData}
             packages={packages}
+            initialPackageCode={pkgCode}
             isPreviewMode={isPreviewMode}
-            onBackToAdmin={() => setPortalMode('admin')}
+            authRequired={authRequired}
+            onOpenAuth={() => setAuthOpen(true)}
+            onBackToLanding={() => navigate('/')}
+            onBackToAdmin={() => navigate('/admin')}
             onSkipDelivery={handleStudentSkip}
             onCancelSkip={handleStudentCancelSkip}
             onRequestSubscription={handleStudentRequestSub}
@@ -816,7 +847,8 @@ export default function App() {
               setCustomersSubTab('analytics');
               handleSelectTab('customers');
             }}
-            onOpenStudentPortal={() => setPortalMode('student')}
+            onOpenLanding={() => navigate('/')}
+            onOpenStudentPortal={() => navigate('/order')}
             onOpenAuth={() => setAuthOpen(true)}
             onLogout={handleLogout}
           />
@@ -872,8 +904,11 @@ export default function App() {
           setCurrentUser(user || null);
           setAuthRequired(false);
           showToast(`Masuk sebagai ${user?.full_name || 'Pengguna'}.`, 'success');
-          if (user?.role === 'STUDENT') setPortalMode('student');
-          else setPortalMode('admin');
+          if (user?.role === 'STUDENT') {
+            if (path !== '/order') navigate('/order');
+          } else if (path !== '/admin') {
+            navigate('/admin');
+          }
           if (!isPreviewMode) {
             await hydrateFromBackend();
           }
