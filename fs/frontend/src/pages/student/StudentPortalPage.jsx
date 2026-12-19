@@ -104,10 +104,10 @@ export function StudentPortalPage({
             className="w-11 h-11 object-contain shrink-0 select-none"
           />
           <div>
-            <p className="text-xs font-semibold text-[#526071]">
+            <p className="text-xs font-semibold text-[#5C3A2E]">
               Portal Mahasiswa {isPreviewMode ? '· Pratinjau' : ''}
             </p>
-            <h1 className="text-lg font-extrabold text-[#111827] leading-tight">
+            <h1 className="text-lg font-extrabold text-[#240905] leading-tight">
               {studentData.profile.full_name}
             </h1>
           </div>
@@ -134,34 +134,34 @@ export function StudentPortalPage({
       {!isPreviewMode && authRequired && (
         <section
           role="status"
-          className="surface-card p-4 border-l-4 border-l-[#BC2409] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          className="surface-card p-4 border-l-4 border-l-[#C81D08] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <div>
-            <p className="text-sm font-extrabold text-[#111827]">
+            <p className="text-sm font-extrabold text-[#240905]">
               Masuk atau daftar via WhatsApp OTP untuk memesan paket
             </p>
-            <p className="text-xs text-[#526071] mt-0.5">
+            <p className="text-xs text-[#5C3A2E] mt-0.5">
               {initialPackageCode
                 ? `Paket pilihanmu (${initialPackageCode}) siap langsung diajukan setelah masuk.`
                 : 'Masuk untuk melihat jadwal makan dan kuota aktifmu.'}
             </p>
           </div>
-          <button type="button" onClick={onOpenAuth} className="btn-primary-blue text-xs shrink-0">
+          <button type="button" onClick={onOpenAuth} className="btn-primary-brand text-xs shrink-0">
             Masuk / Daftar OTP
           </button>
         </section>
       )}
 
       {/* Active Subscription Hero Card */}
-      <section className="hero-blue-card p-5 space-y-2" aria-label="Ringkasan kuota mahasiswa">
-        <p className="text-[11px] font-bold uppercase tracking-wider text-white/90">
+      <section className="hero-brand-card p-5 space-y-2" aria-label="Ringkasan kuota mahasiswa">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-[#FFE896]">
           SISA KUOTA TERJADWAL
         </p>
-        <p className="text-4xl font-extrabold tabular-nums leading-none">{remainingQuota} porsi</p>
-        <p className="text-sm text-white/90 font-medium">
+        <p className="text-4xl font-extrabold tabular-nums leading-none text-[#FCE130]">{remainingQuota} porsi</p>
+        <p className="text-sm text-white/95 font-medium">
           {studentData.subscription?.package_name || 'Belum ada langganan aktif'} · {studentData.profile.room_detail || studentData.profile.dorm_cluster}
         </p>
-        <p className="text-xs text-white/85 pt-1">
+        <p className="text-xs text-[#FFE896]/95 pt-1">
           Cut-off WIB: Siang &lt; 08:30 WIB · Malam &lt; 15:00 WIB
         </p>
       </section>
@@ -176,7 +176,7 @@ export function StudentPortalPage({
       )}
 
       {/* Sub Navigation */}
-      <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-[16px] bg-white border border-[#DFE6EF]" role="tablist">
+      <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-[16px] bg-[#FFF8EB] border border-[#E8D6B5]" role="tablist">
         {[
           { id: 'calendar', label: 'Jadwal & Skip' },
           { id: 'packages', label: 'Paket Katering' },
@@ -189,7 +189,7 @@ export function StudentPortalPage({
             aria-selected={tab === item.id}
             onClick={() => setTab(item.id)}
             className={`min-h-[44px] rounded-[12px] text-xs font-extrabold transition-colors ${
-              tab === item.id ? 'bg-[#141A24] text-white' : 'text-[#526071]'
+              tab === item.id ? 'bg-[#2B0602] text-[#FCE130]' : 'text-[#5C3A2E] hover:text-[#240905]'
             }`}
           >
             {item.label}
@@ -200,18 +200,18 @@ export function StudentPortalPage({
       {/* TAB 1: Interactive Skip Calendar */}
       {tab === 'calendar' && (
         <section className="space-y-3" aria-label="Kalender makan mahasiswa">
-          <ul className="surface-card divide-y divide-[#EDF2F8] list-none m-0 p-0">
+          <ul className="surface-card divide-y divide-[#F3E6CC] list-none m-0 p-0">
             {studentData.deliveries.map((item) => {
               const canEdit = isBeforeSkipCutoff(item.delivery_date, item.session);
               const sessionText = item.session === 'lunch' ? 'Makan Siang' : 'Makan Malam';
               return (
                 <li key={item.id} className="p-4 flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-sm font-extrabold text-[#111827] tabular-nums">
+                    <p className="text-sm font-extrabold text-[#240905] tabular-nums">
                       {item.delivery_date} · {sessionText}
                     </p>
-                    <p className="text-xs text-[#526071] mt-0.5">
-                      Status: <strong className="text-[#111827]">{item.status}</strong>
+                    <p className="text-xs text-[#5C3A2E] mt-0.5">
+                      Status: <strong className="text-[#240905]">{item.status}</strong>
                       {!canEdit && item.status !== 'DELIVERED' ? ' · Lewat batas cut-off WIB' : ''}
                     </p>
                   </div>
@@ -232,7 +232,7 @@ export function StudentPortalPage({
                       type="button"
                       disabled={!canEdit}
                       onClick={() => handleCancelSkip(item)}
-                      className="btn-primary-blue text-xs shrink-0"
+                      className="btn-primary-brand text-xs shrink-0"
                     >
                       Batalkan Skip
                     </button>
@@ -249,7 +249,7 @@ export function StudentPortalPage({
           </ul>
 
           {skipHistory.length > 0 && (
-            <p className="text-xs text-[#526071] px-1">
+            <p className="text-xs text-[#5C3A2E] px-1">
               Total skip tercatat pada periode ini: {skipHistory.length} sesi (otomatis digeser ke akhir jadwal).
             </p>
           )}
@@ -267,25 +267,25 @@ export function StudentPortalPage({
               <div
                 key={pkg.id}
                 className={`surface-card p-5 flex flex-col justify-between gap-4 ${
-                  isPreselected ? 'ring-2 ring-[#BC2409] bg-[#FFFDF8]' : ''
+                  isPreselected ? 'ring-2 ring-[#C81D08] bg-[#FFF8EB]' : ''
                 }`}
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-block px-2.5 py-0.5 rounded-md bg-[#E8F0FE] text-[#0F47B5] text-[11px] font-extrabold uppercase">
+                    <span className="inline-block px-2.5 py-0.5 rounded-md bg-[#FFF4D2] text-[#240905] text-[11px] font-extrabold uppercase">
                       {pkg.meals_included} Porsi
                     </span>
                     {isPreselected && (
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#FCE130] text-[#2E1E12] text-[11px] font-extrabold">
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#FCE130] text-[#240905] text-[11px] font-extrabold">
                         Paket Pilihanmu
                       </span>
                     )}
                   </div>
-                  <h2 className="mt-2 text-base font-extrabold text-[#111827]">{pkg.name}</h2>
-                  <p className="mt-1 text-lg font-extrabold text-[#125CE0] tabular-nums">
+                  <h2 className="mt-2 text-base font-extrabold text-[#240905]">{pkg.name}</h2>
+                  <p className="mt-1 text-lg font-extrabold text-[#C81D08] tabular-nums">
                     Rp{pkg.price_idr.toLocaleString('id-ID')}
                   </p>
-                  <p className="mt-1 text-xs text-[#526071]">
+                  <p className="mt-1 text-xs text-[#5C3A2E]">
                     Sesi: {pkg.sessions_allowed.map((s) => (s === 'lunch' ? 'Siang' : 'Malam')).join(' & ')} · Senin - Sabtu
                   </p>
                 </div>
@@ -303,7 +303,7 @@ export function StudentPortalPage({
                       showNotice(err instanceof Error ? err.message : 'Gagal mengajukan langganan.');
                     }
                   }}
-                  className="btn-primary-blue text-xs w-full"
+                  className="btn-primary-brand text-xs w-full"
                 >
                   <IconCheckCircle className="w-4 h-4" />
                   Ajukan Langganan
@@ -318,7 +318,7 @@ export function StudentPortalPage({
       {tab === 'profile' && (
         <form onSubmit={handleSaveProfile} className="surface-card p-5 space-y-4">
           <div>
-            <label htmlFor="stu-name" className="block text-xs font-bold text-[#374151] mb-1">
+            <label htmlFor="stu-name" className="block text-xs font-bold text-[#4A281E] mb-1">
               Nama Lengkap
             </label>
             <input
@@ -327,20 +327,20 @@ export function StudentPortalPage({
               required
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] text-sm"
+              className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6BC8E] bg-white text-sm text-[#240905]"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="stu-cluster" className="block text-xs font-bold text-[#374151] mb-1">
+              <label htmlFor="stu-cluster" className="block text-xs font-bold text-[#4A281E] mb-1">
                 Klaster Pengantaran
               </label>
               <select
                 id="stu-cluster"
                 value={dormCluster}
                 onChange={(e) => setDormCluster(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] text-sm bg-white"
+                className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6BC8E] text-sm bg-white text-[#240905]"
               >
                 <option value="Asrama IPB">Asrama IPB</option>
                 <option value="Asrama Cifor">Asrama Cifor</option>
@@ -348,7 +348,7 @@ export function StudentPortalPage({
               </select>
             </div>
             <div>
-              <label htmlFor="stu-room" className="block text-xs font-bold text-[#374151] mb-1">
+              <label htmlFor="stu-room" className="block text-xs font-bold text-[#4A281E] mb-1">
                 Kamar / Detail Lokasi
               </label>
               <input
@@ -356,13 +356,13 @@ export function StudentPortalPage({
                 type="text"
                 value={roomDetail}
                 onChange={(e) => setRoomDetail(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] text-sm"
+                className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6BC8E] bg-white text-sm text-[#240905]"
               />
             </div>
           </div>
 
           <div>
-            <span className="block text-xs font-bold text-[#374151] mb-2">Pantangan Alergi</span>
+            <span className="block text-xs font-bold text-[#4A281E] mb-2">Pantangan Alergi</span>
             <div className="flex flex-wrap gap-2">
               {CANONICAL_ALLERGENS.map((alg) => {
                 const active = allergens.includes(alg);
@@ -372,10 +372,10 @@ export function StudentPortalPage({
                     type="button"
                     aria-pressed={active}
                     onClick={() => toggleAllergen(alg)}
-                    className={`min-h-[40px] px-3.5 rounded-full text-xs font-bold border ${
+                    className={`min-h-[40px] px-3.5 rounded-full text-xs font-bold border transition-colors ${
                       active
-                        ? 'bg-[#C42424] text-white border-[#C42424]'
-                        : 'bg-white text-[#374151] border-[#C5D1E0]'
+                        ? 'bg-[#C81D08] text-white border-[#C81D08]'
+                        : 'bg-white text-[#4A281E] border-[#D6BC8E] hover:bg-[#FFF8EB]'
                     }`}
                   >
                     {alg}
@@ -386,7 +386,7 @@ export function StudentPortalPage({
           </div>
 
           <div>
-            <label htmlFor="stu-diet" className="block text-xs font-bold text-[#374151] mb-1">
+            <label htmlFor="stu-diet" className="block text-xs font-bold text-[#4A281E] mb-1">
               Catatan Dapur
             </label>
             <textarea
@@ -394,11 +394,11 @@ export function StudentPortalPage({
               rows={2}
               value={dietaryNotes}
               onChange={(e) => setDietaryNotes(e.target.value)}
-              className="w-full p-3 rounded-xl border border-[#C5D1E0] text-sm"
+              className="w-full p-3 rounded-xl border border-[#D6BC8E] bg-white text-sm text-[#240905]"
             />
           </div>
 
-          <button type="submit" className="btn-primary-blue text-sm">
+          <button type="submit" className="btn-primary-brand text-sm">
             Simpan Perubahan Profil
           </button>
         </form>

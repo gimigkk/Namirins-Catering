@@ -286,11 +286,11 @@ export function DraftDetailPage({
             type="button"
             onClick={onBack}
             aria-label="Kembali ke Antrean Message"
-            className="w-11 h-11 -ml-2.5 rounded-full hover:bg-white/80 text-[#111827] inline-flex items-center justify-center"
+            className="w-11 h-11 -ml-2.5 rounded-full hover:bg-[#FFF8EB] text-[#240905] inline-flex items-center justify-center"
           >
             <IconArrowLeft className="w-5 h-5" />
           </button>
-          <h1 className="mt-1 text-[28px] sm:text-[32px] font-extrabold text-[#111827] leading-[1.1] tracking-[-0.025em]">
+          <h1 className="mt-1 text-[28px] sm:text-[32px] font-extrabold text-[#240905] leading-[1.1] tracking-[-0.025em]">
             {getHeaderPrefix(draft.ai_action)}
             <br />
             {isUrgent ? firstName : displayName}
@@ -308,17 +308,17 @@ export function DraftDetailPage({
 
       {/* Degraded / Retraction / Cutoff Warnings (Never color-only: explicit icon + text) */}
       {isDegraded && (
-        <div className="surface-card p-3.5 border-l-4 border-l-[#125CE0] text-sm text-[#111827]" role="status">
+        <div className="surface-card p-3.5 border-l-4 border-l-[#C81D08] text-sm text-[#240905]" role="status">
           <strong className="font-extrabold">Mode Manual (AI Tidak Tersedia):</strong> Mesin PaLiPi gagal mem-parsing otomatis. Admin tetap dapat menetapkan tindakan manual di formulir.
         </div>
       )}
       {draft.retraction_hint && (
-        <div className="surface-card p-3.5 border-l-4 border-l-[#D97706] text-sm text-[#111827]" role="status">
+        <div className="surface-card p-3.5 border-l-4 border-l-[#D97706] text-sm text-[#240905]" role="status">
           <strong className="font-extrabold">Indikasi Pembatalan Pesan:</strong> Pelanggan mengirim pesan lanjutan yang mungkin menarik permintaan sebelumnya.
         </div>
       )}
       {draft.rejected_slots?.length > 0 && (
-        <div className="surface-card p-3.5 border-l-4 border-l-[#C42424] text-sm text-[#111827]" role="status">
+        <div className="surface-card p-3.5 border-l-4 border-l-[#991B1B] text-sm text-[#240905]" role="status">
           <strong className="font-extrabold">Slot Melewati Batas Cut-off:</strong>{' '}
           {draft.rejected_slots
             .map((s) => `${s.date} (${s.session === 'lunch' ? 'Siang' : 'Malam'})`)
@@ -333,11 +333,11 @@ export function DraftDetailPage({
         <div className="lg:col-span-5 space-y-4">
           <section
             aria-label="Rekaman percakapan WhatsApp"
-            className={`${isUrgent ? 'chat-red-card' : 'chat-blue-card'} p-4 sm:p-5`}
+            className={`${isUrgent ? 'chat-urgent-card' : 'chat-brand-card'} p-4 sm:p-5`}
           >
             <div className="flex items-center justify-between gap-2 pb-3.5">
               <h2 className="text-[15px] font-extrabold text-white">Rekaman percakapan</h2>
-              <span className="text-xs font-semibold text-white/90 tabular-nums">
+              <span className="text-xs font-semibold text-[#FFE896] tabular-nums">
                 {draft.date_label || '2 Nov 2026'}
               </span>
             </div>
@@ -358,12 +358,12 @@ export function DraftDetailPage({
                       </p>
                       <div
                         className={`mt-1 flex items-center justify-end gap-1 text-[10px] font-semibold tabular-nums ${
-                          isUser ? 'text-[#526071]' : 'text-[#A8B6C8]'
+                          isUser ? 'text-[#5C3A2E]' : 'text-[#FFE896]'
                         }`}
                       >
                         {!isUser && msg.sender_role === 'bot' && <span>Bot ·</span>}
                         <span>{msg.time}</span>
-                        {!isUser && <IconDoubleCheck className="w-3.5 h-3.5 text-[#CCF45B]" />}
+                        {!isUser && <IconDoubleCheck className="w-3.5 h-3.5 text-[#FCE130]" />}
                       </div>
                     </div>
                   );
@@ -379,15 +379,15 @@ export function DraftDetailPage({
                 <div className="flex items-center gap-3">
                   <Avatar name={customer.full_name} size="md" />
                   <div className="min-w-0">
-                    <h2 className="text-[15px] font-extrabold text-[#111827] truncate">
+                    <h2 className="text-[15px] font-extrabold text-[#240905] truncate">
                       {customer.full_name}
                     </h2>
-                    <p className="text-xs text-[#526071] font-medium truncate">
+                    <p className="text-xs text-[#5C3A2E] font-medium truncate">
                       {customer.room_detail || customer.dorm_cluster}
                     </p>
                   </div>
                 </div>
-                <p className="mt-3 text-[13px] text-[#374151] leading-relaxed">
+                <p className="mt-3 text-[13px] text-[#4A281E] leading-relaxed">
                   {customer.package_name} (sisa {customer.remaining_quota} porsi).{' '}
                   {customer.dietary_notes || 'Bebas riwayat alergi.'}
                 </p>
@@ -396,7 +396,7 @@ export function DraftDetailPage({
                     {customer.allergens.map((alg) => (
                       <span
                         key={alg}
-                        className="px-2.5 py-0.5 rounded-md bg-[#FDECEC] text-[#C42424] text-xs font-bold"
+                        className="px-2.5 py-0.5 rounded-md bg-[#FEF2F2] text-[#C81D08] text-xs font-bold"
                       >
                         Alergi: {alg}
                       </span>
@@ -406,14 +406,14 @@ export function DraftDetailPage({
               </>
             ) : (
               <form onSubmit={handleQuickLink} className="space-y-3">
-                <p className="text-sm font-extrabold text-[#111827]">
+                <p className="text-sm font-extrabold text-[#240905]">
                   Nomor WA Belum Terdaftar ({draft.chat_key})
                 </p>
-                <p className="text-xs text-[#526071]">
+                <p className="text-xs text-[#5C3A2E]">
                   Tautkan atau daftarkan pelanggan agar mutasi manifes dapat disimpan.
                 </p>
                 <div>
-                  <label htmlFor="quick-link-name" className="block text-xs font-bold text-[#374151] mb-1">
+                  <label htmlFor="quick-link-name" className="block text-xs font-bold text-[#4A281E] mb-1">
                     Nama Pelanggan
                   </label>
                   <input
@@ -423,11 +423,11 @@ export function DraftDetailPage({
                     placeholder="Nama lengkap mahasiswa"
                     value={linkName}
                     onChange={(e) => setLinkName(e.target.value)}
-                    className="w-full min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] text-sm"
+                    className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6BC8E] bg-white text-sm text-[#240905]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="quick-link-phone" className="block text-xs font-bold text-[#374151] mb-1">
+                  <label htmlFor="quick-link-phone" className="block text-xs font-bold text-[#4A281E] mb-1">
                     Nomor WhatsApp (628...)
                   </label>
                   <input
@@ -436,10 +436,10 @@ export function DraftDetailPage({
                     required
                     value={linkPhone}
                     onChange={(e) => setLinkPhone(e.target.value)}
-                    className="w-full min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] text-sm"
+                    className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6BC8E] bg-white text-sm text-[#240905]"
                   />
                 </div>
-                <button type="submit" disabled={busy} className="btn-primary-blue w-full">
+                <button type="submit" disabled={busy} className="btn-primary-brand w-full">
                   Tautkan Pelanggan
                 </button>
               </form>
@@ -453,22 +453,22 @@ export function DraftDetailPage({
           <section aria-labelledby="mutasi-heading" className="space-y-2">
             <h2
               id="mutasi-heading"
-              className="px-1 text-[11px] font-bold tracking-[0.06em] uppercase text-[#526071]"
+              className="px-1 text-[11px] font-bold tracking-[0.06em] uppercase text-[#5C3A2E]"
             >
               MUTASI MANIFES
             </h2>
 
-            <div className="surface-card divide-y divide-[#EDF2F8]">
+            <div className="surface-card divide-y divide-[#F3E6CC]">
               {/* Tindakan Row */}
               <div className="p-4 flex items-center justify-between gap-3">
-                <label htmlFor="draft-action-select" className="text-sm font-bold text-[#111827] shrink-0">
+                <label htmlFor="draft-action-select" className="text-sm font-bold text-[#240905] shrink-0">
                   Tindakan
                 </label>
                 <select
                   id="draft-action-select"
                   value={selectedAction}
                   onChange={(e) => setSelectedAction(e.target.value)}
-                  className="min-h-[44px] max-w-[235px] px-3.5 rounded-xl bg-[#EDF2F8] border border-transparent hover:border-[#C5D1E0] text-sm font-bold text-[#111827]"
+                  className="min-h-[44px] max-w-[235px] px-3.5 rounded-xl bg-[#FFF8EB] border border-[#E8D6B5] hover:border-[#C81D08] text-sm font-bold text-[#240905]"
                 >
                   {(isUrgent ? URGENT_ACTION_OPTIONS : NORMAL_ACTION_OPTIONS).map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -478,38 +478,38 @@ export function DraftDetailPage({
                 </select>
               </div>
 
-              {/* Urgent Escalation Fields (Exact Wireframe Screen 4) */}
+              {/* Urgent Escalation Fields */}
               {isUrgent ? (
                 <>
                   <div className="px-4 py-3.5 flex items-center justify-between gap-3">
-                    <span className="text-sm font-semibold text-[#111827]">Porsi Terdampak</span>
-                    <span className="text-sm font-semibold text-[#526071]">
+                    <span className="text-sm font-semibold text-[#240905]">Porsi Terdampak</span>
+                    <span className="text-sm font-semibold text-[#5C3A2E]">
                       Senin, 2 Nov · Siang
                     </span>
                   </div>
 
                   {selectedAction === 'COMPENSATE_QUOTA' && (
                     <div className="px-4 py-3.5 flex items-center justify-between gap-3">
-                      <span className="text-sm font-semibold text-[#111827]">Kompensasi Kuota</span>
+                      <span className="text-sm font-semibold text-[#240905]">Kompensasi Kuota</span>
                       <div className="flex items-center gap-3">
-                        <span className="text-sm font-extrabold text-[#111827] tabular-nums">
+                        <span className="text-sm font-extrabold text-[#240905] tabular-nums">
                           +{compensationQuota} porsi
                         </span>
-                        <div className="inline-flex items-center rounded-xl bg-[#EDF2F8] border border-[#DFE6EF] overflow-hidden">
+                        <div className="inline-flex items-center rounded-xl bg-[#FFF8EB] border border-[#E8D6B5] overflow-hidden">
                           <button
                             type="button"
                             onClick={() => setCompensationQuota((q) => Math.max(0, q - 1))}
                             aria-label="Kurangi kompensasi kuota"
-                            className="w-11 h-11 inline-flex items-center justify-center hover:bg-[#DCE5F1] text-[#111827]"
+                            className="w-11 h-11 inline-flex items-center justify-center hover:bg-[#FFF4D2] text-[#240905]"
                           >
                             <IconMinus className="w-4 h-4" />
                           </button>
-                          <span className="w-px h-5 bg-[#C5D1E0]" aria-hidden="true" />
+                          <span className="w-px h-5 bg-[#E8D6B5]" aria-hidden="true" />
                           <button
                             type="button"
                             onClick={() => setCompensationQuota((q) => Math.min(10, q + 1))}
                             aria-label="Tambah kompensasi kuota"
-                            className="w-11 h-11 inline-flex items-center justify-center hover:bg-[#DCE5F1] text-[#111827]"
+                            className="w-11 h-11 inline-flex items-center justify-center hover:bg-[#FFF4D2] text-[#240905]"
                           >
                             <IconPlus className="w-4 h-4" />
                           </button>
@@ -520,13 +520,13 @@ export function DraftDetailPage({
                 </>
               ) : (
                 <>
-                  {/* Normal Skip / Cancel Skip Slots (Exact Wireframe Screen 3) */}
+                  {/* Normal Skip / Cancel Skip Slots */}
                   {(selectedAction === 'APPLY_SKIP' || selectedAction === 'CANCEL_SKIP') && (
                     <div className="p-4 space-y-3">
                       {slotRows.map((slot, index) => (
                         <div
                           key={slot.id}
-                          className="rounded-2xl bg-[#F7FAFE] border border-[#DFE6EF] p-3 space-y-2.5"
+                          className="rounded-2xl bg-[#FFF8EB] border border-[#E8D6B5] p-3 space-y-2.5"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <label className="sr-only" htmlFor={`slot-date-${slot.id}`}>
@@ -538,14 +538,14 @@ export function DraftDetailPage({
                               required
                               value={slot.date}
                               onChange={(e) => updateSlot(slot.id, { date: e.target.value })}
-                              className="min-h-[44px] px-3 rounded-xl bg-white border border-[#DFE6EF] text-sm font-bold text-[#111827]"
+                              className="min-h-[44px] px-3 rounded-xl bg-white border border-[#D6BC8E] text-sm font-bold text-[#240905]"
                             />
                             {slotRows.length > 1 && (
                               <button
                                 type="button"
                                 onClick={() => removeSlot(slot.id)}
                                 aria-label={`Hapus slot ${index + 1}`}
-                                className="w-11 h-11 rounded-full bg-[#EDF2F8] hover:bg-[#DCE5F1] text-[#526071] inline-flex items-center justify-center"
+                                className="w-11 h-11 rounded-full bg-white border border-[#E8D6B5] hover:bg-[#FFF4D2] text-[#5C3A2E] inline-flex items-center justify-center"
                               >
                                 <IconClose className="w-4 h-4" />
                               </button>
@@ -554,7 +554,7 @@ export function DraftDetailPage({
 
                           {/* 3-way Segmented Control: Siang | Malam | Keduanya */}
                           <div
-                            className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#E6ECF4]"
+                            className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#FFF4D2] border border-[#E8D6B5]"
                             role="group"
                             aria-label={`Pilih sesi slot ${index + 1}`}
                           >
@@ -572,8 +572,8 @@ export function DraftDetailPage({
                                   onClick={() => updateSlot(slot.id, { session: opt.id })}
                                   className={`min-h-[40px] rounded-[10px] text-xs font-bold transition-colors ${
                                     active
-                                      ? 'bg-white text-[#111827] shadow-xs'
-                                      : 'text-[#526071] hover:text-[#111827]'
+                                      ? 'bg-[#C81D08] text-white shadow-xs'
+                                      : 'text-[#5C3A2E] hover:text-[#240905]'
                                   }`}
                                 >
                                   {opt.label}
@@ -587,9 +587,9 @@ export function DraftDetailPage({
                       <button
                         type="button"
                         onClick={addSlot}
-                        className="min-h-[44px] px-2 text-sm font-bold text-[#125CE0] hover:bg-[#E8F0FE] rounded-xl inline-flex items-center gap-2 transition-colors"
+                        className="min-h-[44px] px-2 text-sm font-bold text-[#C81D08] hover:bg-[#FFF4D2] rounded-xl inline-flex items-center gap-2 transition-colors"
                       >
-                        <span className="w-6 h-6 rounded-full bg-[#E8F0FE] inline-flex items-center justify-center">
+                        <span className="w-6 h-6 rounded-full bg-[#FFF4D2] inline-flex items-center justify-center">
                           <IconPlus className="w-3.5 h-3.5" />
                         </span>
                         Tambah Slot Libur Lain
@@ -601,7 +601,7 @@ export function DraftDetailPage({
                   {selectedAction === 'UPDATE_DIETARY' && (
                     <div className="p-4 space-y-3">
                       <div>
-                        <span className="block text-xs font-bold text-[#526071] mb-2">
+                        <span className="block text-xs font-bold text-[#5C3A2E] mb-2">
                           Pilih Alergen Terdeteksi
                         </span>
                         <div className="flex flex-wrap gap-2">
@@ -615,8 +615,8 @@ export function DraftDetailPage({
                                 onClick={() => toggleAllergen(alg)}
                                 className={`min-h-[40px] px-3.5 rounded-full text-xs font-bold border transition-colors ${
                                   active
-                                    ? 'bg-[#C42424] text-white border-[#C42424]'
-                                    : 'bg-white text-[#374151] border-[#C5D1E0] hover:bg-[#EDF2F8]'
+                                    ? 'bg-[#C81D08] text-white border-[#C81D08]'
+                                    : 'bg-white text-[#4A281E] border-[#D6BC8E] hover:bg-[#FFF8EB]'
                                 }`}
                               >
                                 {alg}
@@ -628,7 +628,7 @@ export function DraftDetailPage({
                       <div>
                         <label
                           htmlFor="dietary-notes-input"
-                          className="block text-xs font-bold text-[#526071] mb-1"
+                          className="block text-xs font-bold text-[#5C3A2E] mb-1"
                         >
                           Catatan Dapur / Pantangan
                         </label>
@@ -638,7 +638,7 @@ export function DraftDetailPage({
                           value={dietaryNotes}
                           onChange={(e) => setDietaryNotes(e.target.value)}
                           placeholder="Contoh: Alergi udang dan telur, gunakan wadah terpisah"
-                          className="w-full p-3 rounded-xl border border-[#C5D1E0] text-sm"
+                          className="w-full p-3 rounded-xl border border-[#D6BC8E] bg-white text-sm text-[#240905]"
                         />
                       </div>
                     </div>
@@ -647,14 +647,14 @@ export function DraftDetailPage({
                   {/* RENEW_PACKAGE Selector */}
                   {selectedAction === 'RENEW_PACKAGE' && (
                     <div className="p-4 space-y-2">
-                      <label htmlFor="renew-pkg-select" className="block text-xs font-bold text-[#526071]">
+                      <label htmlFor="renew-pkg-select" className="block text-xs font-bold text-[#5C3A2E]">
                         Paket Langganan Baru
                       </label>
                       <select
                         id="renew-pkg-select"
                         value={packageId}
                         onChange={(e) => setPackageId(e.target.value)}
-                        className="w-full min-h-[46px] px-3 rounded-xl border border-[#C5D1E0] text-sm font-bold text-[#111827] bg-white"
+                        className="w-full min-h-[46px] px-3 rounded-xl border border-[#D6BC8E] text-sm font-bold text-[#240905] bg-white"
                       >
                         {packages.map((pkg) => (
                           <option key={pkg.id} value={pkg.id}>
@@ -669,7 +669,7 @@ export function DraftDetailPage({
 
               {/* Catatan Row */}
               <div className="p-4">
-                <label htmlFor="draft-note-input" className="block text-xs font-semibold text-[#526071] mb-1">
+                <label htmlFor="draft-note-input" className="block text-xs font-semibold text-[#5C3A2E] mb-1">
                   Catatan
                 </label>
                 <textarea
@@ -677,7 +677,7 @@ export function DraftDetailPage({
                   rows={2}
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  className="w-full p-2.5 rounded-xl bg-[#FAFBFD] border border-[#DFE6EF] text-sm text-[#111827] leading-relaxed"
+                  className="w-full p-2.5 rounded-xl bg-[#FFF8EB] border border-[#E8D6B5] text-sm text-[#240905] leading-relaxed"
                 />
               </div>
             </div>
@@ -687,18 +687,18 @@ export function DraftDetailPage({
           <section aria-labelledby="dampak-heading" className="space-y-2">
             <h2
               id="dampak-heading"
-              className="px-1 text-[11px] font-bold tracking-[0.06em] uppercase text-[#526071]"
+              className="px-1 text-[11px] font-bold tracking-[0.06em] uppercase text-[#5C3A2E]"
             >
               RINGKASAN DAMPAK
             </h2>
 
-            <div className="surface-card divide-y divide-[#EDF2F8]">
+            <div className="surface-card divide-y divide-[#F3E6CC]">
               <div className="px-4 py-3.5 flex items-center justify-between gap-3 text-sm">
-                <span className="font-semibold text-[#374151]">{impact.manifestLabel}</span>
+                <span className="font-semibold text-[#4A281E]">{impact.manifestLabel}</span>
                 {impact.manifestText ? (
-                  <span className="font-extrabold text-[#111827]">{impact.manifestText}</span>
+                  <span className="font-extrabold text-[#240905]">{impact.manifestText}</span>
                 ) : (
-                  <span className="font-extrabold text-[#111827] tabular-nums">
+                  <span className="font-extrabold text-[#240905] tabular-nums">
                     {impact.manifestBefore} → {impact.manifestAfter} porsi (
                     {impact.manifestDelta > 0 ? `+${impact.manifestDelta}` : impact.manifestDelta})
                   </span>
@@ -706,8 +706,8 @@ export function DraftDetailPage({
               </div>
 
               <div className="px-4 py-3.5 flex items-center justify-between gap-3 text-sm">
-                <span className="font-semibold text-[#374151]">{impact.quotaLabel}</span>
-                <span className="font-extrabold text-[#125CE0] tabular-nums">
+                <span className="font-semibold text-[#4A281E]">{impact.quotaLabel}</span>
+                <span className="font-extrabold text-[#C81D08] tabular-nums">
                   {impact.quotaBefore} → {impact.quotaAfter} porsi (
                   {impact.quotaDelta >= 0 ? `+${impact.quotaDelta}` : impact.quotaDelta})
                 </span>
@@ -715,13 +715,13 @@ export function DraftDetailPage({
             </div>
 
             <div className="px-1 pt-1 space-y-2">
-              <p className="text-xs text-[#526071] leading-relaxed">{impact.disclaimer}</p>
-              <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#374151]">
+              <p className="text-xs text-[#5C3A2E] leading-relaxed">{impact.disclaimer}</p>
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#4A281E]">
                 <input
                   type="checkbox"
                   checked={sendReceipt}
                   onChange={(e) => setSendReceipt(e.target.checked)}
-                  className="w-4 h-4 rounded accent-[#125CE0]"
+                  className="w-4 h-4 rounded accent-[#C81D08]"
                 />
                 Kirim pesan konfirmasi otomatis via WhatsApp setelah disetujui
               </label>
@@ -729,12 +729,12 @@ export function DraftDetailPage({
           </section>
 
           {errorMsg && (
-            <div className="p-3.5 rounded-2xl bg-[#FDECEC] border border-[#F5C2C2] text-sm font-bold text-[#C42424]" role="alert">
+            <div className="p-3.5 rounded-2xl bg-[#FEF2F2] border border-[#FECACA] text-sm font-bold text-[#991B1B]" role="alert">
               {errorMsg}
             </div>
           )}
 
-          {/* Primary Action Bar matching Wireframe Screens 3 & 4 */}
+          {/* Primary Action Bar */}
           <div className="grid grid-cols-2 gap-3 pt-1">
             <a
               href={waHref}
@@ -749,7 +749,7 @@ export function DraftDetailPage({
             <button
               type="submit"
               disabled={busy}
-              className={`${isUrgent ? 'btn-primary-red' : 'btn-primary-blue'} text-sm`}
+              className={`${isUrgent ? 'btn-primary-urgent' : 'btn-primary-brand'} text-sm`}
             >
               <IconCheckCircle className="w-5 h-5 shrink-0" />
               <span className="truncate">
@@ -767,7 +767,7 @@ export function DraftDetailPage({
               type="button"
               disabled={busy}
               onClick={handleReject}
-              className="min-h-[44px] px-3 text-xs font-bold text-[#526071] hover:text-[#C42424] rounded-xl transition-colors"
+              className="min-h-[44px] px-3 text-xs font-bold text-[#5C3A2E] hover:text-[#C81D08] rounded-xl transition-colors"
             >
               Tolak &amp; Arsipkan Draf Tanpa Mutasi
             </button>

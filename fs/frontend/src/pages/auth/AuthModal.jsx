@@ -99,7 +99,7 @@ export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated }) {
       subtitle="Identitas berbasis nomor WhatsApp (628...) dengan verifikasi OTP."
     >
       <div className="space-y-4">
-        <div className="flex items-center gap-3 p-3 rounded-2xl bg-[#F1F5FA] border border-[#DFE6EF]">
+        <div className="flex items-center gap-3 p-3 rounded-2xl bg-[#FFF8EB] border border-[#E8D6B5]">
           <img
             src={namirimsLogo}
             alt="Logo Namirims Catering"
@@ -108,14 +108,14 @@ export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated }) {
             className="w-12 h-12 object-contain shrink-0 select-none"
           />
           <div>
-            <p className="text-sm font-extrabold text-[#111827]">Namirims Catering</p>
-            <p className="text-xs text-[#526071]">
+            <p className="text-sm font-extrabold text-[#240905]">Namirims Catering</p>
+            <p className="text-xs text-[#5C3A2E]">
               Asrama IPB, Asrama Cifor, &amp; Kost Mahasiswa
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#EDF2F8]" role="tablist">
+        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#FFF8EB] border border-[#E8D6B5]" role="tablist">
           {[
             { id: 'login', label: 'Masuk' },
             { id: 'register', label: 'Daftar' },
@@ -131,8 +131,8 @@ export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated }) {
                 setErrorMsg('');
                 setStatusMsg('');
               }}
-              className={`min-h-[40px] rounded-[10px] text-xs font-extrabold ${
-                mode === tab.id ? 'bg-white text-[#111827] shadow-xs' : 'text-[#526071]'
+              className={`min-h-[40px] rounded-[10px] text-xs font-extrabold transition-colors ${
+                mode === tab.id ? 'bg-[#C81D08] text-white shadow-xs' : 'text-[#5C3A2E] hover:text-[#240905]'
               }`}
             >
               {tab.label}
@@ -143,7 +143,7 @@ export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated }) {
         <form onSubmit={handleSubmit} className="space-y-3">
           {mode === 'register' && (
             <div>
-              <label htmlFor="auth-name" className="block text-xs font-bold text-[#374151] mb-1">
+              <label htmlFor="auth-name" className="block text-xs font-bold text-[#4A281E] mb-1">
                 Nama Lengkap
               </label>
               <input
@@ -153,13 +153,13 @@ export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated }) {
                 placeholder="Nama Anda"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] text-sm"
+                className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6BC8E] bg-white text-sm text-[#240905]"
               />
             </div>
           )}
 
           <div>
-            <label htmlFor="auth-phone" className="block text-xs font-bold text-[#374151] mb-1">
+            <label htmlFor="auth-phone" className="block text-xs font-bold text-[#4A281E] mb-1">
               Nomor WhatsApp
             </label>
             <div className="flex gap-2">
@@ -170,7 +170,7 @@ export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated }) {
                 placeholder="0812xxxxxxxx"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="flex-1 min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] text-sm"
+                className="flex-1 min-h-[44px] px-3 rounded-xl border border-[#D6BC8E] bg-white text-sm text-[#240905]"
               />
               {mode !== 'login' && (
                 <button
@@ -187,7 +187,7 @@ export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated }) {
 
           {mode !== 'login' && (
             <div>
-              <label htmlFor="auth-otp" className="block text-xs font-bold text-[#374151] mb-1">
+              <label htmlFor="auth-otp" className="block text-xs font-bold text-[#4A281E] mb-1">
                 Kode OTP WhatsApp (6 Digit)
               </label>
               <input
@@ -199,13 +199,13 @@ export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated }) {
                 placeholder={otpSent ? 'Masukkan 6 digit OTP' : 'Klik Kirim OTP dulu'}
                 value={otp}
                 onChange={(e) => setOtp(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] text-sm tracking-widest tabular-nums"
+                className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6BC8E] bg-white text-sm text-[#240905] tracking-widest tabular-nums"
               />
             </div>
           )}
 
           <div>
-            <label htmlFor="auth-pass" className="block text-xs font-bold text-[#374151] mb-1">
+            <label htmlFor="auth-pass" className="block text-xs font-bold text-[#4A281E] mb-1">
               {mode === 'reset' ? 'Kata Sandi Baru' : 'Kata Sandi'}
             </label>
             <input
@@ -216,7 +216,7 @@ export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated }) {
               placeholder="Minimal 6 karakter"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] text-sm"
+              className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6BC8E] bg-white text-sm text-[#240905]"
             />
           </div>
 
@@ -226,12 +226,12 @@ export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated }) {
             </p>
           )}
           {errorMsg && (
-            <p className="text-xs font-bold text-[#C42424]" role="alert">
+            <p className="text-xs font-bold text-[#C81D08]" role="alert">
               {errorMsg}
             </p>
           )}
 
-          <button type="submit" disabled={busy} className="btn-primary-blue w-full text-sm">
+          <button type="submit" disabled={busy} className="btn-primary-brand w-full text-sm">
             {busy
               ? 'Memproses...'
               : mode === 'login'
