@@ -24,7 +24,6 @@ from app import main as M
 from app.agent_bot import (
     AGENT_SYSTEM_PROMPT,
     AgentBotClient,
-    STATIC_AGENT_FALLBACK,
     build_agent_messages,
     is_in_active_schedule,
     should_reply_agent,
@@ -49,12 +48,85 @@ def _sample_turn_resp(turn_id: int, mode: str = "PASSIVE", duplicate: bool = Fal
     return {
         "duplicate": duplicate,
         "turn_id": turn_id,
-        "active_mode": mode,
+        "active_mode": mode, "owner_takeover": False,
         "clock_wib": "2026-11-28 07:45:00",
         "turns": turns or [{"role": "user", "content": f"pesan #{turn_id}", "timestamp": "2026-11-28 07:45:00"}],
         "customer_dossier": {"registered": True, "full_name": "Budi", "dorm_cluster": "Asrama IPB", "remaining_quota": 10},
         "context_doc": {"today_menu": {"lunch": "Ayam Bakar", "dinner": "Telur Balado"}, "sop_faq": "Cutoff 08:30/15:00 WIB"},
     }
+
+
+def test_reply_quality_report_rendering(tmp_path) -> None:
+    from pathlib import Path
+    import runpy
+    import json
+
+    module = runpy.run_path(str(Path(__file__).with_name("evaluate_agent_replies.py")))
+    report = {
+        "model": "test-model", "planned_cases": 2, "system_prompt": "System instructions",
+        "cases": [{
+            "id": "example", "turns": [{"role": "user", "content": "hello ``` world"}],
+            "reply": "Full reply", "fallback": False, "latency_ms": 12,
+            "rubric": "Answer the question", "diagnostics": ["AgentBot attempt 1: HTTP 429"],
+        }],
+    }
+    output = tmp_path / "report.json"
+    module["write_reports"](report, output)
+    assert json.loads(output.read_text()) == report
+    markdown = output.with_suffix(".md").read_text()
+    assert markdown.splitlines() == [
+        "## Live run", "", "--- START example ---", "", "[User]: hello ``` world  ",
+        "[Agent]: Full reply", "", "Evaluation: unreviewed", "Fallback: no | Latency: 12 ms",
+        "--- END example ---",
+    ]
+
+
+
+def test_reply_quality_cases_are_reviewable() -> None:
+    from pathlib import Path
+    import runpy
+
+    cases = runpy.run_path(str(Path(__file__).with_name("evaluate_agent_replies.py")))["CASES"]
+    assert len(cases) >= 30
+    assert len({case["id"] for case in cases}) == len(cases)
+    for case in cases:
+        assert case["rubric"].strip()
+        assert case["turns"] and case["turns"][-1]["role"] == "user"
+        assert "dossier" in case
+
+
+def test_agent_bot_rate_limit_and_deadline() -> None:
+    async def run() -> None:
+        calls = []
+
+        def respond(request: httpx.Request) -> httpx.Response:
+            calls.append(request)
+            if len(calls) == 1:
+                return httpx.Response(429, headers={"Retry-After": "0"}, request=request)
+            return httpx.Response(200, json={"choices": [{"message": {"content": '{"handling":"routine","topics":["cutoff"]}' if len(calls)==2 else ("08:30" if len(calls)==3 else '{"valid":true}') }}]}, request=request)
+
+        client = AgentBotClient(base_url="https://gateway.test/v1", api_key="test")
+        client._client = httpx.AsyncClient(transport=httpx.MockTransport(respond))
+        try:
+            assert "08:30" in (await client.generate_reply([{"role": "user", "content": "batas skip?"}]))[0]
+            assert len(calls) == 4
+        finally:
+            await client.aclose()
+
+        async def slow(request: httpx.Request) -> httpx.Response:
+            await asyncio.sleep(1)
+            return httpx.Response(200, request=request)
+
+        client = AgentBotClient(base_url="https://gateway.test/v1", api_key="test", timeout=0.02)
+        client._client = httpx.AsyncClient(transport=httpx.MockTransport(slow))
+        try:
+            assert await client.generate_reply([{"role": "user", "content": "halo"}]) == (
+                None, True
+            )
+        finally:
+            await client.aclose()
+
+    asyncio.run(run())
 
 
 def test_waha_helpers_and_hmac() -> None:
@@ -163,29 +235,26 @@ def test_agent_bot_schedule_takeover_and_fallback() -> None:
     # Prompt & fallback are strictly time-neutral (never hardcode "malam" or "besok pagi")
     assert "besok pagi" not in AGENT_SYSTEM_PROMPT.lower()
     assert "layanan malam" not in AGENT_SYSTEM_PROMPT.lower()
-    assert "besok pagi" not in STATIC_AGENT_FALLBACK.lower()
 
     # Never talks over admin even in AGENTIC mode; AUTO respects bot_schedule
     turns_admin = [{"role": "user", "content": "skip besok"}, {"role": "admin", "content": "siap kak"}]
     assert should_reply_agent("AGENTIC", turns_admin) is False
-    assert should_reply_agent("AGENTIC", [{"role": "user", "content": "skip besok"}]) is True
-    assert should_reply_agent("PASSIVE", [{"role": "user", "content": "skip besok"}]) is False
+    assert should_reply_agent("AGENTIC", [{"role": "user", "content": "batas skip?"}]) is True
+    assert should_reply_agent("PASSIVE", [{"role": "user", "content": "batas skip?"}]) is False
     assert should_reply_agent("AUTO", [{"role": "user", "content": "skip besok"}], now_wib=datetime(2026, 11, 28, 14, 0), bot_schedule=weekly_rules) is True
 
     msgs = build_agent_messages(
         [{"role": "user", "content": "menu besok apa?"}],
-        {"action": "QUERY_ONLY", "risk_flag": "SAFE_AUTOMATED"},
-        {"registered": True, "full_name": "Siti", "dorm_cluster": "Asrama Cifor", "remaining_quota": 5, "allergens": ["udang"]},
-        {"today_menu": {"lunch": "Soto Ayam", "dinner": "Lele"}, "sop_faq": "Cutoff 08:30 WIB"},
+        {"state":"answer", "first_reply":True, "account":{}, "today_menu": {"lunch": "Soto Ayam", "dinner": "Lele"}, "sop_faq": "Cutoff 08:30 WIB"},
     )
     assert msgs[0]["role"] == "system"
-    assert "Soto Ayam" in msgs[0]["content"] and "Siti" in msgs[0]["content"]
+    assert "Soto Ayam" in msgs[0]["content"] and "Siti" not in msgs[0]["content"]
 
     async def _run_llm() -> None:
-        # Missing creds -> static fallback
+        # Missing creds -> silent owner review
         ab_empty = AgentBotClient(base_url="", api_key="")
-        text, fb = await ab_empty.generate_reply([{"role": "user", "content": "halo"}], {"action": "QUERY_ONLY"})
-        assert text == STATIC_AGENT_FALLBACK and fb is True
+        text, fb = await ab_empty.generate_reply([{"role": "user", "content": "halo"}])
+        assert text is None and fb is True
 
         # Retry once on 500 then succeed
         ab = AgentBotClient(base_url="https://9router-go.test/v1", api_key="sk-test", model="gemini-2.5-flash", timeout=8.0, max_retries=1)
@@ -193,19 +262,20 @@ def test_agent_bot_schedule_takeover_and_fallback() -> None:
         r500 = httpx.Response(500, request=req)
         r200 = MagicMock(status_code=200)
         r200.raise_for_status = MagicMock()
-        r200.json.return_value = {"choices": [{"message": {"content": "Sudah kami catat untuk segera dikonfirmasi Admin ya kak!"}}]}
+        r200.json.return_value = {"choices": [{"message": {"content": '{"handling":"routine","topics":["cutoff"]}' }}]}
         mock_http = AsyncMock()
-        mock_http.post.side_effect = [r500, r200]
+        mock_http.post.side_effect = [r500, r200, httpx.Response(200, request=req, json={"choices":[{"message":{"content":"08:30 WIB"}}]}),
+                                     httpx.Response(200, request=req, json={"choices":[{"message":{"content":'{"valid":true}'}}]})]
         with patch.object(ab, "_http", return_value=mock_http):
-            reply, used_fb = await ab.generate_reply([{"role": "user", "content": "skip besok"}], {"action": "APPLY_SKIP"})
-            assert used_fb is False and "dikonfirmasi Admin" in reply
-            assert mock_http.post.call_count == 2
+            reply, used_fb = await ab.generate_reply([{"role": "user", "content": "batas skip?"}])
+            assert used_fb is False and "08:30 WIB" in reply
+            assert mock_http.post.call_count == 4
 
-        # Repeated timeout -> static fallback
+        # Repeated timeout -> silent owner review
         mock_http.post.side_effect = httpx.ReadTimeout("timeout")
         with patch.object(ab, "_http", return_value=mock_http):
-            reply2, used_fb2 = await ab.generate_reply([{"role": "user", "content": "skip besok"}], {"action": "APPLY_SKIP"})
-            assert used_fb2 is True and reply2 == STATIC_AGENT_FALLBACK
+            reply2, used_fb2 = await ab.generate_reply([{"role": "user", "content": "batas skip?"}])
+            assert used_fb2 is True and reply2 is None
 
     asyncio.run(_run_llm())
 
@@ -261,7 +331,7 @@ def test_living_buffer_burst_dedup_cutoff_degraded_and_recovery() -> None:
         )
         assert norm["action"] == "CUTOFF_REJECTED" and norm["session"] == "unspecified" and norm["cutoff_blocked"] is True
 
-        # 3. Degraded llama-server in AGENTIC mode -> DEGRADED_MANUAL + STATIC_AGENT_FALLBACK
+        # 3. Degraded llama-server in AGENTIC mode -> DEGRADED_MANUAL without automated text
         mock_palipi.decide.side_effect = RuntimeError("llama down")
         mock_fs.ingest_hitl.reset_mock()
         await buf.on_turn_persisted("628999", "628999@c.us", _sample_turn_resp(10, mode="AGENTIC"))
@@ -269,7 +339,7 @@ def test_living_buffer_burst_dedup_cutoff_degraded_and_recovery() -> None:
         deg_arg = mock_fs.ingest_hitl.call_args[0][0]
         assert deg_arg["degraded"] is True
         assert deg_arg["decision"]["action"] == "DEGRADED_MANUAL"
-        assert deg_arg["agent_reply_text"] == STATIC_AGENT_FALLBACK
+        assert deg_arg["agent_reply_text"] is None
 
         # 4. Startup orphan recovery
         mock_palipi.decide.side_effect = None
