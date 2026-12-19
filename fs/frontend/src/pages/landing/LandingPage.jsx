@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Lenis from 'lenis';
+import 'lenis/dist/lenis.css';
 import namirimsLogo from '../../assets/namirims-logo.png';
 import {
   ALL_FOOD_BY_ID,
@@ -16,9 +18,10 @@ import {
 import { IconClose, IconWhatsApp } from '../../components/Icons.jsx';
 import '../../styles/landing.css';
 
-// Re-triggers coordinated child choreography (.lp-in-view) every time a section enters the viewport,
-// and resets cleanly only after the section leaves the viewport completely (zero edge flicker).
-function useSectionInView(enterThreshold = 0.14) {
+// Per-block reveal observer: observes a stationary outer wrapper so each heading, card grid, photo row,
+// dark stage, FAQ list, and locator card animates RIGHT as it enters the viewport (never off-screen early),
+// and resets cleanly once completely outside the viewport so scrolling both down and up replays smoothly.
+function RevealBlock({ children, className = '', threshold = 0.12 }) {
   const ref = useRef(null);
   const [inView, setInView] = useState(false);
 
@@ -31,20 +34,27 @@ function useSectionInView(enterThreshold = 0.14) {
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting && entry.intersectionRatio >= enterThreshold) {
+          if (
+            entry.isIntersecting &&
+            (entry.intersectionRatio >= threshold || entry.intersectionRect.height >= 90)
+          ) {
             setInView(true);
           } else if (!entry.isIntersecting && entry.intersectionRatio === 0) {
             setInView(false);
           }
         }
       },
-      { threshold: [0, enterThreshold] },
+      { threshold: [0, threshold, 0.25] },
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [enterThreshold]);
+  }, [threshold]);
 
-  return [ref, inView];
+  return (
+    <div ref={ref} className={`lp-reveal ${inView ? 'lp-in-view' : ''} ${className}`.trim()}>
+      {children}
+    </div>
+  );
 }
 
 // Floating Hero food cutout (supports transparent PNG cutouts without boxy clipping)
@@ -213,21 +223,17 @@ export function LandingPage({ onNavigate }) {
   const [menuFilter, setMenuFilter] = useState('favorit'); // 'favorit' | 'bento' | 'ricebowl'
   const [activeSkipTab, setActiveSkipTab] = useState(SKIP_FEATURE_TABS[0].id);
   const [openFaqs, setOpenFaqs] = useState(() => new Set([LANDING_FAQS[0].id]));
-  const [heroProgress, setHeroProgress] = useState(0);
-  const [pointer, setPointer] = useState({ x: 0, y: 0 });
   const [reducedMotion, setReducedMotion] = useState(false);
 
+  const rootRef = useRef(null);
   const heroTrackRef = useRef(null);
+  const lenisRef = useRef(null);
+  const targetMouseRef = useRef({ x: 0, y: 0 });
+  const currentMouseRef = useRef({ x: 0, y: 0 });
+  const parallaxItemsRef = useRef([]);
   const menuTriggerRef = useRef(null);
   const drawerPanelRef = useRef(null);
   const carouselRef = useRef(null);
-
-  // Per-section choreography observers matching 00:02 -> 00:17 in the Refero video
-  const [paketRef, paketInView] = useSectionInView(0.15);
-  const [menuRef, menuInView] = useSectionInView(0.12);
-  const [missionRef, missionInView] = useSectionInView(0.15);
-  const [faqRef, faqInView] = useSectionInView(0.15);
-  const [areaRef, areaInView] = useSectionInView(0.16);
 
   const visiblePackages = useMemo(() => {
     if (pkgCategory === 'all') return LANDING_PACKAGES;
@@ -244,48 +250,152 @@ export function LandingPage({ onNavigate }) {
     [activeSkipTab],
   );
 
-  // Scroll-scrubbed Hero exit progress (0 -> 1 while scrolling through sticky hero track)
+  // Sync OS prefers-reduced-motion preference
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     const sync = () => setReducedMotion(mq.matches);
     sync();
     mq.addEventListener?.('change', sync);
-
-    let rafId = null;
-    function measureProgress() {
-      rafId = null;
-      if (mq.matches || window.innerWidth < 1024) {
-        setHeroProgress(0);
-        return;
-      }
-      const track = heroTrackRef.current;
-      if (!track) return;
-      const rect = track.getBoundingClientRect();
-      const scrollable = Math.max(1, rect.height - window.innerHeight);
-      const raw = (-rect.top) / scrollable;
-      const clamped = Math.max(0, Math.min(1, raw));
-      setHeroProgress(clamped);
-    }
-
-    function onScrollOrResize() {
-      if (rafId !== null) return;
-      rafId = window.requestAnimationFrame(measureProgress);
-    }
-
-    measureProgress();
-    window.addEventListener('scroll', onScrollOrResize, { passive: true });
-    window.addEventListener('resize', onScrollOrResize, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', onScrollOrResize);
-      window.removeEventListener('resize', onScrollOrResize);
-      mq.removeEventListener?.('change', sync);
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
-    };
+    return () => mq.removeEventListener?.('change', sync);
   }, []);
 
-  // Mobile Drawer Escape & focus management
+  // Collect [data-parallax-speed] nodes whenever the filtered menu gallery remounts
   useEffect(() => {
-    if (!menuOpen) return undefined;
+    const root = rootRef.current;
+    if (!root) return;
+    parallaxItemsRef.current = Array.from(root.querySelectorAll('[data-parallax-speed]')).map(
+      (el) => ({
+        el,
+        speed: Number.parseFloat(el.dataset.parallaxSpeed || '0') || 0,
+        lastPy: null,
+      }),
+    );
+  }, [menuFilter]);
+
+  // Scoped Lenis smooth scroll + single GPU rAF loop updating CSS custom properties (0 React re-renders)
+  useEffect(() => {
+    const track = heroTrackRef.current;
+    if (reducedMotion) {
+      if (track) {
+        track.style.setProperty('--hero-p', '0');
+        track.style.setProperty('--mx', '0');
+        track.style.setProperty('--my', '0');
+        track.dataset.heroExited = 'false';
+      }
+      for (const item of parallaxItemsRef.current) {
+        item.el.style.setProperty('--py', '0px');
+        item.lastPy = 0;
+      }
+      return undefined;
+    }
+
+    const lenis = new Lenis({
+      lerp: 0.09,
+      wheelMultiplier: 0.95,
+      smoothWheel: true,
+      syncTouch: false,
+    });
+    lenisRef.current = lenis;
+
+    let rafId = 0;
+    let lastHeroP = -1;
+    let lastMx = 999;
+    let lastMy = 999;
+    let lastExited = '';
+
+    function tick(time) {
+      lenis.raf(time);
+
+      const isDesktop = window.innerWidth >= 1024;
+      const trackEl = heroTrackRef.current;
+
+      if (trackEl) {
+        if (!isDesktop) {
+          if (lastHeroP !== 0) {
+            trackEl.style.setProperty('--hero-p', '0');
+            lastHeroP = 0;
+          }
+          if (lastMx !== 0 || lastMy !== 0) {
+            trackEl.style.setProperty('--mx', '0');
+            trackEl.style.setProperty('--my', '0');
+            lastMx = 0;
+            lastMy = 0;
+          }
+          if (lastExited !== 'false') {
+            trackEl.dataset.heroExited = 'false';
+            lastExited = 'false';
+          }
+        } else {
+          const rect = trackEl.getBoundingClientRect();
+          const scrollable = Math.max(1, rect.height - window.innerHeight);
+          const raw = Math.max(0, Math.min(1, -rect.top / scrollable));
+          const easedP = raw * raw * (3 - 2 * raw);
+
+          if (Math.abs(easedP - lastHeroP) > 0.0004) {
+            trackEl.style.setProperty('--hero-p', easedP.toFixed(4));
+            lastHeroP = easedP;
+          }
+
+          const exited = easedP > 0.85 ? 'true' : 'false';
+          if (exited !== lastExited) {
+            trackEl.dataset.heroExited = exited;
+            lastExited = exited;
+          }
+
+          const tgt = targetMouseRef.current;
+          const cur = currentMouseRef.current;
+          cur.x += (tgt.x - cur.x) * 0.12;
+          cur.y += (tgt.y - cur.y) * 0.12;
+          if (Math.abs(cur.x - lastMx) > 0.0004) {
+            trackEl.style.setProperty('--mx', cur.x.toFixed(4));
+            lastMx = cur.x;
+          }
+          if (Math.abs(cur.y - lastMy) > 0.0004) {
+            trackEl.style.setProperty('--my', cur.y.toFixed(4));
+            lastMy = cur.y;
+          }
+        }
+      }
+
+      const vh = window.innerHeight;
+      for (const item of parallaxItemsRef.current) {
+        if (!isDesktop) {
+          if (item.lastPy !== 0) {
+            item.el.style.setProperty('--py', '0px');
+            item.lastPy = 0;
+          }
+          continue;
+        }
+        const rect = item.el.getBoundingClientRect();
+        if (rect.bottom < -120 || rect.top > vh + 120) continue;
+        const centerOffset = rect.top + rect.height * 0.5 - vh * 0.5;
+        const norm = Math.max(-1, Math.min(1, centerOffset / (vh * 0.65)));
+        const py = norm * item.speed;
+        if (item.lastPy === null || Math.abs(py - item.lastPy) > 0.1) {
+          item.el.style.setProperty('--py', `${py.toFixed(2)}px`);
+          item.lastPy = py;
+        }
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    }
+
+    rafId = window.requestAnimationFrame(tick);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      lenis.destroy();
+      lenisRef.current = null;
+    };
+  }, [reducedMotion]);
+
+  // Mobile Drawer Escape, focus management & Lenis scroll lock
+  useEffect(() => {
+    if (!menuOpen) {
+      lenisRef.current?.start();
+      return undefined;
+    }
+    lenisRef.current?.stop();
     drawerPanelRef.current?.focus();
     const triggerEl = menuTriggerRef.current;
     function onKey(e) {
@@ -294,13 +404,41 @@ export function LandingPage({ onNavigate }) {
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
+      lenisRef.current?.start();
       triggerEl?.focus();
     };
   }, [menuOpen]);
 
+  function handleAnchorClick(e, selector) {
+    if (!selector || !selector.startsWith('#')) return;
+    const target = document.querySelector(selector);
+    if (!target) return;
+    e.preventDefault();
+    setMenuOpen(false);
+    if (lenisRef.current && !reducedMotion) {
+      lenisRef.current.start();
+      lenisRef.current.scrollTo(target, { offset: -78, duration: 1.15 });
+    } else {
+      target.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
+    }
+    window.history.replaceState(null, '', selector);
+  }
+
   function handleRouteClick(e, targetUrl) {
     e.preventDefault();
     setMenuOpen(false);
+    if (targetUrl === '/' && window.location.pathname === '/') {
+      if (lenisRef.current && !reducedMotion) {
+        lenisRef.current.start();
+        lenisRef.current.scrollTo(0, { duration: 1.05 });
+      } else {
+        window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+      }
+      if (window.location.hash) {
+        window.history.replaceState(null, '', '/');
+      }
+      return;
+    }
     onNavigate(targetUrl);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
@@ -332,7 +470,7 @@ export function LandingPage({ onNavigate }) {
     : null;
 
   return (
-    <div className="lp-root">
+    <div ref={rootRef} className="lp-root">
       <a
         href="#landing-main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-[#FCE130] focus:text-[#2B0602] focus:font-extrabold"
@@ -360,19 +498,19 @@ export function LandingPage({ onNavigate }) {
           </a>
 
           <div className="hidden lg:flex items-center gap-1">
-            <a href="#paket" className="lp-nav-link">
+            <a href="#paket" onClick={(e) => handleAnchorClick(e, '#paket')} className="lp-nav-link">
               Paket <span aria-hidden="true" className="text-xs opacity-80">▾</span>
             </a>
-            <a href="#menu" className="lp-nav-link">
+            <a href="#menu" onClick={(e) => handleAnchorClick(e, '#menu')} className="lp-nav-link">
               Menu <span aria-hidden="true" className="text-xs opacity-80">▾</span>
             </a>
-            <a href="#cara-skip" className="lp-nav-link">
+            <a href="#cara-skip" onClick={(e) => handleAnchorClick(e, '#cara-skip')} className="lp-nav-link">
               Aturan Skip <span aria-hidden="true" className="text-xs opacity-80">▾</span>
             </a>
-            <a href="#area" className="lp-nav-link">
+            <a href="#area" onClick={(e) => handleAnchorClick(e, '#area')} className="lp-nav-link">
               Area Antar
             </a>
-            <a href="#faq" className="lp-nav-link">
+            <a href="#faq" onClick={(e) => handleAnchorClick(e, '#faq')} className="lp-nav-link">
               FAQ
             </a>
           </div>
@@ -408,43 +546,37 @@ export function LandingPage({ onNavigate }) {
 
       <main id="landing-main">
         {/* SECTION 1: PINNED SCROLL-SCRUBBED HERO (00:00-00:02 Refero Exit Choreography) */}
-        <div ref={heroTrackRef} className="lp-hero-track">
+        <div ref={heroTrackRef} className="lp-hero-track" data-hero-exited="false">
           <section
             className="lp-hero"
             aria-labelledby="hero-heading"
             onMouseMove={(e) => {
-              if (reducedMotion) return;
+              if (reducedMotion || window.innerWidth < 1024) return;
               const rect = e.currentTarget.getBoundingClientRect();
-              const nx = (e.clientX - rect.left) / rect.width - 0.5;
-              const ny = (e.clientY - rect.top) / rect.height - 0.5;
-              setPointer({ x: nx, y: ny });
+              targetMouseRef.current.x = (e.clientX - rect.left) / rect.width - 0.5;
+              targetMouseRef.current.y = (e.clientY - rect.top) / rect.height - 0.5;
             }}
-            onMouseLeave={() => setPointer({ x: 0, y: 0 })}
+            onMouseLeave={() => {
+              targetMouseRef.current.x = 0;
+              targetMouseRef.current.y = 0;
+            }}
           >
             {/* Desktop 4 Food Cutouts: fly OUTWARD sideways (left pair -> left, right pair -> right) & fade on scroll */}
             <div className="lp-desktop-stickers">
               {HERO_FOOD_SLOTS.map((slot, index) => {
                 const isLeft = index === 0 || index === 2;
                 const dirX = isLeft ? -1 : 1;
+                const dirY = index < 2 ? -1 : 1;
                 const depth = index % 2 === 0 ? 22 : -18;
-                const p = reducedMotion ? 0 : heroProgress;
-                const easedP = p * p * (3 - 2 * p); // smoothstep
-                const flyX = dirX * easedP * 380;
-                const flyY = (index < 2 ? -1 : 1) * easedP * 42;
-                const flyRot = dirX * easedP * 16;
-                const flyScale = 1 - easedP * 0.12;
-                const mouseX = reducedMotion ? 0 : pointer.x * depth * (1 - easedP);
-                const mouseY = reducedMotion ? 0 : pointer.y * depth * (1 - easedP);
-                const stickerOpacity = Math.max(0, 1 - easedP * 1.12);
 
                 return (
                   <div
                     key={slot.id}
                     className={`lp-sticker-item ${slot.positionClass} group`}
                     style={{
-                      transform: `translate3d(${(flyX + mouseX).toFixed(1)}px, ${(flyY + mouseY).toFixed(1)}px, 0) rotate(${flyRot.toFixed(1)}deg) scale(${flyScale.toFixed(3)})`,
-                      opacity: stickerOpacity,
-                      pointerEvents: stickerOpacity < 0.15 ? 'none' : 'auto',
+                      '--dir-x': dirX,
+                      '--dir-y': dirY,
+                      '--depth': depth,
                     }}
                   >
                     <div
@@ -465,140 +597,98 @@ export function LandingPage({ onNavigate }) {
               })}
             </div>
 
-            {(() => {
-              const p = reducedMotion ? 0 : heroProgress;
-              const easedP = p * p * (3 - 2 * p);
-              // Text rises UP & fades out gradually
-              const textUpY = -easedP * 230;
-              const textOpacity = Math.max(0, 1 - easedP * 1.15);
-              // Center logo drops DOWN & fades out gradually
-              const logoDownY = easedP * 265;
-              const logoScale = 1 - easedP * 0.3;
-              const logoRot = easedP * 10;
-              const logoOpacity = Math.max(0, 1 - easedP * 1.08);
+            <div className="relative z-10 w-full max-w-[820px] mx-auto text-center">
+              {/* Top eyebrow + MAKAN BERES rise UP */}
+              <div className="lp-hero-exit-up" style={{ '--up-mult': 1 }}>
+                <p className="lp-ui-caps text-sm sm:text-base text-white/95 tracking-wider">
+                  Namirims Catering · IPB Dramaga
+                </p>
 
-              return (
-                <div className="relative z-10 w-full max-w-[820px] mx-auto text-center">
-                  {/* Top eyebrow + MAKAN BERES rise UP */}
-                  <div
-                    style={{
-                      transform: `translate3d(0, ${textUpY.toFixed(1)}px, 0)`,
-                      opacity: textOpacity,
-                      willChange: 'transform, opacity',
-                    }}
-                  >
-                    <p className="lp-ui-caps text-sm sm:text-base text-white/95 tracking-wider">
-                      Namirims Catering · IPB Dramaga
-                    </p>
-
-                    <div className="mt-2.5">
-                      <span className="lp-bracket">Katering Harian Mahasiswa</span>
-                    </div>
-                  </div>
-
-                  <h1 id="hero-heading" className="mt-2 relative">
-                    <span
-                      className="lp-mask-wrap"
-                      style={{
-                        transform: `translate3d(0, ${textUpY.toFixed(1)}px, 0)`,
-                        opacity: textOpacity,
-                        willChange: 'transform, opacity',
-                      }}
-                    >
-                      <span className="lp-hero-title lp-hero-line-1 inline-block">MAKAN BERES</span>
-                    </span>
-
-                    {/* Center Namirims Logo drops DOWN & fades out */}
-                    <span
-                      className="relative z-20 -my-4 sm:-my-5 inline-flex items-center justify-center"
-                      style={{
-                        transform: `translate3d(0, ${logoDownY.toFixed(1)}px, 0) scale(${logoScale.toFixed(3)}) rotate(${logoRot.toFixed(1)}deg)`,
-                        opacity: logoOpacity,
-                        willChange: 'transform, opacity',
-                      }}
-                    >
-                      <span className="lp-hero-center-pop inline-flex">
-                        {HERO_CENTER_FOOD ? (
-                          <img
-                            src={HERO_CENTER_FOOD}
-                            alt="Hidangan katering harian Namirims"
-                            width={136}
-                            height={136}
-                            fetchPriority="high"
-                            className="w-[90px] sm:w-[126px] h-auto object-contain"
-                          />
-                        ) : (
-                          <img
-                            src={namirimsLogo}
-                            alt=""
-                            width={96}
-                            height={96}
-                            fetchPriority="high"
-                            className="w-[74px] sm:w-[96px] h-[74px] sm:h-[96px] object-contain"
-                          />
-                        )}
-                      </span>
-                    </span>
-
-                    <span
-                      className="lp-mask-wrap"
-                      style={{
-                        transform: `translate3d(0, ${(textUpY * 1.15).toFixed(1)}px, 0)`,
-                        opacity: textOpacity,
-                        willChange: 'transform, opacity',
-                      }}
-                    >
-                      <span className="lp-hero-subline lp-hero-line-2 inline-block">(ANTI RIBET)</span>
-                    </span>
-                  </h1>
-
-                  <div
-                    className="mt-5 flex flex-wrap items-center justify-center gap-2.5 lp-hero-cta-pop"
-                    style={{
-                      transform: `translate3d(0, ${(textUpY * 1.25).toFixed(1)}px, 0)`,
-                      opacity: textOpacity,
-                      pointerEvents: textOpacity < 0.15 ? 'none' : 'auto',
-                      willChange: 'transform, opacity',
-                    }}
-                  >
-                    <a href="#paket" className="lp-btn-yellow">
-                      ◂ Lihat Paket ▸
-                    </a>
-                    <a
-                      href="/order"
-                      onClick={(e) => handleRouteClick(e, '/order')}
-                      className="lp-btn-filled"
-                    >
-                      ◂ Kelola Skip ▸
-                    </a>
-                  </div>
-
-                  {/* Mobile Horizontal Snap Strip (< 1024px) */}
-                  <div className="mt-9 text-left lg:hidden">
-                    <p className="lp-ui-caps text-xs text-[#FFE896] tracking-widest mb-2 px-1">
-                      Menu Asli Dapur Namirims (Geser)
-                    </p>
-                    <div className="lp-mobile-strip">
-                      {HERO_FOOD_SLOTS.map((slot) => (
-                        <DieCutSticker key={slot.id} slot={slot} />
-                      ))}
-                    </div>
-                  </div>
+                <div className="mt-2.5">
+                  <span className="lp-bracket">Katering Harian Mahasiswa</span>
                 </div>
-              );
-            })()}
+              </div>
+
+              <h1 id="hero-heading" className="mt-2 relative">
+                <span className="lp-mask-wrap lp-hero-exit-up" style={{ '--up-mult': 1 }}>
+                  <span className="lp-hero-title lp-hero-line-1 inline-block">MAKAN BERES</span>
+                </span>
+
+                {/* Center Namirims Logo drops DOWN & fades out */}
+                <span className="relative z-20 -my-4 sm:-my-5 inline-flex items-center justify-center lp-hero-exit-logo">
+                  <span className="lp-hero-center-pop inline-flex">
+                    {HERO_CENTER_FOOD ? (
+                      <img
+                        src={HERO_CENTER_FOOD}
+                        alt="Hidangan katering harian Namirims"
+                        width={136}
+                        height={136}
+                        fetchPriority="high"
+                        className="w-[90px] sm:w-[126px] h-auto object-contain"
+                      />
+                    ) : (
+                      <img
+                        src={namirimsLogo}
+                        alt=""
+                        width={96}
+                        height={96}
+                        fetchPriority="high"
+                        className="w-[74px] sm:w-[96px] h-[74px] sm:h-[96px] object-contain"
+                      />
+                    )}
+                  </span>
+                </span>
+
+                <span className="lp-mask-wrap lp-hero-exit-up" style={{ '--up-mult': 1.12 }}>
+                  <span className="lp-hero-subline lp-hero-line-2 inline-block">(ANTI RIBET)</span>
+                </span>
+              </h1>
+
+              <div
+                className="mt-5 lp-hero-exit-up lp-hero-interactive"
+                style={{ '--up-mult': 1.22 }}
+              >
+                <div className="flex flex-wrap items-center justify-center gap-2.5 lp-hero-cta-pop">
+                  <a
+                    href="#paket"
+                    onClick={(e) => handleAnchorClick(e, '#paket')}
+                    className="lp-btn-yellow"
+                  >
+                    ◂ Lihat Paket ▸
+                  </a>
+                  <a
+                    href="/order"
+                    onClick={(e) => handleRouteClick(e, '/order')}
+                    className="lp-btn-filled"
+                  >
+                    ◂ Kelola Skip ▸
+                  </a>
+                </div>
+              </div>
+
+              {/* Mobile Horizontal Snap Strip (< 1024px) */}
+              <div className="mt-9 text-left lg:hidden">
+                <p className="lp-ui-caps text-xs text-[#FFE896] tracking-widest mb-2 px-1">
+                  Menu Asli Dapur Namirims (Geser)
+                </p>
+                <div className="lp-mobile-strip">
+                  {HERO_FOOD_SLOTS.map((slot) => (
+                    <DieCutSticker key={slot.id} slot={slot} />
+                  ))}
+                </div>
+              </div>
+            </div>
           </section>
         </div>
 
         {/* SECTION 2: CATEGORY TABS + STAGGERED WAVY-BACKDROP CAROUSEL (00:02-00:05) */}
         <section
           id="paket"
-          ref={paketRef}
-          className={`py-16 sm:py-24 px-4 sm:px-6 ${paketInView ? 'lp-in-view' : ''}`}
+          className="relative z-20 lg:-mt-28 pt-14 lg:pt-16 pb-16 sm:pb-24 px-4 sm:px-6"
           aria-labelledby="paket-heading"
         >
           <div className="max-w-[1240px] mx-auto">
-            <div className="text-center space-y-5">
+            <RevealBlock className="text-center space-y-5">
               <p className="text-sm sm:text-base text-[#FFE896] font-medium lp-stagger" style={{ transitionDelay: '0ms' }}>
                 Pilihan Paket Harian Untuk Kuliahmu...
               </p>
@@ -640,10 +730,10 @@ export function LandingPage({ onNavigate }) {
                   );
                 })}
               </div>
-            </div>
+            </RevealBlock>
 
             {/* Staggered Cascade Product Cards with Irregular Dark Backing (Exact 00:03-00:04) */}
-            <div className="mt-10 relative flex items-center">
+            <RevealBlock className="mt-10 relative flex items-center" threshold={0.14}>
               {visiblePackages.length > 1 && (
                 <button
                   type="button"
@@ -658,7 +748,7 @@ export function LandingPage({ onNavigate }) {
               <div
                 ref={carouselRef}
                 key={pkgCategory}
-                className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-6 overflow-visible"
+                className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-6 overflow-visible lp-fade-swap"
               >
                 {visiblePackages.map((pkg, idx) => {
                   const slot = ALL_FOOD_BY_ID[pkg.slotId];
@@ -666,7 +756,7 @@ export function LandingPage({ onNavigate }) {
                     <article
                       key={pkg.code}
                       onMouseEnter={() => setActiveCarouselIdx(idx)}
-                      style={{ transitionDelay: `${200 + idx * 120}ms` }}
+                      style={{ transitionDelay: `${60 + idx * 120}ms` }}
                       className="lp-stagger lp-product-card snap-start flex flex-col justify-between text-center"
                     >
                       {/* Irregular Wavy Dark Inset Backing + Real Kitchen Photo */}
@@ -720,7 +810,11 @@ export function LandingPage({ onNavigate }) {
                           >
                             Pilih Paket
                           </a>
-                          <a href="#cara-skip" className="lp-btn-ghost text-sm flex-1">
+                          <a
+                            href="#cara-skip"
+                            onClick={(e) => handleAnchorClick(e, '#cara-skip')}
+                            className="lp-btn-ghost text-sm flex-1"
+                          >
                             Aturan Skip
                           </a>
                         </div>
@@ -740,7 +834,7 @@ export function LandingPage({ onNavigate }) {
                   ▸
                 </button>
               )}
-            </div>
+            </RevealBlock>
 
             {visiblePackages.length > 1 && (
               <div className="mt-6 flex items-center justify-center gap-2" aria-label="Indikator paket">
@@ -766,12 +860,11 @@ export function LandingPage({ onNavigate }) {
         {/* SECTION 3: FILTER PILLS + MASKED GIANT DISPLAY + 40/60 ASYMMETRIC FOOD PHOTOS (00:05-00:08) */}
         <section
           id="menu"
-          ref={menuRef}
-          className={`py-16 sm:py-24 px-4 sm:px-6 ${menuInView ? 'lp-in-view' : ''}`}
+          className="py-16 sm:py-24 px-4 sm:px-6"
           aria-labelledby="menu-heading"
         >
           <div className="max-w-[1200px] mx-auto space-y-12">
-            <div className="text-center space-y-5">
+            <RevealBlock className="text-center space-y-5">
               <p className="text-sm sm:text-base text-[#FFE896] font-medium lp-stagger" style={{ transitionDelay: '0ms' }}>
                 Penasaran Lauk Aslinya? Semua Dimasak Pagi dari Dapur Namirims.
               </p>
@@ -824,17 +917,18 @@ export function LandingPage({ onNavigate }) {
                   </span>
                 </h2>
               </div>
-            </div>
+            </RevealBlock>
 
-            {/* Dramatic 40/60 Asymmetric Editorial Food Grid matching 00:07-00:08 */}
-            <div key={menuFilter} className="lp-fade-swap space-y-12">
+            {/* Asymmetric Editorial Food Grid matching 00:07-00:08 (compact scale, per-row scroll reveal) */}
+            <div key={menuFilter} className="lp-fade-swap max-w-[920px] mx-auto space-y-10">
               {visibleDishes.reduce((rows, dish, idx) => {
                 if (idx % 2 === 0) rows.push(visibleDishes.slice(idx, idx + 2));
                 return rows;
               }, []).map((pair, rowIdx) => (
-                <div
+                <RevealBlock
                   key={pair[0].id}
-                  className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start"
+                  threshold={0.12}
+                  className="grid grid-cols-1 md:grid-cols-12 gap-7 lg:gap-9 items-center"
                 >
                   {pair.map((dish, colIdx) => {
                     const slot = ALL_FOOD_BY_ID[dish.slotId];
@@ -842,38 +936,43 @@ export function LandingPage({ onNavigate }) {
                     return (
                       <article
                         key={dish.id}
-                        style={{ transitionDelay: `${180 + colIdx * 150}ms` }}
-                        className={`lp-photo-rise text-center space-y-4 ${
-                          isLarge ? 'lg:col-span-7 lg:mt-6' : 'lg:col-span-5'
+                        style={{ transitionDelay: `${colIdx * 160}ms` }}
+                        className={`lp-photo-rise text-center space-y-3.5 ${
+                          isLarge ? 'md:col-span-7 md:mt-4' : 'md:col-span-5'
                         }`}
                       >
                         <div
-                          className={`overflow-hidden bg-[#470C05] ${
+                          className={`mx-auto w-full overflow-hidden bg-[#470C05] ${
                             isLarge
-                              ? 'lp-cut-notched aspect-[4/4.2]'
-                              : 'lp-cut-ticket aspect-[4/3.2]'
+                              ? 'lp-cut-notched max-w-[440px] aspect-[4/3.3]'
+                              : 'lp-cut-ticket max-w-[330px] aspect-[4/3]'
                           }`}
                         >
                           {slot?.src && (
-                            <img
-                              src={slot.src}
-                              alt={dish.title}
-                              width={isLarge ? 640 : 460}
-                              height={isLarge ? 670 : 370}
-                              className="w-full h-full object-cover block transition-transform duration-500 hover:scale-105"
-                            />
+                            <div
+                              data-parallax-speed={isLarge ? '16' : '-12'}
+                              className="lp-parallax-img w-full h-full"
+                            >
+                              <img
+                                src={slot.src}
+                                alt={dish.title}
+                                width={isLarge ? 440 : 330}
+                                height={isLarge ? 363 : 248}
+                                className="w-full h-full object-cover block transition-transform duration-500 hover:scale-[1.04]"
+                              />
+                            </div>
                           )}
                         </div>
 
-                        <div className="space-y-2 px-2">
+                        <div className="space-y-1.5 px-2">
                           <span className="inline-block px-3 py-1 rounded-[10px] bg-[#1C0301] text-[#FFE896] lp-ui-caps text-[11px]">
                             {dish.tag}
                           </span>
-                          <h3 className="lp-display text-3xl sm:text-[2.6rem] text-white leading-[0.9]">
+                          <h3 className="lp-display text-2xl sm:text-[2.15rem] text-white leading-[0.92]">
                             {dish.title}
                           </h3>
                           <p className="text-xs sm:text-sm text-[#FFE896] font-medium">{dish.meta}</p>
-                          <div className="pt-2">
+                          <div className="pt-1.5">
                             <a
                               href={`/order?pkg=${dish.pkgCode}`}
                               onClick={(e) => handleRouteClick(e, `/order?pkg=${dish.pkgCode}`)}
@@ -886,7 +985,7 @@ export function LandingPage({ onNavigate }) {
                       </article>
                     );
                   })}
-                </div>
+                </RevealBlock>
               ))}
             </div>
 
@@ -905,12 +1004,11 @@ export function LandingPage({ onNavigate }) {
         {/* SECTION 4: MISSION + ANGLED DARK STAGE WITH STAGGERED 4 TABS & STAMP (00:09-00:12) */}
         <section
           id="cara-skip"
-          ref={missionRef}
-          className={`py-16 sm:py-24 px-4 sm:px-6 ${missionInView ? 'lp-in-view' : ''}`}
+          className="py-16 sm:py-24 px-4 sm:px-6"
           aria-labelledby="mission-heading"
         >
           <div className="max-w-[1100px] mx-auto space-y-10">
-            <div className="text-center max-w-[700px] mx-auto space-y-4">
+            <RevealBlock className="text-center max-w-[700px] mx-auto space-y-4">
               <span className="lp-mask-wrap">
                 <span className="lp-mask-line lp-bracket" style={{ transitionDelay: '0ms' }}>
                   Cara Kerja Namirims
@@ -937,91 +1035,96 @@ export function LandingPage({ onNavigate }) {
               >
                 DAPUR PUSAT NAMIRIMS · DRAMAGA BOGOR
               </p>
-            </div>
+            </RevealBlock>
 
             {/* Dark Inset Angled Panel (00:10-00:11 Staggered Left Tabs + Right Stamp Pop) */}
-            <div className="lp-mission-stage rounded-t-[26px]">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-                {/* Left: 4 Vertical Pill Tabs cascading in 1-by-1 like 00:10 -> 00:11 */}
-                <div
-                  className="lg:col-span-3 flex lg:flex-col gap-2 overflow-x-auto lp-no-scrollbar pb-1 lg:pb-0"
-                  role="tablist"
-                  aria-label="Keunggulan aturan operasional Namirims"
-                >
-                  {SKIP_FEATURE_TABS.map((tab, idx) => {
-                    const active = activeSkipTab === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        style={{ transitionDelay: `${160 + idx * 95}ms` }}
-                        onClick={() => setActiveSkipTab(tab.id)}
-                        className={`lp-stagger-left min-h-[44px] px-4 rounded-[12px] lp-ui-caps text-sm text-left shrink-0 flex items-center justify-between gap-2 transition-colors ${
-                          active
-                            ? 'bg-[#FCE130] text-[#2B0602] font-black'
-                            : 'bg-transparent text-[#FFE896] hover:bg-[#470C05] hover:text-white'
-                        }`}
-                      >
-                        <span>{tab.label}</span>
-                        {active && <span aria-hidden="true">▸</span>}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Center: Smooth Cross-Fading Explanation Copy */}
-                <div
-                  key={currentSkipFeature.id}
-                  className="lg:col-span-5 space-y-4 lp-fade-swap"
-                >
-                  <h3 className="text-xl sm:text-2xl font-extrabold text-white leading-snug">
-                    {currentSkipFeature.headline}
-                  </h3>
-                  <p className="text-sm text-[#FFE896]/95 leading-relaxed">
-                    {currentSkipFeature.body}
-                  </p>
-                  <div className="pt-1">
-                    {currentSkipFeature.ctaHref.startsWith('#') ? (
-                      <a href={currentSkipFeature.ctaHref} className="lp-btn-filled text-sm">
-                        {currentSkipFeature.ctaLabel}
-                      </a>
-                    ) : (
-                      <a
-                        href={currentSkipFeature.ctaHref}
-                        onClick={(e) => handleRouteClick(e, currentSkipFeature.ctaHref)}
-                        className="lp-btn-filled text-sm"
-                      >
-                        {currentSkipFeature.ctaLabel}
-                      </a>
-                    )}
+            <RevealBlock threshold={0.14}>
+              <div className="lp-mission-stage rounded-t-[26px]">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                  {/* Left: 4 Vertical Pill Tabs cascading in 1-by-1 like 00:10 -> 00:11 */}
+                  <div
+                    className="lg:col-span-3 flex lg:flex-col gap-2 overflow-x-auto lp-no-scrollbar pb-1 lg:pb-0"
+                    role="tablist"
+                    aria-label="Keunggulan aturan operasional Namirims"
+                  >
+                    {SKIP_FEATURE_TABS.map((tab, idx) => {
+                      const active = activeSkipTab === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          style={{ transitionDelay: `${60 + idx * 95}ms` }}
+                          onClick={() => setActiveSkipTab(tab.id)}
+                          className={`lp-stagger-left min-h-[44px] px-4 rounded-[12px] lp-ui-caps text-sm text-left shrink-0 flex items-center justify-between gap-2 transition-colors ${
+                            active
+                              ? 'bg-[#FCE130] text-[#2B0602] font-black'
+                              : 'bg-transparent text-[#FFE896] hover:bg-[#470C05] hover:text-white'
+                          }`}
+                        >
+                          <span>{tab.label}</span>
+                          {active && <span aria-hidden="true">▸</span>}
+                        </button>
+                      );
+                    })}
                   </div>
-                </div>
 
-                {/* Right: Springy Morphing Stamp Graphic */}
-                <div
-                  className="lg:col-span-4 lp-stamp-pop"
-                  style={{ transitionDelay: '320ms' }}
-                >
-                  <div key={`${currentSkipFeature.id}-stamp`} className="lp-fade-swap">
-                    <FeatureStampGraphic type={currentSkipFeature.stampType} />
+                  {/* Center: Smooth Cross-Fading Explanation Copy */}
+                  <div
+                    key={currentSkipFeature.id}
+                    className="lg:col-span-5 space-y-4 lp-fade-swap"
+                  >
+                    <h3 className="text-xl sm:text-2xl font-extrabold text-white leading-snug">
+                      {currentSkipFeature.headline}
+                    </h3>
+                    <p className="text-sm text-[#FFE896]/95 leading-relaxed">
+                      {currentSkipFeature.body}
+                    </p>
+                    <div className="pt-1">
+                      {currentSkipFeature.ctaHref.startsWith('#') ? (
+                        <a
+                          href={currentSkipFeature.ctaHref}
+                          onClick={(e) => handleAnchorClick(e, currentSkipFeature.ctaHref)}
+                          className="lp-btn-filled text-sm"
+                        >
+                          {currentSkipFeature.ctaLabel}
+                        </a>
+                      ) : (
+                        <a
+                          href={currentSkipFeature.ctaHref}
+                          onClick={(e) => handleRouteClick(e, currentSkipFeature.ctaHref)}
+                          className="lp-btn-filled text-sm"
+                        >
+                          {currentSkipFeature.ctaLabel}
+                        </a>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Right: Springy Morphing Stamp Graphic */}
+                  <div
+                    className="lg:col-span-4 lp-stamp-pop"
+                    style={{ transitionDelay: '220ms' }}
+                  >
+                    <div key={`${currentSkipFeature.id}-stamp`} className="lp-fade-swap">
+                      <FeatureStampGraphic type={currentSkipFeature.stampType} />
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
+            </RevealBlock>
           </div>
         </section>
 
         {/* SECTION 5: GIANT MASKED FAQ + STAGGERED DARK PILL ACCORDION (00:12-00:15) */}
         <section
           id="faq"
-          ref={faqRef}
-          className={`py-16 sm:py-24 px-4 sm:px-6 ${faqInView ? 'lp-in-view' : ''}`}
+          className="py-16 sm:py-24 px-4 sm:px-6"
           aria-labelledby="faq-heading"
         >
           <div className="max-w-[740px] mx-auto space-y-8">
-            <div className="text-center space-y-3">
+            <RevealBlock className="text-center space-y-3">
               <h2 id="faq-heading">
                 <span className="lp-mask-wrap">
                   <span
@@ -1046,15 +1149,15 @@ export function LandingPage({ onNavigate }) {
               >
                 Jawaban singkat seputar cut-off skip, rollover kuota, jadwal libur, dan aktivasi paket.
               </p>
-            </div>
+            </RevealBlock>
 
-            <div className="space-y-3">
+            <RevealBlock className="space-y-3" threshold={0.1}>
               {LANDING_FAQS.map((item, idx) => {
                 const isOpen = openFaqs.has(item.id);
                 return (
                   <div
                     key={item.id}
-                    style={{ transitionDelay: `${240 + idx * 85}ms` }}
+                    style={{ transitionDelay: `${40 + idx * 90}ms` }}
                     className="lp-stagger rounded-[16px] bg-[#1C0301] border border-black overflow-hidden"
                   >
                     <h3 className="m-0">
@@ -1093,19 +1196,18 @@ export function LandingPage({ onNavigate }) {
                   </div>
                 );
               })}
-            </div>
+            </RevealBlock>
           </div>
         </section>
 
         {/* SECTION 6: "ADA PERTANYAAN?" + TWO-STAGE ARCHED LOCATOR REVEAL (00:15-00:17) */}
         <section
           id="area"
-          ref={areaRef}
-          className={`py-12 sm:py-20 px-4 sm:px-6 ${areaInView ? 'lp-in-view' : ''}`}
+          className="py-12 sm:py-20 px-4 sm:px-6"
           aria-labelledby="area-heading"
         >
           <div className="max-w-[920px] mx-auto space-y-12">
-            <div className="text-center space-y-4">
+            <RevealBlock className="text-center space-y-4">
               <span className="lp-mask-wrap">
                 <span className="lp-mask-line lp-bracket" style={{ transitionDelay: '0ms' }}>
                   Masih Bingung?
@@ -1154,64 +1256,72 @@ export function LandingPage({ onNavigate }) {
                   </a>
                 )}
               </div>
-            </div>
+            </RevealBlock>
 
             {/* Two-Stage Signature Reveal: Card slides up first (00:16), then inner headline + pins reveal (00:17) */}
-            <div className="lp-locator-shell lp-light-focus">
-              <div className="px-6 pt-12 pb-8 text-center space-y-4">
-                <span className="lp-mask-wrap">
-                  <span
-                    className="lp-mask-line lp-ui-caps text-xs tracking-[0.14em] text-[#C81D08]"
-                    style={{ transitionDelay: '240ms' }}
-                  >
-                    ◂ Rute Pengantaran Senin - Sabtu ▸
-                  </span>
-                </span>
+            <RevealBlock threshold={0.12}>
+              <div data-parallax-speed="14" className="lp-parallax-shift">
+                <div className="lp-locator-shell lp-light-focus">
+                  <div className="px-6 pt-12 pb-8 text-center space-y-4">
+                    <span className="lp-mask-wrap">
+                      <span
+                        className="lp-mask-line lp-ui-caps text-xs tracking-[0.14em] text-[#C81D08]"
+                        style={{ transitionDelay: '240ms' }}
+                      >
+                        ◂ Rute Pengantaran Senin - Sabtu ▸
+                      </span>
+                    </span>
 
-                <h3 id="area-heading" className="lp-mask-wrap">
-                  <span
-                    className="lp-mask-line lp-display text-[3.4rem] sm:text-[5.8rem] text-[#2B0602]"
-                    style={{ transitionDelay: '320ms' }}
-                  >
-                    AREA ANTAR
-                  </span>
-                </h3>
+                    <h3 id="area-heading" className="lp-mask-wrap">
+                      <span
+                        className="lp-mask-line lp-display text-[3.4rem] sm:text-[5.8rem] text-[#2B0602]"
+                        style={{ transitionDelay: '320ms' }}
+                      >
+                        AREA ANTAR
+                      </span>
+                    </h3>
 
-                <p
-                  className="lp-stagger text-sm sm:text-base font-semibold text-[#2B0602]/90 max-w-[48ch] mx-auto"
-                  style={{ transitionDelay: '400ms' }}
-                >
-                  Pengantaran rutin ke 3 klaster utama sekitar kampus IPB Dramaga, lengkap dengan label nama, gedung, loker, dan catatan alergi.
-                </p>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-[740px] mx-auto text-left pt-2">
-                  {DELIVERY_CLUSTERS.map((c, idx) => (
-                    <div
-                      key={c.code}
-                      style={{ transitionDelay: `${450 + idx * 90}ms` }}
-                      className="lp-stagger rounded-xl bg-[#2B0602] text-white p-3.5 space-y-1"
+                    <p
+                      className="lp-stagger text-sm sm:text-base font-semibold text-[#2B0602]/90 max-w-[48ch] mx-auto"
+                      style={{ transitionDelay: '400ms' }}
                     >
-                      <p className="lp-ui-caps text-sm text-[#FCE130]">
-                        {c.code} · {c.name}
-                      </p>
-                      <p className="text-xs text-white/90 leading-snug">{c.detail}</p>
-                    </div>
-                  ))}
-                </div>
+                      Pengantaran rutin ke 3 klaster utama sekitar kampus IPB Dramaga, lengkap dengan label nama, gedung, loker, dan catatan alergi.
+                    </p>
 
-                <div className="lp-stagger pt-3" style={{ transitionDelay: '640ms' }}>
-                  <a
-                    href="/order"
-                    onClick={(e) => handleRouteClick(e, '/order')}
-                    className="lp-btn-dark"
-                  >
-                    ◂ Mulai Pesan Di /Order ▸
-                  </a>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-[740px] mx-auto text-left pt-2">
+                      {DELIVERY_CLUSTERS.map((c, idx) => (
+                        <div
+                          key={c.code}
+                          style={{ transitionDelay: `${450 + idx * 90}ms` }}
+                          className="lp-stagger rounded-xl bg-[#2B0602] text-white p-3.5 space-y-1"
+                        >
+                          <p className="lp-ui-caps text-sm text-[#FCE130]">
+                            {c.code} · {c.name}
+                          </p>
+                          <p className="text-xs text-white/90 leading-snug">{c.detail}</p>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="lp-stagger pt-3" style={{ transitionDelay: '640ms' }}>
+                      <a
+                        href="/order"
+                        onClick={(e) => handleRouteClick(e, '/order')}
+                        className="lp-btn-dark"
+                      >
+                        ◂ Mulai Pesan Di /Order ▸
+                      </a>
+                    </div>
+                  </div>
+
+                  <div className="overflow-hidden">
+                    <div data-parallax-speed="-10" className="lp-parallax-img">
+                      <DramagaClusterMapSvg />
+                    </div>
+                  </div>
                 </div>
               </div>
-
-              <DramagaClusterMapSvg />
-            </div>
+            </RevealBlock>
           </div>
         </section>
       </main>
@@ -1219,8 +1329,8 @@ export function LandingPage({ onNavigate }) {
       {/* SECTION 7: ACTION STRIP + COMPACT FOOTER (00:18-00:19) */}
       <footer className="border-t border-white/15 bg-[#1C0301] text-white py-12 px-4 sm:px-6">
         <div className="max-w-[1160px] mx-auto space-y-10">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 pb-8 border-b border-white/15">
-            <div>
+          <RevealBlock className="flex flex-col md:flex-row md:items-center justify-between gap-5 pb-8 border-b border-white/15">
+            <div className="lp-stagger" style={{ transitionDelay: '0ms' }}>
               <p className="lp-display text-3xl sm:text-4xl text-[#FCE130]">
                 SIAP LANGGANAN KATERING MINGGU INI?
               </p>
@@ -1228,7 +1338,7 @@ export function LandingPage({ onNavigate }) {
                 Daftar pakai nomor WhatsApp aktif. Batas skip WIB: Siang &lt; 08:30, Malam &lt; 15:00.
               </p>
             </div>
-            <div className="flex flex-wrap gap-2.5 shrink-0">
+            <div className="lp-stagger flex flex-wrap gap-2.5 shrink-0" style={{ transitionDelay: '120ms' }}>
               <a
                 href="/order"
                 onClick={(e) => handleRouteClick(e, '/order')}
@@ -1244,7 +1354,7 @@ export function LandingPage({ onNavigate }) {
                 Portal Dapur
               </a>
             </div>
-          </div>
+          </RevealBlock>
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
             <div className="md:col-span-6 space-y-3">
@@ -1271,22 +1381,38 @@ export function LandingPage({ onNavigate }) {
                 <p className="lp-ui-caps text-xs tracking-widest text-[#FFE896]">Eksplorasi</p>
                 <ul className="space-y-1.5 list-none p-0 m-0">
                   <li>
-                    <a href="#paket" className="lp-ui-caps text-white hover:text-[#FCE130] no-underline inline-flex items-center min-h-[34px]">
+                    <a
+                      href="#paket"
+                      onClick={(e) => handleAnchorClick(e, '#paket')}
+                      className="lp-ui-caps text-white hover:text-[#FCE130] no-underline inline-flex items-center min-h-[34px]"
+                    >
                       Paket &amp; Harga ▸
                     </a>
                   </li>
                   <li>
-                    <a href="#menu" className="lp-ui-caps text-white hover:text-[#FCE130] no-underline inline-flex items-center min-h-[34px]">
+                    <a
+                      href="#menu"
+                      onClick={(e) => handleAnchorClick(e, '#menu')}
+                      className="lp-ui-caps text-white hover:text-[#FCE130] no-underline inline-flex items-center min-h-[34px]"
+                    >
                       Menu Harian ▸
                     </a>
                   </li>
                   <li>
-                    <a href="#cara-skip" className="lp-ui-caps text-white hover:text-[#FCE130] no-underline inline-flex items-center min-h-[34px]">
+                    <a
+                      href="#cara-skip"
+                      onClick={(e) => handleAnchorClick(e, '#cara-skip')}
+                      className="lp-ui-caps text-white hover:text-[#FCE130] no-underline inline-flex items-center min-h-[34px]"
+                    >
                       Aturan Skip &amp; Alergi ▸
                     </a>
                   </li>
                   <li>
-                    <a href="#area" className="lp-ui-caps text-white hover:text-[#FCE130] no-underline inline-flex items-center min-h-[34px]">
+                    <a
+                      href="#area"
+                      onClick={(e) => handleAnchorClick(e, '#area')}
+                      className="lp-ui-caps text-white hover:text-[#FCE130] no-underline inline-flex items-center min-h-[34px]"
+                    >
                       Area Antar ▸
                     </a>
                   </li>
@@ -1315,7 +1441,11 @@ export function LandingPage({ onNavigate }) {
                     </a>
                   </li>
                   <li>
-                    <a href="#faq" className="lp-ui-caps text-white hover:text-[#FCE130] no-underline inline-flex items-center min-h-[34px]">
+                    <a
+                      href="#faq"
+                      onClick={(e) => handleAnchorClick(e, '#faq')}
+                      className="lp-ui-caps text-white hover:text-[#FCE130] no-underline inline-flex items-center min-h-[34px]"
+                    >
                       Tanya Jawab (FAQ) ▸
                     </a>
                   </li>
@@ -1338,7 +1468,7 @@ export function LandingPage({ onNavigate }) {
             if (e.target === e.currentTarget) setMenuOpen(false);
           }}
         >
-          <div ref={drawerPanelRef} tabIndex={-1} className="lp-drawer-panel">
+          <div ref={drawerPanelRef} tabIndex={-1} data-lenis-prevent className="lp-drawer-panel">
             <div className="space-y-6">
               <div className="flex items-center justify-between gap-2 pb-4 border-b border-white/15">
                 <div className="flex items-center gap-2.5">
@@ -1372,7 +1502,7 @@ export function LandingPage({ onNavigate }) {
                   <a
                     key={link.href}
                     href={link.href}
-                    onClick={() => setMenuOpen(false)}
+                    onClick={(e) => handleAnchorClick(e, link.href)}
                     className="lp-display text-3xl text-white hover:text-[#FCE130] py-2.5 px-2 rounded-xl no-underline"
                   >
                     {link.label}

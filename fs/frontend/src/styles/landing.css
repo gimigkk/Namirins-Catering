@@ -121,6 +121,18 @@
   transform: translateY(0) scale(1);
 }
 
+/* Instant off-screen reset when a RevealBlock leaves the viewport so re-entering replays cleanly every time */
+.lp-reveal:not(.lp-in-view) .lp-mask-line,
+.lp-reveal:not(.lp-in-view) .lp-stagger,
+.lp-reveal:not(.lp-in-view) .lp-stagger-left,
+.lp-reveal:not(.lp-in-view) .lp-stamp-pop,
+.lp-reveal:not(.lp-in-view) .lp-photo-rise,
+.lp-reveal:not(.lp-in-view) .lp-locator-shell,
+.lp-reveal:not(.lp-in-view) .lp-pin-pop {
+  transition-duration: 0ms !important;
+  transition-delay: 0ms !important;
+}
+
 /* Bracketed Eyebrow Accent: ◂ LABEL ▸ */
 .lp-bracket {
   display: inline-flex;
@@ -312,9 +324,13 @@
  * - Text rises UP & fades
  * - 4 food cutouts fly OUTWARD sideways (left pair -> left, right pair -> right) & fade
  * - Center logo drops DOWN & fades
+ * Driven purely by CSS custom properties (--hero-p, --mx, --my) from a single Lenis rAF loop (0 React re-renders).
  */
 .lp-hero-track {
   position: relative;
+  --hero-p: 0;
+  --mx: 0;
+  --my: 0;
 }
 
 .lp-hero {
@@ -326,9 +342,28 @@
   overflow: hidden;
 }
 
+.lp-hero-exit-up {
+  transform: translate3d(0, calc(var(--hero-p, 0) * -220px * var(--up-mult, 1)), 0);
+  opacity: clamp(0, calc(1 - var(--hero-p, 0) * 1.15), 1);
+  will-change: transform, opacity;
+}
+
+.lp-hero-exit-logo {
+  transform: translate3d(0, calc(var(--hero-p, 0) * 240px), 0)
+    scale(calc(1 - var(--hero-p, 0) * 0.3))
+    rotate(calc(var(--hero-p, 0) * 10deg));
+  opacity: clamp(0, calc(1 - var(--hero-p, 0) * 1.1), 1);
+  will-change: transform, opacity;
+}
+
+.lp-hero-track[data-hero-exited="true"] .lp-hero-interactive,
+.lp-hero-track[data-hero-exited="true"] .lp-sticker-item {
+  pointer-events: none;
+}
+
 @media (min-width: 1024px) {
   .lp-hero-track {
-    height: 235dvh;
+    height: 148dvh;
   }
 
   .lp-hero {
@@ -540,6 +575,20 @@
     will-change: transform, opacity;
     pointer-events: auto;
     z-index: 5;
+    transform: translate3d(
+        calc(
+          var(--dir-x, -1) * var(--hero-p, 0) * 380px +
+            var(--mx, 0) * var(--depth, 20) * (1 - var(--hero-p, 0)) * 1px
+        ),
+        calc(
+          var(--dir-y, -1) * var(--hero-p, 0) * 40px +
+            var(--my, 0) * var(--depth, 20) * (1 - var(--hero-p, 0)) * 1px
+        ),
+        0
+      )
+      rotate(calc(var(--dir-x, -1) * var(--hero-p, 0) * 16deg))
+      scale(calc(1 - var(--hero-p, 0) * 0.12));
+    opacity: clamp(0, calc(1 - var(--hero-p, 0) * 1.15), 1);
   }
 
   .lp-sticker-item:hover {
@@ -693,6 +742,24 @@
   overflow: hidden;
 }
 
+/* Subtle GPU Scroll Parallax for Menu Gallery & Area Locator (Desktop >= 1024px) */
+.lp-parallax-img,
+.lp-parallax-shift {
+  --py: 0px;
+}
+
+@media (min-width: 1024px) {
+  .lp-parallax-img {
+    transform: translate3d(0, var(--py, 0px), 0) scale(1.08);
+    will-change: transform;
+  }
+
+  .lp-parallax-shift {
+    transform: translate3d(0, var(--py, 0px), 0);
+    will-change: transform;
+  }
+}
+
 /* Mobile Nav Drawer */
 .lp-drawer-backdrop {
   position: fixed;
@@ -751,8 +818,13 @@
     transition: none !important;
   }
 
-  .lp-sticker-item {
+  .lp-sticker-item,
+  .lp-hero-exit-up,
+  .lp-hero-exit-logo,
+  .lp-parallax-img,
+  .lp-parallax-shift {
     transform: none !important;
+    opacity: 1 !important;
   }
 
   .lp-accordion-body {
