@@ -1,5 +1,5 @@
 -- DS-02 | SIMULASI | Dibuat dari Notebook 02 dan CSV sintetis.
--- Referensi 2026-12-06 WIB | Forecast 2026-12-07 s.d. 2026-12-13 WIB.
+-- Referensi 2026-12-06 WIB | Forecast historis 2026-12-07 s.d. 2026-12-13 WIB.
 
 BEGIN;
 

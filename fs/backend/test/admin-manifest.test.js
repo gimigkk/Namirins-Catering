@@ -15,6 +15,7 @@ function createFakeDb({ manifestRows = [], updateRows = [], updateError } = {}) 
   const client = {
     async query(text, params) {
       calls.clientQueries.push({ text, params });
+      if (text.startsWith('SELECT customer_id FROM catering_deliveries')) return {rows:updateRows.length||updateError?[{customer_id:updateRows[0]?.customer_id??'cust-1'}]:[]};
       if (text.startsWith('UPDATE')) {
         if (updateError) throw updateError;
         return { rows: updateRows };
@@ -144,9 +145,11 @@ test('PATCH /admin/deliveries/:id sets ADMIN_MANUAL, exhausts on terminal status
   });
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { delivery: updated });
-  assert.deepEqual(calls.clientQueries.map(({ text }) => text === 'BEGIN' || text === 'COMMIT' ? text : 'UPDATE'), ['BEGIN', 'UPDATE', 'COMMIT']);
-  assert.match(calls.clientQueries[1].text, /source = 'ADMIN_MANUAL'/);
-  assert.deepEqual(calls.clientQueries[1].params, ['7', 'DELIVERED']);
+  assert.equal(calls.clientQueries[0].text,'BEGIN');
+  assert.match(calls.clientQueries[2].text,/pg_advisory_xact_lock/);
+  assert.match(calls.clientQueries[3].text, /source = 'ADMIN_MANUAL'/);
+  assert.deepEqual(calls.clientQueries[3].params, ['7', 'DELIVERED']);
+  assert.equal(calls.clientQueries[4].text,'COMMIT');
   assert.equal(calls.releases, 1);
   assert.deepEqual(exhausted, [{ client, subscriptionId: 'sub-1' }]);
   assert.equal(sse.events.length, 1);
@@ -178,7 +181,7 @@ test('PATCH /admin/deliveries/:id does not exhaust on non-terminal statuses', as
   });
   assert.equal(response.status, 200);
   assert.equal(exhausted.length, 0);
-  assert.equal(calls.clientQueries[1].params[1], 'SKIPPED');
+  assert.equal(calls.clientQueries[3].params[1], 'SKIPPED');
   assert.equal(sse.events.length, 1);
 });
 

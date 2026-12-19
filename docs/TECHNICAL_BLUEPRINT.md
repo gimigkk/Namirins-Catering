@@ -25,7 +25,7 @@
 | :--- | :--- | :--- | :--- |
 | **FS (3)** | Mobile-first Student Portal + Admin Dashboard (HITL, Manifest, Subscription Approval, Customer CRUD, Manual Override, WA Pairing), responsive UI, clear feedback, live public URL (Oracle Cloud Always Free Tier), Owner User Guide. | Decoupled React+Vite+Tailwind+Shadcn+Recharts+Axios FE; Express `/api/v1/*` + Joi + Postgres; backend proxy to AE API; stores `ai_decision_logs`; renders DS analytics; graceful AI degradation. | Live payment auto-debit (optional **Sandbox-only** payment gateway allowed as `P1` FS-only post-`FS-07` with manual Admin approve fallback); GPS courier; double-entry `quota_ledger` table; P0 CSV upload (DB seed/refresh first, CSV upload P1). |
 | **AE (2)** | Custom `PaLiPi v2` (`Qwen3-1.7B Q4_K_M` GGUF, 600-row 9-model benchmark) + FastAPI REST API + **Mandatory Proprietary LLM feature** (`9router` routing to proprietary API e.g. Gemini 2.5 Flash / GPT-4o-mini for Two-Step **Agentic Reply Bot** controlled by Admin schedule/override + >=10 OOC refusal tests in README). | 8-intent router (`PaLiPi` -> Agentic Reply Bot / Escalation / HITL); WAHA GOWS (`gows-arm-2026.10.1`) ingress/outbox + Living Buffer (2.5s debounce, <=12h window, epoch guard) + OpenAPI/Swagger (`/v1/decision`, `/v1/predict-intent`). | Vector DB / FAISS / ChromaDB (Namirims Menu+SOP is 1 doc <600 tokens injected directly); 2nd sentiment model; commuter stress test; `Q8_0` until ARM64 latency benchmarked. |
-| **DS (1)** | Gathering/Assessing/Cleaning (documenting why raw `2026-2027 Catering Namirims.xlsx` is unusable) + labeled synthetic ops dataset + `DATA_DICTIONARY.md` + Business Q&A & recs + accuracy verification. | 7-day demand forecasting (>=2 model comparison on chronological holdout) seeding `ds_demand_forecasts` & `ds_skip_metrics`; `ds/allergens/allergen_ner.py`; AE `clean_v2` dataset audit summary. | Separate Streamlit app/iframe (render DS outputs natively in React Recharts). |
+| **DS (1)** | Gathering/Assessing/Cleaning (documenting why raw `2026-2027 Catering Namirims.xlsx` is unusable) + labeled synthetic ops dataset + `DATA_DICTIONARY.md` + Business Q&A & recs + accuracy verification. | 14-day demand forecasting (>=2 model comparison on chronological holdout), periodic retraining and descriptive operational skip analytics; `ds/allergens/allergen_ner.py`; AE `clean_v2` dataset audit summary. | Separate Streamlit app/iframe (render DS outputs natively in React Recharts). |
 
 ---
 
@@ -47,7 +47,7 @@ flowchart TB
         Caddy["Caddy :80 (Docker only)<br/>Blocks /internal/*"]:::ops
         FE["React + Vite SPA<br/>Mobile-First UI"]:::fs
         FS["fs-api :4000<br/>Express • Sole DB Writer"]:::fs
-        PG[("PostgreSQL 16<br/>12 Tables")]:::fs
+        PG[("PostgreSQL 16<br/>17 Tables")]:::fs
 
         AE["ae-api :8000<br/>FastAPI • Buffer & AI Gateway"]:::ae
         WAHA["WAHA GOWS :3000<br/>WhatsApp Bridge"]:::ae
@@ -208,7 +208,7 @@ sequenceDiagram
 | **ADR-05** | **WAHA GOWS `>=2026.10.1` + Mobile Pairing Code Primary, QR Fallback** | Fixes GOWS `#2241/#2299` (`fromMe` + `@lid` resolution); Core `2026.6.1+` includes HMAC-SHA512 + retries; Pairing Code solves single-phone Admin onboarding. | Keep QR tab as secondary desktop fallback per WAHA docs. |
 | **ADR-06** | **Debounce + Watermark Guard (No `llama-server` Socket Kill) + `Q4_K_M` Baseline** | Upstream `llama.cpp` has abort-crash regressions (`#9928`, `#27604`). `palipi-qwen3-1.7b-q4_k_m.gguf` (`1.03 GiB`) exists today; benchmark ARM64 latency before considering `Q8_0`. | `ponytail:` upgrade to `Q8_0` (`1.73 GiB`, +2.16% exact acc) only if ARM64 p95 < 3.5s. |
 | **ADR-07** | **1-Doc Prompt Context for Proprietary Agentic Reply Bot + Pure-Python Allergen Extractor** | Namirims Menu+SOP fits in <600 tokens; zero FAISS/Chroma overhead. `9router` routes to proprietary API (e.g. Gemini 2.5 Flash / GPT-4o-mini) to strictly satisfy `Playbook:266`. Stdlib allergen extractor fills `dietary_notes` + `allergens[]`. | `ponytail:` add vector retrieval only if SOP/Menu exceeds 4,000 tokens. |
-| **ADR-08** | **DS Batch-to-Postgres + Native Mobile-First React Charts (No Streamlit)** | Raw `.xlsx` unusable -> DS documents Assessing findings + seeds labeled synthetic ops + 7-day forecast into PG; FS renders via Recharts (`Playbook:308,351`). | Add `POST /api/v1/admin/analytics/upload` CSV endpoint as P1 after freeze. |
+| **ADR-08** | **DS Batch-to-Postgres + Native Mobile-First React Charts (No Streamlit)** | Raw `.xlsx` unusable -> DS documents Assessing findings + seeds labeled synthetic ops + historical synthetic seed into PG, then versioned operational analytics and 14-day forecasts; FS renders via Recharts (`Playbook:308,351`). | Add `POST /api/v1/admin/analytics/upload` CSV endpoint as P1 after freeze. |
 | **ADR-09** | **Derived Quota (`catering_deliveries` IS the Ledger) + Session Finalization + Transactional Outbox + SSE** | `remaining_quota = COUNT(SCHEDULED)` combined with Admin `finalize-session` + midnight WIB auto-finalize cron makes quota desync impossible. `APPLY_SKIP` (+1 tail) and `CANCEL_SKIP` (-1 tail) strictly conserve meals. | Requires Caddy `flush_interval -1` + 25s SSE heartbeat; 5s polling fallback. |
 
 ---
@@ -240,7 +240,7 @@ Every item below was verified against primary docs or local source code and MUST
 
 ## 5. Frozen Cross-Track Contracts (`FS <-> AE <-> DS`)
 
-### Contract 1 — Canonical PostgreSQL 16 DDL (12 Tables, Owned Solely by `fs-api`)
+### Contract 1 — Canonical PostgreSQL 16 DDL (17 Tables, Owned Solely by `fs-api`)
 
 ```sql
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
@@ -433,6 +433,108 @@ CREATE TABLE ds_skip_metrics (
 );
 ```
 
+**Migration 002 (approved 19 Dec 2026):** apply after the historical 12-table migration above, producing the canonical 17-table schema. Existing databases apply 002 explicitly, retaining all operational rows.
+
+```sql
+-- 5. Operational analytics: immutable forecast editions and versioned final snapshots (002)
+CREATE TABLE ds_actual_snapshots (
+  service_date DATE NOT NULL,
+  session VARCHAR(16) NOT NULL CHECK (session IN ('lunch','dinner')),
+  dorm_cluster VARCHAR(64) NOT NULL CHECK (dorm_cluster IN ('Asrama IPB','Asrama Cifor','Kost')),
+  snapshot_version INT NOT NULL CHECK (snapshot_version > 0),
+  delivered_count INT NOT NULL CHECK (delivered_count >= 0),
+  skipped_count INT NOT NULL CHECK (skipped_count >= 0),
+  scheduled_count INT NOT NULL CHECK (scheduled_count = delivered_count + skipped_count),
+  unassigned_count INT NOT NULL DEFAULT 0 CHECK (unassigned_count BETWEEN 0 AND scheduled_count),
+  finalized_at TIMESTAMPTZ NOT NULL,
+  snapshot_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  mapping_version TEXT NOT NULL DEFAULT 'v1',
+  revision_reason TEXT,
+  revision_actor UUID REFERENCES users(id),
+  PRIMARY KEY (service_date,session,dorm_cluster,snapshot_version)
+);
+CREATE TABLE ds_forecast_jobs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  request_key TEXT UNIQUE NOT NULL,
+  cycle_start DATE NOT NULL,
+  cycle_end DATE NOT NULL CHECK (cycle_end >= cycle_start),
+  origin DATE NOT NULL CHECK (origin BETWEEN cycle_start AND cycle_end),
+  trigger VARCHAR(16) NOT NULL CHECK (trigger IN ('automatic','manual','seed')),
+  source VARCHAR(16) CHECK (source IN ('synthetic','operational')),
+  status VARCHAR(16) NOT NULL CHECK (status IN ('QUEUED','RUNNING','RETRY_WAIT','SUCCEEDED','FAILED')),
+  attempts INT NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  started_at TIMESTAMPTZ,
+  finished_at TIMESTAMPTZ,
+  next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  lease_until TIMESTAMPTZ,
+  error_code TEXT
+);
+CREATE TABLE ds_forecast_editions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  job_id UUID UNIQUE NOT NULL REFERENCES ds_forecast_jobs(id),
+  cycle_start DATE NOT NULL,
+  cycle_end DATE NOT NULL CHECK (cycle_end >= cycle_start),
+  origin DATE NOT NULL CHECK (origin BETWEEN cycle_start AND cycle_end),
+  published_at TIMESTAMPTZ NOT NULL,
+  source VARCHAR(16) NOT NULL CHECK (source IN ('synthetic','operational')),
+  source_reason TEXT,
+  model_name TEXT NOT NULL,
+  model_version TEXT NOT NULL,
+  training_start DATE,
+  training_end DATE,
+  comparison JSONB NOT NULL DEFAULT '{}',
+  expected_slots INT NOT NULL CHECK (expected_slots > 0),
+  published_slots INT NOT NULL CHECK (published_slots BETWEEN 1 AND expected_slots)
+);
+CREATE TABLE ds_forecast_evaluations (
+  edition_id UUID NOT NULL REFERENCES ds_forecast_editions(id) ON DELETE CASCADE,
+  revision_no INT NOT NULL CHECK (revision_no > 0),
+  frozen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  snapshot_refs JSONB NOT NULL,
+  metrics JSONB NOT NULL,
+  revision_reason TEXT,
+  revision_actor UUID REFERENCES users(id),
+  PRIMARY KEY (edition_id,revision_no)
+);
+CREATE TABLE ds_analytics_refresh_jobs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  request_key TEXT UNIQUE NOT NULL,
+  service_date DATE NOT NULL,
+  session VARCHAR(16) NOT NULL CHECK (session IN ('lunch','dinner')),
+  snapshot_version INT NOT NULL CHECK (snapshot_version > 0),
+  finalized_at TIMESTAMPTZ NOT NULL,
+  revision_reason TEXT,
+  revision_actor UUID REFERENCES users(id),
+  status VARCHAR(16) NOT NULL DEFAULT 'QUEUED' CHECK (status IN ('QUEUED','RUNNING','RETRY_WAIT','SUCCEEDED','FAILED')),
+  attempts INT NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  finished_at TIMESTAMPTZ,
+  error_code TEXT,
+  UNIQUE (service_date,session,snapshot_version)
+);
+-- Upgrade existing analytics rows in place, including any historical synthetic seed.
+ALTER TABLE ds_demand_forecasts ADD COLUMN edition_id UUID REFERENCES ds_forecast_editions(id) ON DELETE CASCADE;
+INSERT INTO ds_forecast_jobs (id,request_key,cycle_start,cycle_end,origin,trigger,source,status,finished_at)
+SELECT '00000000-0000-4000-8000-000000000002','historical-seed-2026-12-07',MIN(forecast_date),MAX(forecast_date),MIN(forecast_date),'seed','synthetic','SUCCEEDED',NOW()
+FROM ds_demand_forecasts HAVING COUNT(*) > 0;
+INSERT INTO ds_forecast_editions (id,job_id,cycle_start,cycle_end,origin,published_at,source,source_reason,model_name,model_version,training_start,training_end,expected_slots,published_slots)
+SELECT '00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002',MIN(forecast_date),MAX(forecast_date),MIN(forecast_date),MAX(generated_at),'synthetic','historical_seed',MIN(model_name),'historical-seed-2026-12-07','2026-09-14','2026-12-06',COUNT(*)::int,COUNT(*)::int
+FROM ds_demand_forecasts HAVING COUNT(*) > 0;
+UPDATE ds_demand_forecasts SET edition_id = '00000000-0000-4000-8000-000000000001';
+ALTER TABLE ds_demand_forecasts DROP CONSTRAINT ds_demand_forecasts_pkey, ALTER COLUMN edition_id SET NOT NULL, DROP COLUMN model_name, DROP COLUMN generated_at, ADD PRIMARY KEY (edition_id,forecast_date,session,dorm_cluster);
+ALTER TABLE ds_skip_metrics ADD COLUMN source VARCHAR(16) CHECK (source IN ('synthetic','operational')), ADD COLUMN snapshot_version INT, ADD COLUMN refreshed_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+UPDATE ds_skip_metrics SET source = CASE WHEN is_synthetic THEN 'synthetic' ELSE 'operational' END;
+ALTER TABLE ds_skip_metrics DROP CONSTRAINT ds_skip_metrics_pkey, ALTER COLUMN source SET NOT NULL, ALTER COLUMN skip_rate DROP NOT NULL, DROP COLUMN is_synthetic, ADD PRIMARY KEY (source,metric_date,session,dorm_cluster), ADD CHECK (skipped_count <= scheduled_count), ADD FOREIGN KEY (metric_date,session,dorm_cluster,snapshot_version) REFERENCES ds_actual_snapshots(service_date,session,dorm_cluster,snapshot_version);
+UPDATE ds_skip_metrics SET skip_rate = NULL WHERE scheduled_count = 0;
+ALTER TABLE ds_skip_metrics ADD CHECK ((scheduled_count = 0 AND skip_rate IS NULL) OR (scheduled_count > 0 AND skip_rate IS NOT NULL AND ABS(skip_rate - skipped_count::real / scheduled_count) < 0.00001));
+CREATE INDEX idx_ds_refresh_due ON ds_analytics_refresh_jobs(next_attempt_at) WHERE status IN ('QUEUED','RETRY_WAIT');
+CREATE INDEX idx_ds_forecast_due ON ds_forecast_jobs(next_attempt_at) WHERE status IN ('QUEUED','RETRY_WAIT','RUNNING');
+CREATE INDEX idx_ds_editions_published ON ds_forecast_editions(published_at DESC,id DESC);
+```
+
+FS alone writes analytics. A snapshot revision consists of three canonical clusters for a final session, atomically projected to `ds_skip_metrics`. Store initial `ds_operational_start_date` in `app_config` as the WIB date when operational recording starts. Keep all snapshot versions. Forecast editions are immutable and only six most recently published remain, with dependent evaluation/prediction records cascading on removal. Historical synthetic seed is retained as a labeled seven-day historical edition, not a live 14-day edition. `skip_rate` is NULL when denominator is zero. Source keys prevent mixing simulated and operational rows.
+
 ---
 
 ### Contract 2 — Internal Service API (`ae-api <-> fs-api`, Private Docker LAN)
@@ -610,7 +712,7 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
 | **Admin HITL** | `GET /admin/hitl`, `POST /admin/hitl/:id/approve`, `POST /admin/hitl/:id/reject`, `POST /admin/hitl/:id/link-customer` | Approve runs in PG TX under `pg_advisory_xact_lock(hashtext(chat_key))` (+ customer delivery lock if mutating slots), checks `expected_version` & `last_turn_id` watermark (else **`409 Conflict`** + `latest_draft`), applies `override_payload` (`target_slots[]` or `package_id` for `RENEW_PACKAGE`), soft-archives `chat_messages`, enqueues `APPROVE_RECEIPT` outbox (capped at `attempts >= 8 -> FAILED`). `link-customer` attaches/creates `users` row (requiring canonical `628...` phone if `chat_key` is unresolved `@lid`). |
 | **Admin Subs, Manifest & Log** | `GET /admin/manifest?date=YYYY-MM-DD`, `PATCH /admin/deliveries/:id`, `POST /admin/deliveries/finalize-session`, `GET /admin/subscriptions`, `POST /admin/subscriptions/:id/approve`, `POST /admin/subscriptions/:id/reject`, `GET/POST/PATCH /admin/customers`, `GET /admin/audit-logs?limit=50` | 100% functional manually with `ae-api` stopped. `subscriptions/:id/approve` locks customer, sets `ACTIVE`, and walks `delivery_days x sessions_allowed` after `COALESCE(MAX(existing SCHEDULED slot), today_wib)` skipping active occupied slots. `finalize-session` (`{ date, session }`) and midnight WIB cron BOTH flip `SCHEDULED -> DELIVERED` and mark subscriptions `EXHAUSTED` when 0 `SCHEDULED` rows remain. `GET /admin/audit-logs?limit=50` is computed via a **read-only SQL `UNION ALL`** over `hitl_drafts` (`resolved_at IS NOT NULL`), `subscriptions` (`approved_at IS NOT NULL`), and `catering_deliveries` (`source = 'ADMIN_MANUAL'`) ordered by timestamp DESC — zero extra 13th table required. |
 | **Admin WA & Config** | `GET /admin/config`, `PUT /admin/config`, `POST /admin/wa/pair-code`, `GET /admin/wa/qr`, `GET /admin/wa/status` | Reads/updates `app_config` (`bot_mode_override`, `bot_schedule` multi-rule weekly WIB schedule, `today_menu`, `sop_faq`); proxies WA pairing/status via `ae-api` (displays `WORKING`, `SCAN_QR_CODE`, `STOPPED`, `FAILED`, or `PASSKEY_*` statuses clearly). |
-| **Admin DS** | `GET /admin/analytics/forecast?days=7`, `GET /admin/analytics/skips` *(P1: `POST /admin/analytics/upload`)* | Reads `ds_demand_forecasts` & `ds_skip_metrics` directly from Postgres. **Forecast Date Window Rule:** `GET /admin/analytics/forecast?days=7` MUST query the latest `days` distinct available `forecast_date` values (`WHERE forecast_date > (SELECT MAX(forecast_date) - $1::int FROM ds_demand_forecasts)`) rather than `>= CURRENT_DATE`, so the Dec 7–13 synthetic seed stays visible during Dec 14–31 grading & UMKM demo (display explicit date range + synthetic badge). |
+| **Admin DS** | `GET /admin/analytics/forecast?edition_id=&week=all`, `GET /admin/analytics/forecast/editions`, `GET /admin/analytics/forecast/editions/:editionId/evaluation`, `POST /admin/analytics/forecast/jobs`, `GET /admin/analytics/forecast/jobs/latest`, `POST /admin/analytics/forecast/editions/:editionId/evaluation/revisions`, `GET /admin/analytics/skips?source=&days=7`, `POST /admin/analytics/skips/snapshots/:date/:session/revisions` | Admin-only. Forecast uses one immutable edition, default latest; week filter `all/1/2`. Returns edition, predictions, state; history six editions; evaluate with freeze/revision; job status includes next automatic time and count of complete operational history days ending yesterday. Trigger manual with `request_key` and confirmation, 202 job or 409 active. Skip source `synthetic/operational`, filter `days=7/14/30` or `from/to`, `dorm_cluster`, `session=all/lunch/dinner`. Return source, state, coverage, requested/effective period, totals, trend, breakdown, last refresh, recommendation eligibility and refresh status; rates 0–1 or null. Snapshot revision requires reason and expected version. Return 401/403 for unauthorized, 400 invalid, 404 missing edition, 409 conflict. No mock fallback. |
 | **Realtime SSE** | `GET /admin/stream` (Admin Cookie Auth) | `Content-Type: text/event-stream`, 25s `: keepalive`, Caddy `flush_interval -1`. Events: `hitl.updated`, `manifest.updated`, `wa.status` (`data: {"id":"...","ts":"..."}` -> FE refetches affected view; 5s polling fallback). |
 
 ---
@@ -657,6 +759,8 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
 | `NODE_ENV` | `fs-api` | `production` in Oracle A1 (`development` locally); hard-blocks `DEV_OTP_BYPASS` when `production` |
 | `DEV_OTP_BYPASS` | `fs-api` | `false` in prod (hard-blocked if `NODE_ENV=production`) |
 
+DS analytics approved runtime: FS API image includes a Python environment with `ds/forecasting/requirements.txt` and synthetic CSV, invoking an isolated child worker with JSON stdin/stdout (no inherited DATABASE_URL or other secrets), single concurrent job, timeout 120 seconds. No new environment variable; use `/opt/ds-venv/bin/python` in image and a local Python executable with dependencies for development. Analytics workers start with FS server and recover durable jobs; finalization/refresh remains independent of model worker. Benchmark actual ARM64 memory, CPU and latency before deployment.
+
 ---
 
 ## 6. Monorepo Project Structure & Playbook Repo Compliance
@@ -695,7 +799,7 @@ namirims-catering/                  # Private GitHub Monorepo (~15-20 MB zipped;
 │   └── backend/                    # Node.js 20 + Express (/api/v1/*) — SOLE PostgreSQL Writer
 │       ├── Dockerfile
 │       ├── package.json
-│       ├── migrations/             # 001_init.sql (Contract 1 canonical 12-table PG16 DDL)
+│       ├── migrations/             # 001_init.sql (Contract 1 canonical 17-table PG16 DDL)
 │       ├── seeds/                  # 001_seed.sql (packages, admin user, app_config defaults)
 │       └── src/
 │           ├── db/                 # pg pool, advisory-lock helpers, WIB cutoff + slot generator

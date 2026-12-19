@@ -19,7 +19,7 @@ Monorepo produksi lintas jalur (**Full-Stack**, **AI Engineering**, **Data Scien
   - **PaLiPi (Passive Listening Pipeline)**: SLM lokal `Qwen3-1.7B Q4_K_M` (`llama-server` CPU 24/7) mengubah chat multi-turn WA menjadi draf keputusan terstruktur (`APPLY_SKIP`, `CANCEL_SKIP`, `UPDATE_DIETARY`, `RENEW_PACKAGE`, `ESCALATE_OWNER`, `NEEDS_REVIEW_CLARIFY`, `QUERY_ONLY`) dengan cutoff deterministik (`00:00 WIB` makan pagi, `12:00 WIB` makan sore).
   - **Mode Pasif (`PASSIVE`)**: *Passive autofill* — staging draf HITL tanpa auto-reply agar Admin selalu pegang kendali saat sedang aktif membalas.
   - **Mode Agentic (`AGENTIC` / sesuai `bot_schedule` mingguan Admin)**: *Two-Step Agentic Reply Bot* (dapat aktif pagi, siang, malam, akhir pekan, atau 24 jam sesuai jadwal & toggle Admin) — PaLiPi mengekstrak draf, lalu LLM proprietary via `9router` membalas sopan dalam Bahasa Indonesia (netral waktu, tanpa mengklaim approval, menolak topik di luar konteks, dan otomatis mundur saat Admin ikut membalas).
-- **Data Science & Forecasting (`ds/`)**: Assessment data mentah UMKM, dataset operasional sintetis berlabel, peramalan permintaan 7 hari ke depan + analitik skip, serta modul pure-Python `ds/allergens/allergen_ner.py`.
+- **Data Science & Forecasting (`ds/`)**: Assessment data mentah UMKM, dataset operasional sintetis berlabel, peramalan permintaan 14 hari dan analitik skip operasional otomatis, serta modul pure-Python `ds/allergens/allergen_ner.py`.
 
 ---
 
@@ -72,7 +72,7 @@ npm ci
 npm run db:migrate
 ```
 
-Migrasi awal menerapkan DDL Contract 1 secara transaksional, satu kali pada schema `public` yang belum memiliki tabel. Database yang sudah terisi ditolak tanpa mengubah data, termasuk ketika sebagian tabel atau indeksnya hilang. Ini menghindari klaim migrasi berhasil hanya berdasarkan keberadaan tabel, tanpa menambah tabel metadata ke kontrak 12 tabel. Tidak ada migrasi otomatis saat server mulai; perubahan skema berikutnya memerlukan persetujuan kontrak.
+Migrasi menerapkan 001 lalu 002 secara transaksional pada schema kosong (17 tabel sesuai Contract 1), atau 002 pada schema awal 12 tabel yang lengkap. Schema parsial atau migrasi ulang setelah upgrade ditolak. Cadangkan database sebelum upgrade. Seed analytics historis diterapkan setelah migrasi dengan `npm run db:seed:analytics` dari `fs/backend` (atau `docker compose run --rm fs-api npm run db:seed:analytics`). Tidak ada migrasi otomatis saat server mulai; perubahan skema berikutnya memerlukan persetujuan kontrak.
 
 Seed menerima JSON dari stdin: `admin` berisi `phone`, `full_name`, `password`, dan opsional `email`; `packages` berisi daftar `code`, `name`, `tier`, `meals_included`, `price_idr`, serta opsional `sessions_allowed` dan `delivery_days`. Harga adalah total paket dalam rupiah. Isi katalog yang sudah dikonfirmasi Owner; repo tidak menetapkan harga atau jumlah porsi paket harian rekaan. Default sesi adalah morning+afternoon (Pagi & Sore) dan hari pengiriman Senin–Sabtu.
 
@@ -133,7 +133,7 @@ docker compose up -d --wait fs-api caddy
 docker compose ps
 ```
 
-Pada update aplikasi, ulangi build dan `docker compose up -d --wait fs-api caddy` tanpa migrasi awal. Pembuatan admin dan katalog paket melalui `db:seed` menunggu data operasional yang dikonfirmasi; deployment awal tidak membuat akun/password default atau paket rekaan.
+Pada update aplikasi, ulangi build dan `docker compose up -d --wait fs-api caddy` tanpa migrasi awal (kecuali upgrade kontrak analytics 002 dari skema 12 tabel yang belum diterapkan). Pembuatan admin dan katalog paket melalui `db:seed` menunggu data operasional yang dikonfirmasi; deployment awal tidak membuat akun/password default atau paket rekaan.
 
 Record A `namirims` sudah mengarah ke VPS dengan proxy Cloudflare aktif. Sertifikat origin Let's Encrypt diterbitkan dan diverifikasi sebelum proxy diaktifkan; mode SSL seluruh zona tidak diubah. Verifikasi publik pada 11 Desember 2026 membuktikan `https://namirims.raftfeed.dev/api/v1/health` (200), `/internal` dan `/internal/test` (404). Frontend belum dibangun sehingga `/` mengembalikan 404; path AI yang terdokumentasi mengembalikan 503 sampai layanan AE tersedia. Status DNS/HTTPS dan sisa OPS-01 dicatat di `docs/PROJECT_TRACKER.md`.
 
