@@ -197,14 +197,14 @@ def _review(raw):
 
 
 class AgentBotClient:
-    """OpenAI-compatible 9router-go client for proprietary Agentic Reply Bot (timeout 8s, 1 retry)."""
+    """OpenAI-compatible 9router client for proprietary Agentic Reply Bot (timeout 30s, 1 retry)."""
 
     def __init__(
         self,
         base_url: str = "",
         api_key: str = "",
         model: str = "gemini-2.5-flash",
-        timeout: float = 8.0,
+        timeout: float = 30.0,
         max_retries: int = 1,
     ) -> None:
         self.base_url = base_url.rstrip("/")
@@ -276,13 +276,15 @@ class AgentBotClient:
     async def _complete(self, messages, parse=None):
         url = f"{self.base_url}/chat/completions"
         headers = {"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"}
-        payload = {
+        payload: Dict[str, Any] = {
             "model": self.model,
             "messages": messages,
             "temperature": 0.0 if parse else 0.2,
-            # Hydrogen Medium counts reasoning toward the completion budget.
-            "max_tokens": 1024,
+            # Hydrogen counts reasoning toward the completion budget.
+            "max_tokens": 4096,
         }
+        if parse is not None:
+            payload["response_format"] = {"type": "json_object"}
 
         for attempt in range(self.max_retries + 1):
             try:
@@ -309,6 +311,6 @@ class AgentBotClient:
                         delay = 4.0
                     await asyncio.sleep(delay)
             except (httpx.TransportError, ValueError) as exc:
-                log.warning("AgentBot attempt %d: %s", attempt + 1, type(exc).__name__)
+                log.warning("AgentBot attempt %d: %s (%s)", attempt + 1, type(exc).__name__, str(exc)[:120])
                 if attempt == self.max_retries:
                     raise

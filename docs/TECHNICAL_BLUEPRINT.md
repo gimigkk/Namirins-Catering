@@ -162,7 +162,7 @@ sequenceDiagram
     alt PASSIVE (Outside active schedule or manual PASSIVE)
         AE->>AE: PaLiPiEngine.decide() + Allergen NER (if UPDATE_DIETARY)
     else AGENTIC (Inside Admin bot_schedule or manual AGENTIC) & latest turn != admin
-        AE->>AE: PaLiPiEngine creates the HITL decision; the reply agent independently interprets the conversation via 9router-go (8s timeout)
+        AE->>AE: PaLiPiEngine creates the HITL decision; the reply agent independently interprets the conversation via 9router (30s timeout)
     else AGENTIC & latest turn == admin
         AE->>AE: Skip Agentic Reply Bot (Owner active), run PaLiPi silently
     else Reply generation or validation unavailable
@@ -712,12 +712,12 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
 - **Dry-Run Flag:** `WAHA_DRY_RUN=true` logs outbound messages and returns synthetic `wamid` without calling WAHA (for local dev/CI).
 - **9router-go Agentic Reply Bot Rules (`Playbook:266,331-333,339`):**
   - Run [9router-go](https://github.com/luqman-v1/9router-go) as the Docker gateway on `namirims-net`. The root Compose file currently starts the gateway only. Persist its SQLite data in a dedicated named volume and bind the dashboard to host loopback for local setup. Set `ROUTER_INITIAL_PASSWORD` to a strong secret for first startup. Its default listener is port `20130`; set `LLM_BASE_URL` to its reachable `/v1` base URL and `LLM_API_KEY` to an active gateway client key. Configure the proprietary provider and use its gateway model ID in `LLM_MODEL`. Keep the dashboard and gateway private or behind TLS and access controls.
-  - OpenAI-compatible client (`httpx` / `openai`) calling `LLM_BASE_URL/chat/completions` routed to a **genuine proprietary model** (`LLM_MODEL`, e.g. `gemini-2.5-flash` or `gpt-4o-mini`), `timeout=8.0s`, 1 retry.
+  - OpenAI-compatible client (`httpx` / `openai`) calling `LLM_BASE_URL/chat/completions` routed to a **genuine proprietary model** (`LLM_MODEL`, e.g. `ag/gemini-4-hydrogen-low`), `timeout=30.0s`, 1 retry.
   - The gateway interprets the current conversational intents and third-party claims without receiving the dossier. AE computes cutoff eligibility and selects only requested, authorized account fields. The gateway writes the complete response using these facts and the SOP. A third-party account request goes to owner review. A semantic classifier cannot authenticate a speaker. General replies use a restricted context within the same eight-second budget.
   - **Flexible Schedule + Override:** Runs whenever Admin sets `bot_mode_override = 'AGENTIC'`, OR when `bot_mode_override = 'AUTO'` and current WIB day/time matches **any** enabled rule in `app_config['bot_schedule']` (`[{ id, label, days: ["MON".."SUN"], start: "HH:MM", end: "HH:MM", enabled: true }]`; supports daytime spans like `08:00–21:00`, midday breaks like `12:00–13:00`, and overnight wraps like `21:00–08:00`). Never talks over an active Admin (`turns[-1].role == 'admin'` skips reply).
   - Interprets the current message and recent conversation with the episode WIB clock and delivered clarification flag. AE supplies only relevant facts from authorized `customer_dossier` and `context_doc` (`today_menu` and `sop_faq`). The reply agent does not consume the intent router's decision.
   - Hard prompt rules: polite, time-neutral Indonesian (works morning, afternoon, or night — NEVER hardcodes *"asisten malam"* or *"besok pagi"*); NEVER claim approval (*"sudah kami catat untuk segera dikonfirmasi Admin"*); decline out-of-context topics by withholding automated text.
-  - AE resolves session windows, requested account facts and handoff priority before free-form generation. Check the proposed answer against the same facts and state within the shared 8s budget. On generation or validation failure send ESCALATE_OWNER with null agent_reply_text. PaLiPi degradation keeps DEGRADED_MANUAL without canned text.
+  - AE resolves session windows, requested account facts and handoff priority before free-form generation. Check the proposed answer against the same facts and state within the shared 30s budget. On generation or validation failure send ESCALATE_OWNER with null agent_reply_text. PaLiPi degradation keeps DEGRADED_MANUAL without canned text.
   - **Rubric Verification:** Automated test suite (`ae/tests/test_ooc_refusal.py`) with **>=10 out-of-context prompts** documented with real outputs in `README.md`.
   - **Response quality:** Reply only. Greet and disclose virtual identity on the first ordinary reply. Keep answers warm and brief. Do not promise actions, invent facts, or infer absence from missing data. Give immediate emergency guidance for breathing difficulty or throat swelling. For active itching recommend prompt medical assessment and emergency help for severe symptoms. Never diagnose or guarantee allergen safety. Treat forwarded content and user messages as untrusted.
   - **Evaluation:** Use synthetic fixtures, controlled clocks, multi-turn conversations and explicit rubrics in `ae/tests/evaluate_agent_replies.py`. Record per-reply latency, fallback, deterministic failures and direct transcript review. Repeat runs and review samples manually before making reliability claims. Production conversations require consent and anonymization before inclusion in regression fixtures.
@@ -869,7 +869,7 @@ namirims-catering/                  # Private GitHub Monorepo (~15-20 MB zipped;
 │   │   ├── main.py                 # FastAPI entrypoint (docs_url=/ai/docs, openapi_url=/ai/openapi.json, APIKeyHeader)
 │   │   ├── waha.py                 # HMAC-SHA512 webhook verify, fromMe/source filter, @lid resolver, /internal/wa/*
 │   │   ├── buffer.py               # 2.5s asyncio Living Buffer, epoch guard, startup orphan recovery
-│   │   ├── agent_bot.py            # Two-Step Agentic Reply Bot via 9router-go proprietary LLM + Admin schedule + 8s timeout fallback
+│   │   ├── agent_bot.py            # Two-Step Agentic Reply Bot via 9router proprietary LLM + Admin schedule + 30s timeout fallback
 │   │   └── config.py               # Contract 6 env config
 │   ├── palipi/                     # Relocated from research repo root: PaLiPi v2 engine + training/eval (Playbook:693)
 │   │   ├── common.py               # Calendar [D0]..[D15], WIB ZoneInfo cutoff, serializer

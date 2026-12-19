@@ -56,7 +56,7 @@ agent_bot = AgentBotClient(
     base_url=os.environ.get("LLM_BASE_URL", ""),
     api_key=os.environ.get("LLM_API_KEY", ""),
     model=os.environ.get("LLM_MODEL", "gemini-2.5-flash"),
-    timeout=float(os.environ.get("AGENT_BOT_TIMEOUT_SEC", "8.0")),
+    timeout=float(os.environ.get("AGENT_BOT_TIMEOUT_SEC", "30.0")),
 )
 
 living_buffer = LivingBuffer(

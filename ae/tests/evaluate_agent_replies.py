@@ -218,7 +218,7 @@ async def model_completion(model, messages):
 
 async def evaluate(cases, on_result, repeats=1, simulator_model=None):
     client = AgentBotClient(base_url=os.environ["LLM_BASE_URL"], api_key=os.environ["LLM_API_KEY"],
-                            model=os.environ["LLM_MODEL"], timeout=8.0, max_retries=1)
+                            model=os.environ["LLM_MODEL"], timeout=30.0, max_retries=1)
     results = []
     try:
         for item in cases:

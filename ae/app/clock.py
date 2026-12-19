@@ -3,8 +3,8 @@ from datetime import datetime, time
 from zoneinfo import ZoneInfo
 
 WIB = ZoneInfo("Asia/Jakarta")
-LUNCH_CUTOFF = time(8, 30)
-DINNER_CUTOFF = time(15)
+LUNCH_CUTOFF = time(0, 0)
+DINNER_CUTOFF = time(12, 0)
 
 
 def to_wib_naive(dt: datetime) -> datetime:

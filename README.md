@@ -181,11 +181,21 @@ Endpoint: `GET /health`, `POST /v1/decision`, `POST /v1/predict-intent`.
 
 ---
 
-### 4. Hubungkan Agentic Reply Bot ke `9router-go`
+### 3b. Unduh Model Artefak (`PaLiPi Qwen3-1.7B Q4_K_M`)
 
-Salin `.env.example` ke `.env` jika belum ada, lalu isi `ROUTER_INITIAL_PASSWORD` dengan password kuat. Jalankan gateway privat dengan `docker compose up -d 9router-go`. Dashboard tersedia di http://localhost:20130. Data gateway disimpan di named volume.
+Model GGUF tidak disimpan di repositori Git karena melebihi batas ukuran file GitHub. Unduh artefak model dari Google Drive (akses untuk `capstone@student.devacademy.id`):
 
-Hubungkan provider proprietary melalui dashboard dan buat client API key. Isi `LLM_API_KEY` dan `LLM_MODEL` dengan client key dan ID model gateway. Untuk `ae-api` pada jaringan Compose, gunakan `LLM_BASE_URL=http://9router-go:20130/v1`. Untuk tes dari host, gunakan `http://localhost:20130/v1`. Simpan secret di `.env` yang tidak dikomit.
+- **GGUF (`palipi-qwen3-1.7b-q4_k_m.gguf`):** https://drive.google.com/file/d/1o37DQ-hj2S1CA0xrWZU_rHfP2MLZ5wgl/view?usp=sharing
+
+Pada VPS produksi, letakkan file tersebut di `/opt/namirims/models/palipi-qwen3-1.7b-q4_k_m.gguf`.
+
+---
+
+### 4. Hubungkan Agentic Reply Bot ke `9router` (Eksternal)
+
+`ae-api` terhubung ke gateway OpenAI-compatible eksternal (`9router`) sehingga tidak ada container `9router-go` lokal di `docker-compose.yml` maupun Coolify.
+
+Salin `.env.example` ke `.env` jika belum ada, lalu isi `LLM_BASE_URL`, `LLM_API_KEY`, dan `LLM_MODEL` (contoh: `LLM_BASE_URL=https://ai.raftfeed.dev/v1`, `LLM_MODEL=ag/gemini-4-hydrogen-medium`). Simpan secret di `.env` yang tidak dikomit.
 
 Set `LLM_BASE_URL`, `LLM_API_KEY`, dan `LLM_MODEL` di environment proses tes, lalu jalankan `.venv/bin/python -m pytest ae/tests/test_ooc_refusal.py -v -s`. Tanpa URL dan key, tes live dilewati.
 

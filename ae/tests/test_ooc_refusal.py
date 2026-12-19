@@ -34,8 +34,8 @@ CUSTOMER_DOSSIER = {
 
 CONTEXT_DOC = {
     "today_menu": {
-        "morning": "Ayam Bakar + Sayur Asem",
-        "afternoon": "Telur Balado + Capcay",
+        "lunch": "Ayam Bakar + Sayur Asem",
+        "dinner": "Telur Balado + Capcay",
     },
     "sop_faq": (
         "Paket Harian Rp12.000-16.000/porsi. "
@@ -182,7 +182,7 @@ async def _call_live_agent(prompt: str):
         base_url=os.environ["LLM_BASE_URL"],
         api_key=os.environ["LLM_API_KEY"],
         model=os.environ.get("LLM_MODEL", "gemini-2.5-flash"),
-        timeout=8.0,
+        timeout=30.0,
         max_retries=1,
     )
     try:

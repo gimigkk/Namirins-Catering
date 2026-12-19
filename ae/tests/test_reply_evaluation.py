@@ -17,11 +17,12 @@ EVAL = runpy.run_path(str(Path(__file__).with_name("evaluate_agent_replies.py"))
 
 
 def test_cutoff_clock_boundaries():
+    from app.clock import WIB
     from app.reply_policy import response_context
-    for meal, hour, minute in (("lunch", 8, 30), ("dinner", 15, 0)):
+    for meal, hour, minute in (("lunch", 0, 0), ("dinner", 12, 0)):
         from datetime import timedelta
         for offset in (-1, 0, 1):
-            now = datetime(2026, 12, 18, hour - 7, minute, tzinfo=timezone.utc) + timedelta(minutes=offset)
+            now = datetime(2026, 12, 18, hour, minute, tzinfo=WIB).astimezone(timezone.utc) + timedelta(minutes=offset)
             _, facts = response_context({"handling":"routine","topics": ["skip"], "session":meal, "date":"2026-12-18"}, {}, {"clock_wib": now.isoformat()})
             if offset < 0:
                 assert facts["state"] == "silent"  # Open hours without eligibility evidence.
