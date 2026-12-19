@@ -54,8 +54,29 @@ jobs:
             ghcr.io/gimigkk/namirins-web:latest
             ghcr.io/gimigkk/namirins-web:${{ github.sha }}
 
+      - name: Build and push AE image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ae/Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ghcr.io/gimigkk/namirins-ae:latest
+            ghcr.io/gimigkk/namirins-ae:${{ github.sha }}
+
       - name: Trigger Coolify deployment
         run: |
           curl -fsS -X POST \
             -H "Authorization: Bearer ${{ secrets.COOLIFY_API_TOKEN }}" \
             "${{ secrets.COOLIFY_DEPLOY_URL }}"
+
+      - name: Trigger Coolify AE deployment
+        env:
+          COOLIFY_AE_DEPLOY_URL: ${{ secrets.COOLIFY_AE_DEPLOY_URL }}
+        run: |
+          if [ -n "$COOLIFY_AE_DEPLOY_URL" ]; then
+            curl -fsS -X POST \
+              -H "Authorization: Bearer ${{ secrets.COOLIFY_API_TOKEN }}" \
+              "$COOLIFY_AE_DEPLOY_URL"
+          fi
