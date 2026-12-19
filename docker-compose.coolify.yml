@@ -1,7 +1,7 @@
 name: namirims
 
 services:
-  postgres:
+  namirims-db:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
@@ -25,12 +25,12 @@ services:
     restart: "no"
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://namirims:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in Coolify}@postgres:5432/namirims
+      DATABASE_URL: postgresql://namirims:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in Coolify}@namirims-db:5432/namirims
       AE_API_URL: http://ae-api:8000
     networks:
       - namirims-net
     depends_on:
-      postgres:
+      namirims-db:
         condition: service_healthy
     command: ["node", "src/db/ensure-schema.js"]
 
@@ -39,7 +39,7 @@ services:
     restart: unless-stopped
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://namirims:${POSTGRES_PASSWORD}@postgres:5432/namirims
+      DATABASE_URL: postgresql://namirims:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in Coolify}@namirims-db:5432/namirims
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in Coolify}
       DEV_OTP_BYPASS: 'false'
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY in Coolify}
