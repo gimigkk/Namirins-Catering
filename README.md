@@ -72,7 +72,7 @@ npm ci
 npm run db:migrate
 ```
 
-Migrasi menerapkan 001 lalu 002 secara transaksional pada schema kosong (17 tabel sesuai Contract 1), atau 002 pada schema awal 12 tabel yang lengkap. Schema parsial atau migrasi ulang setelah upgrade ditolak. Cadangkan database sebelum upgrade. Seed analytics historis diterapkan setelah migrasi dengan `npm run db:seed:analytics` dari `fs/backend` (atau `docker compose run --rm fs-api npm run db:seed:analytics`). Tidak ada migrasi otomatis saat server mulai; perubahan skema berikutnya memerlukan persetujuan kontrak.
+Cadangkan database sebelum upgrade. Jalankan migrasi **sebelum** menyalakan backend baru, termasuk jika Google dinonaktifkan. Database kosong menjalankan 001–003 dalam satu transaksi. Database 12 tabel menjalankan 002 dan 003. Database 17 tabel versi 002 cukup menjalankan 003 untuk penautan Google. Jumlah tabel tetap 17. CLI menolak skema parsial dan migrasi ulang. Layanan `migrate` di Compose Coolify melewati skema yang sudah mutakhir. Seed analytics historis dijalankan terpisah dengan `npm run db:seed:analytics` dari `fs/backend`.
 
 Seed menerima JSON dari stdin: `admin` berisi `phone`, `full_name`, `password`, dan opsional `email`; `packages` berisi daftar `code`, `name`, `tier`, `meals_included`, `price_idr`, serta opsional `sessions_allowed` dan `delivery_days`. Harga adalah total paket dalam rupiah. Isi katalog yang sudah dikonfirmasi Owner; repo tidak menetapkan harga atau jumlah porsi paket harian rekaan. Default sesi adalah morning+afternoon (Pagi & Sore) dan hari pengiriman Senin–Sabtu.
 
@@ -101,7 +101,16 @@ npm start
 
 Seed menormalisasi nomor telepon, menyimpan hash bcrypt, dan mengisi konfigurasi awal bot `PASSIVE`, jadwal kosong, menu/SOP kosong, serta status WA `STOPPED`. Seed ulang tidak menimpa password, harga paket, atau konfigurasi yang sudah ada. Nomor milik Student tidak dapat dipakai sebagai admin seed. `DEV_OTP_BYPASS=true` ditolak saat `NODE_ENV=production`.
 
-`GET http://localhost:4000/api/v1/health` mengembalikan `200` setelah berhasil mengakses PostgreSQL, atau `503` dengan envelope error JSON saat DB tidak tersedia. FS-01 belum mencakup endpoint autentikasi maupun UI.
+`GET http://localhost:4000/api/v1/health` mengembalikan `200` setelah berhasil mengakses PostgreSQL, atau `503` dengan envelope error JSON saat DB tidak tersedia.
+
+### Login mahasiswa melalui Google dan WhatsApp
+
+1. Buat [OAuth client jenis Web application](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid) dan daftarkan origin frontend di **Authorized JavaScript origins**, misalnya `https://namirims.raftfeed.dev` dan `http://localhost:5173`. Gunakan origin tanpa path. Alur popup ini hanya membutuhkan client ID.
+2. Isi `GOOGLE_CLIENT_ID` dan `WAHA_BUSINESS_PHONE` pada environment `fs-api`. Nomor tujuan harus sama dengan nomor bisnis yang dipasangkan ke WAHA, dalam format digit `628...`. Tanpa client ID, login manual tetap tersedia. Tanpa nomor bisnis, mahasiswa mengisi nomor sendiri lalu menerima OTP.
+3. Jalankan versi terbaru frontend, `fs-api` dan `ae-api` bersama. Untuk pengiriman sungguhan, pastikan WAHA terhubung, webhook HMAC aktif, `WAHA_DRY_RUN=false` dan `DEV_OTP_BYPASS=false`. Gunakan nomor pengujian yang diizinkan saat demo. Untuk development lokal, arahkan `VITE_API_PROXY_TARGET` ke `http://localhost:4000` sebelum menjalankan Vite.
+4. Buka `/order`, lanjutkan dengan Google, pilih **Hubungkan WhatsApp**, kirim pesan yang sudah terisi dan kembali ke tab semula. Bila nomor tidak terdeteksi, pilih **Masukkan nomor manual**. Kode OTP berlaku lima menit dengan maksimal lima percobaan. Sesi penautan berakhir dalam 15 menit.
+
+Setelah verifikasi berhasil, mahasiswa dapat masuk lagi dengan Google. Akun dengan nomor yang sudah terdaftar mempertahankan profil dan langganannya. Alamat email tidak dipakai untuk mencocokkan akun. Admin menggunakan nomor dan kata sandi. Pengguna Google yang ingin membuat kata sandi dapat memakai **Lupa Sandi** dengan verifikasi WhatsApp.
 
 ```bash
 # Jalankan di fs/backend. DATABASE_URL wajib menunjuk instance PG16 lokal/disposable

@@ -142,11 +142,13 @@ export function createAdminCustomersRouter({ db, guards }) {
 
     const sets = [];
     const params = [];
+    let phoneGuard = '';
     for (const [field, raw] of Object.entries(value)) {
       let next = raw;
       if (field === 'phone') next = normalizePhone(raw);
       if (field === 'email') next = emptyToNull(raw);
       params.push(next);
+      if (field === 'phone') phoneGuard = ` AND (google_sub IS NULL OR phone = $${params.length})`;
       sets.push(`${field} = $${params.length}`);
     }
     params.push(id);
@@ -156,7 +158,7 @@ export function createAdminCustomersRouter({ db, guards }) {
     try {
       ({ rows } = await db.query(
         `UPDATE users SET ${sets.join(', ')}
-         WHERE id = $${params.length} AND role = 'STUDENT'
+         WHERE id = $${params.length} AND role = 'STUDENT'${phoneGuard}
          RETURNING ${CUSTOMER_COLUMNS}`,
         params,
       ));
@@ -164,6 +166,11 @@ export function createAdminCustomersRouter({ db, guards }) {
       throw uniqueViolation(error);
     }
     if (rows.length === 0) {
+      if (phoneGuard && (await db.query(
+        "SELECT 1 FROM users WHERE id = $1 AND role = 'STUDENT' AND google_sub IS NOT NULL", [id],
+      )).rowCount) {
+        throw httpError(409, 'PHONE_VERIFICATION_REQUIRED', 'Perubahan nomor akun Google memerlukan verifikasi WhatsApp.');
+      }
       throw httpError(404, 'CUSTOMER_NOT_FOUND', 'Pelanggan tidak ditemukan.', {});
     }
     res.json({ customer: rows[0] });

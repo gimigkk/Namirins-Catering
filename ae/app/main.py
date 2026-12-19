@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 import json
 import logging
 import os
+import re
 from typing import Any, Dict, Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
@@ -180,6 +181,23 @@ async def waha_webhook(
     wamid = str(payload.get("id") or "").strip()
     if not wamid:
         return {"status": "ignored", "reason": "missing_wamid"}
+
+    # Keep even malformed commands and media captions out of chat history and AI.
+    if "NAMIRIMS-LINK" in msg_body.upper():
+        command = re.fullmatch(r"NAMIRIMS-LINK ([A-Za-z0-9_-]{32})", msg_body)
+        if (
+            not command
+            or payload.get("body") != msg_body
+            or payload.get("fromMe") is not False
+            or body.get("session", waha_client.session) != waha_client.session
+            or not isinstance(payload.get("id"), str)
+            or not re.fullmatch(r"[0-9]+@(?:c\.us|s\.whatsapp\.net|lid)", wa_chat_id)
+            or not re.fullmatch(r"62[0-9]{8,13}", chat_key)
+            or resolved_jid not in (f"{chat_key}@c.us", f"{chat_key}@s.whatsapp.net")
+        ):
+            return {"status": "ignored", "reason": "invalid_google_link"}
+        await fs_client.post_google_whatsapp(token=command[1], phone=chat_key, wamid=wamid)
+        return {"status": "ok", "handled": "google_link"}
 
     turn_resp = await fs_client.persist_turn(
         {

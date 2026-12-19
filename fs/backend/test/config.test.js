@@ -46,6 +46,8 @@ test('maps all production settings and requires secrets there', () => {
     databaseUrl,
     nodeEnv: 'production',
     devOtpBypass: false,
+    googleClientId: null,
+    waBusinessPhone: null,
     jwtSecret: production.JWT_SECRET,
     internalApiKey: production.INTERNAL_API_KEY,
     aeApiUrl: 'http://ae-api:8000',
@@ -58,6 +60,15 @@ test('maps all production settings and requires secrets there', () => {
     delete env[key];
     assert.throws(() => readConfig(env), new RegExp(key));
   }
+});
+
+test('accepts a Google Web client ID and canonical WhatsApp destination only', () => {
+  const options = { GOOGLE_CLIENT_ID: '123-demo.apps.googleusercontent.com', WAHA_BUSINESS_PHONE: '628000000000' };
+  const config = readConfig({ ...production, ...options });
+  assert.equal(config.googleClientId, options.GOOGLE_CLIENT_ID);
+  assert.equal(config.waBusinessPhone, options.WAHA_BUSINESS_PHONE);
+  assert.throws(() => readConfig({ ...production, GOOGLE_CLIENT_ID: 'not-an-id' }), /GOOGLE_CLIENT_ID/);
+  assert.throws(() => readConfig({ ...production, WAHA_BUSINESS_PHONE: '62800?text=foo' }), /WAHA_BUSINESS_PHONE/);
 });
 
 test('rejects invalid values and never echoes secret values', () => {
