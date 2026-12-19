@@ -12,7 +12,7 @@ import httpx
 from palipi.common import parse_clock
 from palipi.pipeline import PaLiPiEngine
 
-from .agent_bot import AgentBotClient, STATIC_AGENT_FALLBACK, should_reply_agent
+from .agent_bot import AgentBotClient, should_reply_agent
 
 log = logging.getLogger(__name__)
 
@@ -165,6 +165,8 @@ class LivingBuffer:
         epoch = self._epochs.get(chat_key, 0) + 1
         self._epochs[chat_key] = epoch
         self._contexts[chat_key] = {
+            "deescalation_attempted": turn_resp.get("deescalation_attempted") is True,
+            "owner_takeover": turn_resp.get("owner_takeover"),
             "chat_key": chat_key,
             "wa_chat_id": wa_chat_id,
             "last_turn_id": turn_resp["turn_id"],
@@ -201,6 +203,9 @@ class LivingBuffer:
             log.exception("LivingBuffer flush error for chat_key=%s: %s", chat_key, exc)
 
     async def _process_episode(self, chat_key: str, epoch: int, ctx: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        # FS persists inbound messages and owns the hold across restarts.
+        if ctx.get("owner_takeover") is not False:
+            return None
         t0 = time.perf_counter()
         degraded = False
         try:
@@ -213,24 +218,27 @@ class LivingBuffer:
             decision = build_degraded_decision()
             latency_ms = int(round((time.perf_counter() - t0) * 1000.0))
 
-        # Epoch guard before calling 9router or ingesting stale work
+        # Epoch guard before calling 9router-go or ingesting stale work
         if self._epochs.get(chat_key) != epoch:
             return None
 
         mode = str(ctx.get("active_mode") or "PASSIVE").upper()
         clock_dt = parse_clock(ctx["clock_wib"]) if ctx.get("clock_wib") else None
+        clarified = False
         agent_reply_text: Optional[str] = None
-        if should_reply_agent(mode, ctx["turns"], now_wib=clock_dt, bot_schedule=ctx.get("bot_schedule")):
-            if degraded:
-                agent_reply_text = STATIC_AGENT_FALLBACK
-            else:
-                agent_reply_text, _ = await self.agent_bot.generate_reply(
-                    turns=ctx["turns"],
-                    palipi_decision=decision,
-                    customer_dossier=ctx.get("customer_dossier"),
-                    context_doc=ctx.get("context_doc"),
-                )
-
+        if not degraded and should_reply_agent(mode, ctx["turns"], now_wib=clock_dt, bot_schedule=ctx.get("bot_schedule")):
+            result = await self.agent_bot.respond(
+                turns=ctx["turns"],
+                attempted=ctx["deescalation_attempted"],
+                customer_dossier=ctx.get("customer_dossier"),
+                context_doc={**(ctx.get("context_doc") or {}), "clock_wib": ctx["clock_wib"]},
+            )
+            clarified = result.clarified
+            agent_reply_text = result.text
+            if result.takeover:
+                decision.update(action="ESCALATE_OWNER", risk_flag="ESCALATE_TO_HUMAN",
+                                target_slots=[], session="unspecified", package_tier="unspecified",
+                                dietary_notes=None, allergens=[])
         if self._epochs.get(chat_key) != epoch:
             return None
 
@@ -244,6 +252,7 @@ class LivingBuffer:
             "latency_ms": latency_ms,
             "decision": decision,
             "agent_reply_text": agent_reply_text,
+            "deescalation_attempted": clarified,
         }
         return await self.fs.ingest_hitl(ingest_payload)
 

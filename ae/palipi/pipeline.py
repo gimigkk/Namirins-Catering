@@ -95,7 +95,9 @@ SYSTEM_PROMPT = (
     "d: daftar integer offset hari 0..15 dari KALENDER (kosong [] jika bukan skip/cancel)\n"
     "s: lunch|dinner|both|unspecified | k: unspecified|hemat|nikmat|kenyang|bulanan|mingguan|ayam|protein|reguler|vegetarian\n"
     "u: 0..4 (posisi turn Pelanggan penentu dari belakang) | r: 0 (aman) atau 1 (bahaya/eskalasi)\n"
-    "Aturan: Bahaya/komplain serius -> ESCALATE_OWNER (r=1) selalu menang. "
+    "Aturan: Bahaya, komplain serius, minta manusia/Admin atau minta bot berhenti -> ESCALATE_OWNER (r=1) segera. "
+    "Jika bot sudah sekali menenangkan dan pelanggan masih kesal atas masalah yang sama, ESCALATE_OWNER (r=1). "
+    "Pertanyaan lanjutan biasa bukan eskalasi. "
     "QUERY_ONLY: tanya/basa-basi/di luar topik/retraction. None: HANYA jika skip/cancel lewat cutoff. "
     "Cutoff hari ini: lunch < 08:30, dinner < 15:00 WIB."
 )

@@ -22,7 +22,7 @@ Do not edit files outside your track folder unless fixing an approved cross-trac
 | `infra/` & root configs | `OPS` | `docker-compose.yml`, `infra/Caddyfile`, `infra/Dockerfile.caddy`, `.env.example`, `.gitignore`, `.dockerignore` | Caddy serves SPA + `/api/v1/*` + `/ai/docs` + `/ai/openapi.json` + key-gated `/ai/v1/*`; MUST return `404` for `/internal/*`. |
 
 ## 3. Non-Negotiable Architecture Invariants (Do Not Break)
-1. **PVE / "Super Friendly Autofill":** Zero autonomous DB mutations from `PaLiPi` or `9router`. Every Student & Admin workflow MUST work 100% manually when `ae-api` and `llama-server` are stopped.
+1. **PVE / "Super Friendly Autofill":** Zero autonomous DB mutations from `PaLiPi` or `9router-go`. Every Student & Admin workflow MUST work 100% manually when `ae-api` and `llama-server` are stopped.
 2. **Database Concurrency & Watermarks (`fs/backend/`):**
    - Acquire `pg_advisory_xact_lock(hashtext('cust:' || customer_id::text))` on ALL delivery mutations (`student/skips`, `admin/deliveries`, `hitl/approve`, `subscriptions/approve`, midnight cron).
    - Acquire `pg_advisory_xact_lock(hashtext(chat_key))` on HITL ingest & approve; approve MUST verify `expected_version` + `last_turn_id` (else `409 Conflict` + `latest_draft`).
@@ -41,7 +41,7 @@ Do not edit files outside your track folder unless fixing an approved cross-trac
    - Normalize `PaLiPi` `action=None` -> `"CUTOFF_REJECTED"` and `session=None` -> `"unspecified"` before `/internal/hitl/ingest`.
    - If ingest returns `ignored_stale: true`, skip BOTH `hitl_drafts` upsert and `outbox_messages` insert.
    - Never `DELETE` `chat_messages` (soft-archive via `consumed_by_draft_id`). Write `sender_role='bot'` ONLY after WAHA `200 OK`. Cap outbox retries at `attempts >= 8 -> FAILED`.
-   - Agentic Reply Mode (active per Admin-configured weekly `bot_schedule` rules or manual `AGENTIC` override, any time of day) calls a genuine proprietary LLM via `9router` (`LLM_BASE_URL`/`LLM_MODEL`), uses time-neutral wording, never claims approval, refuses out-of-context prompts, skips reply when latest turn is `admin`, and falls back after 8s timeout.
+   - Agentic Reply Mode (active per Admin-configured weekly `bot_schedule` rules or manual `AGENTIC` override, any time of day) calls a genuine proprietary LLM via `9router-go` (`LLM_BASE_URL`/`LLM_MODEL`), uses time-neutral wording, never claims approval, refuses out-of-context prompts, skips reply when latest turn is `admin`, and falls back after 8s timeout.
 6. **Auth, Input Hygiene & Security:**
    - Same-origin HttpOnly `SameSite=Lax; Secure` JWT cookie (required for iOS Safari `EventSource` SSE).
    - Normalize all phone inputs (`strip non-digits; leading 0 -> 62`); coerce empty `email=""` -> `NULL`.
