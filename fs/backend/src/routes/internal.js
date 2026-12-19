@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import express from 'express';
 import Joi from 'joi';
 import { computeValidationWarnings } from '../services/hitl.js';
+import { receiveWhatsAppLink } from './google.js';
 
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 const DAY_ALIASES = {
@@ -289,6 +290,17 @@ export function createInternalRouter({ db, config, sse } = {}) {
       return;
     }
     next();
+  });
+
+  router.post('/auth/google/whatsapp', async (req, res) => {
+    const { error, value } = Joi.object({
+      token: Joi.string().pattern(/^[A-Za-z0-9_-]{32}$/).required(),
+      phone: Joi.string().pattern(/^62\d{8,13}$/).required(),
+      wamid: Joi.string().trim().max(512).required(),
+    }).required().validate(req.body);
+    if (error) return invalidBody(res, error);
+    await receiveWhatsAppLink(db, value);
+    res.json({ ok: true });
   });
 
   router.post('/chat/turns', async (req, res) => {

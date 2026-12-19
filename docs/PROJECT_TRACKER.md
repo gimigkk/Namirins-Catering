@@ -28,6 +28,8 @@ Lock or override before Day-2 sprint kickoff:
 - [ ] **F-AUTH-03 (`P0` `[FS]`):** HttpOnly `SameSite=Lax; Secure` JWT cookie Login/Logout/`GET /auth/me` with `bcrypt` hashing and strict `STUDENT` vs `ADMIN` RBAC route guards (`401`/`403`).
 - [ ] **F-AUTH-04 (`P0` `[FS]`):** Non-prod `DEV_OTP_BYPASS=true` toggle hard-blocked whenever `NODE_ENV=production`.
 
+Google Sign-In extends F-AUTH-01 and F-AUTH-03 for students. First use requires a WhatsApp OTP after click-to-chat or manual number entry. Local checks cover simulated Google and WhatsApp responses with PostgreSQL 16. Live Google origin, WAHA delivery and track approvals remain pending.
+
 ### 1.2 Student Web Portal — Mobile-First (`[FS]`)
 - [ ] **F-STU-01 (`P0` `[FS]`):** Student Dashboard showing active subscription, derived `remaining_quota` (`COUNT(SCHEDULED)`), upcoming meal calendar, skip history (`skip_history[]`), and profile/dietary summary.
 - [ ] **F-STU-02 (`P0` `[FS]`):** Package Catalog & Subscription Request form (`POST /api/v1/student/subscriptions` -> `PENDING_PAYMENT` awaiting Admin approval).

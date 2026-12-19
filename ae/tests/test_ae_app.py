@@ -284,6 +284,50 @@ def test_living_buffer_burst_dedup_cutoff_degraded_and_recovery() -> None:
     asyncio.run(_run())
 
 
+def test_whatsapp_google_link_is_private_and_never_enters_chat() -> None:
+    client = TestClient(M.app)
+    token = "aB1-_" * 6 + "Z0"
+    phone = "6281234567890"
+    message = f"NAMIRIMS-LINK {token}"
+    incoming = {"id": "m1", "fromMe": False, "from": f"{phone}@c.us", "body": message}
+
+    def send(changes=None, *, signature=None, session="default"):
+        raw = json.dumps({"event": "message.any", "session": session, "payload": {**incoming, **(changes or {})}}).encode()
+        return client.post("/internal/webhooks/waha", content=raw, headers={"X-Webhook-Hmac": signature or _sign(raw)})
+
+    fs_http = AsyncMock()
+    fs_http.post.return_value = httpx.Response(200, json={"ok": True}, request=httpx.Request("POST", "http://fs"))
+    with (
+        patch.object(M.fs_client, "_http", return_value=fs_http),
+        patch.object(M.living_buffer, "on_turn_persisted", return_value={}) as buffer,
+        patch.object(M.waha_client, "dry_run", True),
+        patch.dict(os.environ, WAHA_DEV_ALLOWLIST=""),
+    ):
+        assert send(signature="bad").status_code == 401
+        assert send(session="other").json()["status"] == "ignored"
+        with patch.dict(os.environ, WAHA_DEV_ALLOWLIST="628000000001"):
+            assert send().json()["reason"] == "dev_allowlist"
+        for changes in (
+            {"fromMe": True, "source": "app"}, {"fromMe": None}, {"fromMe": 0},
+            {"from": f"{phone}@g.us"}, {"from": f"{phone}@lid"}, {"from": f"{phone}@unknown"},
+            {"from": "6281@c.us"}, {"from": "123456789012@c.us"}, {"from": f"x{phone}@c.us"},
+            {"id": ""}, {"id": 12}, {"hasMedia": True},
+            {"body": "NAMIRIMS-LINK"}, {"body": message[:-1]}, {"body": message + "x"},
+            {"body": message[:-1] + "+"}, {"body": message.lower()}, {"body": message + "\n"},
+            {"body": "forwarded: " + message},
+        ):
+            assert send(changes).json()["status"] == "ignored", changes
+        fs_http.post.assert_not_awaited()
+
+        url = f"{M.fs_client.base_url}/internal/auth/google/whatsapp"
+        assert send().json() == {"status": "ok", "handled": "google_link"}
+        fs_http.post.assert_awaited_once_with(url, json={"token": token, "phone": phone, "wamid": "m1"})
+        with patch.object(M.waha_client, "resolve_chat_key", return_value=(phone, f"{phone}@s.whatsapp.net")):
+            assert send({"from": "12345@lid", "id": "m2"}).json()["handled"] == "google_link"
+        fs_http.post.assert_awaited_with(url, json={"token": token, "phone": phone, "wamid": "m2"})
+        buffer.assert_not_awaited()
+
+
 def test_fastapi_endpoints_webhook_and_swagger() -> None:
     client = TestClient(M.app)
     hdr = {"X-Internal-Api-Key": "test-internal-key"}

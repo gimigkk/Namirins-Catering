@@ -8,6 +8,7 @@ import { AgenticSettingsPage } from './pages/admin/AgenticSettingsPage.jsx';
 import { ManifestPage } from './pages/admin/ManifestPage.jsx';
 import { StudentPortalPage } from './pages/student/StudentPortalPage.jsx';
 import { AuthModal } from './pages/auth/AuthModal.jsx';
+import { SignInPage } from './pages/auth/SignInPage.jsx';
 import { useRoute } from './lib/router.js';
 import {
   PREVIEW_TODAY_ISO,
@@ -107,6 +108,23 @@ function nextDeliverySlot(deliveries) {
 
 export default function App() {
   const { path, pkgCode, navigate } = useRoute();
+
+  useEffect(() => {
+    if (path === '/') {
+      document.title = 'Namirims Catering · Katering Harian Mahasiswa IPB Dramaga';
+    } else if (path === '/order') {
+      document.title = 'Portal Pesan & Skip · Namirims Catering';
+    } else {
+      document.title = 'Portal Dapur · Namirims Catering';
+    }
+  }, [path]);
+
+  // Leaving the portal discards all private data and any pending sign-in requests.
+  if (path === '/') return <LandingPage onNavigate={navigate} />;
+  return <Portal path={path} pkgCode={pkgCode} navigate={navigate} />;
+}
+
+function Portal({ path, pkgCode, navigate }) {
   const portalMode = path === '/order' ? 'student' : 'admin';
 
   const [activeTab, setActiveTab] = useState('home'); // 'home' | 'queue' | 'manifest' | 'customers' | 'settings'
@@ -119,22 +137,10 @@ export default function App() {
   const [customersSubTab, setCustomersSubTab] = useState('customers');
   const [authOpen, setAuthOpen] = useState(false);
 
-  // Sync document title with active route (R-39)
-  useEffect(() => {
-    if (path === '/') {
-      document.title = 'Namirims Catering · Katering Harian Mahasiswa IPB Dramaga';
-    } else if (path === '/order') {
-      document.title = 'Portal Pesan & Skip · Namirims Catering';
-    } else {
-      document.title = 'Portal Dapur · Namirims Catering';
-    }
-  }, [path]);
-
   const [isPreviewMode, setIsPreviewMode] = useState(true);
   const [currentUser, setCurrentUser] = useState(null);
-  const [authRequired, setAuthRequired] = useState(false);
   const [sseStatus, setSseStatus] = useState('offline');
-  const [uiState, setUiState] = useState('ready'); // 'loading' | 'ready' | 'error'
+  const [uiState, setUiState] = useState('loading');
   const [toast, setToast] = useState(null);
 
   // Core Operational State
@@ -172,8 +178,10 @@ export default function App() {
   }, []);
 
   const hydrateFromBackend = useCallback(async () => {
+    let online = false;
     try {
       await api.getHealth();
+      online = true;
       setIsPreviewMode(false);
 
       // Load public packages immediately
@@ -190,7 +198,6 @@ export default function App() {
       } catch (err) {
         if (err?.response?.status === 401) {
           setCurrentUser(null);
-          setAuthRequired(true);
           setDrafts([]);
           setCustomers([]);
           setManifestDeliveries([]);
@@ -203,14 +210,13 @@ export default function App() {
         throw err;
       }
 
-      setCurrentUser(user);
-      setAuthRequired(false);
-
       if (user?.role === 'STUDENT') {
         await hydrateStudentDashboard();
+        setCurrentUser(user);
         setUiState('ready');
         return;
       }
+      if (user?.role !== 'ADMIN') throw new Error('Sesi tidak valid.');
 
       const todayIso = todayWibIso();
       if (manifestDateRef.current === PREVIEW_TODAY_ISO) {
@@ -277,34 +283,34 @@ export default function App() {
           })),
         );
       }
+      setCurrentUser(user);
       setUiState('ready');
     } catch {
-      // Backend offline -> stay cleanly in preview mode with zero console clutter
-      setIsPreviewMode(true);
-      setAuthRequired(false);
-      setUiState('ready');
+      // Only local development may open offline sample data.
+      if (import.meta.env.DEV && !online) {
+        setIsPreviewMode(true);
+        setUiState('ready');
+      } else {
+        setUiState('error');
+      }
     }
   }, [hydrateStudentDashboard]);
 
   useEffect(() => {
-    // Public landing page renders statically without blocking on API health
-    if (path === '/') return;
     hydrateFromBackend();
   }, [path, hydrateFromBackend]);
 
-  // Auto-open OTP Auth modal when navigating to /order?pkg=... against live API while unauthenticated
-  useEffect(() => {
-    if (path === '/order' && !isPreviewMode && authRequired) {
-      setAuthOpen(true);
-    }
-  }, [path, isPreviewMode, authRequired]);
-
   const currentUserId = currentUser?.id ?? null;
   const currentUserRole = currentUser?.role ?? null;
+  const portalPath = currentUserRole === 'STUDENT' ? '/order' : '/admin';
+  const routeMismatch = !isPreviewMode && currentUser && path !== portalPath;
+  useEffect(() => {
+    if (routeMismatch) navigate(portalPath, { replace: true });
+  }, [routeMismatch, portalPath, navigate]);
 
   // Realtime SSE stream when authenticated as Admin against live backend
   useEffect(() => {
-    if (path !== '/admin' || isPreviewMode || authRequired || currentUserRole !== 'ADMIN') {
+    if (path !== '/admin' || isPreviewMode || currentUserRole !== 'ADMIN') {
       return undefined;
     }
     return subscribeAdminStream({
@@ -316,7 +322,7 @@ export default function App() {
       },
       onPollFallback: hydrateFromBackend,
     });
-  }, [path, isPreviewMode, authRequired, currentUserId, currentUserRole, hydrateFromBackend]);
+  }, [path, isPreviewMode, currentUserId, currentUserRole, hydrateFromBackend]);
 
   // Refetch manifest when viewing a specific date against live backend
   useEffect(() => {
@@ -829,19 +835,45 @@ export default function App() {
     }));
   }
 
+  const handleAuthenticated = useCallback((user) => {
+    showToast(`Masuk sebagai ${user.full_name}.`, 'success');
+    if (isPreviewMode) {
+      setCurrentUser(user);
+      return;
+    }
+    setUiState('loading');
+    const destination = user.role === 'STUDENT' ? '/order' : '/admin';
+    if (path !== destination) navigate(destination);
+    else hydrateFromBackend();
+  }, [isPreviewMode, path, navigate, hydrateFromBackend, showToast]);
+
   async function handleLogout() {
     if (!isPreviewMode) {
-      await api.logout().catch(() => {});
+      try {
+        await api.logout();
+      } catch {
+        showToast('Gagal keluar. Periksa koneksi lalu coba lagi.', 'error');
+        return;
+      }
+      window.google?.accounts?.id?.disableAutoSelect?.();
     }
-    setCurrentUser(null);
-    setAuthRequired(!isPreviewMode);
     navigate('/');
-    showToast('Sesi keluar berhasil.', 'info');
   }
 
-  // Public Landing Page at "/"
-  if (path === '/') {
-    return <LandingPage onNavigate={navigate} />;
+  if (uiState === 'loading' || routeMismatch) {
+    return <main className="min-h-dvh grid place-items-center" role="status">Memeriksa sesi…</main>;
+  }
+  if (uiState === 'error') {
+    return (
+      <main className="min-h-dvh flex flex-col items-center justify-center gap-4 p-5 text-center">
+        <p role="alert">Portal belum dapat dimuat. Periksa koneksimu.</p>
+        <button className="btn-primary-blue" onClick={hydrateFromBackend}>Coba lagi</button>
+        <button className="btn-ghost" onClick={() => navigate('/')}>Beranda</button>
+      </main>
+    );
+  }
+  if (!isPreviewMode && !currentUser) {
+    return <SignInPage onAuthenticated={handleAuthenticated} onBack={() => navigate('/')} hasPackage={Boolean(pkgCode)} />;
   }
 
   return (
@@ -862,8 +894,7 @@ export default function App() {
             packages={packages}
             initialPackageCode={pkgCode}
             isPreviewMode={isPreviewMode}
-            authRequired={authRequired}
-            onOpenAuth={() => setAuthOpen(true)}
+            onLogout={handleLogout}
             onBackToLanding={() => navigate('/')}
             onBackToAdmin={() => navigate('/admin')}
             onSkipDelivery={handleStudentSkip}
@@ -893,7 +924,6 @@ export default function App() {
             auditLogs={auditLogs}
             isPreviewMode={isPreviewMode}
             currentUser={currentUser}
-            authRequired={authRequired}
             sseStatus={sseStatus}
             uiState={uiState}
             onRetryLoad={hydrateFromBackend}
@@ -976,19 +1006,7 @@ export default function App() {
         open={authOpen}
         onClose={() => setAuthOpen(false)}
         isPreviewMode={isPreviewMode}
-        onAuthenticated={async (user) => {
-          setCurrentUser(user || null);
-          setAuthRequired(false);
-          showToast(`Masuk sebagai ${user?.full_name || 'Pengguna'}.`, 'success');
-          if (user?.role === 'STUDENT') {
-            if (path !== '/order') navigate('/order');
-          } else if (path !== '/admin') {
-            navigate('/admin');
-          }
-          if (!isPreviewMode) {
-            await hydrateFromBackend();
-          }
-        }}
+        onAuthenticated={handleAuthenticated}
       />
 
       {/* Global Toast Notification */}

@@ -38,6 +38,8 @@ export function createApp(database, config = testConfig) {
   Object.assign(app.locals, { sse, outbox });
 
   app.disable('x-powered-by');
+  // Only Caddy publishes this private service and replaces X-Forwarded-For.
+  if (config.nodeEnv === 'production') app.set('trust proxy', 1);
   app.use(cookieParser());
   app.use(express.json({ limit: '32kb' }));
   app.get('/api/v1/health', async (_req, res) => {

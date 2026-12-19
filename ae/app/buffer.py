@@ -102,6 +102,13 @@ class FsApiClient:
         resp.raise_for_status()
         return resp.json()
 
+    async def post_google_whatsapp(self, *, token: str, phone: str, wamid: str) -> None:
+        resp = await self._http().post(
+            f"{self.base_url}/internal/auth/google/whatsapp",
+            json={"token": token, "phone": phone, "wamid": wamid},
+        )
+        resp.raise_for_status()
+
     async def ingest_hitl(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         resp = await self._http().post(f"{self.base_url}/internal/hitl/ingest", json=payload)
         resp.raise_for_status()

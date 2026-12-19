@@ -32,6 +32,8 @@ services:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in the private .env}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the private .env}
       DEV_OTP_BYPASS: 'false'
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      WAHA_BUSINESS_PHONE: ${WAHA_BUSINESS_PHONE:-}
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY in the private .env}
       AE_API_URL: http://ae-api:8000
     networks:
