@@ -333,7 +333,7 @@ Seluruh statistik bersumber dari `ae/reports/clean_dataset_audit.json`, `ae/pali
 ---
 
 ## Tautan Model & Dokumentasi Utama
-- **Google Drive Evaluator Share (`palipi-qwen3-1.7b-q4_k_m.gguf`)**: `[will add later]` (Viewer: `capstone@student.devacademy.id`)
+- **Google Drive Evaluator Share (`palipi-qwen3-1.7b-q4_k_m.gguf`)**: [Download GGUF Model](https://drive.google.com/file/d/1o37DQ-hj2S1CA0xrWZU_rHfP2MLZ5wgl/view?usp=drive_link) (Viewer: `capstone@student.devacademy.id`)
 - [Technical Blueprint (SSOT Arsitektur & Kontrak)](docs/TECHNICAL_BLUEPRINT.md)
 - [Project Tracker (Checklist Fitur, DAG & Milestone)](docs/PROJECT_TRACKER.md)
 - [Product Bible](docs/PRODUCT_BIBLE.md)
