@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
-import { finalizeSession, markExhaustedIfDone } from '../services/deliveries.js';
+import { finalizeSession, markExhaustedIfDone, lockCustomer } from '../services/deliveries.js';
 import { todayWib } from '../services/wib.js';
 
 const STATUSES = new Set(['SCHEDULED', 'SKIPPED', 'DELIVERED', 'CANCELLED']);
@@ -21,8 +21,9 @@ export function createAdminManifestRouter({
   db,
   guards,
   sse,
-  deliveries = { finalizeSession, markExhaustedIfDone },
+  deliveries = { finalizeSession, markExhaustedIfDone, lockCustomer },
   currentDate = todayWib,
+  enqueueAnalyticsFinalization,
 }) {
   const router = Router();
   router.use(guards.requireAuth, guards.requireAdmin);
@@ -67,6 +68,9 @@ export function createAdminManifestRouter({
     const client = await db.connect();
     try {
       await client.query('BEGIN');
+      const {rows:[target]}=await client.query('SELECT customer_id FROM catering_deliveries WHERE id=$1',[id]);
+      if(!target)throw requestError(404,'DELIVERY_NOT_FOUND','Pengantaran tidak ditemukan.');
+      await lockCustomer(client,target.customer_id);
       const { rows: [delivery] } = await client.query(
         `UPDATE catering_deliveries
             SET status = $2, source = 'ADMIN_MANUAL', updated_at = NOW()
@@ -108,6 +112,7 @@ export function createAdminManifestRouter({
     try {
       await client.query('BEGIN');
       await deliveries.finalizeSession(client, { date, session });
+      await enqueueAnalyticsFinalization?.(client, date, session);
       await client.query('COMMIT');
       publishManifestUpdated();
       res.json({ date, session });

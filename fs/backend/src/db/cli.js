@@ -1,4 +1,6 @@
 import '../env.js';
+import { readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { readConfig } from '../config.js';
 import { createPool } from './pool.js';
 import { migrate } from './migrate.js';
@@ -7,7 +9,7 @@ import { seed } from './seed.js';
 let pool;
 try {
   const command = process.argv[2];
-  if (!['migrate', 'seed'].includes(command)) throw new Error('Use migrate or seed.');
+  if (!['migrate', 'seed', 'seed-analytics'].includes(command)) throw new Error('Use migrate, seed or seed-analytics.');
   const config = readConfig();
   let input;
   if (command === 'seed') {
@@ -21,7 +23,12 @@ try {
   }
   pool = createPool(config.databaseUrl);
   if (command === 'migrate') await migrate(pool);
-  else await seed(pool, input);
+  else if(command==='seed-analytics'){
+    const packaged=new URL('../../ds/seed_analytics.sql',import.meta.url);
+    const source=existsSync(packaged)?packaged:new URL('../../../../ds/seed_analytics.sql',import.meta.url);
+    const client=await pool.connect();
+    try{await client.query(await readFile(source,'utf8'));}catch(error){await client.query('ROLLBACK').catch(()=>{});throw error;}finally{client.release();}
+  } else await seed(pool, input);
   console.log(`${command} complete.`);
 } catch {
   console.error('Database command failed. Check configuration, seed input, and PostgreSQL availability.');
