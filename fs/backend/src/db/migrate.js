@@ -1,0 +1,71 @@
+import { readFile } from 'node:fs/promises';
+
+const originalTables = [
+  'ai_decision_logs', 'app_config', 'catering_deliveries', 'chat_messages',
+  'ds_demand_forecasts', 'ds_skip_metrics', 'hitl_drafts', 'outbox_messages',
+  'packages', 'phone_otps', 'subscriptions', 'users',
+];
+const analyticsTables = [
+  ...originalTables, 'ds_actual_snapshots', 'ds_analytics_refresh_jobs',
+  'ds_forecast_editions', 'ds_forecast_evaluations', 'ds_forecast_jobs',
+].sort();
+
+const migrations = ['001_init.sql', '002_analytics.sql', '003_google.sql'];
+
+async function schemaVersion(client) {
+  const { rows } = await client.query("SELECT tablename FROM pg_tables WHERE schemaname = 'public'");
+  if (!rows.length) return 0;
+  const tables = rows.map(row => row.tablename).sort().join(',');
+  const hasAnalytics = tables === analyticsTables.join(',');
+  if (!hasAnalytics && tables !== originalTables.join(',')) {
+    throw new Error('Unexpected schema state. Migration requires an empty public schema or a complete known schema.');
+  }
+
+  const indexes = await client.query(`
+    SELECT indexname FROM pg_indexes WHERE schemaname='public'
+      AND indexname IN ('uq_deliveries_active_slot','uq_hitl_open_chat')`);
+  if (indexes.rowCount !== 2) throw new Error('Schema has missing integrity indexes.');
+
+  // Versions 002 and 003 both have 17 tables. Reject partially applied auth DDL.
+  const { rows: [auth] } = await client.query(`
+    SELECT count(*)::int AS columns, count(*) FILTER (WHERE is_nullable = 'YES')::int AS nullable
+    FROM information_schema.columns WHERE table_schema = 'public' AND (
+      (table_name = 'users' AND column_name IN ('password_hash', 'google_sub')) OR
+      (table_name = 'phone_otps' AND column_name IN ('phone', 'code_hash', 'link_hash', 'link_wamid'))
+    )`);
+  const constraints = await client.query(`
+    SELECT conname FROM pg_constraint WHERE convalidated AND (
+      (conrelid = 'public.users'::regclass
+        AND conname IN ('users_login_method', 'users_google_student', 'users_google_sub_key')) OR
+      (conrelid = 'public.phone_otps'::regclass
+        AND conname IN ('phone_otps_purpose_check', 'phone_otps_link_check',
+                        'phone_otps_link_hash_key', 'phone_otps_link_wamid_key'))
+    )`);
+  if (auth.columns === 3 && auth.nullable === 0 && constraints.rowCount === 1
+    && constraints.rows[0].conname === 'phone_otps_purpose_check') return hasAnalytics ? 2 : 1;
+  if (hasAnalytics && auth.columns === 6 && auth.nullable === 6 && constraints.rowCount === 7) return 3;
+  throw new Error('Unexpected schema state. Incomplete authentication schema.');
+}
+
+export async function migrate(pool, { skipCurrent = false } = {}) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('fs:bootstrap'))");
+    const version = await schemaVersion(client);
+    const pending = migrations.slice(version);
+    if (!pending.length && !skipCurrent) throw new Error('Schema is already up to date.');
+    for (const name of pending) {
+      const sql = await readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8');
+      await client.query(sql);
+    }
+    await client.query('COMMIT');
+    if (!pending.length) return 'skipped';
+    return version === 0 ? 'migrated' : 'upgraded';
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}

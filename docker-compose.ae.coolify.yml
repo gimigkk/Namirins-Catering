@@ -1,0 +1,90 @@
+name: namirims-ae
+
+services:
+  llama-server:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    restart: unless-stopped
+    command:
+      - -m
+      - /models/palipi-qwen3-1.7b-q4_k_m.gguf
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - -t
+      - "2"
+      - --threads-batch
+      - "2"
+      - -c
+      - "2048"
+      - -np
+      - "1"
+      - -fa
+      - "on"
+      - --no-webui
+    volumes:
+      - ${AE_MODELS_HOST_DIR:-/opt/namirims/models}:/models:ro
+    networks:
+      - namirims-net
+    mem_limit: 3g
+
+  waha:
+    image: devlikeapro/waha:gows-arm-2026.10.1
+    restart: unless-stopped
+    environment:
+      WHATSAPP_DEFAULT_ENGINE: GOWS
+      WHATSAPP_START_SESSION: default
+      WAHA_API_KEY: ${WAHA_API_KEY:?Set WAHA_API_KEY in Coolify}
+      WHATSAPP_HOOK_URL: http://ae-api:8000/internal/webhooks/waha
+      WHATSAPP_HOOK_EVENTS: message.any,session.status
+      WHATSAPP_HOOK_HMAC_KEY: ${WHATSAPP_HOOK_HMAC_KEY:?Set WHATSAPP_HOOK_HMAC_KEY in Coolify}
+      WHATSAPP_HOOK_RETRIES_POLICY: exponential
+      WHATSAPP_HOOK_RETRIES_ATTEMPTS: '8'
+      WAHA_SESSION_CONFIG_IGNORE_STATUS: 'true'
+      WAHA_SESSION_CONFIG_IGNORE_GROUPS: 'true'
+      WAHA_SESSION_CONFIG_IGNORE_CHANNELS: 'true'
+      WAHA_SESSION_CONFIG_IGNORE_BROADCAST: 'true'
+      TZ: Asia/Jakarta
+    volumes:
+      - waha_sessions:/app/.sessions
+    networks:
+      - namirims-net
+    mem_limit: 512m
+
+  ae-api:
+    image: ghcr.io/gimigkk/namirims-ae:latest
+    restart: unless-stopped
+    environment:
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY in Coolify}
+      FS_API_URL: http://fs-api:4000
+      LLAMA_SERVER_URL: http://llama-server:8080
+      PALIPI_CONFIDENCE_THRESHOLD: ${PALIPI_CONFIDENCE_THRESHOLD:-0.55}
+      WAHA_API_URL: http://waha:3000
+      WAHA_API_KEY: ${WAHA_API_KEY:?Set WAHA_API_KEY in Coolify}
+      WHATSAPP_HOOK_HMAC_KEY: ${WHATSAPP_HOOK_HMAC_KEY:?Set WHATSAPP_HOOK_HMAC_KEY in Coolify}
+      WAHA_DRY_RUN: ${WAHA_DRY_RUN:-true}
+      WAHA_DEV_ALLOWLIST: ${WAHA_DEV_ALLOWLIST:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:?Set LLM_BASE_URL in Coolify}
+      LLM_API_KEY: ${LLM_API_KEY:?Set LLM_API_KEY in Coolify}
+      LLM_MODEL: ${LLM_MODEL:-gemini-2.5-flash}
+      TZ: Asia/Jakarta
+    networks:
+      - namirims-net
+    depends_on:
+      llama-server:
+        condition: service_started
+      waha:
+        condition: service_started
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 15s
+      timeout: 8s
+      retries: 3
+    mem_limit: 512m
+
+networks:
+  namirims-net:
+    external: true
+
+volumes:
+  waha_sessions:

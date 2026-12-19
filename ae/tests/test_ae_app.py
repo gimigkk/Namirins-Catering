@@ -52,7 +52,7 @@ def _sample_turn_resp(turn_id: int, mode: str = "PASSIVE", duplicate: bool = Fal
         "clock_wib": "2026-11-28 07:45:00",
         "turns": turns or [{"role": "user", "content": f"pesan #{turn_id}", "timestamp": "2026-11-28 07:45:00"}],
         "customer_dossier": {"registered": True, "full_name": "Budi", "dorm_cluster": "Asrama IPB", "remaining_quota": 10},
-        "context_doc": {"today_menu": {"lunch": "Ayam Bakar", "dinner": "Telur Balado"}, "sop_faq": "Cutoff 08:30/15:00 WIB"},
+        "context_doc": {"today_menu": {"morning": "Ayam Bakar", "afternoon": "Telur Balado"}, "sop_faq": "Cutoff 00:00/12:00 WIB"},
     }
 
 
@@ -292,14 +292,14 @@ def test_living_buffer_burst_dedup_cutoff_degraded_and_recovery() -> None:
         # 1. 3-message rapid burst -> exactly 1 PaLiPi call + 1 ingest with turn_id=3
         mock_palipi.decide.return_value = {
             "action": "APPLY_SKIP",
-            "arguments": {"slots": [{"date": "2026-11-29", "session": "lunch"}], "session": "lunch", "tier": "unspecified", "dietary_notes": None, "allergens": []},
+            "arguments": {"slots": [{"date": "2026-11-29", "session": "morning"}], "session": "morning", "tier": "unspecified", "dietary_notes": None, "allergens": []},
             "rejected_slots": [],
             "risk": "SAFE_AUTOMATED",
             "min_token_prob": 0.92,
             "abstained": False,
             "cutoff_rejected": False,
             "latency_ms": 120.0,
-            "raw_output": '{"a":"APPLY_SKIP","d":[1],"s":"lunch","k":"unspecified","u":0,"r":0}',
+            "raw_output": '{"a":"APPLY_SKIP","d":[1],"s":"morning","k":"unspecified","u":0,"r":0}',
         }
         await buf.on_turn_persisted("628123", "628123@c.us", _sample_turn_resp(1))
         await buf.on_turn_persisted("628123", "628123@c.us", _sample_turn_resp(2))
@@ -321,7 +321,7 @@ def test_living_buffer_burst_dedup_cutoff_degraded_and_recovery() -> None:
             {
                 "action": None,
                 "arguments": {"slots": [], "session": None, "tier": "unspecified", "dietary_notes": None, "allergens": []},
-                "rejected_slots": [{"date": "2026-11-28", "session": "lunch"}],
+                "rejected_slots": [{"date": "2026-11-28", "session": "morning"}],
                 "risk": "SAFE_AUTOMATED",
                 "min_token_prob": 0.95,
                 "abstained": False,
@@ -352,6 +352,50 @@ def test_living_buffer_burst_dedup_cutoff_degraded_and_recovery() -> None:
         assert mock_fs.ingest_hitl.call_args[0][0]["last_turn_id"] == 55
 
     asyncio.run(_run())
+
+
+def test_whatsapp_google_link_is_private_and_never_enters_chat() -> None:
+    client = TestClient(M.app)
+    token = "aB1-_" * 6 + "Z0"
+    phone = "6281234567890"
+    message = f"NAMIRIMS-LINK {token}"
+    incoming = {"id": "m1", "fromMe": False, "from": f"{phone}@c.us", "body": message}
+
+    def send(changes=None, *, signature=None, session="default"):
+        raw = json.dumps({"event": "message.any", "session": session, "payload": {**incoming, **(changes or {})}}).encode()
+        return client.post("/internal/webhooks/waha", content=raw, headers={"X-Webhook-Hmac": signature or _sign(raw)})
+
+    fs_http = AsyncMock()
+    fs_http.post.return_value = httpx.Response(200, json={"ok": True}, request=httpx.Request("POST", "http://fs"))
+    with (
+        patch.object(M.fs_client, "_http", return_value=fs_http),
+        patch.object(M.living_buffer, "on_turn_persisted", return_value={}) as buffer,
+        patch.object(M.waha_client, "dry_run", True),
+        patch.dict(os.environ, WAHA_DEV_ALLOWLIST=""),
+    ):
+        assert send(signature="bad").status_code == 401
+        assert send(session="other").json()["status"] == "ignored"
+        with patch.dict(os.environ, WAHA_DEV_ALLOWLIST="628000000001"):
+            assert send().json()["reason"] == "dev_allowlist"
+        for changes in (
+            {"fromMe": True, "source": "app"}, {"fromMe": None}, {"fromMe": 0},
+            {"from": f"{phone}@g.us"}, {"from": f"{phone}@lid"}, {"from": f"{phone}@unknown"},
+            {"from": "6281@c.us"}, {"from": "123456789012@c.us"}, {"from": f"x{phone}@c.us"},
+            {"id": ""}, {"id": 12}, {"hasMedia": True},
+            {"body": "NAMIRIMS-LINK"}, {"body": message[:-1]}, {"body": message + "x"},
+            {"body": message[:-1] + "+"}, {"body": message.lower()}, {"body": message + "\n"},
+            {"body": "forwarded: " + message},
+        ):
+            assert send(changes).json()["status"] == "ignored", changes
+        fs_http.post.assert_not_awaited()
+
+        url = f"{M.fs_client.base_url}/internal/auth/google/whatsapp"
+        assert send().json() == {"status": "ok", "handled": "google_link"}
+        fs_http.post.assert_awaited_once_with(url, json={"token": token, "phone": phone, "wamid": "m1"})
+        with patch.object(M.waha_client, "resolve_chat_key", return_value=(phone, f"{phone}@s.whatsapp.net")):
+            assert send({"from": "12345@lid", "id": "m2"}).json()["handled"] == "google_link"
+        fs_http.post.assert_awaited_with(url, json={"token": token, "phone": phone, "wamid": "m2"})
+        buffer.assert_not_awaited()
 
 
 def test_fastapi_endpoints_webhook_and_swagger() -> None:
@@ -404,7 +448,7 @@ def test_fastapi_endpoints_webhook_and_swagger() -> None:
                 "fromMe": False,
                 "source": "app",
                 "from": "628123@c.us",
-                "body": "Min besok skip lunch",
+                "body": "Min besok skip pagi",
                 "timestamp": 1764290700,
             },
         }

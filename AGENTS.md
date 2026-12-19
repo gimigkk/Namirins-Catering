@@ -3,7 +3,7 @@
 Read this BEFORE editing any file. Violations cause cross-track breakage or Asah 2026 grading penalties.
 
 ## 1. Source-of-Truth Hierarchy (Zero Documentation Drift)
-1. **`docs/TECHNICAL_BLUEPRINT.md`** — Frozen architecture, 12-table PG16 DDL, and Contracts 1–6. **Do NOT invent tables, columns, endpoints, status enums, or env vars outside this file.**
+1. **`docs/TECHNICAL_BLUEPRINT.md`** — Frozen architecture, 17-table PG16 DDL, and Contracts 1–6. **Do NOT invent tables, columns, endpoints, status enums, or env vars outside this file.**
 2. **`docs/PROJECT_TRACKER.md`** — Locked decisions (`CONF-01..05`), 42 features (`F-*`), track backlog DAG, and milestones. Check off items ONLY after empirical verification passes.
 3. **`docs/Asah_2026_Capstone_Playbook.md`** — Grading rubrics & submission limits.
 4. **Historical Reference Only:** `docs/PRODUCT_BIBLE.md`, `docs/AE_BIBLE.md`, and `docs/Submission Stuff/*` may contain superseded drafts (e.g. `Intern-Decision-4B`, `[TEMP]` DDL). **If anything conflicts with `docs/TECHNICAL_BLUEPRINT.md`, `TECHNICAL_BLUEPRINT.md` wins.**
@@ -33,7 +33,7 @@ Do not edit files outside your track folder unless fixing an approved cross-trac
    - `DELETE /student/skips/:deliveryId`: requires `SKIPPED`, before cutoff, and `tail.id != target.id` -> flips to `SCHEDULED` + deletes latest tail row.
    - Both `POST /admin/deliveries/finalize-session` and midnight WIB cron flip past `SCHEDULED -> DELIVERED` and mark 0-meal subscriptions `EXHAUSTED`.
 4. **Timezone & Cutoffs (`Asia/Jakarta`):**
-   - Lunch cutoff `< 08:30 WIB`, Dinner cutoff `< 15:00 WIB` in both FS and AE.
+   - Morning (Pagi) cutoff `< 00:00 WIB` (H-1 midnight), Afternoon (Sore) cutoff `< 12:00 WIB` in both FS and AE.
    - Always convert tz-aware timestamps (`Z`/offsets) to `Asia/Jakarta` before comparing cutoffs; never strip `tzinfo` blindly.
 5. **WhatsApp, Living Buffer & Outbox Safety (`ae/` + `fs/`):**
    - Verify WAHA `HMAC-SHA512`; ignore groups/status/broadcast/channels; drop bot echoes (`fromMe && source == "api"`).

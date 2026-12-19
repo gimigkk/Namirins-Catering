@@ -11,15 +11,15 @@ Monorepo produksi lintas jalur (**Full-Stack**, **AI Engineering**, **Data Scien
 
 ### Latar Belakang Masalah & Kondisi Sebelum vs Sesudah Solusi
 - **Pengguna sasaran:** Owner/Admin dapur Namirims Catering (pengguna utama) serta mahasiswa pelanggan katering harian di Asrama IPB, Asrama Cifor, dan kos sekitar IPB Dramaga.
-- **Penanganan sebelum solusi:** Seluruh pesanan rutin, pengajuan skip jadwal makan, ralat tanggal, dan catatan pantangan/alergi masuk melalui chat WhatsApp yang tidak terstruktur lalu disalin manual oleh Owner ke spreadsheet. Menjelang batas cutoff (`08:30 WIB` makan siang, `15:00 WIB` makan malam), pesan sering terbaca namun terlupa dicatat sehingga porsi tetap dimasak (risiko pemborosan bahan), sisa kuota pelanggan tidak sinkron, dan ~1–2 jam kerja per hari tersita untuk rekap manual (lihat `docs/Submission Stuff/INTERVIEW.md`).
+- **Penanganan sebelum solusi:** Seluruh pesanan rutin, pengajuan skip jadwal makan, ralat tanggal, dan catatan pantangan/alergi masuk melalui chat WhatsApp yang tidak terstruktur lalu disalin manual oleh Owner ke spreadsheet. Menjelang batas cutoff (`00:00 WIB` makan pagi / H-1, `12:00 WIB` makan sore), pesan sering terbaca namun terlupa dicatat sehingga porsi tetap dimasak (risiko pemborosan bahan), sisa kuota pelanggan tidak sinkron, dan ~1–2 jam kerja per hari tersita untuk rekap manual (lihat `docs/Submission Stuff/INTERVIEW.md`).
 - **Pendekatan sesudah solusi:** Arsitektur **Dual-Intake** (Web Portal Mandiri + WhatsApp `PaLiPi`) dengan mekanisme **Human-in-the-Loop (HITL)** — model AI hanya menyusun draf keputusan terstruktur secara pasif agar Owner cukup memverifikasi dan menyetujui dengan 1 klik tanpa mutasi manifes dapur secara otonom.
 
 - **Mobile-First Web App (`fs/`)**: Portal Mahasiswa (daftar via WA OTP, pilih paket, skip/batal skip dengan cutoff WIB, pantangan/alergi) + Admin Dashboard (Kitchen Manifest realtime SSE, approval langganan, antrean HITL, pairing WhatsApp, analitik DS). 100% beroperasi manual meski modul AI mati.
 - **Hybrid AI & WhatsApp Gateway (`ae/`)**:
-  - **PaLiPi (Passive Listening Pipeline)**: SLM lokal `Qwen3-1.7B Q4_K_M` (`llama-server` CPU 24/7) mengubah chat multi-turn WA menjadi draf keputusan terstruktur (`APPLY_SKIP`, `CANCEL_SKIP`, `UPDATE_DIETARY`, `RENEW_PACKAGE`, `ESCALATE_OWNER`, `NEEDS_REVIEW_CLARIFY`, `QUERY_ONLY`) dengan cutoff deterministik (`08:30 WIB` makan siang, `15:00 WIB` makan malam).
+  - **PaLiPi (Passive Listening Pipeline)**: SLM lokal `Qwen3-1.7B Q4_K_M` (`llama-server` CPU 24/7) mengubah chat multi-turn WA menjadi draf keputusan terstruktur (`APPLY_SKIP`, `CANCEL_SKIP`, `UPDATE_DIETARY`, `RENEW_PACKAGE`, `ESCALATE_OWNER`, `NEEDS_REVIEW_CLARIFY`, `QUERY_ONLY`) dengan cutoff deterministik (`00:00 WIB` makan pagi, `12:00 WIB` makan sore).
   - **Mode Pasif (`PASSIVE`)**: *Passive autofill* — staging draf HITL tanpa auto-reply agar Admin selalu pegang kendali saat sedang aktif membalas.
   - **Mode Agentic (`AGENTIC` / sesuai `bot_schedule` mingguan Admin)**: *Two-Step Agentic Reply Bot* (dapat aktif pagi, siang, malam, akhir pekan, atau 24 jam sesuai jadwal & toggle Admin) — PaLiPi mengekstrak draf, lalu LLM proprietary via `9router-go` membalas sopan dalam Bahasa Indonesia (netral waktu, tanpa mengklaim approval, menolak topik di luar konteks, dan otomatis mundur saat Admin ikut membalas).
-- **Data Science & Forecasting (`ds/`)**: Assessment data mentah UMKM, dataset operasional sintetis berlabel, peramalan permintaan 7 hari ke depan + analitik skip, serta modul pure-Python `ds/allergens/allergen_ner.py`.
+- **Data Science & Forecasting (`ds/`)**: Assessment data mentah UMKM, dataset operasional sintetis berlabel, peramalan permintaan 14 hari dan analitik skip operasional otomatis, serta modul pure-Python `ds/allergens/allergen_ner.py`.
 
 ---
 
@@ -61,6 +61,90 @@ Namirims-Catering/
 ```
 
 ---
+
+## Menjalankan Backend FS Secara Lokal (`FS-01`)
+
+Gunakan Node.js 20.19+ dan PostgreSQL 16. Salin `.env.example` menjadi `.env` di root repo, lalu isi `DATABASE_URL` sesuai database lokal. CLI dan server membaca `.env` tersebut; environment yang sudah disetel tetap diutamakan. Jangan commit `.env` atau input seed.
+
+```bash
+cd fs/backend
+npm ci
+npm run db:migrate
+```
+
+Cadangkan database sebelum upgrade. Jalankan migrasi **sebelum** menyalakan backend baru, termasuk jika Google dinonaktifkan. Database kosong menjalankan 001–003 dalam satu transaksi. Database 12 tabel menjalankan 002 dan 003. Database 17 tabel versi 002 cukup menjalankan 003 untuk penautan Google. Jumlah tabel tetap 17. CLI menolak skema parsial dan migrasi ulang. Layanan `migrate` di Compose Coolify melewati skema yang sudah mutakhir. Seed analytics historis dijalankan terpisah dengan `npm run db:seed:analytics` dari `fs/backend`.
+
+Seed menerima JSON dari stdin: `admin` berisi `phone`, `full_name`, `password`, dan opsional `email`; `packages` berisi daftar `code`, `name`, `tier`, `meals_included`, `price_idr`, serta opsional `sessions_allowed` dan `delivery_days`. Harga adalah total paket dalam rupiah. Isi katalog yang sudah dikonfirmasi Owner; repo tidak menetapkan harga atau jumlah porsi paket harian rekaan. Default sesi adalah morning+afternoon (Pagi & Sore) dan hari pengiriman Senin–Sabtu.
+
+Contoh PowerShell berikut meminta data secara lokal dan menyembunyikan input password:
+
+```powershell
+$seedPassword = Read-Host 'Password admin (minimal 12 karakter, maksimal 72 byte UTF-8)' -AsSecureString
+$seedInput = @{
+  admin = @{
+    phone = Read-Host 'Nomor WhatsApp admin'
+    full_name = Read-Host 'Nama admin'
+    password = [pscredential]::new('seed', $seedPassword).GetNetworkCredential().Password
+  }
+  packages = @(@{
+    code = Read-Host 'Kode paket (huruf kapital/angka/underscore)'
+    name = Read-Host 'Nama paket'
+    tier = Read-Host 'Tier PaLiPi, misalnya hemat'
+    meals_included = [int](Read-Host 'Jumlah porsi paket')
+    price_idr = [int](Read-Host 'Harga total paket (IDR)')
+  })
+}
+$seedInput | ConvertTo-Json -Depth 4 -Compress | npm run db:seed
+Remove-Variable seedInput, seedPassword
+npm start
+```
+
+Seed menormalisasi nomor telepon, menyimpan hash bcrypt, dan mengisi konfigurasi awal bot `PASSIVE`, jadwal kosong, menu/SOP kosong, serta status WA `STOPPED`. Seed ulang tidak menimpa password, harga paket, atau konfigurasi yang sudah ada. Nomor milik Student tidak dapat dipakai sebagai admin seed. `DEV_OTP_BYPASS=true` ditolak saat `NODE_ENV=production`.
+
+`GET http://localhost:4000/api/v1/health` mengembalikan `200` setelah berhasil mengakses PostgreSQL, atau `503` dengan envelope error JSON saat DB tidak tersedia.
+
+### Login mahasiswa melalui Google dan WhatsApp
+
+1. Buat [OAuth client jenis Web application](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid) dan daftarkan origin frontend di **Authorized JavaScript origins**, misalnya `https://namirims.raftfeed.dev` dan `http://localhost:5173`. Gunakan origin tanpa path. Alur popup ini hanya membutuhkan client ID.
+2. Isi `GOOGLE_CLIENT_ID` dan `WAHA_BUSINESS_PHONE` pada environment `fs-api`. Nomor tujuan harus sama dengan nomor bisnis yang dipasangkan ke WAHA, dalam format digit `628...`. Tanpa client ID, login manual tetap tersedia. Tanpa nomor bisnis, mahasiswa mengisi nomor sendiri lalu menerima OTP.
+3. Jalankan versi terbaru frontend, `fs-api` dan `ae-api` bersama. Untuk pengiriman sungguhan, pastikan WAHA terhubung, webhook HMAC aktif, `WAHA_DRY_RUN=false` dan `DEV_OTP_BYPASS=false`. Gunakan nomor pengujian yang diizinkan saat demo. Untuk development lokal, arahkan `VITE_API_PROXY_TARGET` ke `http://localhost:4000` sebelum menjalankan Vite.
+4. Buka `/order`, lanjutkan dengan Google, pilih **Hubungkan WhatsApp**, kirim pesan yang sudah terisi dan kembali ke tab semula. Bila nomor tidak terdeteksi, pilih **Masukkan nomor manual**. Kode OTP berlaku lima menit dengan maksimal lima percobaan. Sesi penautan berakhir dalam 15 menit.
+
+Setelah verifikasi berhasil, mahasiswa dapat masuk lagi dengan Google. Akun dengan nomor yang sudah terdaftar mempertahankan profil dan langganannya. Alamat email tidak dipakai untuk mencocokkan akun. Admin menggunakan nomor dan kata sandi. Pengguna Google yang ingin membuat kata sandi dapat memakai **Lupa Sandi** dengan verifikasi WhatsApp.
+
+```bash
+# Jalankan di fs/backend. DATABASE_URL wajib menunjuk instance PG16 lokal/disposable
+# dengan izin CREATEDB; test membuat dan menghapus database fs01_test_* sendiri.
+# Test tidak membaca .env: set DATABASE_URL secara eksplisit di environment shell.
+npm run lint
+npm run build  # Pemeriksaan sintaks entrypoint JavaScript; tidak ada tahap transpile.
+npm test
+npm audit
+
+# Build image dari root repo; proses berjalan sebagai user node di port 4000.
+docker build -f fs/backend/Dockerfile -t namirims-fs-api .
+```
+
+## Deployment VPS Namirims
+
+Stack awal di `/opt/namirims` memakai `docker-compose.yml`: PostgreSQL 16, `fs-api`, dan Caddy. Traefik milik Coolify sudah dikonfigurasi untuk menangani HTTPS bagi `namirims.raftfeed.dev` (DNS Cloudflare proxied dan sertifikat origin Let's Encrypt sudah terverifikasi); Caddy mempertahankan routing aplikasi dan mengembalikan 404 untuk `/internal` serta `/internal/*`. Backend dan DB tidak memublikasikan port host. Hanya Caddy terhubung ke network eksternal `coolify`.
+
+Sebelum deployment baru, buat `.env` privat dari `.env.example` dan `secrets/postgres_password` dengan permission 600. Gunakan password acak yang sama pada file secret dan `DATABASE_URL=postgres://namirims:<password>@postgres:5432/namirims`. Set `DOMAIN`, `JWT_SECRET`, dan `INTERNAL_API_KEY`; Compose menetapkan `NODE_ENV=production` serta menonaktifkan bypass OTP. Jangan menimpa kredensial atau menghapus volume `namirims_pg_data` saat memperbarui deployment.
+
+```bash
+cd /opt/namirims
+docker compose config --quiet
+docker compose build fs-api
+docker compose up -d --wait postgres
+# Hanya pada database baru, bukan saat update:
+docker compose run --rm fs-api node src/db/cli.js migrate
+docker compose up -d --wait fs-api caddy
+docker compose ps
+```
+
+Pada update aplikasi, ulangi build dan `docker compose up -d --wait fs-api caddy` tanpa migrasi awal (kecuali upgrade kontrak analytics 002 dari skema 12 tabel yang belum diterapkan). Pembuatan admin dan katalog paket melalui `db:seed` menunggu data operasional yang dikonfirmasi; deployment awal tidak membuat akun/password default atau paket rekaan.
+
+Record A `namirims` sudah mengarah ke VPS dengan proxy Cloudflare aktif. Sertifikat origin Let's Encrypt diterbitkan dan diverifikasi sebelum proxy diaktifkan; mode SSL seluruh zona tidak diubah. Verifikasi publik pada 11 Desember 2026 membuktikan `https://namirims.raftfeed.dev/api/v1/health` (200), `/internal` dan `/internal/test` (404). Frontend belum dibangun sehingga `/` mengembalikan 404; path AI yang terdokumentasi mengembalikan 503 sampai layanan AE tersedia. Status DNS/HTTPS dan sisa OPS-01 dicatat di `docs/PROJECT_TRACKER.md`.
 
 ## Menjalankan Modul AE (`PaLiPi`) Secara Lokal
 
@@ -180,7 +264,7 @@ Seluruh model dievaluasi pada 600 skenario tersegel yang identik (`ae/datasets/s
 </details>
 
 ### Benchmark Latensi & Memori (`palipi-qwen3-1.7b-q4_k_m.gguf`)
-Dengan `-np 1` dan `cache_prompt: true` (ditambah `engine.warmup()` saat startup), prefix `SYSTEM_PROMPT` (`311` token) tetap hangat di KV cache lintas pelanggan. *Catatan: angka CPU di bawah diukur pada laptop x86_64 i7-13620H; target VPS ARM64 Oracle Cloud A1 dan antrean burst menjelang cutoff 08:30/15:00 wajib dibenchmark pada tahap `AE-04` sebelum go-live.*
+Dengan `-np 1` dan `cache_prompt: true` (ditambah `engine.warmup()` saat startup), prefix `SYSTEM_PROMPT` (`311` token) tetap hangat di KV cache lintas pelanggan. *Catatan: angka CPU di bawah diukur pada laptop x86_64 i7-13620H; target VPS ARM64 Oracle Cloud A1 dan antrean burst menjelang cutoff 00:00/12:00 wajib dibenchmark pada tahap `AE-04` sebelum go-live.*
 
 | Target Runtime | Konfigurasi `llama-server` | Warm Latency | Memori (RSS) |
 |:---|:---|:---:|:---:|

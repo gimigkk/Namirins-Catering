@@ -4,7 +4,7 @@
 - **UMKM Partner:** Namirims Catering (Asrama IPB, Asrama Cifor, Kost Mahasiswa)
 - **Document Scope:** System Architecture, ADRs, Failure-Mode Ledger, Frozen Cross-Track Contracts, and Team Engineering Protocol.
 - **Living Feature Checklist, Backlog DAG & Progress:** See [`docs/PROJECT_TRACKER.md`](./PROJECT_TRACKER.md).
-- **Last Updated:** 2026-12-06
+- **Last Updated:** 2026-12-11
 
 ---
 
@@ -15,7 +15,7 @@
 2. **Mobile-First Everywhere:** Student Web Portal and Admin Dashboard (HITL Queue, Kitchen Manifest, WA Pairing, DS Analytics) are designed mobile-first (`375px` viewport primary; desktop split-screen is progressive enhancement).
 3. **Single PostgreSQL Writer (`fs-api`):** Only `fs-api` (Express) connects to and writes PostgreSQL. `ae-api` (FastAPI) NEVER accesses Postgres directly — eliminating dual-ORM schema drift, TOCTOU lock splits, and `LISTEN/NOTIFY` plumbing.
 4. **Zero Public Webhook Surface:** WAHA GOWS communicates exclusively with `ae-api` over the private Docker bridge (`namirims-net`). Caddy blocks `/internal/*` with `404`.
-5. **Phone-Rooted Identity + Ownership Proof:** Student identity is rooted strictly on canonical digits-only E.164 phone (`628...`), matching WhatsApp 1:1. Email is NOT required for students (Admin optional). Student signup/reset MUST verify phone ownership via a synchronous 6-digit WhatsApp OTP sent through WAHA GOWS (`DEV_OTP_BYPASS` hard-blocked when `NODE_ENV=production`).
+5. **Phone-Rooted Identity + Ownership Proof:** Student identity uses a unique digits-only E.164 WhatsApp phone (`628...`). Email remains optional. Signup, reset and first Google link require a synchronous 6-digit WhatsApp OTP via WAHA GOWS (`DEV_OTP_BYPASS` blocked in production). Returning active students can sign in by their verified Google subject. Admin login stays password-only.
 6. **Zero Demo Code in Prod:** No `/dev/simulate-wa` endpoints or fake chat buttons inside the production repo. Offline simulation lives in a separate ~40-line `namirims-sim` repo posting real `HMAC-SHA512`-signed WAHA payloads to `/internal/webhooks/waha`.
 7. **Zero Real PII / Zero Secrets (`Playbook:256,704`):** No real customer PII, API keys, or `.gguf` weights committed to Git. Final model shared via Google Drive with `capstone@student.devacademy.id`.
 
@@ -25,7 +25,7 @@
 | :--- | :--- | :--- | :--- |
 | **FS (3)** | Mobile-first Student Portal + Admin Dashboard (HITL, Manifest, Subscription Approval, Customer CRUD, Manual Override, WA Pairing), responsive UI, clear feedback, live public URL (Oracle Cloud Always Free Tier), Owner User Guide. | Decoupled React+Vite+Tailwind+Shadcn+Recharts+Axios FE; Express `/api/v1/*` + Joi + Postgres; backend proxy to AE API; stores `ai_decision_logs`; renders DS analytics; graceful AI degradation. | Live payment auto-debit (optional **Sandbox-only** payment gateway allowed as `P1` FS-only post-`FS-07` with manual Admin approve fallback); GPS courier; double-entry `quota_ledger` table; P0 CSV upload (DB seed/refresh first, CSV upload P1). |
 | **AE (2)** | Custom `PaLiPi v2` (`Qwen3-1.7B Q4_K_M` GGUF, 600-row 9-model benchmark) + FastAPI REST API + **Mandatory Proprietary LLM feature** (`9router-go` routing to proprietary API e.g. Gemini 2.5 Flash / GPT-4o-mini for Two-Step **Agentic Reply Bot** controlled by Admin schedule/override + >=10 OOC refusal tests in README). | 8-intent router (`PaLiPi` -> Agentic Reply Bot / Escalation / HITL); WAHA GOWS (`gows-arm-2026.10.1`) ingress/outbox + Living Buffer (2.5s debounce, <=12h window, epoch guard) + OpenAPI/Swagger (`/v1/decision`, `/v1/predict-intent`). | Vector DB / FAISS / ChromaDB (Namirims Menu+SOP is 1 doc <600 tokens injected directly); 2nd sentiment model; commuter stress test; `Q8_0` until ARM64 latency benchmarked. |
-| **DS (1)** | Gathering/Assessing/Cleaning (documenting why raw `2026-2027 Catering Namirims.xlsx` is unusable) + labeled synthetic ops dataset + `DATA_DICTIONARY.md` + Business Q&A & recs + accuracy verification. | 7-day demand forecasting (>=2 model comparison on chronological holdout) seeding `ds_demand_forecasts` & `ds_skip_metrics`; `ds/allergens/allergen_ner.py`; AE `clean_v2` dataset audit summary. | Separate Streamlit app/iframe (render DS outputs natively in React Recharts). |
+| **DS (1)** | Gathering/Assessing/Cleaning (documenting why raw `2026-2027 Catering Namirims.xlsx` is unusable) + labeled synthetic ops dataset + `DATA_DICTIONARY.md` + Business Q&A & recs + accuracy verification. | 14-day demand forecasting (>=2 model comparison on chronological holdout), periodic retraining and descriptive operational skip analytics; `ds/allergens/allergen_ner.py`; AE `clean_v2` dataset audit summary. | Separate Streamlit app/iframe (render DS outputs natively in React Recharts). |
 
 ---
 
@@ -38,14 +38,16 @@
 ```mermaid
 flowchart TB
     Clients["Student & Admin Phones<br/>Mobile Browser"]:::ext
+    Cloudflare["Cloudflare<br/>namirims.raftfeed.dev"]:::ext
     WA["WhatsApp"]:::ext
     Router9["9router-go<br/>Proprietary LLM"]:::ext
 
     subgraph VPS["Oracle Ampere A1 VPS — Private Docker LAN (namirims-net)"]
-        Caddy["Caddy :443<br/>Auto TLS • Blocks /internal/*"]:::ops
+        Edge["Existing Traefik :443<br/>TLS • HTTP redirect"]:::ops
+        Caddy["Caddy :80 (Docker only)<br/>Blocks /internal/*"]:::ops
         FE["React + Vite SPA<br/>Mobile-First UI"]:::fs
         FS["fs-api :4000<br/>Express • Sole DB Writer"]:::fs
-        PG[("PostgreSQL 16<br/>12 Tables")]:::fs
+        PG[("PostgreSQL 16<br/>17 Tables")]:::fs
 
         AE["ae-api :8000<br/>FastAPI • Buffer & AI Gateway"]:::ae
         WAHA["WAHA GOWS :3000<br/>WhatsApp Bridge"]:::ae
@@ -54,7 +56,9 @@ flowchart TB
 
     DSJobs["DS Pipelines<br/>Forecast + Allergen NER"]:::ds
 
-    Clients -->|HTTPS / SSE| Caddy
+    Clients -->|HTTPS / SSE| Cloudflare
+    Cloudflare -->|HTTPS| Edge
+    Edge -->|HTTP / coolify network| Caddy
     Caddy -->|"/"| FE
     Caddy -->|"/api/v1/*"| FS
     Caddy -.->|"/ai/docs, /ai/v1/*"| AE
@@ -78,6 +82,10 @@ flowchart TB
     classDef ext fill:#f1f5f9,stroke:#64748b,color:#0f172a,stroke-dasharray:4 3
 ```
 
+**Authorized VPS topology (Dec 11, Project Lead):** The backend origin for the target hostname `namirims.raftfeed.dev` is deployed on the existing ARM64 Oracle A1 VPS (2 CPU / 12 GB), which already has Coolify/Traefik occupying host ports 80/443. The live ingress is Cloudflare DNS/proxy -> existing Traefik HTTPS -> Caddy HTTP `:80` -> `fs-api:4000`; proxied DNS and public HTTPS were verified Dec 11 through Cloudflare, with a valid Let's Encrypt origin certificate. Only Caddy joins the existing `coolify` network; backend and PostgreSQL remain on the private `namirims-net` with no host port bindings. Traefik manages the public certificate and HTTP-to-HTTPS redirect; Caddy retains the application route boundary, `/internal` + `/internal/*` denial and unbuffered SSE. Caddy trusts forwarded headers only from the existing Coolify network (`10.0.2.0/24`, `fdda:f090:6cd4::/64`). This preserves a single public origin without replacing the VPS proxy.
+
+The first deployment contains only `postgres`, `fs-api`, and `caddy`. Until FS frontend and AE services are ready, `/` returns 404 and the documented AI paths return 503; no placeholder application or autonomous AI flow is deployed. OPS-01 remains in progress until its full stack acceptance criteria pass. Deployment secrets live outside Git under `/opt/namirims`: `.env` uses Contract 6 variables; `secrets/postgres_password` supplies the same password used in `DATABASE_URL` to PostgreSQL through Docker Compose secrets. The vendor image's fixed `POSTGRES_USER=namirims`, `POSTGRES_DB=namirims`, and `POSTGRES_PASSWORD_FILE=/run/secrets/postgres_password` are image-local initialization settings, not additional operator `.env` variables. Apply the initial FS migration explicitly once before starting public ingress.
+
 ### 2.2 Oracle Ampere A1 Resource Budget (2 OCPU / 12 GB Always Free Baseline; 4 OCPU / 24 GB PAYG/Grandfathered)
 
 > **Oct 2026 Quota & Fallback Note:** Oracle Cloud Always Free Ampere A1 accounts now default to **2 OCPU / 12 GB RAM** (`1,500 OCPU-h / 9,000 GB-h/mo`; PAYG/grandfathered tenancies may still hold `4 OCPU / 24 GB`) and popular regions may hit `"Out of host capacity"`. Size `llama-server` threads strictly to actual provisioned cores (`-t 2 --threads-batch 2 -np 1 -c 2048` on 2-OCPU; `-t 4 --threads-batch 4 -np 2 -c 4096` only on 4-OCPU) and pin a concrete `llama.cpp:server-bXXXX` build tag. If Oracle A1 is unavailable on Day 1, the entire stack (`~3.7 GB` RAM) drops cleanly onto any 2+ vCPU / 4–8 GB Linux VPS (swap WAHA tag to `devlikeapro/waha:gows-2026.10.1` on `amd64`).
@@ -89,7 +97,7 @@ flowchart TB
 | `fs-api` | Node.js 20 + Express (1 replica) | shared | ~300 MB | `/api/v1/*` via Caddy |
 | `postgres` | `postgres:16-alpine` (volume `pg_data`) | shared | ~512 MB | No (`namirims-net` only) |
 | `waha` | `devlikeapro/waha:gows-arm-2026.10.1` (or `gows-2026.10.1` on `amd64`; volume `waha_sessions:/app/.sessions`) | shared | ~250 MB | No (`namirims-net` only) |
-| `caddy` | `caddy:2-alpine` (Auto TLS + static React/Vite SPA `/srv` with `try_files {path} /index.html`, 0 MB extra RAM) | shared | ~64 MB | **Yes (`:80`, `:443`)** |
+| `caddy` | `caddy:2-alpine` (application routing; React/Vite SPA serving follows frontend delivery) | shared | ~64 MB | Via existing Traefik on the `coolify` network; no host port bindings |
 | **Total** | | **2–4 OCPU shared** | **~3.7 GB / 12–24 GB** | |
 
 > **Critical Deployment Note:** Run `ae-api` with **`--workers 1`** (single Python `asyncio` process). Multiple Uvicorn workers split the in-memory Living Buffer debounce timer map across processes. A single `asyncio` process handles hundreds of concurrent webhooks while `llama-server` executes compute in its separate C++ process.
@@ -110,7 +118,7 @@ sequenceDiagram
     rect rgb(240, 248, 255)
         Note over S,PG: Path 1 — Deterministic Student Skip / Cancel-Skip (Zero AI)
         S->>FS: POST /api/v1/student/skips (HttpOnly Cookie)
-        FS->>FS: Enforce Asia/Jakarta WIB cutoff (lunch < 08:30, dinner < 15:00)
+        FS->>FS: Enforce Asia/Jakarta WIB cutoff (morning < 00:00, afternoon < 12:00)
         FS->>PG: TX: flip target -> SKIPPED + append 1 SCHEDULED tail slot
         PG-->>FS: Committed
         FS-->>S: 200 OK (updated schedule + derived remaining_quota)
@@ -202,7 +210,7 @@ sequenceDiagram
 | **ADR-05** | **WAHA GOWS `>=2026.10.1` + Mobile Pairing Code Primary, QR Fallback** | Fixes GOWS `#2241/#2299` (`fromMe` + `@lid` resolution); Core `2026.6.1+` includes HMAC-SHA512 + retries; Pairing Code solves single-phone Admin onboarding. | Keep QR tab as secondary desktop fallback per WAHA docs. |
 | **ADR-06** | **Debounce + Watermark Guard (No `llama-server` Socket Kill) + `Q4_K_M` Baseline** | Upstream `llama.cpp` has abort-crash regressions (`#9928`, `#27604`). `palipi-qwen3-1.7b-q4_k_m.gguf` (`1.03 GiB`) exists today; benchmark ARM64 latency before considering `Q8_0`. | `ponytail:` upgrade to `Q8_0` (`1.73 GiB`, +2.16% exact acc) only if ARM64 p95 < 3.5s. |
 | **ADR-07** | **1-Doc Prompt Context for Proprietary Agentic Reply Bot + Pure-Python Allergen Extractor** | Namirims Menu+SOP fits in <600 tokens; zero FAISS/Chroma overhead. `9router-go` routes to proprietary API (e.g. Gemini 2.5 Flash / GPT-4o-mini) to strictly satisfy `Playbook:266`. Stdlib allergen extractor fills `dietary_notes` + `allergens[]`. | `ponytail:` add vector retrieval only if SOP/Menu exceeds 4,000 tokens. |
-| **ADR-08** | **DS Batch-to-Postgres + Native Mobile-First React Charts (No Streamlit)** | Raw `.xlsx` unusable -> DS documents Assessing findings + seeds labeled synthetic ops + 7-day forecast into PG; FS renders via Recharts (`Playbook:308,351`). | Add `POST /api/v1/admin/analytics/upload` CSV endpoint as P1 after freeze. |
+| **ADR-08** | **DS Batch-to-Postgres + Native Mobile-First React Charts (No Streamlit)** | Raw `.xlsx` unusable -> DS documents Assessing findings + seeds labeled synthetic ops + historical synthetic seed into PG, then versioned operational analytics and 14-day forecasts; FS renders via Recharts (`Playbook:308,351`). | Add `POST /api/v1/admin/analytics/upload` CSV endpoint as P1 after freeze. |
 | **ADR-09** | **Derived Quota (`catering_deliveries` IS the Ledger) + Session Finalization + Transactional Outbox + SSE** | `remaining_quota = COUNT(SCHEDULED)` combined with Admin `finalize-session` + midnight WIB auto-finalize cron makes quota desync impossible. `APPLY_SKIP` (+1 tail) and `CANCEL_SKIP` (-1 tail) strictly conserve meals. | Requires Caddy `flush_interval -1` + 25s SSE heartbeat; 5s polling fallback. |
 
 ---
@@ -224,17 +232,17 @@ Every item below was verified against primary docs or local source code and MUST
 11. **`ae-api` Restart During 2.5s Debounce (Zero Duplicate Replies):** Startup hook calls `GET fs-api:4000/internal/chat/pending-episodes`, which selects only chats (`sent_at >= NOW() - INTERVAL '12 hours'`, latest turn `sender_role != 'bot'`) whose `MAX(chat_messages.id) FILTER (WHERE sender_role != 'bot') > GREATEST(COALESCE(open_draft.last_turn_id, 0), COALESCE(MAX(ai_decision_logs.last_turn_id), 0))` and age > 5s — preventing duplicate Agentic Reply Bot replies or `QUERY_ONLY` inference storms on restart.
 12. **Mobile `EventSource` Auth:** Use same-origin HttpOnly `SameSite=Lax; Secure` cookie (Caddy), never Bearer-only header for SSE.
 13. **4 Verified Patches Required in Existing `ae/palipi/` Code (`PALIPI_CONFIDENCE_THRESHOLD` already defaults to `0.55` at `ae/palipi/serve_api.py:16`):**
-    - `ae/palipi/common.py:60-67,118`: Convert tz-aware clocks to `ZoneInfo("Asia/Jakarta")` before comparing `08:30`/`15:00`.
+    - `ae/palipi/common.py`: Convert tz-aware clocks to `ZoneInfo("Asia/Jakarta")` before comparing `00:00`/`12:00`; `ae/palipi/pipeline.py` maps GGUF raw `lunch`/`dinner` tokens to canonical `morning`/`afternoon`.
     - `ae/palipi/common.py:235-236`: Parse both `" "` and `"T"`/`"Z"` ISO-8601 turn timestamps and convert to WIB `[HH:MM:SS]`.
     - `ae/palipi/pipeline.py:54` & `ae/palipi/serve_api.py:35`: Accept `role in ("bot", "BOT")` -> `"assistant"`.
     - `ae/palipi/pipeline.py` & `ae/palipi/serve_api.py`: Configure `docs_url="/ai/docs"`, `openapi_url="/ai/openapi.json"`, OpenAPI `APIKeyHeader` (`X-Internal-Api-Key`), allergen extractor hook on `UPDATE_DIETARY` (`arguments.dietary_notes`, `arguments.allergens`), and map cutoff-rejected `action=None -> "CUTOFF_REJECTED"` / `session=None -> "unspecified"` before `/internal/hitl/ingest`.
-14. **Public OTP Abuse & Input Hygiene:** Rate-limit `POST /api/v1/auth/otp/request` (`1 OTP / 60s / phone` via `phone_otps.created_at` + Express IP limit `10 req / 15m`; `RESET_PASSWORD` sends WA only if phone exists while returning generic `200 OK`). Normalize all phone inputs (`strip non-digits; leading 0 -> 62`) and coerce empty `email=""` to `NULL` before `INSERT`.
+14. **Public OTP Abuse & Input Hygiene:** Share one limit between `POST /api/v1/auth/otp/request` and `POST /api/v1/auth/google/otp` (1 OTP per 60s per phone via `phone_otps.created_at` and 10 requests per 15m per IP). Caddy overwrites X-Forwarded-For with the resolved client IP. Private production Express trusts only the immediate proxy hop. RESET_PASSWORD sends only for known phones with generic 200. Normalize phone digits, replace leading 0 with 62 and coerce empty emails to NULL.
 
 ---
 
 ## 5. Frozen Cross-Track Contracts (`FS <-> AE <-> DS`)
 
-### Contract 1 — Canonical PostgreSQL 16 DDL (12 Tables, Owned Solely by `fs-api`)
+### Contract 1 — Canonical PostgreSQL 16 DDL (17 Tables, Owned Solely by `fs-api`)
 
 ```sql
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
@@ -276,7 +284,7 @@ CREATE TABLE packages (
   name VARCHAR(120) NOT NULL,
   tier VARCHAR(32) NOT NULL,                 -- matches palipi.common.TIERS
   meals_included INT NOT NULL CHECK (meals_included > 0),
-  sessions_allowed TEXT[] NOT NULL DEFAULT ARRAY['lunch', 'dinner'],
+  sessions_allowed TEXT[] NOT NULL DEFAULT ARRAY['morning', 'afternoon'],
   delivery_days SMALLINT[] NOT NULL DEFAULT ARRAY[1,2,3,4,5,6], -- ISO 1=Mon..7=Sun [FS DEFAULT]
   price_idr INT NOT NULL CHECK (price_idr >= 0),
   is_active BOOLEAN NOT NULL DEFAULT TRUE
@@ -301,7 +309,7 @@ CREATE TABLE catering_deliveries (
   subscription_id UUID NOT NULL REFERENCES subscriptions(id),
   customer_id UUID NOT NULL REFERENCES users(id),
   delivery_date DATE NOT NULL,
-  session VARCHAR(16) NOT NULL CHECK (session IN ('lunch', 'dinner')),
+  session VARCHAR(16) NOT NULL CHECK (session IN ('morning', 'afternoon')),
   status VARCHAR(16) NOT NULL DEFAULT 'SCHEDULED'
     CHECK (status IN ('SCHEDULED', 'SKIPPED', 'DELIVERED', 'CANCELLED')),
   source VARCHAR(16) NOT NULL DEFAULT 'SYSTEM'
@@ -327,9 +335,9 @@ CREATE TABLE hitl_drafts (
   last_turn_id BIGINT NOT NULL,              -- monotonic watermark vs chat_messages.id
   owner_takeover BOOLEAN NOT NULL DEFAULT FALSE,
   ai_action VARCHAR(32) NOT NULL,            -- PaLiPi intent, 'CUTOFF_REJECTED', or 'DEGRADED_MANUAL'
-  target_slots JSONB NOT NULL DEFAULT '[]',  -- [{"date":"2026-11-29","session":"lunch"}, ...]
+  target_slots JSONB NOT NULL DEFAULT '[]',  -- [{"date":"2026-11-29","session":"morning"}, ...]
   rejected_slots JSONB NOT NULL DEFAULT '[]',-- expired slots from partial/full cutoff
-  target_session VARCHAR(16) NOT NULL DEFAULT 'unspecified', -- 'lunch'|'dinner'|'both'|'mixed'|'unspecified'
+  target_session VARCHAR(16) NOT NULL DEFAULT 'unspecified', -- 'morning'|'afternoon'|'both'|'mixed'|'unspecified'
   package_tier VARCHAR(32) NOT NULL DEFAULT 'unspecified',
   dietary_notes TEXT,
   allergens TEXT[] NOT NULL DEFAULT '{}',
@@ -409,7 +417,7 @@ CREATE TABLE app_config (
 -- 4. DS ANALYTICS TABLES (Populated by DS batch SQL seed / refresh)
 CREATE TABLE ds_demand_forecasts (
   forecast_date DATE NOT NULL,
-  session VARCHAR(16) NOT NULL CHECK (session IN ('lunch', 'dinner')),
+  session VARCHAR(16) NOT NULL CHECK (session IN ('morning', 'afternoon')),
   dorm_cluster VARCHAR(64) NOT NULL DEFAULT 'ALL',
   predicted_portions INT NOT NULL CHECK (predicted_portions >= 0),
   ci_lower INT,
@@ -422,7 +430,7 @@ CREATE TABLE ds_demand_forecasts (
 CREATE TABLE ds_skip_metrics (
   metric_date DATE NOT NULL,
   dorm_cluster VARCHAR(64) NOT NULL DEFAULT 'ALL',
-  session VARCHAR(16) NOT NULL CHECK (session IN ('lunch', 'dinner')),
+  session VARCHAR(16) NOT NULL CHECK (session IN ('morning', 'afternoon')),
   scheduled_count INT NOT NULL CHECK (scheduled_count >= 0),
   skipped_count INT NOT NULL CHECK (skipped_count >= 0),
   skip_rate REAL NOT NULL CHECK (skip_rate >= 0 AND skip_rate <= 1),
@@ -431,13 +439,137 @@ CREATE TABLE ds_skip_metrics (
 );
 ```
 
+**Migration 002 (approved 19 Dec 2026):** apply after the historical 12-table migration above, producing the canonical 17-table schema. Existing databases apply 002 explicitly, retaining all operational rows.
+
+```sql
+-- 5. Operational analytics: immutable forecast editions and versioned final snapshots (002)
+CREATE TABLE ds_actual_snapshots (
+  service_date DATE NOT NULL,
+  session VARCHAR(16) NOT NULL CHECK (session IN ('lunch','dinner')),
+  dorm_cluster VARCHAR(64) NOT NULL CHECK (dorm_cluster IN ('Asrama IPB','Asrama Cifor','Kost')),
+  snapshot_version INT NOT NULL CHECK (snapshot_version > 0),
+  delivered_count INT NOT NULL CHECK (delivered_count >= 0),
+  skipped_count INT NOT NULL CHECK (skipped_count >= 0),
+  scheduled_count INT NOT NULL CHECK (scheduled_count = delivered_count + skipped_count),
+  unassigned_count INT NOT NULL DEFAULT 0 CHECK (unassigned_count BETWEEN 0 AND scheduled_count),
+  finalized_at TIMESTAMPTZ NOT NULL,
+  snapshot_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  mapping_version TEXT NOT NULL DEFAULT 'v1',
+  revision_reason TEXT,
+  revision_actor UUID REFERENCES users(id),
+  PRIMARY KEY (service_date,session,dorm_cluster,snapshot_version)
+);
+CREATE TABLE ds_forecast_jobs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  request_key TEXT UNIQUE NOT NULL,
+  cycle_start DATE NOT NULL,
+  cycle_end DATE NOT NULL CHECK (cycle_end >= cycle_start),
+  origin DATE NOT NULL CHECK (origin BETWEEN cycle_start AND cycle_end),
+  trigger VARCHAR(16) NOT NULL CHECK (trigger IN ('automatic','manual','seed')),
+  source VARCHAR(16) CHECK (source IN ('synthetic','operational')),
+  status VARCHAR(16) NOT NULL CHECK (status IN ('QUEUED','RUNNING','RETRY_WAIT','SUCCEEDED','FAILED')),
+  attempts INT NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  started_at TIMESTAMPTZ,
+  finished_at TIMESTAMPTZ,
+  next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  lease_until TIMESTAMPTZ,
+  error_code TEXT
+);
+CREATE TABLE ds_forecast_editions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  job_id UUID UNIQUE NOT NULL REFERENCES ds_forecast_jobs(id),
+  cycle_start DATE NOT NULL,
+  cycle_end DATE NOT NULL CHECK (cycle_end >= cycle_start),
+  origin DATE NOT NULL CHECK (origin BETWEEN cycle_start AND cycle_end),
+  published_at TIMESTAMPTZ NOT NULL,
+  source VARCHAR(16) NOT NULL CHECK (source IN ('synthetic','operational')),
+  source_reason TEXT,
+  model_name TEXT NOT NULL,
+  model_version TEXT NOT NULL,
+  training_start DATE,
+  training_end DATE,
+  comparison JSONB NOT NULL DEFAULT '{}',
+  expected_slots INT NOT NULL CHECK (expected_slots > 0),
+  published_slots INT NOT NULL CHECK (published_slots BETWEEN 1 AND expected_slots)
+);
+CREATE TABLE ds_forecast_evaluations (
+  edition_id UUID NOT NULL REFERENCES ds_forecast_editions(id) ON DELETE CASCADE,
+  revision_no INT NOT NULL CHECK (revision_no > 0),
+  frozen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  snapshot_refs JSONB NOT NULL,
+  metrics JSONB NOT NULL,
+  revision_reason TEXT,
+  revision_actor UUID REFERENCES users(id),
+  PRIMARY KEY (edition_id,revision_no)
+);
+CREATE TABLE ds_analytics_refresh_jobs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  request_key TEXT UNIQUE NOT NULL,
+  service_date DATE NOT NULL,
+  session VARCHAR(16) NOT NULL CHECK (session IN ('lunch','dinner')),
+  snapshot_version INT NOT NULL CHECK (snapshot_version > 0),
+  finalized_at TIMESTAMPTZ NOT NULL,
+  revision_reason TEXT,
+  revision_actor UUID REFERENCES users(id),
+  status VARCHAR(16) NOT NULL DEFAULT 'QUEUED' CHECK (status IN ('QUEUED','RUNNING','RETRY_WAIT','SUCCEEDED','FAILED')),
+  attempts INT NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  finished_at TIMESTAMPTZ,
+  error_code TEXT,
+  UNIQUE (service_date,session,snapshot_version)
+);
+-- Upgrade existing analytics rows in place, including any historical synthetic seed.
+ALTER TABLE ds_demand_forecasts ADD COLUMN edition_id UUID REFERENCES ds_forecast_editions(id) ON DELETE CASCADE;
+INSERT INTO ds_forecast_jobs (id,request_key,cycle_start,cycle_end,origin,trigger,source,status,finished_at)
+SELECT '00000000-0000-4000-8000-000000000002','historical-seed-2026-12-07',MIN(forecast_date),MAX(forecast_date),MIN(forecast_date),'seed','synthetic','SUCCEEDED',NOW()
+FROM ds_demand_forecasts HAVING COUNT(*) > 0;
+INSERT INTO ds_forecast_editions (id,job_id,cycle_start,cycle_end,origin,published_at,source,source_reason,model_name,model_version,training_start,training_end,expected_slots,published_slots)
+SELECT '00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002',MIN(forecast_date),MAX(forecast_date),MIN(forecast_date),MAX(generated_at),'synthetic','historical_seed',MIN(model_name),'historical-seed-2026-12-07','2026-09-14','2026-12-06',COUNT(*)::int,COUNT(*)::int
+FROM ds_demand_forecasts HAVING COUNT(*) > 0;
+UPDATE ds_demand_forecasts SET edition_id = '00000000-0000-4000-8000-000000000001';
+ALTER TABLE ds_demand_forecasts DROP CONSTRAINT ds_demand_forecasts_pkey, ALTER COLUMN edition_id SET NOT NULL, DROP COLUMN model_name, DROP COLUMN generated_at, ADD PRIMARY KEY (edition_id,forecast_date,session,dorm_cluster);
+ALTER TABLE ds_skip_metrics ADD COLUMN source VARCHAR(16) CHECK (source IN ('synthetic','operational')), ADD COLUMN snapshot_version INT, ADD COLUMN refreshed_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+UPDATE ds_skip_metrics SET source = CASE WHEN is_synthetic THEN 'synthetic' ELSE 'operational' END;
+ALTER TABLE ds_skip_metrics DROP CONSTRAINT ds_skip_metrics_pkey, ALTER COLUMN source SET NOT NULL, ALTER COLUMN skip_rate DROP NOT NULL, DROP COLUMN is_synthetic, ADD PRIMARY KEY (source,metric_date,session,dorm_cluster), ADD CHECK (skipped_count <= scheduled_count), ADD FOREIGN KEY (metric_date,session,dorm_cluster,snapshot_version) REFERENCES ds_actual_snapshots(service_date,session,dorm_cluster,snapshot_version);
+UPDATE ds_skip_metrics SET skip_rate = NULL WHERE scheduled_count = 0;
+ALTER TABLE ds_skip_metrics ADD CHECK ((scheduled_count = 0 AND skip_rate IS NULL) OR (scheduled_count > 0 AND skip_rate IS NOT NULL AND ABS(skip_rate - skipped_count::real / scheduled_count) < 0.00001));
+CREATE INDEX idx_ds_refresh_due ON ds_analytics_refresh_jobs(next_attempt_at) WHERE status IN ('QUEUED','RETRY_WAIT');
+CREATE INDEX idx_ds_forecast_due ON ds_forecast_jobs(next_attempt_at) WHERE status IN ('QUEUED','RETRY_WAIT','RUNNING');
+CREATE INDEX idx_ds_editions_published ON ds_forecast_editions(published_at DESC,id DESC);
+```
+
+FS alone writes analytics. A snapshot revision consists of three canonical clusters for a final session, atomically projected to `ds_skip_metrics`. Store initial `ds_operational_start_date` in `app_config` as the WIB date when operational recording starts. Keep all snapshot versions. Forecast editions are immutable and only six most recently published remain, with dependent evaluation/prediction records cascading on removal. Historical synthetic seed is retained as a labeled seven-day historical edition, not a live 14-day edition. `skip_rate` is NULL when denominator is zero. Source keys prevent mixing simulated and operational rows.
+
 ---
+
+**Migration 003 — Google Sign-In for students.** Apply after 002, including on existing 17-table databases. Keep the original account ID and subscriptions on linking. An OTP row with a hashed, single-use pairing token can await a phone and code for up to 15 minutes. Only a verified OTP can bind a Google subject to a student. Reject admin phone edits on linked accounts until a verified change flow exists.
+
+```sql
+ALTER TABLE users ADD COLUMN google_sub VARCHAR(255) UNIQUE,
+  ALTER COLUMN password_hash DROP NOT NULL,
+  ADD CONSTRAINT users_login_method CHECK (password_hash IS NOT NULL OR google_sub IS NOT NULL),
+  ADD CONSTRAINT users_google_student CHECK (google_sub IS NULL OR (role = 'STUDENT' AND phone_verified));
+ALTER TABLE phone_otps DROP CONSTRAINT phone_otps_purpose_check,
+  ADD COLUMN link_hash CHAR(64) UNIQUE,
+  ADD COLUMN link_wamid TEXT UNIQUE,
+  ALTER COLUMN phone DROP NOT NULL,
+  ALTER COLUMN code_hash DROP NOT NULL,
+  ADD CONSTRAINT phone_otps_purpose_check CHECK (purpose IN ('REGISTER','RESET_PASSWORD','GOOGLE_LINK')),
+  ADD CONSTRAINT phone_otps_link_check CHECK (
+    (purpose = 'GOOGLE_LINK') = (link_hash IS NOT NULL)
+    AND (purpose = 'GOOGLE_LINK' OR (phone IS NOT NULL AND code_hash IS NOT NULL AND link_wamid IS NULL))
+    AND (phone IS NOT NULL OR (code_hash IS NULL AND link_wamid IS NULL))
+  );
+```
 
 ### Contract 2 — Internal Service API (`ae-api <-> fs-api`, Private Docker LAN)
 
 Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
 
 #### A. `ae-api` -> `fs-api` (`http://fs-api:4000`)
+
+**`POST /internal/auth/google/whatsapp`** accepts `{ token, phone, wamid }` after HMAC, direct incoming peer, allowlist and sender checks. Reserve `NAMIRIMS-LINK <token>` (32 base64url characters) before chat persistence, debounce and AI. Drop malformed, outgoing and unresolved identifiers from this flow and never pass pairing messages to chat. Bind the first resolved sender to the pending hash once, deduplicate wamid, return `{ok:true}` even for stale or duplicate events. Only the original browser can request the OTP and complete the link.
 
 1. **`POST /internal/chat/turns`** (Immediate turn persistence on WAHA arrival)
    - **Request:**
@@ -447,7 +579,7 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
        "chat_key": "6281234567890",
        "wa_chat_id": "6281234567890@c.us",
        "sender_role": "user",
-       "body": "Min besok siang skip ya",
+       "body": "Min besok pagi skip ya",
        "media_mime": null,
        "sent_at": "2026-11-28T07:45:00+07:00"
      }
@@ -465,7 +597,7 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
        "deescalation_attempted": false,
        "clock_wib": "2026-11-28 07:45:00",
        "turns": [
-         { "role": "user", "content": "Min besok siang skip ya", "timestamp": "2026-11-28 07:45:00" }
+         { "role": "user", "content": "Min besok pagi skip ya", "timestamp": "2026-11-28 07:45:00" }
        ],
        "customer_dossier": {
          "registered": true,
@@ -479,12 +611,12 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
          "subscription_status": "ACTIVE",
          "pending_skips": [{ "date": "2026-11-29", "session": "lunch" }],
          "upcoming_deliveries": [
-           { "date": "2026-11-29", "session": "lunch", "status": "SCHEDULED" }
+           { "date": "2026-11-29", "session": "morning", "status": "SCHEDULED" }
          ]
        },
        "context_doc": {
-         "today_menu": { "lunch": "Ayam Bakar + Sayur Asem", "dinner": "Telur Balado + Capcay" },
-         "sop_faq": "Paket Harian Rp12.000-16.000/porsi. Cutoff skip: Siang 08:30 WIB, Malam 15:00 WIB..."
+         "today_menu": { "morning": "Ayam Bakar + Sayur Asem", "afternoon": "Telur Balado + Capcay" },
+         "sop_faq": "Paket Harian Rp12.000-16.000/porsi. Cutoff skip: Pagi 00:00 WIB (H-1), Sore 12:00 WIB..."
        }
      }
      ```
@@ -504,10 +636,10 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
        "decision": {
          "action": "APPLY_SKIP",
          "target_slots": [
-           { "date": "2026-11-29", "session": "lunch" }
+           { "date": "2026-11-29", "session": "morning" }
          ],
          "rejected_slots": [],
-         "session": "lunch",
+         "session": "morning",
          "package_tier": "unspecified",
          "dietary_notes": null,
          "allergens": [],
@@ -515,7 +647,7 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
          "confidence": 0.91,
          "abstained": false,
          "cutoff_blocked": false,
-         "raw_json": { "a": "APPLY_SKIP", "d": [1], "s": "lunch", "k": "unspecified", "u": 0, "r": 0 }
+         "raw_json": { "a": "APPLY_SKIP", "d": [1], "s": "morning", "k": "unspecified", "u": 0, "r": 0 }
        },
        "deescalation_attempted": false,
        "agent_reply_text": null
@@ -604,8 +736,8 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
 ```json
 {
   "error": {
-    "code": "LUNCH_CUTOFF_EXCEEDED",
-    "message": "Batas waktu skip makan siang (08:30 WIB) sudah terlewat.",
+    "code": "MORNING_CUTOFF_EXCEEDED",
+    "message": "Batas waktu skip makan pagi (00:00 WIB) sudah terlewat.",
     "details": {}
   }
 }
@@ -624,12 +756,14 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
 | Group | Endpoints | Hard Behavioral Contract |
 | :--- | :--- | :--- |
 | **Public / Health** | `GET /health`, `GET /packages` | `GET /health` verifies PG connectivity (`200 OK`). `GET /packages` returns active catering packages for catalog & subscription forms. |
+| **Student Google** | `GET /auth/google/config` → `{client_id, nonce}` (null when disabled), `POST /auth/google` JSON `{credential}` → `{user}` or `{full_name, wa_url}` | Verify Google signature, issuer, audience, expiry and browser nonce. Use only `sub` for lookup. No linking by email. For first use, set a separate 15-minute HttpOnly signed cookie bound to the pairing hash and Google identity. Never issue a session until OTP verification. |
+| **WhatsApp linking** | `GET /auth/google/status` → `{phone_hint, otp_sent}`, `POST /auth/google/otp` JSON `{phone?}` → `{phone_hint, otp_sent}`, `POST /auth/google/verify` JSON `{otp_code}` → `{user}` | Poll for masked sender, request OTP from original browser after detection or manual phone entry, share phone/IP limits and 5 min/5 attempts. Transactionally consume the matching GOOGLE_LINK OTP and create or link only an active student. Refuse conflicting subjects. Use normal session cookie after success. |
 | **Auth** | `POST /auth/otp/request`, `POST /auth/register`, `POST /auth/reset-password`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` | Normalize phone (`strip non-digits; leading 0 -> 62`), coerce empty `email=""` -> `NULL`. `otp/request` enforces `1 OTP / 60s / phone` + `10 req / 15m / IP`, sends only existing phones on `RESET_PASSWORD` (generic `200`), and calls `ae-api /internal/wa/send` **synchronously** (5s timeout). `register` & `reset-password` verify `phone_otps` (`attempts <= 5`, TTL 5m). `DEV_OTP_BYPASS` blocked when `NODE_ENV=production`. |
-| **Student** | `GET /student/dashboard`, `POST /student/subscriptions`, `POST /student/skips`, `DELETE /student/skips/:deliveryId`, `PATCH /student/profile` | `GET /dashboard` returns active sub, derived `remaining_quota`, upcoming `deliveries[]`, `skip_history[]`, and profile/dietary fields. Acquire `pg_advisory_xact_lock(hashtext('cust:' || customer_id::text))` on skip mutations; enforce WIB cutoff (`lunch < 08:30`, `dinner < 15:00`). `POST /skips` requires `status='SCHEDULED'`, flips -> `SKIPPED` + appends next free `delivery_days x sessions_allowed` tail row. `DELETE /skips/:id` requires `status='SKIPPED'`, before cutoff, and `tail.id != target.id`, flips -> `SCHEDULED` + deletes latest tail row. `PATCH /profile` accepts partial `{ full_name, dorm_cluster, room_detail, dietary_notes, allergens[] }`. |
+| **Student** | `GET /student/dashboard`, `POST /student/subscriptions`, `POST /student/skips`, `DELETE /student/skips/:deliveryId`, `PATCH /student/profile` | `GET /dashboard` returns active sub, derived `remaining_quota`, upcoming `deliveries[]`, `skip_history[]`, and profile/dietary fields. Acquire `pg_advisory_xact_lock(hashtext('cust:' || customer_id::text))` on skip mutations; enforce WIB cutoff (`morning < 00:00`, `afternoon < 12:00`). `POST /skips` requires `status='SCHEDULED'`, flips -> `SKIPPED` + appends next free `delivery_days x sessions_allowed` tail row. `DELETE /skips/:id` requires `status='SKIPPED'`, before cutoff, and `tail.id != target.id`, flips -> `SCHEDULED` + deletes latest tail row. `PATCH /profile` accepts partial `{ full_name, dorm_cluster, room_detail, dietary_notes, allergens[] }`. |
 | **Admin HITL** | `GET /admin/hitl`, `POST /admin/hitl/:id/approve`, `POST /admin/hitl/:id/reject`, `POST /admin/hitl/:id/link-customer` | Approve runs in PG TX under `pg_advisory_xact_lock(hashtext(chat_key))` (+ customer delivery lock if mutating slots), checks `expected_version` & `last_turn_id` watermark (else **`409 Conflict`** + `latest_draft`), applies `override_payload` (`target_slots[]` or `package_id` for `RENEW_PACKAGE`), soft-archives `chat_messages`, enqueues `APPROVE_RECEIPT` outbox (capped at `attempts >= 8 -> FAILED`). `link-customer` attaches/creates `users` row (requiring canonical `628...` phone if `chat_key` is unresolved `@lid`). |
 | **Admin Subs, Manifest & Log** | `GET /admin/manifest?date=YYYY-MM-DD`, `PATCH /admin/deliveries/:id`, `POST /admin/deliveries/finalize-session`, `GET /admin/subscriptions`, `POST /admin/subscriptions/:id/approve`, `POST /admin/subscriptions/:id/reject`, `GET/POST/PATCH /admin/customers`, `GET /admin/audit-logs?limit=50` | 100% functional manually with `ae-api` stopped. `subscriptions/:id/approve` locks customer, sets `ACTIVE`, and walks `delivery_days x sessions_allowed` after `COALESCE(MAX(existing SCHEDULED slot), today_wib)` skipping active occupied slots. `finalize-session` (`{ date, session }`) and midnight WIB cron BOTH flip `SCHEDULED -> DELIVERED` and mark subscriptions `EXHAUSTED` when 0 `SCHEDULED` rows remain. `GET /admin/audit-logs?limit=50` is computed via a **read-only SQL `UNION ALL`** over `hitl_drafts` (`resolved_at IS NOT NULL`), `subscriptions` (`approved_at IS NOT NULL`), and `catering_deliveries` (`source = 'ADMIN_MANUAL'`) ordered by timestamp DESC — zero extra 13th table required. |
 | **Admin WA & Config** | `GET /admin/config`, `PUT /admin/config`, `POST /admin/wa/pair-code`, `GET /admin/wa/qr`, `GET /admin/wa/status` | Reads/updates `app_config` (`bot_mode_override`, `bot_schedule` multi-rule weekly WIB schedule, `today_menu`, `sop_faq`); proxies WA pairing/status via `ae-api` (displays `WORKING`, `SCAN_QR_CODE`, `STOPPED`, `FAILED`, or `PASSKEY_*` statuses clearly). |
-| **Admin DS** | `GET /admin/analytics/forecast?days=7`, `GET /admin/analytics/skips` *(P1: `POST /admin/analytics/upload`)* | Reads `ds_demand_forecasts` & `ds_skip_metrics` directly from Postgres. **Forecast Date Window Rule:** `GET /admin/analytics/forecast?days=7` MUST query the latest `days` distinct available `forecast_date` values (`WHERE forecast_date > (SELECT MAX(forecast_date) - $1::int FROM ds_demand_forecasts)`) rather than `>= CURRENT_DATE`, so the Dec 7–13 synthetic seed stays visible during Dec 14–31 grading & UMKM demo (display explicit date range + synthetic badge). |
+| **Admin DS** | `GET /admin/analytics/forecast?edition_id=&week=all`, `GET /admin/analytics/forecast/editions`, `GET /admin/analytics/forecast/editions/:editionId/evaluation`, `POST /admin/analytics/forecast/jobs`, `GET /admin/analytics/forecast/jobs/latest`, `POST /admin/analytics/forecast/editions/:editionId/evaluation/revisions`, `GET /admin/analytics/skips?source=&days=7`, `POST /admin/analytics/skips/snapshots/:date/:session/revisions` | Admin-only. Forecast uses one immutable edition, default latest; week filter `all/1/2`. Returns edition, predictions, state; history six editions; evaluate with freeze/revision; job status includes next automatic time and count of complete operational history days ending yesterday. Trigger manual with `request_key` and confirmation, 202 job or 409 active. Skip source `synthetic/operational`, filter `days=7/14/30` or `from/to`, `dorm_cluster`, `session=all/lunch/dinner`. Return source, state, coverage, requested/effective period, totals, trend, breakdown, last refresh, recommendation eligibility and refresh status; rates 0–1 or null. Snapshot revision requires reason and expected version. Return 401/403 for unauthorized, 400 invalid, 404 missing edition, 409 conflict. No mock fallback. |
 | **Realtime SSE** | `GET /admin/stream` (Admin Cookie Auth) | `Content-Type: text/event-stream`, 25s `: keepalive`, Caddy `flush_interval -1`. Events: `hitl.updated`, `manifest.updated`, `wa.status` (`data: {"id":"...","ts":"..."}` -> FE refetches affected view; 5s polling fallback). |
 
 ---
@@ -638,7 +772,7 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
 
 1. **Data Wrangling & Synthetic Ops (`Playbook:278-289`):**
    - `ds/notebooks/01_raw_xlsx_assessment.ipynb` documents gathering, assessment, and exploratory analysis for the authorized workbook. `ds/notebooks/01b_raw_xlsx_cleaning.ipynb` documents cleaning and generates the synthetic CSV. If the workbook is unavailable, record the access gap and use the synthetic pipeline. Publish only aggregate assessment results.
-   - `ds/data_public/namirims_synthetic_ops.csv` + `ds/DATA_DICTIONARY.md`: 12 complete calendar weeks (84 days) ending on an explicit WIB reference date, generated from a fixed seed. Grain is `service_date × session × dorm_cluster × package`, covering Asrama IPB, Asrama Cifor, Kost, Paket Harian/Hemat/Nikmat/Kenyang, and lunch/dinner. Each row contains `scheduled_count` (original slots), `skipped_count`, and `is_synthetic=true`. Sundays have zero slots in the simulation. Missing keys fail validation.
+   - `ds/data_public/namirims_synthetic_ops.csv` + `ds/DATA_DICTIONARY.md`: 12 complete calendar weeks (84 days) ending on an explicit WIB reference date, generated from a fixed seed. Grain is `service_date × session × dorm_cluster × package`, covering Asrama IPB, Asrama Cifor, Kost, Paket Harian/Hemat/Nikmat/Kenyang, and morning/afternoon. Each row contains `scheduled_count` (original slots), `skipped_count`, and `is_synthetic=true`. Sundays have zero slots in the simulation. Missing keys fail validation.
 2. **7-Day Forecasting & Skip Analytics (`Playbook:360-366`):**
    - `ds/notebooks/02_demand_forecasting.ipynb`: Analyzes portion variation, weighted skip rates and excess portions under a schedule-before-skips scenario. Aggregate across packages per date, dorm and session. Net portions are scheduled minus skipped. Skip rate is total skipped divided by total scheduled. At zero scheduled slots, store rate 0 and display “tidak ada jadwal”.
    - Compare Seasonal Naive (lag 7) and LightGBM using chronological 8-week training, 2-week validation and 2-week holdout splits. Evaluate aligned 7-day origins with recursive LightGBM lags, choose the lower validation MAE (Seasonal Naive wins ties) and report both holdout MAE, RMSE and MAPE of positive actuals with the number excluded. Refit the winner on all history and forecast the seven dates after the WIB reference date.
@@ -660,7 +794,7 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
 
 | Env Var | Service(s) | Purpose & Guardrail |
 | :--- | :--- | :--- |
-| `DOMAIN` | `caddy` | Dedicated public HTTPS domain/subdomain pointing to VPS (Auto Let's Encrypt; use DuckDNS or custom domain — avoid `nip.io`/`sslip.io` rate limits) |
+| `DOMAIN` | `caddy` ingress labels | Dedicated public HTTPS domain/subdomain pointing to VPS; existing Traefik manages Let's Encrypt and forwards to Caddy (avoid `nip.io`/`sslip.io` rate limits) |
 | `DATABASE_URL` | `fs-api` | PostgreSQL 16 connection string (`postgres://...`) |
 | `JWT_SECRET` | `fs-api` | Signing secret for HttpOnly session cookie |
 | `INTERNAL_API_KEY` | `fs-api`, `ae-api` | Shared secret verified in `X-Internal-Api-Key` header |
@@ -676,6 +810,10 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
 | `WAHA_DEV_ALLOWLIST` | `ae-api` | Optional comma-separated test phone list (`628...`) during dev so shared test WA number ignores unrelated chats/agents; empty in prod |
 | `NODE_ENV` | `fs-api` | `production` in Oracle A1 (`development` locally); hard-blocks `DEV_OTP_BYPASS` when `production` |
 | `DEV_OTP_BYPASS` | `fs-api` | `false` in prod (hard-blocked if `NODE_ENV=production`) |
+| `GOOGLE_CLIENT_ID` | `fs-api` | Optional Google Identity Services Web client ID. Register the exact SPA origin. Empty disables Google login. |
+| `WAHA_BUSINESS_PHONE` | `fs-api` | Optional public digits-only 628... number paired to WAHA for click-to-chat. Empty uses manual phone entry. |
+
+DS analytics approved runtime: FS API image includes a Python environment with `ds/forecasting/requirements.txt` and synthetic CSV, invoking an isolated child worker with JSON stdin/stdout (no inherited DATABASE_URL or other secrets), single concurrent job, timeout 120 seconds. No new environment variable; use `/opt/ds-venv/bin/python` in image and a local Python executable with dependencies for development. Analytics workers start with FS server and recover durable jobs; finalization/refresh remains independent of model worker. Benchmark actual ARM64 memory, CPU and latency before deployment.
 
 ---
 
@@ -697,7 +835,7 @@ namirims-catering/                  # Private GitHub Monorepo (~15-20 MB zipped;
 │
 ├── infra/                          # [OPS] Reverse proxy, build & ops scripts
 │   ├── Dockerfile.caddy            # Multi-stage build (node:20-alpine builds fs/frontend -> caddy:2-alpine /srv)
-│   ├── Caddyfile                   # Auto TLS, static SPA + try_files, /api/v1/*, /ai/docs, /ai/v1/*, /internal/* -> 404
+│   ├── Caddyfile                   # Internal HTTP behind Traefik; application routing + /internal/* -> 404; SPA pending
 │   └── backup_pg.sh                # Daily pg_dump cron script
 │
 ├── fs/                             # [FS] Full-Stack Track (100% FS-owned)
@@ -715,7 +853,7 @@ namirims-catering/                  # Private GitHub Monorepo (~15-20 MB zipped;
 │   └── backend/                    # Node.js 20 + Express (/api/v1/*) — SOLE PostgreSQL Writer
 │       ├── Dockerfile
 │       ├── package.json
-│       ├── migrations/             # 001_init.sql (Contract 1 canonical 12-table PG16 DDL)
+│       ├── migrations/             # 001_init.sql, 002_analytics.sql, 003_google.sql (17 tables)
 │       ├── seeds/                  # 001_seed.sql (packages, admin user, app_config defaults)
 │       └── src/
 │           ├── db/                 # pg pool, advisory-lock helpers, WIB cutoff + slot generator

@@ -37,7 +37,7 @@ Evaluasi simulasi membandingkan Seasonal Naive lag tujuh hari dan LightGBM denga
 
 ### Temuan dan rekomendasi
 
-Dalam **simulasi** 14 September–6 Desember 2026 WIB (504 agregat), rentang porsi terbesar untuk hari dan segmen yang sama terjadi pada Jumat, Asrama Cifor sesi dinner, sebesar 11–26 porsi dari 12 tanggal. Rentang ini bisa digunakan untuk menguji penyiapan bertahap. Kost sesi dinner memiliki tingkat skip tertimbang tertinggi, 120 dari 1.122 jadwal (10,70%). Skenario menyiapkan seluruh jadwal awal sebelum skip menghasilkan selisih 919 porsi (8,52%), yang dapat digunakan untuk menguji alur pembaruan jumlah setelah batas skip. Keputusan produksi harian mengikuti manifest operasional. [Business Q&A dan rekomendasi](notebooks/02_demand_forecasting.ipynb)
+Dalam **simulasi** 14 September–6 Desember 2026 WIB (504 agregat), rentang porsi terbesar untuk hari dan segmen yang sama terjadi pada Jumat, Asrama Cifor sesi afternoon (Sore), sebesar 11–26 porsi dari 12 tanggal. Rentang ini bisa digunakan untuk menguji penyiapan bertahap. Kost sesi afternoon (Sore) memiliki tingkat skip tertimbang tertinggi, 120 dari 1.122 jadwal (10,70%). Skenario menyiapkan seluruh jadwal awal sebelum skip menghasilkan selisih 919 porsi (8,52%), yang dapat digunakan untuk menguji alur pembaruan jumlah setelah batas skip. Keputusan produksi harian mengikuti manifest operasional. [Business Q&A dan rekomendasi](notebooks/02_demand_forecasting.ipynb)
 
 ### Integrasi dan pengujian
 

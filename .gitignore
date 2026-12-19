@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+/secrets/
 
 # Python
 __pycache__/
@@ -14,7 +15,7 @@ venv/
 .pytest_cache/
 
 # Node / Frontend
-node_modules/
+node_modules
 fs/frontend/dist/
 npm-debug.log*
 
@@ -37,3 +38,6 @@ ds/data_privat/
 .DS_Store
 Thumbs.db
 .ipynb_checkpoints/
+
+fs/frontend/src/data/excelSource.local.json
+fs/backend/seeds/seed_excel.local.sql

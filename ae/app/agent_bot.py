@@ -280,7 +280,8 @@ class AgentBotClient:
             "model": self.model,
             "messages": messages,
             "temperature": 0.0 if parse else 0.2,
-            "max_tokens": 260,
+            # Hydrogen Medium counts reasoning toward the completion budget.
+            "max_tokens": 1024,
         }
 
         for attempt in range(self.max_retries + 1):

@@ -1,0 +1,37 @@
+{
+	auto_https off
+	servers {
+		trusted_proxies static 10.0.2.0/24 fdda:f090:6cd4::/64
+		trusted_proxies_strict
+	}
+}
+
+:80 {
+	@internal path /internal /internal/*
+	handle @internal {
+		respond 404
+	}
+
+	handle /api/v1/* {
+		reverse_proxy fs-api:4000 {
+			header_up X-Forwarded-For {client_ip}
+			flush_interval -1
+		}
+	}
+
+	@ai_docs path /ai/docs /ai/openapi.json
+	handle @ai_docs {
+		reverse_proxy ae-api:8000
+	}
+
+	handle /ai/v1/* {
+		uri strip_prefix /ai
+		reverse_proxy ae-api:8000
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

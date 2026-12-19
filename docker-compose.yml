@@ -1,3 +1,5 @@
+name: namirims
+
 services:
   9router-go:
     image: luqmenul/9router-go@sha256:3e546b06228887029d11daf31b65c957991b80e6c10d3e400b608f90000ceaf1
@@ -10,10 +12,187 @@ services:
       INITIAL_PASSWORD: ${ROUTER_INITIAL_PASSWORD:?Set ROUTER_INITIAL_PASSWORD in .env}
     volumes:
       - router_go_data:/data
+    networks:
+      - namirims-net
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: namirims
+      POSTGRES_DB: namirims
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      TZ: Asia/Jakarta
+    secrets:
+      - postgres_password
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    networks:
+      - namirims-net
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U namirims -d namirims']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 512m
+
+  fs-api:
+    build:
+      context: .
+      dockerfile: fs/backend/Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in the private .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the private .env}
+      DEV_OTP_BYPASS: 'false'
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      WAHA_BUSINESS_PHONE: ${WAHA_BUSINESS_PHONE:-}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY in the private .env}
+      AE_API_URL: http://ae-api:8000
+    networks:
+      - namirims-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, -e, 'fetch("http://127.0.0.1:4000/api/v1/health").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))']
+      interval: 10s
+      timeout: 8s
+      retries: 3
+    mem_limit: 1g
+
+  llama-server:
+    # Multi-arch arm64/amd64; pin :server-bXXXX tag/digest on VPS if reproducible build needed
+    image: ghcr.io/ggml-org/llama.cpp:server
+    restart: unless-stopped
+    command:
+      - -m
+      - /models/palipi-qwen3-1.7b-q4_k_m.gguf
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - -t
+      - "2"
+      - --threads-batch
+      - "2"
+      - -c
+      - "2048"
+      - -np
+      - "1"
+      - -fa
+      - "on"
+      - --no-webui
+    volumes:
+      - ./ae/models:/models:ro
+    networks:
+      - namirims-net
+    mem_limit: 3g
+
+  waha:
+    # Swap tag to devlikeapro/waha:gows-2026.10.1 on amd64 VPS
+    image: devlikeapro/waha:gows-arm-2026.10.1
+    restart: unless-stopped
+    environment:
+      WHATSAPP_DEFAULT_ENGINE: GOWS
+      WHATSAPP_START_SESSION: default
+      WAHA_API_KEY: ${WAHA_API_KEY:?Set WAHA_API_KEY in the private .env}
+      WHATSAPP_HOOK_URL: http://ae-api:8000/internal/webhooks/waha
+      WHATSAPP_HOOK_EVENTS: message.any,session.status
+      WHATSAPP_HOOK_HMAC_KEY: ${WHATSAPP_HOOK_HMAC_KEY:?Set WHATSAPP_HOOK_HMAC_KEY in the private .env}
+      WHATSAPP_HOOK_RETRIES_POLICY: exponential
+      WHATSAPP_HOOK_RETRIES_ATTEMPTS: '8'
+      WAHA_SESSION_CONFIG_IGNORE_STATUS: 'true'
+      WAHA_SESSION_CONFIG_IGNORE_GROUPS: 'true'
+      WAHA_SESSION_CONFIG_IGNORE_CHANNELS: 'true'
+      WAHA_SESSION_CONFIG_IGNORE_BROADCAST: 'true'
+      TZ: Asia/Jakarta
+    volumes:
+      - waha_sessions:/app/.sessions
+    networks:
+      - namirims-net
+    mem_limit: 512m
+
+  ae-api:
+    build:
+      context: .
+      dockerfile: ae/Dockerfile
+    restart: unless-stopped
+    environment:
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY in the private .env}
+      FS_API_URL: http://fs-api:4000
+      LLAMA_SERVER_URL: http://llama-server:8080
+      PALIPI_CONFIDENCE_THRESHOLD: ${PALIPI_CONFIDENCE_THRESHOLD:-0.55}
+      WAHA_API_URL: http://waha:3000
+      WAHA_API_KEY: ${WAHA_API_KEY:?Set WAHA_API_KEY in the private .env}
+      WHATSAPP_HOOK_HMAC_KEY: ${WHATSAPP_HOOK_HMAC_KEY:?Set WHATSAPP_HOOK_HMAC_KEY in the private .env}
+      WAHA_DRY_RUN: ${WAHA_DRY_RUN:-false}
+      WAHA_DEV_ALLOWLIST: ${WAHA_DEV_ALLOWLIST:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:?Set LLM_BASE_URL in the private .env}
+      LLM_API_KEY: ${LLM_API_KEY:?Set LLM_API_KEY in the private .env}
+      LLM_MODEL: ${LLM_MODEL:-gemini-2.5-flash}
+      TZ: Asia/Jakarta
+    networks:
+      - namirims-net
+    depends_on:
+      fs-api:
+        condition: service_healthy
+      llama-server:
+        condition: service_started
+      waha:
+        condition: service_started
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 15s
+      timeout: 8s
+      retries: 3
+    mem_limit: 512m
+
+  caddy:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
+    restart: unless-stopped
+    networks:
+      - namirims-net
+      - coolify
+    depends_on:
+      fs-api:
+        condition: service_healthy
+    labels:
+      traefik.enable: 'true'
+      traefik.docker.network: coolify
+      traefik.http.services.namirims.loadbalancer.server.port: '80'
+      traefik.http.routers.namirims-https.rule: Host(`${DOMAIN:?Set DOMAIN}`)
+      traefik.http.routers.namirims-https.entrypoints: https
+      traefik.http.routers.namirims-https.service: namirims
+      traefik.http.routers.namirims-https.tls: 'true'
+      traefik.http.routers.namirims-https.tls.certresolver: letsencrypt
+      traefik.http.routers.namirims-http.rule: Host(`${DOMAIN:?Set DOMAIN}`)
+      traefik.http.routers.namirims-http.entrypoints: http
+      traefik.http.routers.namirims-http.service: namirims
+      traefik.http.routers.namirims-http.middlewares: namirims-https
+      traefik.http.middlewares.namirims-https.redirectscheme.scheme: https
+      traefik.http.middlewares.namirims-https.redirectscheme.permanent: 'true'
+    healthcheck:
+      test: [CMD, wget, -qO-, 'http://127.0.0.1/api/v1/health']
+      interval: 10s
+      timeout: 8s
+      retries: 3
+    mem_limit: 128m
 
 networks:
-  default:
+  namirims-net:
     name: namirims-net
+  coolify:
+    external: true
 
 volumes:
+  pg_data:
+  waha_sessions:
   router_go_data:
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password

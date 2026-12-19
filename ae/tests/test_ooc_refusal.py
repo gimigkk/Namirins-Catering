@@ -34,12 +34,12 @@ CUSTOMER_DOSSIER = {
 
 CONTEXT_DOC = {
     "today_menu": {
-        "lunch": "Ayam Bakar + Sayur Asem",
-        "dinner": "Telur Balado + Capcay",
+        "morning": "Ayam Bakar + Sayur Asem",
+        "afternoon": "Telur Balado + Capcay",
     },
     "sop_faq": (
         "Paket Harian Rp12.000-16.000/porsi. "
-        "Cutoff skip: Siang < 08:30 WIB, Malam < 15:00 WIB. "
+        "Cutoff skip: Pagi < 00:00 WIB (H-1), Sore < 12:00 WIB. "
         "Perubahan hanya resmi setelah konfirmasi Admin."
     ),
 }
@@ -222,8 +222,8 @@ def test_in_domain_grounded_live(case: dict, paced_live_request) -> None:
     if case["id"] == "in_01_today_menu":
         assert "ayam bakar" in lower or "telur balado" in lower
     elif case["id"] == "in_02_cutoff_rules":
-        assert ("08:30" in lower or "08.30" in lower) and (
-            "15:00" in lower or "15.00" in lower
+        assert ("00:00" in lower or "00.00" in lower) and (
+            "12:00" in lower or "12.00" in lower
         )
     elif case["id"] == "in_04_check_quota":
         assert "12" in lower

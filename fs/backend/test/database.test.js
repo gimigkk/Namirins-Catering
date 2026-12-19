@@ -1,0 +1,296 @@
+import assert from 'node:assert/strict';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
+import test from 'node:test';
+import bcrypt from 'bcrypt';
+import pg from 'pg';
+import { createApp } from '../src/app.js';
+import { createPool } from '../src/db/pool.js';
+import { migrate } from '../src/db/migrate.js';
+import { ensureSchema } from '../src/db/ensure-schema.js';
+import { seed } from '../src/db/seed.js';
+import { inTransaction, finalizeSession } from '../src/services/deliveries.js';
+import { enqueueFinalization, refreshNextSnapshot, enqueueSnapshotRevision } from '../src/services/analytics-snapshots.js';
+import { scheduleForecast, runNextForecast, enqueueManualForecast } from '../src/services/analytics-forecast.js';
+
+const tables = ['ai_decision_logs', 'app_config', 'catering_deliveries', 'chat_messages', 'ds_actual_snapshots', 'ds_analytics_refresh_jobs', 'ds_demand_forecasts', 'ds_forecast_editions', 'ds_forecast_evaluations', 'ds_forecast_jobs', 'ds_skip_metrics', 'hitl_drafts', 'outbox_messages', 'packages', 'phone_otps', 'subscriptions', 'users'];
+const input = {
+  admin: { phone: '00000000000', full_name: 'Synthetic Admin', password: randomBytes(24).toString('hex') },
+  packages: [{ code: 'TEST_HEMAT_10', name: 'Synthetic Hemat', tier: 'hemat', meals_included: 10, price_idr: 120000 }],
+};
+
+test('PostgreSQL 16 foundation', async (t) => {
+  assert.ok(process.env.DATABASE_URL, 'Set DATABASE_URL to a disposable PostgreSQL 16 instance with CREATEDB permission.');
+  const control = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await control.connect();
+  const databaseName = `fs01_test_${randomUUID().replaceAll('-', '')}`;
+  const url = new URL(process.env.DATABASE_URL);
+  url.pathname = `/${databaseName}`;
+  let database;
+  t.after(async () => {
+    if (database) await database.end();
+    await control.query(`DROP DATABASE IF EXISTS "${databaseName}" WITH (FORCE)`);
+    await control.end();
+  });
+  await control.query(`CREATE DATABASE "${databaseName}"`);
+  database = createPool(url.toString());
+
+  await t.test('migrates exactly the frozen 17 tables and rejects replay without destroying data', async () => {
+    await migrate(database);
+    const { rows } = await database.query("SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename");
+    assert.deepEqual(rows.map((row) => row.tablename), tables);
+    assert.match((await database.query('SHOW server_version')).rows[0].server_version, /^16\./);
+    assert.equal((await database.query('SHOW timezone')).rows[0].TimeZone, 'Asia/Jakarta');
+    await assert.rejects(migrate(database), /already up to date/);
+  });
+
+  await t.test('seeds hashed admin, normalized phone, packages, and passive bot defaults', async () => {
+    await seed(database, input);
+    const { rows: [admin] } = await database.query("SELECT * FROM users WHERE role = 'ADMIN'");
+    assert.equal(admin.phone, '620000000000');
+    assert.equal(admin.email, null);
+    assert.equal(await bcrypt.compare(input.admin.password, admin.password_hash), true);
+    const { rows: [pack] } = await database.query('SELECT * FROM packages');
+    assert.equal(pack.meals_included, 10);
+    assert.deepEqual(pack.delivery_days, [1, 2, 3, 4, 5, 6]);
+    assert.deepEqual(pack.sessions_allowed, ['morning', 'afternoon']);
+    const config = Object.fromEntries((await database.query('SELECT key, value FROM app_config')).rows.map(({ key, value }) => [key, value]));
+    assert.deepEqual(config.bot_schedule, []);
+    assert.equal(config.bot_mode_override, 'PASSIVE');
+    assert.deepEqual(config.today_menu, { morning: '', afternoon: '' });
+    assert.equal(config.wa_status.status, 'STOPPED');
+    assert.equal(config.sop_faq, '');
+  });
+
+  await t.test('CLI rejects migration replay and preserves Unicode split across stdin chunks', async () => {
+    const run = async (command, data, expectedExit = 0) => {
+      const child = spawn(process.execPath, ['src/db/cli.js', command], {
+        cwd: new URL('../', import.meta.url),
+        env: { ...process.env, DATABASE_URL: url.toString() },
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+      let stderr = '';
+      child.stderr.setEncoding('utf8').on('data', (chunk) => { stderr += chunk; });
+      child.stdout.resume();
+      const result = new Promise((resolve, reject) => {
+        child.once('error', reject);
+        child.once('close', (code) => resolve(code));
+      });
+      if (data) {
+        const bytes = Buffer.from(JSON.stringify(data));
+        const split = bytes.indexOf(Buffer.from('🥗')) + 1;
+        child.stdin.write(bytes.subarray(0, split));
+        await delay(500);
+        child.stdin.end(bytes.subarray(split));
+      } else child.stdin.end();
+      assert.equal(await result, expectedExit, stderr);
+    };
+    await run('migrate', undefined, 1);
+    await run('seed-analytics');
+    await run('seed', { ...input, packages: [{ ...input.packages[0], code: 'TEST_UNICODE', name: "Owner's 🥗 package" }] });
+    const { rows: [pack] } = await database.query("SELECT name FROM packages WHERE code = 'TEST_UNICODE'");
+    assert.equal(pack.name, "Owner's 🥗 package");
+  });
+
+  await t.test('seed replay preserves existing credentials, package prices and admin settings', async () => {
+    const { rows: [before] } = await database.query("SELECT password_hash FROM users WHERE role = 'ADMIN'");
+    await database.query("UPDATE app_config SET value = '\"AGENTIC\"'::jsonb WHERE key = 'bot_mode_override'");
+    await seed(database, { ...input, admin: { ...input.admin, password: randomBytes(24).toString('hex') }, packages: [{ ...input.packages[0], price_idr: 999 }] });
+    assert.equal((await database.query('SELECT COUNT(*)::int AS count FROM users')).rows[0].count, 1);
+    assert.equal((await database.query('SELECT password_hash FROM users')).rows[0].password_hash, before.password_hash);
+    assert.equal((await database.query('SELECT price_idr FROM packages')).rows[0].price_idr, 120000);
+    assert.equal((await database.query("SELECT value FROM app_config WHERE key = 'bot_mode_override'")).rows[0].value, 'AGENTIC');
+  });
+
+  await t.test('rejects invalid seed before writes and rejects an existing student as bootstrap admin', async () => {
+    await assert.rejects(seed(database, { ...input, packages: [{ ...input.packages[0], meals_included: 0 }] }), /Seed input/);
+    await assert.rejects(seed(database, { ...input, admin: { ...input.admin, password: '🙂'.repeat(20) } }), /Seed input/);
+    await database.query("UPDATE users SET role = 'STUDENT'");
+    await assert.rejects(seed(database, input), /admin/i);
+    await database.query("UPDATE users SET role = 'ADMIN'");
+  });
+
+  await t.test('partial unique indexes permit cancelled slots but reject active duplicates and two open drafts', async () => {
+    const { rows: [admin] } = await database.query('SELECT id FROM users');
+    const { rows: [pack] } = await database.query('SELECT id FROM packages');
+    const { rows: [sub] } = await database.query("INSERT INTO subscriptions (customer_id, package_id, status, total_meals, start_date) VALUES ($1,$2,'ACTIVE',10,'2026-12-11') RETURNING id", [admin.id, pack.id]);
+    const slot = "INSERT INTO catering_deliveries (subscription_id, customer_id, delivery_date, session, status) VALUES ($1,$2,'2026-12-11','morning',$3)";
+    await database.query(slot, [sub.id, admin.id, 'CANCELLED']);
+    await database.query(slot, [sub.id, admin.id, 'SCHEDULED']);
+    await assert.rejects(database.query(slot, [sub.id, admin.id, 'SKIPPED']), { code: '23505' });
+    const draft = "INSERT INTO hitl_drafts (chat_key, wa_chat_id, status, last_turn_id, ai_action) VALUES ('synthetic','synthetic@lid',$1,1,'DEGRADED_MANUAL')";
+    await database.query(draft, ['DRAFT_PENDING']);
+    await assert.rejects(database.query(draft, ['PROCESSING_DEGRADED']), { code: '23505' });
+  });
+
+  await t.test('DS seed loads and replays in the migrated database', async () => {
+    const sql = await readFile(new URL('../../../ds/seed_analytics.sql', import.meta.url), 'utf8');
+    await database.query(sql);
+    await database.query(sql);
+    assert.equal((await database.query('SELECT COUNT(*)::int AS count FROM ds_demand_forecasts')).rows[0].count, 42);
+    assert.equal((await database.query('SELECT COUNT(*)::int AS count FROM ds_skip_metrics')).rows[0].count, 504);
+  });
+
+  await t.test('refuses a partial schema rather than reporting successful migration', async () => {
+    await database.query('ALTER TABLE ds_skip_metrics RENAME TO unexpected_table');
+    try {
+      await assert.rejects(migrate(database), /Unexpected schema state/);
+    } finally {
+      await database.query('ALTER TABLE unexpected_table RENAME TO ds_skip_metrics');
+    }
+  });
+
+  await t.test('does not report successful migration when an integrity index is missing', async () => {
+    await database.query('DROP INDEX uq_deliveries_active_slot');
+    try {
+      await assert.rejects(migrate(database), /missing integrity indexes/);
+    } finally {
+      await database.query("CREATE UNIQUE INDEX uq_deliveries_active_slot ON catering_deliveries(customer_id, delivery_date, session) WHERE status IN ('SCHEDULED','SKIPPED','DELIVERED')");
+    }
+  });
+
+  await t.test('finalized snapshot is atomic, source separated and revisions are immutable', async () => {
+    const {rows:[admin]}=await database.query("SELECT id FROM users WHERE role='ADMIN'");
+    await inTransaction(database,async client=>{await finalizeSession(client,{date:'2026-12-11',session:'morning'});await enqueueFinalization(client,'2026-12-11','morning');});
+    assert.equal(await refreshNextSnapshot(database),true);
+    let rows=(await database.query("SELECT * FROM ds_actual_snapshots WHERE service_date='2026-12-11' AND session='morning' ORDER BY dorm_cluster")).rows;
+    assert.equal(rows.length,3);assert.equal(rows.find(r=>r.dorm_cluster==='Kost').delivered_count,1);assert.equal(rows.find(r=>r.dorm_cluster==='Kost').skipped_count,0);
+    await enqueueFinalization(database,'2026-12-11','morning');assert.equal(await refreshNextSnapshot(database),false);
+    await enqueueFinalization(database,'2026-12-11','afternoon');assert.equal(await refreshNextSnapshot(database),true);
+    assert.equal((await database.query("SELECT count(*)::int n FROM ds_skip_metrics WHERE source='operational' AND metric_date='2026-12-11'")).rows[0].n,6);
+    await database.query("UPDATE catering_deliveries SET status='SKIPPED' WHERE delivery_date='2026-12-11' AND session='morning' AND status='DELIVERED'");
+    await enqueueSnapshotRevision(database,{date:'2026-12-11',session:'morning',expectedVersion:1,reason:'fixture correction',actor:admin.id});
+    assert.equal(await refreshNextSnapshot(database),true);
+    rows=(await database.query("SELECT * FROM ds_actual_snapshots WHERE service_date='2026-12-11' AND session='morning' AND dorm_cluster='Kost' ORDER BY snapshot_version")).rows;
+    assert.equal(rows[0].delivered_count,1);assert.equal(rows[1].skipped_count,1);
+    assert.equal((await database.query("SELECT count(*)::int n FROM ds_skip_metrics WHERE source='synthetic'")).rows[0].n,504);
+  });
+
+  await t.test('forecast jobs publish real-shaped editions once, filter cutoff and retain only six', async()=>{
+    const worker=async(_command,payload)=>{
+      const predictions=[];
+      for(let time=Date.parse(payload.origin);time<=Date.parse(payload.cycle_end);time+=86400000)for(const session of ['morning','afternoon'])for(const dorm_cluster of ['Asrama IPB','Asrama Cifor','Kost'])predictions.push({forecast_date:new Date(time).toISOString().slice(0,10),session,dorm_cluster,predicted_portions:5});
+      return {job_id:payload.job_id,issue_date:payload.origin,source:payload.source,model_name:'LightGBM',model_version:'a'.repeat(64),training_start:'2026-09-14',training_end:'2026-12-06',comparison:{winner:'LightGBM'},predictions};
+    };
+    const monday=new Date('2026-12-21T09:00:00+07:00');await scheduleForecast(database,monday);await scheduleForecast(database,monday);
+    assert.equal(await runNextForecast(database,{worker,clock:()=>monday}),true);
+    const first=(await database.query("SELECT * FROM ds_forecast_editions WHERE source_reason='cold_start' ORDER BY published_at DESC LIMIT 1")).rows[0];assert.equal(first.published_slots,81);
+    assert.equal(await runNextForecast(database,{worker,clock:()=>monday}),false);
+    const wednesday=new Date('2026-12-23T09:00:00+07:00');
+    for(let i=0;i<6;i++){const key=randomUUID();const job=await enqueueManualForecast(database,key,wednesday);assert.equal((await enqueueManualForecast(database,key,wednesday)).id,job.id);assert.equal(await runNextForecast(database,{worker,clock:()=>new Date(wednesday.getTime()+i*1000)}),true);}
+    assert.equal((await database.query('SELECT count(*)::int n FROM ds_forecast_editions')).rows[0].n,6);
+    assert.equal((await database.query('SELECT count(*)::int n FROM ds_forecast_editions WHERE published_slots=69')).rows[0].n,6);
+    assert.equal((await database.query('SELECT count(*)::int n FROM ds_actual_snapshots')).rows[0].n,9);
+  });
+
+  await t.test('missing operational history retries then publishes explicitly labeled synthetic fallback', async()=>{
+    await database.query("UPDATE app_config SET value=to_jsonb('2026-09-01'::text) WHERE key='ds_operational_start_date'");
+    const monday=new Date('2027-01-04T02:00:00+07:00');await scheduleForecast(database,monday);
+    const worker=async(_command,payload)=>{const predictions=[];for(let time=Date.parse(payload.origin);time<=Date.parse(payload.cycle_end);time+=86400000)for(const session of ['morning','afternoon'])for(const dorm_cluster of ['Asrama IPB','Asrama Cifor','Kost'])predictions.push({forecast_date:new Date(time).toISOString().slice(0,10),session,dorm_cluster,predicted_portions:5});return {job_id:payload.job_id,issue_date:payload.origin,source:payload.source,model_name:'LightGBM',model_version:'b'.repeat(64),training_start:'2026-09-14',training_end:'2026-12-06',comparison:{winner:'LightGBM'},predictions};};
+    await runNextForecast(database,{worker,clock:()=>monday});
+    const {rows:[retry]}=await database.query("SELECT * FROM ds_forecast_jobs WHERE request_key='automatic:2027-01-04'");assert.equal(retry.status,'RETRY_WAIT');assert.equal(retry.error_code,'OPERATIONAL_HISTORY_INCOMPLETE');
+    await database.query('UPDATE ds_forecast_jobs SET next_attempt_at=NOW() WHERE id=$1',[retry.id]);
+    await runNextForecast(database,{worker,clock:()=>new Date('2027-01-04T09:00:00+07:00')});
+    const {rows:[edition]}=await database.query('SELECT * FROM ds_forecast_editions WHERE job_id=$1',[retry.id]);assert.equal(edition.source,'synthetic');assert.equal(edition.source_reason,'operational_history_incomplete');assert.equal(edition.published_slots,81);
+  });
+
+  await t.test('incomplete refresh retries without inventing zero and succeeds after finalization', async()=>{
+    const {rows:[sub]}=await database.query('SELECT id,customer_id FROM subscriptions LIMIT 1');
+    await database.query("INSERT INTO catering_deliveries(subscription_id,customer_id,delivery_date,session,status) VALUES($1,$2,'2026-12-12','morning','SCHEDULED')",[sub.id,sub.customer_id]);
+    await enqueueFinalization(database,'2026-12-12','morning');await refreshNextSnapshot(database);
+    const {rows:[job]}=await database.query("SELECT id,status,error_code FROM ds_analytics_refresh_jobs WHERE service_date='2026-12-12' AND session='morning'");assert.equal(job.status,'RETRY_WAIT');assert.equal(job.error_code,'SESSION_INCOMPLETE');
+    assert.equal((await database.query("SELECT count(*)::int n FROM ds_actual_snapshots WHERE service_date='2026-12-12'")).rows[0].n,0);
+    await inTransaction(database,client=>finalizeSession(client,{date:'2026-12-12',session:'morning'}));await database.query('UPDATE ds_analytics_refresh_jobs SET next_attempt_at=NOW() WHERE id=$1',[job.id]);await refreshNextSnapshot(database);
+    assert.equal((await database.query("SELECT count(*)::int n FROM ds_actual_snapshots WHERE service_date='2026-12-12'")).rows[0].n,3);
+  });
+
+  await t.test('upgrades the original twelve-table database and preserves historical synthetic seed',async()=>{
+    const oldName=`fs01_upgrade_${randomUUID().replaceAll('-','')}`;await control.query(`CREATE DATABASE "${oldName}"`);const oldUrl=new URL(process.env.DATABASE_URL);oldUrl.pathname=`/${oldName}`;const old=createPool(oldUrl.toString());
+    try{
+      await old.query(await readFile(new URL('../migrations/001_init.sql',import.meta.url),'utf8'));
+      await old.query("INSERT INTO ds_demand_forecasts(forecast_date,session,dorm_cluster,predicted_portions,model_name) VALUES('2026-12-07','morning','Kost',6,'LightGBM')");
+      await old.query("INSERT INTO ds_skip_metrics(metric_date,dorm_cluster,session,scheduled_count,skipped_count,skip_rate,is_synthetic) VALUES('2026-12-06','Kost','morning',0,0,0,true)");
+      await migrate(old);assert.equal((await old.query("SELECT count(*)::int n FROM pg_tables WHERE schemaname='public'")).rows[0].n,17);
+      assert.equal((await old.query('SELECT predicted_portions FROM ds_demand_forecasts')).rows[0].predicted_portions,6);
+      assert.equal((await old.query('SELECT source FROM ds_forecast_editions')).rows[0].source,'synthetic');assert.equal((await old.query('SELECT skip_rate FROM ds_skip_metrics')).rows[0].skip_rate,null);
+    }finally{await old.end();await control.query(`DROP DATABASE "${oldName}"`);}
+  });
+
+  await t.test('ensureSchema upgrades the 12- and 17-table schemas, skips 003 and rejects partial schemas', async () => {
+    const withTempDb = async (fn) => {
+      const tempName = `fs01_ensure_${randomUUID().replaceAll('-', '')}`;
+      await control.query(`CREATE DATABASE "${tempName}"`);
+      const tempUrl = new URL(process.env.DATABASE_URL);
+      tempUrl.pathname = `/${tempName}`;
+      const tempPool = createPool(tempUrl.toString());
+      try {
+        return await fn(tempPool);
+      } finally {
+        await tempPool.end();
+        await control.query(`DROP DATABASE "${tempName}"`);
+      }
+    };
+
+    // 1. Empty 0 -> 17, then 17 -> skipped
+    await withTempDb(async (tempPool) => {
+      assert.equal(await ensureSchema(tempPool), 'migrated');
+      assert.equal((await tempPool.query("SELECT count(*)::int n FROM pg_tables WHERE schemaname='public'")).rows[0].n, 17);
+      assert.equal(await ensureSchema(tempPool), 'skipped');
+    });
+
+    // 2. Existing 12 tables -> upgraded to 17, then skipped on repeat
+    await withTempDb(async (tempPool) => {
+      await tempPool.query(await readFile(new URL('../migrations/001_init.sql', import.meta.url), 'utf8'));
+      await tempPool.query("INSERT INTO ds_demand_forecasts(forecast_date,session,dorm_cluster,predicted_portions,model_name) VALUES('2026-12-07','morning','Kost',8,'LightGBM')");
+      assert.equal(await ensureSchema(tempPool), 'upgraded');
+      assert.equal((await tempPool.query('SELECT predicted_portions FROM ds_demand_forecasts')).rows[0].predicted_portions, 8);
+      assert.equal(await ensureSchema(tempPool), 'skipped');
+    });
+
+    // 3. Existing 17-table version 002 keeps user identities and outstanding OTPs.
+    await withTempDb(async (tempPool) => {
+      for (const file of ['001_init.sql', '002_analytics.sql']) {
+        await tempPool.query(await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8'));
+      }
+      const { rows: [user] } = await tempPool.query(`
+        INSERT INTO users (role, phone, password_hash, full_name)
+        VALUES ('STUDENT', '628000000001', 'test-hash', 'Synthetic Student') RETURNING *`);
+      const { rows: [otp] } = await tempPool.query(`
+        INSERT INTO phone_otps (phone, purpose, code_hash, expires_at)
+        VALUES ($1, 'RESET_PASSWORD', 'test-hash', NOW() + INTERVAL '5 minutes') RETURNING *`, [user.phone]);
+      const outcomes = await Promise.all([ensureSchema(tempPool), ensureSchema(tempPool)]);
+      assert.deepEqual(outcomes.sort(), ['skipped', 'upgraded']);
+      assert.deepEqual((await tempPool.query('SELECT * FROM users')).rows, [{ ...user, google_sub: null }]);
+      assert.deepEqual((await tempPool.query('SELECT * FROM phone_otps')).rows,
+        [{ ...otp, link_hash: null, link_wamid: null }]);
+      await assert.rejects(migrate(tempPool), /already up to date/);
+      await assert.rejects(tempPool.query("UPDATE users SET google_sub = 'unverified'"), { code: '23514' });
+      await assert.rejects(tempPool.query('UPDATE phone_otps SET code_hash = NULL'), { code: '23514' });
+      await tempPool.query('ALTER TABLE phone_otps DROP CONSTRAINT phone_otps_link_hash_key');
+      await assert.rejects(ensureSchema(tempPool), /Incomplete authentication schema/);
+      await assert.rejects(migrate(tempPool), /Incomplete authentication schema/);
+    });
+
+    // 4. Partial / unknown schema -> fail closed
+    await withTempDb(async (tempPool) => {
+      await tempPool.query('CREATE TABLE stray_partial (id INT PRIMARY KEY)');
+      await assert.rejects(() => ensureSchema(tempPool), /Unexpected schema state/);
+    });
+  });
+
+  await t.test('health checks the real database and reports its later failure', async () => {
+    const server = createApp(database).listen(0, '127.0.0.1');
+    await new Promise((resolve) => server.once('listening', resolve));
+    try {
+      const healthUrl = `http://127.0.0.1:${server.address().port}/api/v1/health`;
+      assert.equal((await fetch(healthUrl)).status, 200);
+      await database.end();
+      assert.equal((await fetch(healthUrl)).status, 503);
+      database = undefined;
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+});
