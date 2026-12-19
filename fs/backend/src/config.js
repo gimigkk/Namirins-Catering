@@ -17,6 +17,8 @@ export function readConfig(env = process.env) {
     DATABASE_URL: Joi.string().uri({ scheme: ['postgres', 'postgresql'] }).required(),
     NODE_ENV: Joi.string().valid('development', 'test', 'production').default('development'),
     DEV_OTP_BYPASS: Joi.boolean().default(false),
+    GOOGLE_CLIENT_ID: Joi.string().trim().pattern(/^[\w-]+\.apps\.googleusercontent\.com$/).allow(''),
+    WAHA_BUSINESS_PHONE: Joi.string().trim().pattern(/^62\d{8,13}$/).allow(''),
     JWT_SECRET: Joi.when('NODE_ENV', {
       is: 'production',
       then: Joi.string().min(32).required(),
@@ -44,6 +46,8 @@ export function readConfig(env = process.env) {
     databaseUrl: value.DATABASE_URL,
     nodeEnv: value.NODE_ENV,
     devOtpBypass: value.DEV_OTP_BYPASS,
+    googleClientId: value.GOOGLE_CLIENT_ID || null,
+    waBusinessPhone: value.WAHA_BUSINESS_PHONE || null,
     jwtSecret: value.JWT_SECRET,
     internalApiKey: value.INTERNAL_API_KEY,
     aeApiUrl: value.AE_API_URL,

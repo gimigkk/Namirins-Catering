@@ -43,7 +43,7 @@ test('PostgreSQL 16 foundation', async (t) => {
     assert.deepEqual(rows.map((row) => row.tablename), tables);
     assert.match((await database.query('SHOW server_version')).rows[0].server_version, /^16\./);
     assert.equal((await database.query('SHOW timezone')).rows[0].TimeZone, 'Asia/Jakarta');
-    await assert.rejects(migrate(database), /empty public schema/);
+    await assert.rejects(migrate(database), /already up to date/);
   });
 
   await t.test('seeds hashed admin, normalized phone, packages, and passive bot defaults', async () => {
@@ -136,7 +136,7 @@ test('PostgreSQL 16 foundation', async (t) => {
   await t.test('refuses a partial schema rather than reporting successful migration', async () => {
     await database.query('ALTER TABLE ds_skip_metrics RENAME TO unexpected_table');
     try {
-      await assert.rejects(migrate(database), /empty public schema/);
+      await assert.rejects(migrate(database), /Unexpected schema state/);
     } finally {
       await database.query('ALTER TABLE unexpected_table RENAME TO ds_skip_metrics');
     }
@@ -145,7 +145,7 @@ test('PostgreSQL 16 foundation', async (t) => {
   await t.test('does not report successful migration when an integrity index is missing', async () => {
     await database.query('DROP INDEX uq_deliveries_active_slot');
     try {
-      await assert.rejects(migrate(database), /empty public schema/);
+      await assert.rejects(migrate(database), /missing integrity indexes/);
     } finally {
       await database.query("CREATE UNIQUE INDEX uq_deliveries_active_slot ON catering_deliveries(customer_id, delivery_date, session) WHERE status IN ('SCHEDULED','SKIPPED','DELIVERED')");
     }
@@ -210,15 +210,15 @@ test('PostgreSQL 16 foundation', async (t) => {
     const oldName=`fs01_upgrade_${randomUUID().replaceAll('-','')}`;await control.query(`CREATE DATABASE "${oldName}"`);const oldUrl=new URL(process.env.DATABASE_URL);oldUrl.pathname=`/${oldName}`;const old=createPool(oldUrl.toString());
     try{
       await old.query(await readFile(new URL('../migrations/001_init.sql',import.meta.url),'utf8'));
-      await old.query("INSERT INTO ds_demand_forecasts(forecast_date,session,dorm_cluster,predicted_portions,model_name) VALUES('2026-12-07','lunch','Kost',6,'LightGBM')");
-      await old.query("INSERT INTO ds_skip_metrics(metric_date,dorm_cluster,session,scheduled_count,skipped_count,skip_rate,is_synthetic) VALUES('2026-12-06','Kost','lunch',0,0,0,true)");
+      await old.query("INSERT INTO ds_demand_forecasts(forecast_date,session,dorm_cluster,predicted_portions,model_name) VALUES('2026-12-07','morning','Kost',6,'LightGBM')");
+      await old.query("INSERT INTO ds_skip_metrics(metric_date,dorm_cluster,session,scheduled_count,skipped_count,skip_rate,is_synthetic) VALUES('2026-12-06','Kost','morning',0,0,0,true)");
       await migrate(old);assert.equal((await old.query("SELECT count(*)::int n FROM pg_tables WHERE schemaname='public'")).rows[0].n,17);
       assert.equal((await old.query('SELECT predicted_portions FROM ds_demand_forecasts')).rows[0].predicted_portions,6);
       assert.equal((await old.query('SELECT source FROM ds_forecast_editions')).rows[0].source,'synthetic');assert.equal((await old.query('SELECT skip_rate FROM ds_skip_metrics')).rows[0].skip_rate,null);
     }finally{await old.end();await control.query(`DROP DATABASE "${oldName}"`);}
   });
 
-  await t.test('ensureSchema handles empty, 12-table upgrade, 17-table skip, and partial fail-closed', async () => {
+  await t.test('ensureSchema upgrades the 12- and 17-table schemas, skips 003 and rejects partial schemas', async () => {
     const withTempDb = async (fn) => {
       const tempName = `fs01_ensure_${randomUUID().replaceAll('-', '')}`;
       await control.query(`CREATE DATABASE "${tempName}"`);
@@ -243,13 +243,37 @@ test('PostgreSQL 16 foundation', async (t) => {
     // 2. Existing 12 tables -> upgraded to 17, then skipped on repeat
     await withTempDb(async (tempPool) => {
       await tempPool.query(await readFile(new URL('../migrations/001_init.sql', import.meta.url), 'utf8'));
-      await tempPool.query("INSERT INTO ds_demand_forecasts(forecast_date,session,dorm_cluster,predicted_portions,model_name) VALUES('2026-12-07','lunch','Kost',8,'LightGBM')");
+      await tempPool.query("INSERT INTO ds_demand_forecasts(forecast_date,session,dorm_cluster,predicted_portions,model_name) VALUES('2026-12-07','morning','Kost',8,'LightGBM')");
       assert.equal(await ensureSchema(tempPool), 'upgraded');
       assert.equal((await tempPool.query('SELECT predicted_portions FROM ds_demand_forecasts')).rows[0].predicted_portions, 8);
       assert.equal(await ensureSchema(tempPool), 'skipped');
     });
 
-    // 3. Partial / unknown schema -> fail closed
+    // 3. Existing 17-table version 002 keeps user identities and outstanding OTPs.
+    await withTempDb(async (tempPool) => {
+      for (const file of ['001_init.sql', '002_analytics.sql']) {
+        await tempPool.query(await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8'));
+      }
+      const { rows: [user] } = await tempPool.query(`
+        INSERT INTO users (role, phone, password_hash, full_name)
+        VALUES ('STUDENT', '628000000001', 'test-hash', 'Synthetic Student') RETURNING *`);
+      const { rows: [otp] } = await tempPool.query(`
+        INSERT INTO phone_otps (phone, purpose, code_hash, expires_at)
+        VALUES ($1, 'RESET_PASSWORD', 'test-hash', NOW() + INTERVAL '5 minutes') RETURNING *`, [user.phone]);
+      const outcomes = await Promise.all([ensureSchema(tempPool), ensureSchema(tempPool)]);
+      assert.deepEqual(outcomes.sort(), ['skipped', 'upgraded']);
+      assert.deepEqual((await tempPool.query('SELECT * FROM users')).rows, [{ ...user, google_sub: null }]);
+      assert.deepEqual((await tempPool.query('SELECT * FROM phone_otps')).rows,
+        [{ ...otp, link_hash: null, link_wamid: null }]);
+      await assert.rejects(migrate(tempPool), /already up to date/);
+      await assert.rejects(tempPool.query("UPDATE users SET google_sub = 'unverified'"), { code: '23514' });
+      await assert.rejects(tempPool.query('UPDATE phone_otps SET code_hash = NULL'), { code: '23514' });
+      await tempPool.query('ALTER TABLE phone_otps DROP CONSTRAINT phone_otps_link_hash_key');
+      await assert.rejects(ensureSchema(tempPool), /Incomplete authentication schema/);
+      await assert.rejects(migrate(tempPool), /Incomplete authentication schema/);
+    });
+
+    // 4. Partial / unknown schema -> fail closed
     await withTempDb(async (tempPool) => {
       await tempPool.query('CREATE TABLE stray_partial (id INT PRIMARY KEY)');
       await assert.rejects(() => ensureSchema(tempPool), /Unexpected schema state/);

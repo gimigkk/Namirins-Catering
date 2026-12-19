@@ -3,8 +3,8 @@ import namirimsLogo from '../../assets/namirims-logo.png';
 import { Modal } from '../../components/Modal.jsx';
 import { api, extractApiError, normalizePhone } from '../../lib/api.js';
 
-export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated }) {
-  const [mode, setMode] = useState('login'); // 'login' | 'register' | 'reset'
+export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated, initialMode = 'login', adminOnly = false }) {
+  const [mode, setMode] = useState(initialMode);
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
@@ -91,12 +91,12 @@ export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated }) {
       onClose={onClose}
       title={
         mode === 'login'
-          ? 'Masuk ke Namirims'
+          ? (adminOnly ? 'Masuk ke Portal Dapur' : 'Masuk ke Namirims')
           : mode === 'register'
             ? 'Daftar Akun Mahasiswa'
             : 'Atur Ulang Kata Sandi'
       }
-      subtitle="Identitas berbasis nomor WhatsApp (628...) dengan verifikasi OTP."
+      subtitle={mode === 'login' ? 'Gunakan nomor WhatsApp dan kata sandi akunmu.' : 'Verifikasi nomor WhatsApp dengan kode OTP.'}
     >
       <div className="space-y-4">
         <div className="flex items-center gap-3 p-3 rounded-2xl bg-[#F1F5FA] border border-[#DFE6EF]">
@@ -115,19 +115,22 @@ export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#EDF2F8]" role="tablist">
+        <div className={`grid ${adminOnly ? 'grid-cols-2' : 'grid-cols-3'} gap-1 p-1 rounded-xl bg-[#EDF2F8]`}>
           {[
             { id: 'login', label: 'Masuk' },
             { id: 'register', label: 'Daftar' },
             { id: 'reset', label: 'Lupa Sandi' },
-          ].map((tab) => (
+          ].filter((tab) => !adminOnly || tab.id !== 'register').map((tab) => (
             <button
               key={tab.id}
               type="button"
-              role="tab"
-              aria-selected={mode === tab.id}
+              aria-pressed={mode === tab.id}
+              disabled={busy}
               onClick={() => {
                 setMode(tab.id);
+                setOtp('');
+                setOtpSent(false);
+                setPassword('');
                 setErrorMsg('');
                 setStatusMsg('');
               }}
@@ -166,10 +169,16 @@ export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated }) {
               <input
                 id="auth-phone"
                 type="tel"
+                autoComplete="tel"
                 required
                 placeholder="0812xxxxxxxx"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  setOtpSent(false);
+                  setOtp('');
+                  setStatusMsg('');
+                }}
                 className="flex-1 min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] text-sm"
               />
               {mode !== 'login' && (
@@ -194,6 +203,8 @@ export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated }) {
                 id="auth-otp"
                 type="text"
                 inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
                 maxLength={6}
                 required
                 placeholder={otpSent ? 'Masukkan 6 digit OTP' : 'Klik Kirim OTP dulu'}
@@ -211,6 +222,7 @@ export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated }) {
             <input
               id="auth-pass"
               type="password"
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               required
               minLength={6}
               placeholder="Minimal 6 karakter"

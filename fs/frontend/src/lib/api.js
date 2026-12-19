@@ -31,6 +31,12 @@ export const api = {
   getPackages: () => apiClient.get('/packages'),
 
   // Auth
+  googleConfig: (signal) => apiClient.get('/auth/google/config', { signal }),
+  googleLogin: (credential, signal) => apiClient.post('/auth/google', { credential }, { signal }),
+  googleStatus: (signal) => apiClient.get('/auth/google/status', { signal }),
+  googleOtp: (phone, signal) =>
+    apiClient.post('/auth/google/otp', phone ? { phone: normalizePhone(phone) } : {}, { signal }),
+  googleVerify: (otp_code, signal) => apiClient.post('/auth/google/verify', { otp_code }, { signal }),
   requestOtp: (payload) =>
     apiClient.post('/auth/otp/request', { ...payload, phone: normalizePhone(payload.phone) }),
   register: (payload) =>

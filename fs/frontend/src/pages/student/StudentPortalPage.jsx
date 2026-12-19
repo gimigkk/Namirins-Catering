@@ -9,8 +9,7 @@ export function StudentPortalPage({
   packages,
   initialPackageCode = null,
   isPreviewMode,
-  authRequired = false,
-  onOpenAuth,
+  onLogout,
   onBackToLanding,
   onBackToAdmin,
   onSkipDelivery,
@@ -94,8 +93,8 @@ export function StudentPortalPage({
 
   return (
     <div className="space-y-5">
-      <header className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex items-center gap-3">
           <img
             src={namirimsLogo}
             alt="Logo Namirims Catering"
@@ -107,7 +106,7 @@ export function StudentPortalPage({
             <p className="text-xs font-semibold text-[#526071]">
               Portal Mahasiswa {isPreviewMode ? '· Pratinjau' : ''}
             </p>
-            <h1 className="text-lg font-extrabold text-[#111827] leading-tight">
+            <h1 className="text-lg font-extrabold text-[#111827] leading-tight break-all">
               {studentData.profile.full_name}
             </h1>
           </div>
@@ -123,34 +122,13 @@ export function StudentPortalPage({
           </button>
           <button
             type="button"
-            onClick={onBackToAdmin}
+            onClick={isPreviewMode ? onBackToAdmin : onLogout}
             className="btn-ghost text-xs"
           >
-            Portal Dapur
+            {isPreviewMode ? 'Portal Dapur' : 'Keluar'}
           </button>
         </div>
       </header>
-
-      {!isPreviewMode && authRequired && (
-        <section
-          role="status"
-          className="surface-card p-4 border-l-4 border-l-[#BC2409] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-        >
-          <div>
-            <p className="text-sm font-extrabold text-[#111827]">
-              Masuk atau daftar via WhatsApp OTP untuk memesan paket
-            </p>
-            <p className="text-xs text-[#526071] mt-0.5">
-              {initialPackageCode
-                ? `Paket pilihanmu (${initialPackageCode}) siap langsung diajukan setelah masuk.`
-                : 'Masuk untuk melihat jadwal makan dan kuota aktifmu.'}
-            </p>
-          </div>
-          <button type="button" onClick={onOpenAuth} className="btn-primary-blue text-xs shrink-0">
-            Masuk / Daftar OTP
-          </button>
-        </section>
-      )}
 
       {/* Active Subscription Hero Card */}
       <section className="hero-blue-card p-5 space-y-2" aria-label="Ringkasan kuota mahasiswa">
@@ -292,10 +270,6 @@ export function StudentPortalPage({
                 <button
                   type="button"
                   onClick={async () => {
-                    if (!isPreviewMode && authRequired) {
-                      onOpenAuth?.();
-                      return;
-                    }
                     try {
                       await onRequestSubscription(pkg);
                       showNotice(`Pengajuan ${pkg.name} dikirim ke Admin (Menunggu Pembayaran).`);

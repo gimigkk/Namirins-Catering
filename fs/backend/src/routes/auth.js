@@ -5,6 +5,7 @@ import { createAuthGuards, publicUser } from '../middleware/auth.js';
 import { normalizePhone } from '../services/phone.js';
 import { createIpLimiter, requestOtp, withVerifiedOtp } from '../services/otp.js';
 import { cookieOptions, setSession } from '../services/tokens.js';
+import { createGoogleRouter, clearGoogleCookies } from './google.js';
 
 const phone = Joi.string().custom((value, helpers) => {
   const normalized = normalizePhone(value);
@@ -40,7 +41,9 @@ export function createAuthRouter(services) {
   const { requireAuth } = createAuthGuards(services);
   const router = express.Router();
 
-  router.post('/otp/request', createIpLimiter(), async (req, res) => {
+  const limitOtp = createIpLimiter();
+  router.use('/google', createGoogleRouter(services, limitOtp));
+  router.post('/otp/request', limitOtp, async (req, res) => {
     await requestOtp(services, validate(requestSchema, req.body));
     res.json({ ok: true });
   });
@@ -83,7 +86,7 @@ export function createAuthRouter(services) {
   router.post('/login', async (req, res) => {
     const data = validate(loginSchema, req.body);
     const { rows: [user] } = await db.query('SELECT * FROM users WHERE phone = $1', [data.phone]);
-    if (!user?.is_active || !await bcrypt.compare(data.password, user.password_hash)) {
+    if (!user?.is_active || !user.password_hash || !await bcrypt.compare(data.password, user.password_hash)) {
       throw Object.assign(new Error('Nomor atau kata sandi salah.'), { status: 401, code: 'INVALID_CREDENTIALS' });
     }
     setSession(res, config, user);
@@ -91,6 +94,7 @@ export function createAuthRouter(services) {
   });
 
   router.post('/logout', (_req, res) => {
+    if (config.googleClientId) clearGoogleCookies(res, config);
     res.clearCookie(config.cookieName, cookieOptions(config));
     res.json({ ok: true });
   });

@@ -33,7 +33,6 @@ export function HomePage({
   auditLogs,
   isPreviewMode,
   currentUser,
-  authRequired,
   sseStatus,
   uiState,
   onRetryLoad,
@@ -96,24 +95,7 @@ export function HomePage({
     return parts.join(', ') || 'Semua draf sudah ditinjau';
   }, [drafts]);
 
-  const selectedDay = useMemo(() => {
-    const todayIso = todayWibIso();
-    for (const week of weeklyLoad) {
-      const match = week.days.find((d) => d.date === selectedDate);
-      if (match) {
-        if (match.date === todayIso) {
-          return {
-            ...match,
-            morning: todayStats.morning,
-            afternoon: todayStats.afternoon,
-            total: todayStats.morning + todayStats.afternoon,
-          };
-        }
-        return match;
-      }
-    }
-    return weeklyLoad[1]?.days[0] ?? null;
-  }, [weeklyLoad, selectedDate, todayStats]);
+  const selectedDay = weeklyLoad.flatMap((week) => week.days).find((day) => day.date === selectedDate);
 
   const urgentCustomerName = useMemo(() => {
     if (urgentDrafts.length === 0) return '';
@@ -242,26 +224,6 @@ export function HomePage({
         )}
       </section>
 
-      {/* Live Backend Auth Prompt Banner (when backend is reachable but session cookie not set) */}
-      {!isPreviewMode && authRequired && (
-        <section
-          role="status"
-          className="surface-card p-4 border-l-4 border-l-[#125CE0] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-        >
-          <div>
-            <p className="text-sm font-extrabold text-[#111827]">
-              Server API terhubung, silakan masuk untuk memuat data live
-            </p>
-            <p className="text-xs text-[#526071] mt-0.5">
-              Masuk dengan akun Admin Dapur atau Mahasiswa berbasis nomor WhatsApp.
-            </p>
-          </div>
-          <button type="button" onClick={onOpenAuth} className="btn-primary-blue text-xs shrink-0">
-            Masuk Sekarang
-          </button>
-        </section>
-      )}
-
       {/* Desktop 2-column grid for primary operational cards */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-5 space-y-5">
@@ -352,11 +314,9 @@ export function HomePage({
               <h2 id="beban-dapur-title" className="text-[17px] font-extrabold text-[#111827]">
                 Beban dapur
               </h2>
-              {!isPreviewMode && (
-                <p className="text-[11px] text-[#526071] font-medium">
-                  Ringkasan contoh mingguan (buka tab Manifes untuk cek tanggal lain)
-                </p>
-              )}
+              <p className="text-[11px] text-[#526071] font-medium">
+                {weeklyLoad.length ? 'Jadwal dari Excel lokal' : 'Jadwal mingguan belum tersedia'}
+              </p>
             </div>
             <button
               type="button"
@@ -384,8 +344,6 @@ export function HomePage({
                       {week.weekLabel}
                     </span>
                     {week.days.map((day) => {
-                      const isToday = day.date === todayWibIso();
-                      const effectiveTotal = isToday ? totalToday : day.total;
                       const isSelected = selectedDate === day.date;
                       return (
                         <div key={day.date} className="flex items-center justify-center">
@@ -393,14 +351,14 @@ export function HomePage({
                             type="button"
                             onClick={() => setSelectedDate(day.date)}
                             aria-pressed={isSelected}
-                            aria-label={`${day.label}: ${effectiveTotal} porsi`}
+                            aria-label={`${day.label}: ${day.total} porsi`}
                             className={`w-11 h-11 rounded-[14px] inline-flex items-center justify-center transition-colors ${
                               isSelected
                                 ? 'bg-[#125CE0] text-white shadow-[0_4px_12px_rgba(18,92,224,0.3)]'
                                 : 'text-[#125CE0] hover:bg-[#E8F0FE]'
                             }`}
                           >
-                            <KitchenLoadIcon portions={effectiveTotal} className="w-5 h-5" />
+                            <KitchenLoadIcon portions={day.total} className="w-5 h-5" />
                           </button>
                         </div>
                       );
@@ -513,7 +471,7 @@ export function HomePage({
         open={accountOpen}
         onClose={() => setAccountOpen(false)}
         title="Portal Dapur Namirims"
-        subtitle="Pilih tampilan portal atau hubungkan sesi akun ke server API."
+        subtitle="Kelola sesi akun dan kembali ke beranda."
       >
         <div className="space-y-3">
           <div className="p-4 rounded-2xl bg-[#F1F5FA] border border-[#DFE6EF]">
@@ -521,9 +479,7 @@ export function HomePage({
             <p className="text-sm font-extrabold text-[#111827] mt-1">
               {isPreviewMode
                 ? 'Mode Pratinjau Lokal (Backend offline)'
-                : currentUser
-                  ? `Terhubung · ${currentUser.full_name} (${currentUser.role})`
-                  : 'Server API Aktif (Belum masuk sesi)'}
+                : `Terhubung · ${currentUser.full_name} (${currentUser.role})`}
             </p>
             <p className="text-xs text-[#526071] mt-1">
               {isPreviewMode
@@ -532,7 +488,7 @@ export function HomePage({
             </p>
           </div>
 
-          <button
+          {isPreviewMode && <button
             type="button"
             onClick={() => {
               setAccountOpen(false);
@@ -541,7 +497,7 @@ export function HomePage({
             className="w-full btn-primary-blue"
           >
             Buka Portal Mahasiswa (/order)
-          </button>
+          </button>}
 
           <button
             type="button"
