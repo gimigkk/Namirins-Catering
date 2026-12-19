@@ -1,4 +1,4 @@
-name: Build and deploy Namirins
+name: Build and deploy Namirims
 
 on:
   push:
@@ -12,7 +12,7 @@ permissions:
   packages: write
 
 concurrency:
-  group: namirins-${{ github.ref }}
+  group: namirims-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -38,8 +38,8 @@ jobs:
           platforms: linux/arm64
           push: true
           tags: |
-            ghcr.io/gimigkk/namirins-api:latest
-            ghcr.io/gimigkk/namirins-api:${{ github.sha }}
+            ghcr.io/gimigkk/namirims-api:latest
+            ghcr.io/gimigkk/namirims-api:${{ github.sha }}
 
       - name: Build and push web image
         uses: docker/build-push-action@v6
@@ -49,8 +49,8 @@ jobs:
           platforms: linux/arm64
           push: true
           tags: |
-            ghcr.io/gimigkk/namirins-web:latest
-            ghcr.io/gimigkk/namirins-web:${{ github.sha }}
+            ghcr.io/gimigkk/namirims-web:latest
+            ghcr.io/gimigkk/namirims-web:${{ github.sha }}
 
       - name: Build and push AE image
         uses: docker/build-push-action@v6
@@ -60,8 +60,8 @@ jobs:
           platforms: linux/arm64
           push: true
           tags: |
-            ghcr.io/gimigkk/namirins-ae:latest
-            ghcr.io/gimigkk/namirins-ae:${{ github.sha }}
+            ghcr.io/gimigkk/namirims-ae:latest
+            ghcr.io/gimigkk/namirims-ae:${{ github.sha }}
 
       - name: Trigger Coolify deployment
         run: |

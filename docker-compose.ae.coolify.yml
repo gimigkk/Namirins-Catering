@@ -52,7 +52,7 @@ services:
     mem_limit: 512m
 
   ae-api:
-    image: ghcr.io/gimigkk/namirins-ae:latest
+    image: ghcr.io/gimigkk/namirims-ae:latest
     restart: unless-stopped
     environment:
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY in Coolify}
