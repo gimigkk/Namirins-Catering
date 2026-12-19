@@ -17,12 +17,12 @@
   }
 
   .admin-home button {
-    transition: transform 220ms var(--home-spring), background-color 150ms, color 150ms;
+    transition: transform 160ms var(--home-spring);
   }
 
   .admin-home button:enabled:active {
     transform: scale(0.96);
-    transition: transform 80ms var(--home-out);
+    transition: none;
   }
 
   .admin-home button[aria-pressed] svg {
@@ -33,17 +33,21 @@
     scale: 1.2;
   }
 
-  .admin-home .home-day-summary > * {
-    animation: home-enter 200ms var(--home-out);
+  .admin-home .home-value {
+    animation: home-value 180ms var(--home-out);
   }
 
   .admin-home .modal-backdrop {
-    animation: home-fade 150ms ease-out;
+    animation: home-fade 120ms ease-out;
   }
 
-  .admin-home .modal-panel {
-    animation: home-enter 260ms var(--home-out);
+  .admin-home .modal-panel > * {
+    animation: home-enter 210ms var(--home-out);
   }
+}
+
+@keyframes home-value {
+  from { opacity: 0.45; transform: translateY(4px); }
 }
 
 @keyframes home-enter {

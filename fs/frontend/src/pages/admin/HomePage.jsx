@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import './HomePage.css';
+import { useAdminHighlight } from '../../components/useAdminHighlight.js';
 import namirimsLogo from '../../assets/namirims-logo.png';
 import { Avatar } from '../../components/Avatar.jsx';
 import { Modal } from '../../components/Modal.jsx';
@@ -50,7 +51,24 @@ export function HomePage({
     isPreviewMode ? PREVIEW_TODAY_ISO : todayWibIso(),
   );
   const [notifOpen, setNotifOpen] = useState(false);
+  const dayHighlight = useAdminHighlight();
   const [accountOpen, setAccountOpen] = useState(false);
+  const homeRef = useRef(null);
+  const opener = useRef(null);
+
+  useLayoutEffect(() => {
+    if ((!accountOpen && !notifOpen) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const panel = homeRef.current?.querySelector('.modal-panel');
+    if (!panel || !opener.current?.isConnected) return;
+    const from = opener.current.getBoundingClientRect();
+    const to = panel.getBoundingClientRect();
+    const x = from.left - to.left + (from.width - to.width) / 2;
+    const y = from.top - to.top + (from.height - to.height) / 2;
+    panel.animate([
+      { transform: `translate(${x}px, ${y}px) scale(${from.width / to.width}, ${from.height / to.height})`, borderRadius: '50px' },
+      { transform: 'none', borderRadius: '24px' },
+    ], { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+  }, [accountOpen, notifOpen]);
   const [nowTick, setNowTick] = useState(() => new Date());
 
   useEffect(() => {
@@ -140,12 +158,15 @@ export function HomePage({
   const totalToday = todayStats.morning + todayStats.afternoon;
 
   return (
-    <div className="admin-home space-y-5">
+    <div ref={homeRef} className="admin-home space-y-5">
       {/* Top Bar (Exact Wireframe Screen 1 Header) */}
       <header className="flex items-center justify-between gap-3">
         <button
           type="button"
-          onClick={() => setAccountOpen(true)}
+          onClick={(event) => {
+            opener.current = event.currentTarget;
+            setAccountOpen(true);
+          }}
           aria-label="Buka menu akun dan pindah portal"
           className="flex items-center gap-3 text-left rounded-2xl py-1 pr-2 -ml-1 hover:bg-white/70 transition-colors"
         >
@@ -169,7 +190,10 @@ export function HomePage({
 
         <button
           type="button"
-          onClick={() => setNotifOpen(true)}
+          onClick={(event) => {
+            opener.current = event.currentTarget;
+            setNotifOpen(true);
+          }}
           aria-label="Buka notifikasi operasional"
           className="relative w-11 h-11 rounded-full bg-white border border-[#DFE6EF] text-[#111827] hover:bg-[#EDF2F8] inline-flex items-center justify-center shadow-[0_2px_8px_rgba(17,24,39,0.05)]"
         >
@@ -353,12 +377,13 @@ export function HomePage({
                             onClick={() => setSelectedDate(day.date)}
                             aria-pressed={isSelected}
                             aria-label={`${day.label}: ${day.total} porsi`}
-                            className={`w-11 h-11 rounded-[14px] inline-flex items-center justify-center transition-colors ${
+                            className={`relative w-11 h-11 rounded-[14px] inline-flex items-center justify-center ${
                               isSelected
                                 ? 'bg-[#125CE0] text-white shadow-[0_4px_12px_rgba(18,92,224,0.3)]'
                                 : 'text-[#125CE0] hover:bg-[#E8F0FE]'
                             }`}
                           >
+                            {isSelected && <span ref={dayHighlight} className="admin-highlight" aria-hidden="true" />}
                             <KitchenLoadIcon portions={day.total} className="w-5 h-5" />
                           </button>
                         </div>
@@ -372,13 +397,13 @@ export function HomePage({
 
           {/* Selected Day Summary Strip */}
           {selectedDay && (
-            <div key={selectedDay.date} className="home-day-summary mt-4 rounded-[18px] border border-[#DFE6EF] bg-[#FAFBFD] px-3.5 py-3 flex items-center justify-between gap-3">
+            <div aria-live="polite" aria-atomic="true" className="home-day-summary mt-4 rounded-[18px] border border-[#DFE6EF] bg-[#FAFBFD] px-3.5 py-3 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="w-10 h-10 rounded-[12px] bg-[#125CE0] text-white inline-flex items-center justify-center shrink-0">
                   <KitchenLoadIcon portions={selectedDay.total} className="w-5 h-5" />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-sm font-extrabold text-[#111827] truncate">
+                  <p key={selectedDay.date} className="home-value text-sm font-extrabold text-[#111827] truncate">
                     {selectedDay.label}
                   </p>
                   <p className="text-xs text-[#526071]">{getLoadDescription(selectedDay.total)}</p>
@@ -386,12 +411,12 @@ export function HomePage({
               </div>
               <div className="text-right shrink-0">
                 <p className="text-sm font-extrabold text-[#111827] tabular-nums">
-                  <span className="text-[#125CE0] text-base">{selectedDay.total}</span> porsi
+                  <span key={selectedDay.total} className="home-value inline-block text-[#125CE0] text-base">{selectedDay.total}</span> porsi
                 </p>
                 <p className="text-[11px] text-[#526071] font-medium inline-flex items-center gap-1 tabular-nums">
-                  <span>Pagi {selectedDay.morning}</span>
+                  <span className="home-value" key={`morning-${selectedDay.morning}`}>Pagi {selectedDay.morning}</span>
                   {selectedDay.morningLocked && <IconLock className="w-3 h-3 text-[#526071]" />}
-                  <span>· Sore {selectedDay.afternoon}</span>
+                  <span className="home-value" key={`afternoon-${selectedDay.afternoon}`}>· Sore {selectedDay.afternoon}</span>
                 </p>
               </div>
             </div>

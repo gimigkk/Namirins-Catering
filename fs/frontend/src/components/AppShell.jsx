@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useAdminHighlight } from './useAdminHighlight.js';
 import namirimsLogo from '../assets/namirims-logo.png';
 import {
   IconHome,
@@ -28,6 +29,8 @@ export function AppShell({
   children,
 }) {
   const [collapsed, setCollapsed] = useState(false);
+  const railHighlight = useAdminHighlight();
+  const mobileHighlight = useAdminHighlight();
 
   return (
     <div className="app-layout">
@@ -90,6 +93,7 @@ export function AppShell({
                   title={collapsed ? item.label : undefined}
                   className={`rail-nav-btn ${collapsed ? 'justify-center px-0' : ''}`}
                 >
+                  {isActive && <span ref={railHighlight} className="admin-highlight" aria-hidden="true" />}
                   <span className="relative inline-flex items-center justify-center shrink-0">
                     <Icon className="w-5 h-5" />
                     {item.id === 'queue' && pendingCount > 0 && (
@@ -138,6 +142,7 @@ export function AppShell({
                   aria-label={item.label}
                   className="floating-nav-btn"
                 >
+                  {isActive && <span ref={mobileHighlight} className="admin-highlight" aria-hidden="true" />}
                   <span className="relative inline-flex items-center justify-center">
                     <Icon className="w-5 h-5" />
                     {item.id === 'queue' && pendingCount > 0 && (

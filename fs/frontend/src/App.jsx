@@ -381,7 +381,7 @@ function Portal({ path, pkgCode, navigate }) {
     if (tab === 'manifest' && !manifestDate) {
       setManifestDate(isPreviewMode ? PREVIEW_TODAY_ISO : todayWibIso());
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
   async function handleApproveDraft(draftId, payload) {
