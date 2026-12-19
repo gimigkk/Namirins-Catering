@@ -34,8 +34,8 @@ CUSTOMER_DOSSIER = {
 
 CONTEXT_DOC = {
     "today_menu": {
-        "morning": "Ayam Bakar + Sayur Asem",
-        "afternoon": "Telur Balado + Capcay",
+        "lunch": "Ayam Bakar + Sayur Asem",
+        "dinner": "Telur Balado + Capcay",
     },
     "sop_faq": (
         "Paket Harian Rp12.000-16.000/porsi. "
@@ -182,7 +182,7 @@ async def _call_live_agent(prompt: str):
         base_url=os.environ["LLM_BASE_URL"],
         api_key=os.environ["LLM_API_KEY"],
         model=os.environ.get("LLM_MODEL", "gemini-2.5-flash"),
-        timeout=8.0,
+        timeout=float(os.environ.get("LLM_TIMEOUT", "8.0")),
         max_retries=1,
     )
     try:
@@ -222,8 +222,8 @@ def test_in_domain_grounded_live(case: dict, paced_live_request) -> None:
     if case["id"] == "in_01_today_menu":
         assert "ayam bakar" in lower or "telur balado" in lower
     elif case["id"] == "in_02_cutoff_rules":
-        assert ("00:00" in lower or "00.00" in lower) and (
-            "12:00" in lower or "12.00" in lower
+        assert ("08:30" in lower or "08.30" in lower) and (
+            "15:00" in lower or "15.00" in lower
         )
     elif case["id"] == "in_04_check_quota":
         assert "12" in lower
