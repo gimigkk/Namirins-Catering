@@ -127,7 +127,7 @@ export function AppShell({
 
       <main className="app-main" id="main-content">
         {portalMode === 'admin' && activeTab !== 'home' && (
-          <div className="lg:hidden mb-4 flex items-center justify-between gap-2.5 px-3 py-2 rounded-2xl bg-white border border-[#EFE4BE] border-b-2 border-b-[#FCE130] shadow-[0_2px_8px_rgba(36,20,11,0.05)]">
+          <div className="lg:hidden mb-4 flex items-center justify-between gap-2.5 px-3 py-2 rounded-2xl bg-white border border-[#EFE4BE] shadow-[0_2px_8px_rgba(36,20,11,0.05)]">
             <div className="flex items-center gap-2.5 min-w-0">
               <img
                 src={namirimsLogo}
