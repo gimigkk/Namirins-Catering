@@ -1,17 +1,19 @@
 import React, { useMemo, useState } from 'react';
 import { Avatar } from '../../components/Avatar.jsx';
+import { Modal } from '../../components/Modal.jsx';
 import { IconArrowLeft, IconCheckCircle } from '../../components/Icons.jsx';
 
 const STATUS_LABELS = {
   SCHEDULED: { label: 'Dimasak', bg: '#FFF7CC', text: '#8A5A00' },
-  SKIPPED: { label: 'Skip', bg: '#FDEBE8', text: '#A91605' },
+  SKIPPED: { label: 'Skip', bg: '#FCF4D9', text: '#705543' },
   DELIVERED: { label: 'Terkirim', bg: '#E6F6F4', text: '#0F766E' },
-  CANCELLED: { label: 'Batal', bg: '#FDE8E6', text: '#A81508' },
+  CANCELLED: { label: 'Batal', bg: '#FDEBE8', text: '#C81D08' },
 };
 
 export function ManifestPage({
   date,
   deliveries,
+  isTopLevelTab = false,
   onBack,
   onChangeDate,
   onChangeDeliveryStatus,
@@ -19,6 +21,8 @@ export function ManifestPage({
 }) {
   const [session, setSession] = useState('lunch');
   const [clusterFilter, setClusterFilter] = useState('ALL');
+  const [allergyOnly, setAllergyOnly] = useState(false);
+  const [confirmFinalizeOpen, setConfirmFinalizeOpen] = useState(false);
   const [finalizing, setFinalizing] = useState(false);
 
   const sessionDeliveries = useMemo(
@@ -32,9 +36,12 @@ export function ManifestPage({
   }, [sessionDeliveries]);
 
   const filtered = useMemo(() => {
-    if (clusterFilter === 'ALL') return sessionDeliveries;
-    return sessionDeliveries.filter((d) => d.dorm_cluster === clusterFilter);
-  }, [sessionDeliveries, clusterFilter]);
+    return sessionDeliveries.filter((d) => {
+      if (clusterFilter !== 'ALL' && d.dorm_cluster !== clusterFilter) return false;
+      if (allergyOnly && !(d.allergens?.length > 0 || d.dietary_notes)) return false;
+      return true;
+    });
+  }, [sessionDeliveries, clusterFilter, allergyOnly]);
 
   const grouped = useMemo(() => {
     const map = new Map();
@@ -46,13 +53,17 @@ export function ManifestPage({
   }, [filtered]);
 
   const scheduledCount = sessionDeliveries.filter((d) => d.status === 'SCHEDULED').length;
+  const allergyCount = sessionDeliveries.filter(
+    (d) => d.status === 'SCHEDULED' && (d.allergens?.length > 0 || d.dietary_notes),
+  ).length;
   const skippedCount = sessionDeliveries.filter((d) => d.status === 'SKIPPED').length;
   const deliveredCount = sessionDeliveries.filter((d) => d.status === 'DELIVERED').length;
 
-  async function handleFinalize() {
+  async function handleFinalizeConfirmed() {
     setFinalizing(true);
     try {
       await onFinalizeSession(date, session);
+      setConfirmFinalizeOpen(false);
     } finally {
       setFinalizing(false);
     }
@@ -62,19 +73,21 @@ export function ManifestPage({
     <div className="space-y-5">
       <header className="flex items-start justify-between gap-3">
         <div>
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label="Kembali ke Beranda"
-            className="w-11 h-11 -ml-2.5 rounded-full hover:bg-white/80 text-[#26110B] inline-flex items-center justify-center"
-          >
-            <IconArrowLeft className="w-5 h-5" />
-          </button>
-          <h1 className="mt-1 text-[28px] sm:text-[32px] font-extrabold text-[#26110B] leading-[1.1] tracking-[-0.025em]">
+          {!isTopLevelTab && (
+            <button
+              type="button"
+              onClick={onBack}
+              aria-label="Kembali ke Beranda"
+              className="w-11 h-11 -ml-2.5 rounded-full hover:bg-white/80 text-[#24140B] inline-flex items-center justify-center"
+            >
+              <IconArrowLeft className="w-5 h-5" />
+            </button>
+          )}
+          <h1 className="mt-1 text-[28px] sm:text-[32px] font-extrabold text-[#24140B] leading-[1.1] tracking-[-0.025em]">
             Manifest Dapur
           </h1>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <label htmlFor="manifest-date-picker" className="text-xs font-bold text-[#745042]">
+            <label htmlFor="manifest-date-picker" className="text-xs font-bold text-[#705543]">
               Tanggal:
             </label>
             <input
@@ -82,10 +95,10 @@ export function ManifestPage({
               type="date"
               value={date}
               onChange={(e) => e.target.value && onChangeDate?.(e.target.value)}
-              className="min-h-[40px] px-3 rounded-xl bg-white border border-[#D8BDA4] text-xs font-bold text-[#26110B]"
+              className="min-h-[44px] px-3 rounded-xl bg-white border border-[#DECB8E] text-xs font-bold text-[#24140B]"
             />
-            <span className="text-xs font-semibold text-[#745042]">
-              Operasi manual tetap aktif meski layanan AI berhenti.
+            <span className="text-xs font-semibold text-[#705543]">
+              Mode manual aktif penuh tanpa AI.
             </span>
           </div>
         </div>
@@ -93,10 +106,10 @@ export function ManifestPage({
 
       {/* Session Toggle + Summary */}
       <section className="surface-card p-4 space-y-4" aria-label="Filter sesi manifest">
-        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F7EDE0]" role="tablist">
+        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#FCF4D9]" role="tablist">
           {[
-            { id: 'lunch', label: 'Makan Siang (Cut-off 08:30)' },
-            { id: 'dinner', label: 'Makan Malam (Cut-off 15:00)' },
+            { id: 'lunch', label: 'Siang (< 08:30)' },
+            { id: 'dinner', label: 'Malam (< 15:00)' },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -105,7 +118,9 @@ export function ManifestPage({
               aria-selected={session === tab.id}
               onClick={() => setSession(tab.id)}
               className={`min-h-[44px] px-2 rounded-[10px] text-xs font-extrabold transition-colors ${
-                session === tab.id ? 'bg-white text-[#26110B] shadow-xs' : 'text-[#745042]'
+                session === tab.id
+                  ? 'bg-[#FCE130] text-[#24140B] shadow-xs'
+                  : 'text-[#705543] hover:text-[#24140B]'
               }`}
             >
               {tab.label}
@@ -113,17 +128,21 @@ export function ManifestPage({
           ))}
         </div>
 
-        <div className="grid grid-cols-3 gap-2 text-center">
-          <div className="p-3 rounded-2xl bg-[#FDF8F0] border border-[#EBD9C7]">
-            <p className="text-[11px] font-bold text-[#745042]">Dimasak</p>
-            <p className="text-xl font-extrabold text-[#C81D08] tabular-nums">{scheduledCount}</p>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+          <div className="p-3 rounded-2xl bg-[#FFFDF4] border border-[#EFE4BE]">
+            <p className="text-[11px] font-bold text-[#705543]">Dimasak</p>
+            <p className="text-xl font-extrabold text-[#24140B] tabular-nums">{scheduledCount}</p>
           </div>
-          <div className="p-3 rounded-2xl bg-[#FDF8F0] border border-[#EBD9C7]">
-            <p className="text-[11px] font-bold text-[#745042]">Skip</p>
+          <div className="p-3 rounded-2xl bg-[#FDEBE8] border border-[#F5C6BF]">
+            <p className="text-[11px] font-bold text-[#C81D08]">Alergi</p>
+            <p className="text-xl font-extrabold text-[#C81D08] tabular-nums">{allergyCount}</p>
+          </div>
+          <div className="p-3 rounded-2xl bg-[#FFFDF4] border border-[#EFE4BE]">
+            <p className="text-[11px] font-bold text-[#705543]">Skip</p>
             <p className="text-xl font-extrabold text-[#8A5A00] tabular-nums">{skippedCount}</p>
           </div>
-          <div className="p-3 rounded-2xl bg-[#FDF8F0] border border-[#EBD9C7]">
-            <p className="text-[11px] font-bold text-[#745042]">Terkirim</p>
+          <div className="p-3 rounded-2xl bg-[#FFFDF4] border border-[#EFE4BE]">
+            <p className="text-[11px] font-bold text-[#705543]">Terkirim</p>
             <p className="text-xl font-extrabold text-[#0F766E] tabular-nums">{deliveredCount}</p>
           </div>
         </div>
@@ -136,21 +155,33 @@ export function ManifestPage({
                 type="button"
                 aria-pressed={clusterFilter === cluster}
                 onClick={() => setClusterFilter(cluster)}
-                className={`min-h-[40px] px-3 rounded-full text-xs font-bold border transition-colors ${
+                className={`min-h-[44px] px-3.5 rounded-full text-xs font-bold border transition-colors ${
                   clusterFilter === cluster
-                    ? 'bg-[#2B0602] text-[#FCE130] border-[#2B0602]'
-                    : 'bg-white text-[#4D2C20] border-[#D8BDA4]'
+                    ? 'bg-[#22130A] text-[#FCE130] border-[#22130A]'
+                    : 'bg-white text-[#4A3121] border-[#DECB8E]'
                 }`}
               >
                 {cluster === 'ALL' ? 'Semua Klaster' : cluster}
               </button>
             ))}
+            <button
+              type="button"
+              aria-pressed={allergyOnly}
+              onClick={() => setAllergyOnly((v) => !v)}
+              className={`min-h-[44px] px-3.5 rounded-full text-xs font-extrabold border transition-colors ${
+                allergyOnly
+                  ? 'bg-[#C81D08] text-white border-[#C81D08]'
+                  : 'bg-[#FDEBE8] text-[#C81D08] border-[#F5C6BF]'
+              }`}
+            >
+              Alergi Saja ({allergyCount})
+            </button>
           </div>
 
           <button
             type="button"
             disabled={finalizing || scheduledCount === 0}
-            onClick={handleFinalize}
+            onClick={() => setConfirmFinalizeOpen(true)}
             className="btn-primary-brand text-xs"
           >
             <IconCheckCircle className="w-4 h-4" />
@@ -161,23 +192,23 @@ export function ManifestPage({
 
       {/* Grouped by Dorm Cluster */}
       {grouped.length === 0 ? (
-        <div className="surface-card p-6 text-center text-sm text-[#745042]">
-          Tidak ada jadwal pengantaran pada sesi dan klaster ini.
+        <div className="surface-card p-6 text-center text-sm text-[#705543]">
+          Tidak ada jadwal pengantaran pada filter ini.
         </div>
       ) : (
         <div className="space-y-4">
           {grouped.map(([clusterName, rows]) => (
             <section key={clusterName} className="space-y-2">
               <div className="flex items-center justify-between px-1">
-                <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#745042]">
+                <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#705543]">
                   {clusterName}
                 </h2>
-                <span className="text-xs font-bold text-[#C81D08] tabular-nums">
+                <span className="text-xs font-bold text-[#24140B] bg-[#FFF7CC] px-2.5 py-0.5 rounded-full tabular-nums">
                   {rows.filter((r) => r.status === 'SCHEDULED').length} porsi dimasak
                 </span>
               </div>
 
-              <ul className="surface-card divide-y divide-[#EBD9C7] list-none m-0 p-0">
+              <ul className="surface-card divide-y divide-[#EFE4BE] list-none m-0 p-0">
                 {rows.map((row) => {
                   const badge = STATUS_LABELS[row.status] || STATUS_LABELS.SCHEDULED;
                   return (
@@ -185,22 +216,22 @@ export function ManifestPage({
                       <div className="flex items-start gap-3 min-w-0">
                         <Avatar name={row.full_name} size="md" />
                         <div className="min-w-0">
-                          <p className="text-sm font-extrabold text-[#26110B] truncate">
+                          <p className="text-sm font-extrabold text-[#24140B] truncate">
                             {row.full_name}
                           </p>
-                          <p className="text-xs text-[#745042]">{row.room_detail}</p>
+                          <p className="text-xs text-[#705543]">{row.room_detail}</p>
                           {(row.allergens?.length > 0 || row.dietary_notes) && (
                             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                               {row.allergens?.map((alg) => (
                                 <span
                                   key={alg}
-                                  className="px-2 py-0.5 rounded-md bg-[#FDE8E6] text-[#A81508] text-[11px] font-extrabold"
+                                  className="px-2 py-0.5 rounded-md bg-[#FDEBE8] text-[#C81D08] text-[11px] font-extrabold"
                                 >
                                   Alergi: {alg}
                                 </span>
                               ))}
                               {row.dietary_notes && (
-                                <span className="text-xs text-[#4D2C20] font-medium">
+                                <span className="text-xs text-[#4A3121] font-medium">
                                   {row.dietary_notes}
                                 </span>
                               )}
@@ -223,7 +254,7 @@ export function ManifestPage({
                           id={`status-${row.id}`}
                           value={row.status}
                           onChange={(e) => onChangeDeliveryStatus(row.id, e.target.value)}
-                          className="min-h-[44px] px-3 rounded-xl border border-[#D8BDA4] bg-white text-xs font-bold text-[#26110B]"
+                          className="min-h-[44px] px-3 rounded-xl border border-[#DECB8E] bg-white text-xs font-bold text-[#24140B]"
                         >
                           <option value="SCHEDULED">Dimasak</option>
                           <option value="SKIPPED">Skip</option>
@@ -239,6 +270,38 @@ export function ManifestPage({
           ))}
         </div>
       )}
+
+      {/* Confirmation Modal for Irreversible Session Finalize */}
+      <Modal
+        open={confirmFinalizeOpen}
+        onClose={() => !finalizing && setConfirmFinalizeOpen(false)}
+        title={`Tandai Sesi ${session === 'lunch' ? 'Siang' : 'Malam'} Terkirim?`}
+        subtitle={`Tanggal ${date} · ${scheduledCount} porsi berstatus Dimasak akan diubah permanen menjadi Terkirim.`}
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-[#4A3121]">
+            Langganan dengan sisa kuota 0 setelah sesi ini akan otomatis ditandai selesai (EXHAUSTED). Pastikan seluruh kotak makan sudah selesai diantar.
+          </p>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={finalizing}
+              onClick={() => setConfirmFinalizeOpen(false)}
+              className="btn-ghost"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={finalizing}
+              onClick={handleFinalizeConfirmed}
+              className="btn-primary-brand"
+            >
+              {finalizing ? 'Menyimpan...' : `Ya, Finalisasi ${scheduledCount} Porsi`}
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

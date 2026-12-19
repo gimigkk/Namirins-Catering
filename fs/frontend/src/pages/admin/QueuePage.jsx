@@ -8,6 +8,35 @@ import {
   IconChevronRight,
 } from '../../components/Icons.jsx';
 
+function DraftStatusBadges({ draft }) {
+  const badges = [];
+  if (draft.ai_action === 'CUTOFF_REJECTED' || draft.rejected_slots?.length > 0) {
+    badges.push({ label: 'Lewat Cut-off', cls: 'bg-[#FDEBE8] text-[#C81D08]' });
+  }
+  if (draft.retraction_hint) {
+    badges.push({ label: 'Indikasi Batal', cls: 'bg-[#FFF7CC] text-[#8A5A00]' });
+  }
+  if (draft.status === 'PROCESSING_DEGRADED') {
+    badges.push({ label: 'Mode Manual', cls: 'bg-[#FCF4D9] text-[#705543]' });
+  }
+  if (draft.validation_warnings?.length > 0) {
+    badges.push({ label: 'Perlu Cek', cls: 'bg-[#FFF7CC] text-[#8A5A00]' });
+  }
+  if (badges.length === 0) return null;
+  return (
+    <div className="mt-1.5 flex flex-wrap gap-1.5">
+      {badges.map((b) => (
+        <span
+          key={b.label}
+          className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold ${b.cls}`}
+        >
+          {b.label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export function QueuePage({
   drafts,
   customers,
@@ -63,10 +92,10 @@ export function QueuePage({
           >
             <IconArrowLeft className="w-5 h-5" />
           </button>
-          <h1 className="mt-1 text-[30px] sm:text-[34px] font-extrabold text-[#26110B] leading-[1.08] tracking-[-0.025em]">
+          <h1 className="mt-1 text-[30px] sm:text-[34px] font-extrabold text-[#24140B] leading-[1.08] tracking-[-0.025em]">
             Antrean
             <br />
-            Message
+            Pesan
           </h1>
         </div>
         <img
@@ -75,7 +104,7 @@ export function QueuePage({
           width={120}
           height={96}
           fetchPriority="high"
-          className="w-[108px] sm:w-[126px] h-auto shrink-0 select-none pointer-events-none mt-2"
+          className="hidden sm:block w-[126px] h-auto shrink-0 select-none pointer-events-none mt-2"
         />
       </header>
 
@@ -212,9 +241,10 @@ export function QueuePage({
                           >
                             {draft.action_title}
                           </p>
-                          <p className="text-xs text-[#745042] mt-0.5 leading-snug">
+                          <p className="text-xs text-[#705543] mt-0.5 leading-snug">
                             {draft.summary_line}
                           </p>
+                          <DraftStatusBadges draft={draft} />
                         </div>
                       </button>
                     </li>
@@ -229,27 +259,27 @@ export function QueuePage({
             <div className="flex items-center justify-between px-1">
               <h2
                 id="followup-heading"
-                className="text-[11px] font-bold tracking-[0.06em] uppercase text-[#745042]"
+                className="text-[11px] font-bold tracking-[0.06em] uppercase text-[#705543]"
               >
                 PERLU KONTEKS &amp; TINDAK LANJUT
               </h2>
-              <span className="text-xs font-semibold text-[#745042] tabular-nums">
+              <span className="text-xs font-semibold text-[#705543] tabular-nums">
                 {followupDrafts.length} kasus
               </span>
             </div>
 
             {followupDrafts.length === 0 ? (
-              <div className="surface-card p-5 text-sm text-[#745042]">
+              <div className="surface-card p-5 text-sm text-[#705543]">
                 Tidak ada kasus tindak lanjut saat ini.
               </div>
             ) : (
-              <ul className="surface-card divide-y divide-[#EBD9C7] overflow-hidden list-none m-0 p-0">
+              <ul className="surface-card divide-y divide-[#EFE4BE] overflow-hidden list-none m-0 p-0">
                 {followupDrafts.map((draft) => {
                   const customer = customerMap.get(draft.customer_id);
                   const displayName = customer?.full_name || draft.chat_key;
                   const isRetrying = retryingId === draft.id;
                   return (
-                    <li key={draft.id} className="px-4 py-3.5 hover:bg-[#FDF8F0] transition-colors">
+                    <li key={draft.id} className="px-4 py-3.5 hover:bg-[#FFFDF4] transition-colors">
                       <div className="flex items-start gap-3">
                         <Avatar name={displayName} size="md" className="mt-0.5" />
                         <div className="flex-1 min-w-0">
@@ -259,20 +289,21 @@ export function QueuePage({
                             className="w-full text-left block"
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <p className="text-[15px] font-extrabold text-[#26110B] truncate">
+                              <p className="text-[15px] font-extrabold text-[#24140B] truncate">
                                 {displayName}
                               </p>
-                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#745042] tabular-nums shrink-0">
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#705543] tabular-nums shrink-0">
                                 {draft.received_time}
                                 <IconChevronRight className="w-4 h-4 text-[#9C7B6D]" />
                               </span>
                             </div>
-                            <p className="text-[13px] font-bold text-[#4D2C20] mt-0.5">
+                            <p className="text-[13px] font-bold text-[#4A3121] mt-0.5">
                               {draft.action_title}
                             </p>
-                            <p className="text-xs text-[#745042] mt-0.5 leading-snug">
+                            <p className="text-xs text-[#705543] mt-0.5 leading-snug">
                               {draft.summary_line}
                             </p>
+                            <DraftStatusBadges draft={draft} />
                           </button>
 
                           {draft.has_retry && (

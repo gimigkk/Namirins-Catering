@@ -154,14 +154,14 @@ export function StudentPortalPage({
 
       {/* Active Subscription Hero Card */}
       <section className="hero-brand-card p-5 space-y-2" aria-label="Ringkasan kuota mahasiswa">
-        <p className="text-[11px] font-bold uppercase tracking-wider text-white/90">
+        <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#C81D08] text-white text-[10px] font-extrabold uppercase tracking-wider">
           SISA KUOTA TERJADWAL
-        </p>
-        <p className="text-4xl font-extrabold tabular-nums leading-none">{remainingQuota} porsi</p>
-        <p className="text-sm text-white/90 font-medium">
+        </span>
+        <p className="text-4xl font-extrabold tabular-nums leading-none text-[#24140B]">{remainingQuota} porsi</p>
+        <p className="text-sm text-[#4A3121] font-semibold">
           {studentData.subscription?.package_name || 'Belum ada langganan aktif'} · {studentData.profile.room_detail || studentData.profile.dorm_cluster}
         </p>
-        <p className="text-xs text-white/85 pt-1">
+        <p className="text-xs text-[#705543] font-medium pt-1">
           Cut-off WIB: Siang &lt; 08:30 WIB · Malam &lt; 15:00 WIB
         </p>
       </section>

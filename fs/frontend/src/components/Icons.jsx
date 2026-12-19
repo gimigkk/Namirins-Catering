@@ -157,10 +157,20 @@ export function IconSidebarToggle({ className = 'w-5 h-5' }) {
 }
 
 // Kitchen Load Tier Icons (Exact wireframe Screen 1 "Beban dapur" vocabulary)
+export function IconClipboardList({ className = 'w-5 h-5' }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="6" y="4" width="12" height="16" rx="2" />
+      <path d="M9 4.5h6a1 1 0 00-1-1h-4a1 1 0 00-1 1z" />
+      <path d="M9.5 10h5M9.5 14h5" />
+    </svg>
+  );
+}
+
 export function KitchenLoadIcon({ portions, className = 'w-5 h-5' }) {
   if (!portions || portions <= 0) {
     return (
-      <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#B9C6DB]" aria-hidden="true" />
+      <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#DECB8E]" aria-hidden="true" />
     );
   }
   if (portions <= 40) {

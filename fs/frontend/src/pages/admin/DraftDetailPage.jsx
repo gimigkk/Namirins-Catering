@@ -27,9 +27,15 @@ const URGENT_ACTION_OPTIONS = [
   { value: 'LOG_ESCALATION_ONLY', label: 'Catat Eskalasi Saja' },
 ];
 
-function getHeaderPrefix(action) {
+function getHeaderPrefix(draft) {
+  const action = draft.ai_action;
   if (action === 'ESCALATE_OWNER') return 'Kasus Darurat';
-  if (action === 'APPLY_SKIP') return 'Skip siang';
+  if (action === 'APPLY_SKIP') {
+    const sessions = new Set((draft.target_slots || []).map((s) => s.session));
+    if (sessions.size === 1 && sessions.has('dinner')) return 'Skip malam';
+    if (sessions.size === 1 && sessions.has('lunch')) return 'Skip siang';
+    return 'Skip makan';
+  }
   if (action === 'CANCEL_SKIP') return 'Batal skip';
   if (action === 'UPDATE_DIETARY') return 'Alergi';
   if (action === 'RENEW_PACKAGE') return 'Perpanjang';
@@ -126,33 +132,39 @@ export function DraftDetailPage({
 
     const expanded = expandSlotsToPayload(slotRows);
     const lunchCount = expanded.filter((s) => s.session === 'lunch').length;
-    const totalSlots = expanded.length;
+    const dinnerCount = expanded.filter((s) => s.session === 'dinner').length;
+    const primaryIsDinner = dinnerCount > 0 && lunchCount === 0;
+    const sessionLabel = primaryIsDinner ? 'Manifes Malam Dapur' : 'Manifes Siang Dapur';
+    const sessionBefore = primaryIsDinner ? todayStats.dinner : todayStats.lunch;
+    const sessionCount = primaryIsDinner ? dinnerCount : lunchCount;
 
     if (selectedAction === 'APPLY_SKIP') {
       return {
-        manifestLabel: 'Manifes Siang Dapur',
-        manifestBefore: todayStats.lunch,
-        manifestAfter: Math.max(0, todayStats.lunch - lunchCount),
-        manifestDelta: -lunchCount,
+        manifestLabel: sessionLabel,
+        manifestBefore: sessionBefore,
+        manifestAfter: Math.max(0, sessionBefore - sessionCount),
+        manifestDelta: -sessionCount,
         quotaLabel: `Sisa Kuota ${firstName}`,
         quotaBefore: currentQuota,
-        quotaAfter: currentQuota + totalSlots,
-        quotaDelta: totalSlots,
-        disclaimer: `Persetujuan akan memperbarui manifes dan mengirim konfirmasi WhatsApp ke ${firstName}.`,
+        quotaAfter: currentQuota,
+        quotaDelta: 0,
+        quotaNote: 'Net 0 (slot digeser ke akhir)',
+        disclaimer: `Persetujuan akan menandai skip dan menggeser ${expanded.length} porsi ke akhir jadwal tanpa mengurangi kuota ${firstName}.`,
       };
     }
 
     if (selectedAction === 'CANCEL_SKIP') {
       return {
-        manifestLabel: 'Manifes Siang Dapur',
-        manifestBefore: todayStats.lunch,
-        manifestAfter: todayStats.lunch + lunchCount,
-        manifestDelta: lunchCount,
+        manifestLabel: sessionLabel,
+        manifestBefore: sessionBefore,
+        manifestAfter: sessionBefore + sessionCount,
+        manifestDelta: sessionCount,
         quotaLabel: `Sisa Kuota ${firstName}`,
         quotaBefore: currentQuota,
-        quotaAfter: Math.max(0, currentQuota - totalSlots),
-        quotaDelta: -totalSlots,
-        disclaimer: `Persetujuan akan mengembalikan jadwal makan dan menghapus slot tail terbaru milik ${firstName}.`,
+        quotaAfter: currentQuota,
+        quotaDelta: 0,
+        quotaNote: 'Net 0 (slot tail dihapus)',
+        disclaimer: `Persetujuan akan mengembalikan jadwal makan dan menghapus slot tail terbaru milik ${firstName} (kuota tetap ${currentQuota} porsi).`,
       };
     }
 
@@ -197,6 +209,7 @@ export function DraftDetailPage({
     compensationQuota,
     slotRows,
     todayStats.lunch,
+    todayStats.dinner,
     currentQuota,
     firstName,
     packages,
@@ -285,13 +298,13 @@ export function DraftDetailPage({
           <button
             type="button"
             onClick={onBack}
-            aria-label="Kembali ke Antrean Message"
-            className="w-11 h-11 -ml-2.5 rounded-full hover:bg-white/80 text-[#26110B] inline-flex items-center justify-center"
+            aria-label="Kembali ke Antrean Pesan"
+            className="w-11 h-11 -ml-2.5 rounded-full hover:bg-white/80 text-[#24140B] inline-flex items-center justify-center"
           >
             <IconArrowLeft className="w-5 h-5" />
           </button>
-          <h1 className="mt-1 text-[28px] sm:text-[32px] font-extrabold text-[#26110B] leading-[1.1] tracking-[-0.025em]">
-            {getHeaderPrefix(draft.ai_action)}
+          <h1 className="mt-1 text-[28px] sm:text-[32px] font-extrabold text-[#24140B] leading-[1.1] tracking-[-0.025em]">
+            {getHeaderPrefix(draft)}
             <br />
             {isUrgent ? firstName : displayName}
           </h1>
@@ -302,23 +315,29 @@ export function DraftDetailPage({
           width={120}
           height={isUrgent ? 92 : 115}
           fetchPriority="high"
-          className="w-[104px] sm:w-[122px] h-auto shrink-0 select-none pointer-events-none mt-1"
+          className="hidden sm:block w-[122px] h-auto shrink-0 select-none pointer-events-none mt-1"
         />
       </header>
 
-      {/* Degraded / Retraction / Cutoff Warnings (Never color-only: explicit icon + text) */}
+      {/* Degraded / Retraction / Cutoff / Validation Warnings */}
       {isDegraded && (
-        <div className="surface-card p-3.5 border-l-4 border-l-[#C81D08] text-sm text-[#26110B]" role="status">
+        <div className="surface-card p-3.5 border-l-4 border-l-[#D6A800] bg-[#FFFBEB] text-sm text-[#24140B]" role="status">
           <strong className="font-extrabold">Mode Manual (AI Tidak Tersedia):</strong> Mesin PaLiPi gagal mem-parsing otomatis. Admin tetap dapat menetapkan tindakan manual di formulir.
         </div>
       )}
+      {draft.validation_warnings?.length > 0 && (
+        <div className="surface-card p-3.5 border-l-4 border-l-[#D6A800] bg-[#FFFBEB] text-sm text-[#24140B]" role="status">
+          <strong className="font-extrabold">Peringatan Validasi:</strong>{' '}
+          {draft.validation_warnings.join(', ')}
+        </div>
+      )}
       {draft.retraction_hint && (
-        <div className="surface-card p-3.5 border-l-4 border-l-[#D97706] text-sm text-[#26110B]" role="status">
+        <div className="surface-card p-3.5 border-l-4 border-l-[#D97706] text-sm text-[#24140B]" role="status">
           <strong className="font-extrabold">Indikasi Pembatalan Pesan:</strong> Pelanggan mengirim pesan lanjutan yang mungkin menarik permintaan sebelumnya.
         </div>
       )}
       {draft.rejected_slots?.length > 0 && (
-        <div className="surface-card p-3.5 border-l-4 border-l-[#A81508] text-sm text-[#26110B]" role="status">
+        <div className="surface-card p-3.5 border-l-4 border-l-[#C81D08] text-sm text-[#24140B]" role="status">
           <strong className="font-extrabold">Slot Melewati Batas Cut-off:</strong>{' '}
           {draft.rejected_slots
             .map((s) => `${s.date} (${s.session === 'lunch' ? 'Siang' : 'Malam'})`)
@@ -336,15 +355,19 @@ export function DraftDetailPage({
             className={`${isUrgent ? 'chat-red-card' : 'chat-brand-card'} p-4 sm:p-5`}
           >
             <div className="flex items-center justify-between gap-2 pb-3.5">
-              <h2 className="text-[15px] font-extrabold text-white">Rekaman percakapan</h2>
-              <span className="text-xs font-semibold text-white/90 tabular-nums">
+              <h2 className={`text-[15px] font-extrabold ${isUrgent ? 'text-white' : 'text-[#24140B]'}`}>
+                Rekaman percakapan
+              </h2>
+              <span className={`text-xs font-semibold tabular-nums ${isUrgent ? 'text-white/90' : 'text-[#705543]'}`}>
                 {draft.date_label || '2 Nov 2026'}
               </span>
             </div>
 
             <div className="space-y-2.5">
               {(draft.messages || []).length === 0 ? (
-                <p className="text-sm text-white/90">Belum ada pesan pada sesi ini.</p>
+                <p className={`text-sm ${isUrgent ? 'text-white/90' : 'text-[#705543]'}`}>
+                  Belum ada pesan pada sesi ini.
+                </p>
               ) : (
                 draft.messages.map((msg) => {
                   const isUser = msg.sender_role === 'user';
@@ -706,22 +729,28 @@ export function DraftDetailPage({
               </div>
 
               <div className="px-4 py-3.5 flex items-center justify-between gap-3 text-sm">
-                <span className="font-semibold text-[#4D2C20]">{impact.quotaLabel}</span>
-                <span className="font-extrabold text-[#C81D08] tabular-nums">
-                  {impact.quotaBefore} → {impact.quotaAfter} porsi (
-                  {impact.quotaDelta >= 0 ? `+${impact.quotaDelta}` : impact.quotaDelta})
+                <span className="font-semibold text-[#4A3121]">{impact.quotaLabel}</span>
+                <span className="font-extrabold text-[#24140B] tabular-nums text-right">
+                  {impact.quotaNote ? (
+                    impact.quotaNote
+                  ) : (
+                    <>
+                      {impact.quotaBefore} → {impact.quotaAfter} porsi (
+                      {impact.quotaDelta >= 0 ? `+${impact.quotaDelta}` : impact.quotaDelta})
+                    </>
+                  )}
                 </span>
               </div>
             </div>
 
             <div className="px-1 pt-1 space-y-2">
-              <p className="text-xs text-[#745042] leading-relaxed">{impact.disclaimer}</p>
-              <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#4D2C20]">
+              <p className="text-xs text-[#705543] leading-relaxed">{impact.disclaimer}</p>
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#4A3121]">
                 <input
                   type="checkbox"
                   checked={sendReceipt}
                   onChange={(e) => setSendReceipt(e.target.checked)}
-                  className="w-4 h-4 rounded accent-[#C81D08]"
+                  className="w-5 h-5 rounded accent-[#22130A]"
                 />
                 Kirim pesan konfirmasi otomatis via WhatsApp setelah disetujui
               </label>
@@ -729,13 +758,13 @@ export function DraftDetailPage({
           </section>
 
           {errorMsg && (
-            <div className="p-3.5 rounded-2xl bg-[#FDE8E6] border border-[#F2B8B2] text-sm font-bold text-[#A81508]" role="alert">
+            <div className="p-3.5 rounded-2xl bg-[#FDEBE8] border border-[#F5C6BF] text-sm font-bold text-[#C81D08]" role="alert">
               {errorMsg}
             </div>
           )}
 
-          {/* Primary Action Bar matching Wireframe Screens 3 & 4 */}
-          <div className="grid grid-cols-2 gap-3 pt-1">
+          {/* Primary Action Bar (Sticky on Mobile, Inline on Desktop) */}
+          <div className="sticky bottom-0 z-30 bg-[#FFFDF4]/95 backdrop-blur-xs border-t border-[#EFE4BE] py-3 -mx-4 px-4 sm:static sm:bg-transparent sm:backdrop-blur-none sm:border-0 sm:p-0 sm:mx-0 grid grid-cols-2 gap-3">
             <a
               href={waHref}
               target="_blank"

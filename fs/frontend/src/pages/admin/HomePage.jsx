@@ -219,24 +219,24 @@ export function HomePage({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-5 space-y-5">
           {/* Composite Dark HITL Alert + Red Emergency Strip */}
-          <section aria-label="Ringkasan antrean HITL" className="rounded-[22px] overflow-hidden shadow-[0_6px_20px_rgba(43,6,2,0.14)]">
-            <div className="bg-[#2B0602] text-white px-4 py-4 flex items-center justify-between gap-3">
+          <section aria-label="Ringkasan antrean persetujuan" className="rounded-[22px] overflow-hidden shadow-[0_6px_20px_rgba(34,19,10,0.14)]">
+            <div className="bg-[#22130A] text-white px-4 py-4 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3.5 min-w-0">
-                <span className="w-11 h-11 rounded-[14px] bg-[#FCE130] text-[#26110B] inline-flex items-center justify-center shrink-0">
+                <span className="w-11 h-11 rounded-[14px] bg-[#FCE130] text-[#24140B] inline-flex items-center justify-center shrink-0">
                   <IconInbox className="w-5 h-5" />
                 </span>
                 <div className="min-w-0">
                   <p className="text-[15px] font-extrabold leading-snug text-white tabular-nums">
-                    {drafts.length} kasus menunggu HITL
+                    {drafts.length} kasus menunggu persetujuan
                   </p>
-                  <p className="text-xs text-[#E5CFC0] truncate mt-0.5">{pendingSummary}</p>
+                  <p className="text-xs text-[#E5D5C3] truncate mt-0.5">{pendingSummary}</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={onOpenQueue}
-                aria-label="Buka antrean HITL"
-                className="w-11 h-11 rounded-full bg-[#FCE130] hover:bg-[#EFD214] text-[#26110B] inline-flex items-center justify-center shrink-0 transition-transform active:scale-95"
+                aria-label="Buka antrean pesan"
+                className="w-11 h-11 rounded-full bg-[#FCE130] hover:bg-[#EFD014] text-[#24140B] inline-flex items-center justify-center shrink-0 transition-transform active:scale-95"
               >
                 <IconArrowUpRight className="w-5 h-5" />
               </button>
@@ -246,51 +246,39 @@ export function HomePage({
               <button
                 type="button"
                 onClick={() => onOpenDraft(urgentDrafts[0].id)}
-                className="w-full min-h-[44px] bg-[#A81508] hover:bg-[#8A1005] text-white text-xs font-bold px-4 py-2.5 text-center transition-colors"
+                className="w-full min-h-[44px] bg-[#C81D08] hover:bg-[#A91605] text-white text-xs font-bold px-4 py-2.5 text-center transition-colors"
               >
                 {urgentDrafts.length} kasus darurat dari {urgentCustomerName}
               </button>
             )}
           </section>
 
-          {/* Hero Brand Red Card: Porsi Disetujui Hari Ini */}
+          {/* Hero Golden Yellow Card: Porsi Disetujui Hari Ini */}
           <section aria-label="Total porsi disetujui hari ini" className="hero-brand-card p-5 sm:p-6">
-            <p className="text-[11px] font-bold tracking-[0.06em] uppercase text-[#FFE896]">
+            <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#C81D08] text-white text-[10px] font-extrabold tracking-[0.06em] uppercase">
               PORSI DISETUJUI HARI INI
-            </p>
-            <p className="mt-2 text-[44px] sm:text-[48px] font-extrabold leading-none tracking-[-0.03em] tabular-nums">
+            </span>
+            <p className="mt-2.5 text-[44px] sm:text-[48px] font-extrabold leading-none tracking-[-0.03em] text-[#24140B] tabular-nums">
               {totalToday} porsi
             </p>
-            <p className="mt-2.5 text-sm text-white/90 font-medium tabular-nums">
+            <p className="mt-2 text-sm text-[#4A3121] font-semibold tabular-nums">
               Siang {todayStats.lunch} · Malam {todayStats.dinner} · {todayStats.skipsApproved} skip disetujui
             </p>
-
-            <div className="mt-3.5 flex flex-wrap gap-2">
-              <span className="px-3 py-1 rounded-full bg-black/20 text-white text-xs font-semibold tabular-nums">
-                Siang: {todayStats.lunch}
-              </span>
-              <span className="px-3 py-1 rounded-full bg-black/20 text-white text-xs font-semibold tabular-nums">
-                Malam: {todayStats.dinner}
-              </span>
-              <span className="px-3 py-1 rounded-full bg-black/20 text-white text-xs font-semibold tabular-nums">
-                {todayStats.skipsApproved} Skip Disetujui
-              </span>
-            </div>
 
             <div className="mt-5 flex items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={() => onOpenManifest(selectedDate)}
-                className="min-h-[44px] px-5 rounded-full bg-[#FCE130] hover:bg-[#EFD214] text-[#26110B] text-sm font-extrabold transition-colors active:scale-98"
+                className="min-h-[44px] px-5 rounded-full bg-[#22130A] hover:bg-[#382113] text-[#FCE130] text-sm font-extrabold transition-colors active:scale-98"
               >
                 Tinjau Manifest
               </button>
 
               <div className="flex items-center -space-x-2" aria-label={`${customers.length} pelanggan aktif`}>
                 {previewAvatarNames.map((name) => (
-                  <Avatar key={name} name={name} size="sm" className="ring-2 ring-[#C81D08]" />
+                  <Avatar key={name} name={name} size="sm" className="ring-2 ring-[#FCE130]" />
                 ))}
-                <span className="w-8 h-8 rounded-full bg-[#2B0602] text-[#FCE130] text-xs font-extrabold inline-flex items-center justify-center ring-2 ring-[#C81D08] tabular-nums">
+                <span className="w-8 h-8 rounded-full bg-[#22130A] text-[#FCE130] text-xs font-extrabold inline-flex items-center justify-center ring-2 ring-[#FCE130] tabular-nums">
                   +{Math.max(0, customers.length - 3)}
                 </span>
               </div>
@@ -304,109 +292,105 @@ export function HomePage({
           className="lg:col-span-7 surface-card p-5"
         >
           <div className="flex items-center justify-between gap-2 mb-4">
-            <h2 id="beban-dapur-title" className="text-[17px] font-extrabold text-[#26110B]">
+            <h2 id="beban-dapur-title" className="text-[17px] font-extrabold text-[#24140B]">
               Beban dapur
             </h2>
             <button
               type="button"
               onClick={onOpenAnalytics}
-              className="min-h-[44px] px-3 rounded-xl text-xs font-bold text-[#C81D08] hover:bg-[#FDEBE8] transition-colors"
+              className="min-h-[44px] px-3 rounded-xl text-xs font-extrabold text-[#24140B] bg-[#FFF7CC] hover:bg-[#FCE130] transition-colors"
             >
               Prediksi 7 Hari
             </button>
           </div>
 
-          {/* 3-Week Kitchen Load Calendar Grid */}
-          <div className="overflow-x-auto">
-            <div className="min-w-[290px]">
-              <div className="grid grid-cols-[52px_repeat(7,minmax(0,1fr))] items-center gap-y-2.5 text-center">
-                <div />
-                {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((d) => (
-                  <span key={d} className="text-[11px] font-semibold text-[#745042]">
-                    {d}
-                  </span>
-                ))}
+          {/* 3-Week Kitchen Load Calendar Grid (375px safe without clipping) */}
+          <div className="grid grid-cols-[42px_repeat(7,minmax(0,1fr))] items-center gap-y-2 text-center">
+            <div />
+            {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((d) => (
+              <span key={d} className="text-[11px] font-semibold text-[#705543]">
+                {d}
+              </span>
+            ))}
 
-                {weeklyLoad.map((week) => (
-                  <React.Fragment key={week.weekLabel}>
-                    <span className="text-[11px] font-semibold text-[#745042] text-left pr-1 tabular-nums">
-                      {week.weekLabel}
-                    </span>
-                    {week.days.map((day) => {
-                      const isToday = day.date === '2026-11-02';
-                      const effectiveTotal = isToday ? totalToday : day.total;
-                      const isSelected = selectedDate === day.date;
-                      return (
-                        <div key={day.date} className="flex items-center justify-center">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedDate(day.date)}
-                            aria-pressed={isSelected}
-                            aria-label={`${day.label}: ${effectiveTotal} porsi`}
-                            className={`w-11 h-11 rounded-[14px] inline-flex items-center justify-center transition-colors ${
-                              isSelected
-                                ? 'bg-[#C81D08] text-[#FCE130] shadow-[0_4px_12px_rgba(200,29,8,0.3)]'
-                                : 'text-[#C81D08] hover:bg-[#FDEBE8]'
-                            }`}
-                          >
-                            <KitchenLoadIcon portions={effectiveTotal} className="w-5 h-5" />
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </React.Fragment>
-                ))}
-              </div>
-            </div>
+            {weeklyLoad.map((week) => (
+              <React.Fragment key={week.weekLabel}>
+                <span className="text-[10px] sm:text-[11px] font-semibold text-[#705543] text-left pr-1 tabular-nums">
+                  {week.weekLabel}
+                </span>
+                {week.days.map((day) => {
+                  const isToday = day.date === '2026-11-02';
+                  const effectiveTotal = isToday ? totalToday : day.total;
+                  const isSelected = selectedDate === day.date;
+                  return (
+                    <div key={day.date} className="flex items-center justify-center">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDate(day.date)}
+                        aria-pressed={isSelected}
+                        aria-label={`${day.label}: ${effectiveTotal} porsi`}
+                        className={`w-9 h-9 sm:w-11 sm:h-11 rounded-[12px] sm:rounded-[14px] inline-flex items-center justify-center transition-colors ${
+                          isSelected
+                            ? 'bg-[#FCE130] text-[#24140B] ring-2 ring-[#C81D08] shadow-[0_4px_12px_rgba(214,168,0,0.28)]'
+                            : 'text-[#B58100] hover:bg-[#FFF7CC]'
+                        }`}
+                      >
+                        <KitchenLoadIcon portions={effectiveTotal} className="w-4 h-4 sm:w-5 sm:h-5" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </React.Fragment>
+            ))}
           </div>
 
           {/* Selected Day Summary Strip */}
           {selectedDay && (
-            <div className="mt-4 rounded-[18px] border border-[#EBD9C7] bg-[#FDF8F0] px-3.5 py-3 flex items-center justify-between gap-3">
+            <div className="mt-4 rounded-[18px] border border-[#EFE4BE] bg-[#FFFDF4] px-3.5 py-3 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <span className="w-10 h-10 rounded-[12px] bg-[#C81D08] text-[#FCE130] inline-flex items-center justify-center shrink-0">
+                <span className="w-10 h-10 rounded-[12px] bg-[#FCE130] text-[#24140B] inline-flex items-center justify-center shrink-0">
                   <KitchenLoadIcon portions={selectedDay.total} className="w-5 h-5" />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-sm font-extrabold text-[#26110B] truncate">
+                  <p className="text-sm font-extrabold text-[#24140B] truncate">
                     {selectedDay.label}
                   </p>
-                  <p className="text-xs text-[#745042]">{getLoadDescription(selectedDay.total)}</p>
+                  <p className="text-xs text-[#705543]">{getLoadDescription(selectedDay.total)}</p>
                 </div>
               </div>
               <div className="text-right shrink-0">
-                <p className="text-sm font-extrabold text-[#26110B] tabular-nums">
+                <p className="text-sm font-extrabold text-[#24140B] tabular-nums">
                   <span className="text-[#C81D08] text-base">{selectedDay.total}</span> porsi
                 </p>
-                <p className="text-[11px] text-[#745042] font-medium inline-flex items-center gap-1 tabular-nums">
+                <p className="text-[11px] text-[#705543] font-medium inline-flex items-center gap-1 tabular-nums">
                   <span>Siang {selectedDay.lunch}</span>
-                  {selectedDay.lunchLocked && <IconLock className="w-3 h-3 text-[#745042]" />}
+                  {selectedDay.lunchLocked && <IconLock className="w-3 h-3 text-[#705543]" />}
                   <span>· Malam {selectedDay.dinner}</span>
                 </p>
               </div>
             </div>
           )}
 
-          {/* Legend Row matching Wireframe */}
-          <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#745042] font-medium pt-1">
+          {/* Legend Row */}
+          <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#705543] font-medium pt-1">
             <span className="inline-flex items-center gap-1.5">
               <KitchenLoadIcon portions={0} /> Tidak ada
             </span>
-            <span className="inline-flex items-center gap-1.5 text-[#C81D08]">
+            <span className="inline-flex items-center gap-1.5 text-[#B58100]">
               <KitchenLoadIcon portions={20} className="w-3.5 h-3.5" />
-              <span className="text-[#745042]">1-40</span>
+              <span className="text-[#705543]">1-40</span>
             </span>
-            <span className="inline-flex items-center gap-1.5 text-[#C81D08]">
+            <span className="inline-flex items-center gap-1.5 text-[#B58100]">
               <KitchenLoadIcon portions={55} className="w-3.5 h-3.5" />
-              <span className="text-[#745042]">41-65</span>
+              <span className="text-[#705543]">41-65</span>
             </span>
-            <span className="inline-flex items-center gap-1.5 text-[#C81D08]">
+            <span className="inline-flex items-center gap-1.5 text-[#B58100]">
               <KitchenLoadIcon portions={75} className="w-3.5 h-3.5" />
-              <span className="text-[#745042]">66-85</span>
+              <span className="text-[#705543]">66-85</span>
             </span>
-            <span className="inline-flex items-center gap-1.5 text-[#C81D08]">
+            <span className="inline-flex items-center gap-1.5 text-[#B58100]">
               <KitchenLoadIcon portions={90} className="w-3.5 h-3.5" />
-              <span className="text-[#745042]">86+</span>
+              <span className="text-[#705543]">86+</span>
             </span>
           </div>
         </section>

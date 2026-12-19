@@ -250,8 +250,8 @@ export function AgenticSettingsPage({
           >
             <IconArrowLeft className="w-5 h-5" />
           </button>
-          <h1 className="mt-1 text-[30px] sm:text-[34px] font-extrabold text-[#26110B] leading-[1.08] tracking-[-0.025em]">
-            Atur ritme
+          <h1 className="mt-1 text-[30px] sm:text-[34px] font-extrabold text-[#24140B] leading-[1.08] tracking-[-0.025em]">
+            Bot &amp; Jadwal
             <br />
             operasional.
           </h1>
@@ -262,7 +262,7 @@ export function AgenticSettingsPage({
           width={120}
           height={102}
           fetchPriority="high"
-          className="w-[104px] sm:w-[122px] h-auto shrink-0 select-none pointer-events-none mt-2"
+          className="hidden sm:block w-[122px] h-auto shrink-0 select-none pointer-events-none mt-2"
         />
       </header>
 
@@ -281,14 +281,14 @@ export function AgenticSettingsPage({
             </div>
 
             <div
-              className="grid grid-cols-3 gap-1.5 p-1.5 rounded-[16px] bg-[#F7EDE0]"
+              className="grid grid-cols-3 gap-1.5 p-1.5 rounded-[16px] bg-[#FCF4D9]"
               role="radiogroup"
               aria-label="Mode operasional bot"
             >
               {[
-                { id: 'AGENTIC', title: 'Agent', sub: 'Auto-reply' },
+                { id: 'AGENTIC', title: 'Otomatis', sub: 'Auto-reply' },
                 { id: 'PASSIVE', title: 'Manual', sub: '100% Admin' },
-                { id: 'AUTO', title: 'Scheduled', sub: 'Ikut Jam' },
+                { id: 'AUTO', title: 'Terjadwal', sub: 'Ikut Jam' },
               ].map((opt) => {
                 const active = config.bot_mode_override === opt.id;
                 return (
@@ -300,12 +300,12 @@ export function AgenticSettingsPage({
                     onClick={() => handleModeChange(opt.id)}
                     className={`min-h-[54px] rounded-[12px] px-2 py-2 text-center transition-all ${
                       active
-                        ? 'bg-white text-[#26110B] shadow-[0_2px_8px_rgba(43,6,2,0.08)]'
-                        : 'text-[#745042] hover:text-[#26110B]'
+                        ? 'bg-[#FCE130] text-[#24140B] shadow-[0_2px_8px_rgba(36,20,11,0.1)]'
+                        : 'text-[#705543] hover:text-[#24140B]'
                     }`}
                   >
                     <span className="block text-sm font-extrabold leading-tight">{opt.title}</span>
-                    <span className="block text-[11px] font-medium text-[#745042] mt-0.5">
+                    <span className={`block text-[11px] font-medium mt-0.5 ${active ? 'text-[#4A3121]' : 'text-[#705543]'}`}>
                       {opt.sub}
                     </span>
                   </button>
@@ -382,7 +382,7 @@ export function AgenticSettingsPage({
                         {/* Passive center line */}
                         <span
                           className={`w-[1.5px] h-full ${
-                            isToday ? 'bg-[#2B0602]/60' : 'bg-[#E5C9B0]'
+                            isToday ? 'bg-[#24140B]/60' : 'bg-[#E5C542]'
                           }`}
                           aria-hidden="true"
                         />
@@ -397,7 +397,7 @@ export function AgenticSettingsPage({
                                 style={{ top: `${topPct}%`, height: `${heightPct}%` }}
                                 title={`${day.label}: ${formatHour(startMin)} - ${formatHour(endMin)} WIB`}
                                 className={`absolute w-2.5 rounded-full ${
-                                  isToday ? 'bg-[#2B0602]' : 'bg-[#E5C9B0]'
+                                  isToday ? 'bg-[#24140B]' : 'bg-[#E5C542]'
                                 }`}
                               />
                               {endMin < 1440 && (
@@ -431,13 +431,13 @@ export function AgenticSettingsPage({
             </div>
 
             {/* Legend */}
-            <div className="pt-2 border-t border-[#F7EDE0] flex flex-wrap items-center justify-center gap-4 text-[11px] font-semibold text-[#745042]">
-              <span className="inline-flex items-center gap-1.5 text-[#26110B]">
-                <span className="w-2.5 h-2.5 rounded-xs bg-[#2B0602]" aria-hidden="true" />
+            <div className="pt-2 border-t border-[#EFE4BE] flex flex-wrap items-center justify-center gap-4 text-[11px] font-semibold text-[#705543]">
+              <span className="inline-flex items-center gap-1.5 text-[#24140B]">
+                <span className="w-2.5 h-2.5 rounded-xs bg-[#24140B]" aria-hidden="true" />
                 Hari ini (Aktif)
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-xs bg-[#E5C9B0]" aria-hidden="true" />
+                <span className="w-2.5 h-2.5 rounded-xs bg-[#E5C542]" aria-hidden="true" />
                 Jadwal aktif
               </span>
               <span className="inline-flex items-center gap-1.5">
@@ -501,7 +501,7 @@ export function AgenticSettingsPage({
               <button
                 type="button"
                 onClick={() => setAddRuleOpen(true)}
-                className="w-full min-h-[50px] text-sm font-bold text-[#C81D08] hover:bg-[#FDF8F0] inline-flex items-center justify-center gap-1.5 rounded-b-[22px] transition-colors"
+                className="w-full min-h-[50px] text-sm font-extrabold text-[#24140B] hover:bg-[#FFF7CC] inline-flex items-center justify-center gap-1.5 rounded-b-[22px] transition-colors"
               >
                 <IconPlus className="w-4 h-4" />
                 Tambah Jadwal
@@ -585,21 +585,21 @@ export function AgenticSettingsPage({
                   )}
                 </div>
 
-                <ol className="space-y-2 text-xs text-[#4D2C20] list-none p-0 m-0">
+                <ol className="space-y-2 text-xs text-[#4A3121] list-none p-0 m-0">
                   <li className="flex items-start gap-2.5">
-                    <span className="w-5 h-5 rounded-md bg-[#FFF7CC] text-[#991505] font-extrabold text-[11px] inline-flex items-center justify-center shrink-0">
+                    <span className="w-5 h-5 rounded-md bg-[#FCE130] text-[#24140B] font-extrabold text-[11px] inline-flex items-center justify-center shrink-0">
                       1
                     </span>
                     <span>Buka aplikasi WhatsApp di ponsel Anda</span>
                   </li>
                   <li className="flex items-start gap-2.5">
-                    <span className="w-5 h-5 rounded-md bg-[#FFF7CC] text-[#991505] font-extrabold text-[11px] inline-flex items-center justify-center shrink-0">
+                    <span className="w-5 h-5 rounded-md bg-[#FCE130] text-[#24140B] font-extrabold text-[11px] inline-flex items-center justify-center shrink-0">
                       2
                     </span>
                     <span>Buka Pengaturan atau Menu lalu pilih Perangkat Tertaut</span>
                   </li>
                   <li className="flex items-start gap-2.5">
-                    <span className="w-5 h-5 rounded-md bg-[#FFF7CC] text-[#991505] font-extrabold text-[11px] inline-flex items-center justify-center shrink-0">
+                    <span className="w-5 h-5 rounded-md bg-[#FCE130] text-[#24140B] font-extrabold text-[11px] inline-flex items-center justify-center shrink-0">
                       3
                     </span>
                     <span>Ketuk Tautkan Perangkat dan arahkan kamera ke kode QR</span>

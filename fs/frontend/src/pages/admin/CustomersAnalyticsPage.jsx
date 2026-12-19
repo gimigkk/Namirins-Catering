@@ -85,11 +85,11 @@ export function CustomersAnalyticsPage({
       </header>
 
       {/* 3-tab Sub Navigation */}
-      <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-[16px] bg-white border border-[#EBD9C7]" role="tablist">
+      <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-[16px] bg-white border border-[#EFE4BE]" role="tablist">
         {[
           { id: 'customers', label: `Pelanggan (${customers.length})` },
           { id: 'subscriptions', label: `Langganan (${pendingSubs.length})` },
-          { id: 'analytics', label: 'Analitik DS' },
+          { id: 'analytics', label: 'Prediksi Dapur' },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -99,8 +99,8 @@ export function CustomersAnalyticsPage({
             onClick={() => setSubTab(tab.id)}
             className={`min-h-[44px] px-2 rounded-[12px] text-xs font-extrabold transition-colors ${
               subTab === tab.id
-                ? 'bg-[#2B0602] text-[#FCE130]'
-                : 'text-[#745042] hover:text-[#26110B]'
+                ? 'bg-[#FCE130] text-[#24140B]'
+                : 'text-[#705543] hover:text-[#24140B]'
             }`}
           >
             {tab.label}
@@ -270,8 +270,8 @@ export function CustomersAnalyticsPage({
                     }}
                   />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="lunch" name="Siang (porsi)" fill="#C81D08" radius={[6, 6, 0, 0]} />
-                  <Bar dataKey="dinner" name="Malam (porsi)" fill="#EAB308" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="lunch" name="Siang (porsi)" fill="#F2C914" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="dinner" name="Malam (porsi)" fill="#24140B" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -317,7 +317,7 @@ export function CustomersAnalyticsPage({
                     }}
                   />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="lunch_skip_pct" name="Skip Siang (%)" fill="#EAB308" radius={[0, 6, 6, 0]} />
+                  <Bar dataKey="lunch_skip_pct" name="Skip Siang (%)" fill="#F2C914" radius={[0, 6, 6, 0]} />
                   <Bar dataKey="dinner_skip_pct" name="Skip Malam (%)" fill="#C81D08" radius={[0, 6, 6, 0]} />
                 </BarChart>
               </ResponsiveContainer>

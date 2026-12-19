@@ -369,7 +369,11 @@ export default function App() {
   function handleSelectTab(tab) {
     setActiveTab(tab);
     setSelectedDraftId(null);
-    setManifestDate(null);
+    if (tab === 'manifest') {
+      setManifestDate((prev) => prev || (isPreviewMode ? '2026-11-02' : todayWibIso()));
+    } else {
+      setManifestDate(null);
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -783,6 +787,8 @@ export default function App() {
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
         pendingCount={drafts.length}
+        pendingSubsCount={pendingSubs.length}
+        hideBottomNav={Boolean(selectedDraft)}
         portalMode={portalMode}
         onTogglePortalMode={() => navigate(path === '/order' ? '/admin' : '/order')}
         isPreviewMode={isPreviewMode}
@@ -803,11 +809,12 @@ export default function App() {
             onRequestSubscription={handleStudentRequestSub}
             onUpdateProfile={handleStudentProfileUpdate}
           />
-        ) : manifestDate ? (
+        ) : activeTab === 'manifest' || manifestDate ? (
           <ManifestPage
-            date={manifestDate}
+            date={manifestDate || (isPreviewMode ? '2026-11-02' : todayWibIso())}
             deliveries={manifestDeliveries}
-            onBack={() => setManifestDate(null)}
+            isTopLevelTab={activeTab === 'manifest'}
+            onBack={() => handleSelectTab('home')}
             onChangeDate={(nextDate) => setManifestDate(nextDate)}
             onChangeDeliveryStatus={handleChangeDeliveryStatus}
             onFinalizeSession={handleFinalizeSession}
@@ -842,7 +849,10 @@ export default function App() {
               setActiveTab('queue');
               setSelectedDraftId(id);
             }}
-            onOpenManifest={(date) => setManifestDate(isPreviewMode ? date : todayWibIso())}
+            onOpenManifest={(date) => {
+              setManifestDate(date || (isPreviewMode ? '2026-11-02' : todayWibIso()));
+              setActiveTab('manifest');
+            }}
             onOpenAnalytics={() => {
               setCustomersSubTab('analytics');
               handleSelectTab('customers');
@@ -920,21 +930,26 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,420px)] px-4 py-3 rounded-2xl shadow-lg text-sm font-bold text-white flex items-center justify-between gap-3"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,420px)] px-4 py-3 rounded-2xl shadow-lg text-sm font-bold flex items-center justify-between gap-3"
           style={{
             backgroundColor:
               toast.tone === 'error'
-                ? '#A81508'
+                ? '#C81D08'
                 : toast.tone === 'success'
-                  ? '#2B0602'
-                  : '#C81D08',
+                  ? '#22130A'
+                  : '#FCE130',
+            color: toast.tone === 'info' ? '#24140B' : '#FFFFFF',
           }}
         >
           <span>{toast.message}</span>
           <button
             type="button"
             onClick={() => setToast(null)}
-            className="text-xs font-extrabold text-[#FCE130] shrink-0 px-2 py-1 rounded-lg hover:bg-white/10"
+            className={`text-xs font-extrabold shrink-0 px-2 py-1 rounded-lg ${
+              toast.tone === 'info'
+                ? 'text-[#24140B] hover:bg-black/10'
+                : 'text-[#FCE130] hover:bg-white/10'
+            }`}
           >
             Tutup
           </button>
