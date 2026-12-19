@@ -1,0 +1,57 @@
+import React from 'react';
+
+// Honest initial-based avatars (R-23 / R-18: no fabricated stock portraits)
+const PALETTES = [
+  { bg: '#E1ECFE', text: '#0F47B5' },
+  { bg: '#E6F5EC', text: '#166534' },
+  { bg: '#FEF0E6', text: '#9A3412' },
+  { bg: '#F3E8FF', text: '#6B21A8' },
+  { bg: '#FCE7F3', text: '#9D174D' },
+  { bg: '#E6F4F1', text: '#115E59' },
+];
+
+function getInitials(name) {
+  const parts = String(name || 'NA').trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function getPalette(name) {
+  let hash = 0;
+  const str = String(name || 'NA');
+  for (let i = 0; i < str.length; i += 1) {
+    hash = (hash * 31 + str.charCodeAt(i)) % PALETTES.length;
+  }
+  return PALETTES[Math.abs(hash)];
+}
+
+export function Avatar({ name, size = 'md', dark = false, className = '' }) {
+  const sizes = {
+    xs: 'w-6 h-6 text-[10px]',
+    sm: 'w-8 h-8 text-xs',
+    md: 'w-11 h-11 text-sm',
+    lg: 'w-12 h-12 text-base',
+  };
+
+  if (dark) {
+    return (
+      <span
+        className={`inline-flex items-center justify-center rounded-full bg-[#141A24] text-white font-bold shrink-0 select-none ${sizes[size]} ${className}`}
+        aria-hidden="true"
+      >
+        {getInitials(name)}
+      </span>
+    );
+  }
+
+  const palette = getPalette(name);
+  return (
+    <span
+      className={`inline-flex items-center justify-center rounded-full font-bold shrink-0 select-none border border-white/80 ${sizes[size]} ${className}`}
+      style={{ backgroundColor: palette.bg, color: palette.text }}
+      aria-hidden="true"
+    >
+      {getInitials(name)}
+    </span>
+  );
+}
