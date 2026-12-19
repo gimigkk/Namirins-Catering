@@ -1,27 +1,33 @@
 /* Namirims Catering Public Landing Page
- * Frame-by-frame structural & animation choreography matched to
- * Refero video 8023132a-a21f-44ba-b10f-fea831ef928e.mp4 (00:00 -> 00:19)
- * in Namirims Red & Yellow brand colors (all WCAG AA/AAA verified).
+ * Light Editorial Red & Yellow Brand System (Figma-approved)
+ * Display: Cormorant Garamond (editorial serif) + UI/Body: Work Sans
+ * Smooth-scroll choreography via Lenis + CSS custom properties (all WCAG AA/AAA verified).
  */
 
 .lp-root {
-  --lp-canvas: #2b0602;
-  --lp-surface: #470c05;
-  --lp-inset: #1c0301;
+  --lp-canvas: #ffffff;
+  --lp-surface: #fff8eb;
+  --lp-frame: #fff4d2;
+  --lp-border: #e8d6b5;
+  --lp-ink: #240905;
+  --lp-ink-muted: #5c3a2e;
   --lp-red: #c81d08;
   --lp-red-hover: #a91605;
   --lp-yellow: #fce130;
   --lp-yellow-hover: #efd214;
-  --lp-gold: #ffe896;
-  --lp-ink: #2b0602;
+  --lp-deep: #2b0602;
+  --lp-deep-inset: #1c0301;
+  --lp-gold-on-dark: #ffe896;
   --lp-white: #ffffff;
-  --lp-font-display: "Barlow Condensed", "Plus Jakarta Sans", sans-serif;
+  --lp-font-display: "Cormorant Garamond", Georgia, serif;
+  --lp-font-ui: "Work Sans", "Plus Jakarta Sans", sans-serif;
   --lp-ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --lp-ease-spring: cubic-bezier(0.22, 1.12, 0.36, 1);
 
   min-height: 100dvh;
   background-color: var(--lp-canvas);
-  color: var(--lp-white);
+  color: var(--lp-ink);
+  font-family: var(--lp-font-ui);
   overflow-x: clip;
 }
 
@@ -30,29 +36,28 @@
 }
 
 .lp-root :focus-visible {
-  outline: 3px solid var(--lp-yellow);
-  outline-offset: 3px;
-}
-
-.lp-light-focus :focus-visible {
   outline: 3px solid var(--lp-red);
   outline-offset: 3px;
 }
 
-/* Display typography */
+.lp-dark-focus :focus-visible {
+  outline: 3px solid var(--lp-yellow);
+  outline-offset: 3px;
+}
+
+/* Editorial Display Typography (Cormorant Garamond) */
 .lp-display {
   font-family: var(--lp-font-display);
-  text-transform: uppercase;
-  font-weight: 900;
-  line-height: 0.78;
-  letter-spacing: 0.03em;
+  font-weight: 700;
+  line-height: 0.96;
+  letter-spacing: -0.015em;
 }
 
 .lp-ui-caps {
-  font-family: var(--lp-font-display);
+  font-family: var(--lp-font-ui);
   text-transform: uppercase;
-  font-weight: 800;
-  letter-spacing: 0.04em;
+  font-weight: 600;
+  letter-spacing: 0.05em;
 }
 
 /* Masked Line-Up Text Reveal (00:06 THE POTLUCK, 00:12 BROWSE OUR FAQS, 00:17 LOCATOR) */
@@ -133,27 +138,17 @@
   transition-delay: 0ms !important;
 }
 
-/* Bracketed Eyebrow Accent: ◂ LABEL ▸ */
-.lp-bracket {
+/* Clean Editorial Eyebrow Label (no dot/triangle ornaments inside pills) */
+.lp-eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-family: var(--lp-font-display);
-  font-weight: 800;
-  font-size: 0.95rem;
-  letter-spacing: 0.08em;
+  justify-content: center;
+  font-family: var(--lp-font-ui);
+  font-weight: 600;
+  font-size: 0.78rem;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
-  color: var(--lp-yellow);
-}
-
-.lp-bracket::before {
-  content: "◂";
-  font-size: 0.85em;
-}
-
-.lp-bracket::after {
-  content: "▸";
-  font-size: 0.85em;
+  color: var(--lp-red);
 }
 
 /* Sticky Red Floating Navbar */
@@ -183,6 +178,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  box-shadow: 0 10px 28px rgba(36, 9, 5, 0.14);
 }
 
 .lp-nav-link {
@@ -192,10 +188,10 @@
   min-height: 40px;
   padding: 0 11px;
   border-radius: 12px;
-  font-family: var(--lp-font-display);
-  font-weight: 800;
-  font-size: 0.98rem;
-  letter-spacing: 0.04em;
+  font-family: var(--lp-font-ui);
+  font-weight: 600;
+  font-size: 0.82rem;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--lp-white);
   text-decoration: none;
@@ -203,82 +199,462 @@
 }
 
 .lp-nav-link:hover {
-  background-color: rgba(43, 6, 2, 0.28);
+  background-color: rgba(36, 9, 5, 0.22);
   color: var(--lp-yellow);
 }
 
-/* 15px Radius Signature Buttons */
-.lp-btn-filled {
+/* Dotted Offset Primary Button (Originkit spring lift + hard offset shadow + dashed border) */
+.lp-dob {
+  display: inline-flex;
+  align-items: stretch;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  border-radius: 15px;
+  --dob-offset: 6px;
+  --dob-r-rest: 15px;
+  --dob-r-hover: 9px;
+}
+
+.lp-dob-face {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 20px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: var(--dob-r-rest);
+  font-family: var(--lp-font-ui);
+  font-weight: 700;
+  font-size: 0.82rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-align: center;
+  line-height: 1.15;
+  transform: translate3d(0, 0, 0);
+  box-shadow: 0px 0px 0px var(--dob-shadow, var(--lp-yellow));
+  transition:
+    transform 290ms cubic-bezier(0.28, 1.48, 0.42, 1),
+    box-shadow 290ms cubic-bezier(0.28, 1.48, 0.42, 1),
+    border-radius 260ms cubic-bezier(0.28, 1.48, 0.42, 1),
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.lp-dob-red {
+  --dob-shadow: var(--lp-yellow);
+}
+
+.lp-dob-red .lp-dob-face {
+  background-color: var(--lp-red);
+  color: var(--lp-white);
+}
+
+.lp-dob-red:hover .lp-dob-face,
+.lp-dob-red:focus-visible .lp-dob-face {
+  background-color: var(--lp-red-hover);
+}
+
+.lp-dob-yellow {
+  --dob-shadow: var(--lp-red);
+}
+
+.lp-dob-yellow .lp-dob-face {
+  background-color: var(--lp-yellow);
+  color: var(--lp-ink);
+}
+
+.lp-dob-yellow:hover .lp-dob-face,
+.lp-dob-yellow:focus-visible .lp-dob-face {
+  background-color: var(--lp-yellow-hover);
+}
+
+.lp-dob-dark {
+  --dob-shadow: var(--lp-red);
+}
+
+.lp-dob-dark .lp-dob-face {
+  background-color: var(--lp-deep);
+  color: var(--lp-white);
+}
+
+.lp-dob-dark:hover .lp-dob-face,
+.lp-dob-dark:focus-visible .lp-dob-face {
+  background-color: var(--lp-deep-inset);
+  color: var(--lp-yellow);
+}
+
+.lp-dob:hover .lp-dob-face,
+.lp-dob:focus-visible .lp-dob-face {
+  transform: translate3d(
+    calc(var(--dob-offset) * -1),
+    calc(var(--dob-offset) * -1),
+    0
+  );
+  border-radius: var(--dob-r-hover);
+  box-shadow: var(--dob-offset) var(--dob-offset) 0px var(--dob-shadow);
+}
+
+.lp-dob:active .lp-dob-face {
+  transform: translate3d(0, 0, 0);
+  border-radius: var(--dob-r-rest);
+  box-shadow: 0px 0px 0px var(--dob-shadow);
+  transition-duration: 120ms;
+}
+
+/* Originkit Label Slide Button (cross-page navigation: /order, /admin, external WA) */
+.lp-lsb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 18px 6px 8px;
+  border-radius: 9999px;
+  border: 1.5px solid transparent;
+  font-family: var(--lp-font-ui);
+  font-weight: 700;
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  overflow: hidden;
+  position: relative;
+  user-select: none;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 350ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 350ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 350ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.lp-lsb-icon-right {
+  flex-direction: row-reverse;
+  padding: 6px 8px 6px 18px;
+}
+
+.lp-lsb:active {
+  transform: scale(0.97);
+}
+
+.lp-lsb-sm {
+  min-height: 40px;
+  gap: 8px;
+  padding: 5px 14px 5px 6px;
+  font-size: 0.75rem;
+}
+
+.lp-lsb-compact {
+  min-height: 38px;
+  gap: 7px;
+  padding: 5px 12px 5px 6px;
+  font-size: 0.7rem;
+}
+
+@media (min-width: 640px) {
+  .lp-lsb-compact {
+    min-height: 44px;
+    gap: 9px;
+    padding: 6px 16px 6px 7px;
+    font-size: 0.78rem;
+  }
+}
+
+.lp-lsb-text-wrap {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  white-space: nowrap;
+  line-height: 1.25;
+}
+
+.lp-lsb-spacer {
+  visibility: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lp-lsb-label-out,
+.lp-lsb-label-in {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: transform 350ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.lp-lsb-label-out {
+  transform: translateY(0%);
+}
+
+.lp-lsb-label-in {
+  transform: translateY(105%);
+}
+
+.lp-lsb:hover .lp-lsb-label-out,
+.lp-lsb:focus-visible .lp-lsb-label-out {
+  transform: translateY(-105%);
+}
+
+.lp-lsb:hover .lp-lsb-label-in,
+.lp-lsb:focus-visible .lp-lsb-label-in {
+  transform: translateY(0%);
+}
+
+.lp-lsb-badge {
+  position: relative;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  overflow: hidden;
+  transition:
+    background-color 350ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 350ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.lp-lsb-sm .lp-lsb-badge {
+  width: 24px;
+  height: 24px;
+}
+
+.lp-lsb-compact .lp-lsb-badge {
+  width: 24px;
+  height: 24px;
+}
+
+@media (min-width: 640px) {
+  .lp-lsb-compact .lp-lsb-badge {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+.lp-lsb-icon-out,
+.lp-lsb-icon-in {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    transform 250ms ease-in-out,
+    opacity 250ms ease-in-out;
+}
+
+.lp-lsb-icon-out {
+  transform: translate(0%, 0%);
+  opacity: 1;
+}
+
+.lp-lsb-icon-in {
+  transform: translate(-135%, 135%);
+  opacity: 0;
+}
+
+.lp-lsb:hover .lp-lsb-icon-out,
+.lp-lsb:focus-visible .lp-lsb-icon-out {
+  transform: translate(135%, -135%);
+  opacity: 0;
+}
+
+.lp-lsb:hover .lp-lsb-icon-in,
+.lp-lsb:focus-visible .lp-lsb-icon-in {
+  transform: translate(0%, 0%);
+  opacity: 1;
+}
+
+/* Variant: Red pill on White/Cream canvas */
+.lp-lsb-red {
+  background-color: var(--lp-red);
+  color: var(--lp-white);
+}
+
+.lp-lsb-red .lp-lsb-badge {
+  background-color: var(--lp-deep);
+  color: var(--lp-yellow);
+}
+
+.lp-lsb-red:hover,
+.lp-lsb-red:focus-visible {
+  background-color: var(--lp-deep);
+  color: var(--lp-yellow);
+}
+
+.lp-lsb-red:hover .lp-lsb-badge,
+.lp-lsb-red:focus-visible .lp-lsb-badge {
+  background-color: var(--lp-yellow);
+  color: var(--lp-ink);
+}
+
+/* Variant: Yellow pill on Dark/Light surfaces */
+.lp-lsb-yellow {
+  background-color: var(--lp-yellow);
+  color: var(--lp-ink);
+}
+
+.lp-lsb-yellow .lp-lsb-badge {
+  background-color: var(--lp-deep);
+  color: var(--lp-yellow);
+}
+
+.lp-lsb-yellow:hover,
+.lp-lsb-yellow:focus-visible {
+  background-color: var(--lp-red);
+  color: var(--lp-white);
+}
+
+.lp-lsb-yellow:hover .lp-lsb-badge,
+.lp-lsb-yellow:focus-visible .lp-lsb-badge {
+  background-color: var(--lp-white);
+  color: var(--lp-red);
+}
+
+/* Variant: Yellow pill sitting inside the Red Skip Stage */
+.lp-lsb-yellow-on-red {
+  background-color: var(--lp-yellow);
+  color: var(--lp-ink);
+}
+
+.lp-lsb-yellow-on-red .lp-lsb-badge {
+  background-color: var(--lp-deep);
+  color: var(--lp-yellow);
+}
+
+.lp-lsb-yellow-on-red:hover,
+.lp-lsb-yellow-on-red:focus-visible {
+  background-color: var(--lp-deep);
+  color: var(--lp-yellow);
+}
+
+.lp-lsb-yellow-on-red:hover .lp-lsb-badge,
+.lp-lsb-yellow-on-red:focus-visible .lp-lsb-badge {
+  background-color: var(--lp-yellow);
+  color: var(--lp-ink);
+}
+
+/* Variant: Deep Espresso pill on Yellow Area Antar card or Red Navbar */
+.lp-lsb-dark {
+  background-color: var(--lp-deep);
+  color: var(--lp-white);
+}
+
+.lp-lsb-dark .lp-lsb-badge {
+  background-color: var(--lp-yellow);
+  color: var(--lp-ink);
+}
+
+.lp-lsb-dark:hover,
+.lp-lsb-dark:focus-visible {
+  background-color: var(--lp-red);
+  color: var(--lp-white);
+}
+
+.lp-lsb-dark:hover .lp-lsb-badge,
+.lp-lsb-dark:focus-visible .lp-lsb-badge {
+  background-color: var(--lp-white);
+  color: var(--lp-red);
+}
+
+/* Variant: Deep Espresso pill on Red Navbar -> hovers to Yellow */
+.lp-lsb-dark-nav {
+  background-color: var(--lp-ink);
+  color: var(--lp-white);
+}
+
+.lp-lsb-dark-nav .lp-lsb-badge {
+  background-color: var(--lp-red);
+  color: var(--lp-white);
+}
+
+.lp-lsb-dark-nav:hover,
+.lp-lsb-dark-nav:focus-visible {
+  background-color: var(--lp-yellow);
+  color: var(--lp-ink);
+}
+
+.lp-lsb-dark-nav:hover .lp-lsb-badge,
+.lp-lsb-dark-nav:focus-visible .lp-lsb-badge {
+  background-color: var(--lp-ink);
+  color: var(--lp-yellow);
+}
+
+/* Variant: Light outline pill on White/Cream canvas */
+.lp-lsb-light-outline {
+  background-color: var(--lp-white);
+  color: var(--lp-ink);
+  border-color: var(--lp-ink);
+}
+
+.lp-lsb-light-outline .lp-lsb-badge {
+  background-color: var(--lp-ink);
+  color: var(--lp-white);
+}
+
+.lp-lsb-light-outline:hover,
+.lp-lsb-light-outline:focus-visible {
+  background-color: var(--lp-red);
+  color: var(--lp-white);
+  border-color: var(--lp-red);
+}
+
+.lp-lsb-light-outline:hover .lp-lsb-badge,
+.lp-lsb-light-outline:focus-visible .lp-lsb-badge {
+  background-color: var(--lp-yellow);
+  color: var(--lp-ink);
+}
+
+/* Variant: Dark outline pill on Deep Espresso Footer */
+.lp-lsb-dark-outline {
+  background-color: transparent;
+  color: var(--lp-white);
+  border-color: rgba(255, 255, 255, 0.85);
+}
+
+.lp-lsb-dark-outline .lp-lsb-badge {
+  background-color: var(--lp-white);
+  color: var(--lp-deep);
+}
+
+.lp-lsb-dark-outline:hover,
+.lp-lsb-dark-outline:focus-visible {
+  background-color: var(--lp-yellow);
+  color: var(--lp-ink);
+  border-color: var(--lp-yellow);
+}
+
+.lp-lsb-dark-outline:hover .lp-lsb-badge,
+.lp-lsb-dark-outline:focus-visible .lp-lsb-badge {
+  background-color: var(--lp-ink);
+  color: var(--lp-yellow);
+}
+
+/* Ghost outline button on Light White/Cream surfaces */
+.lp-btn-ghost {
   min-height: 44px;
   padding: 10px 18px;
   border-radius: 15px;
-  border: 1px solid var(--lp-red);
-  background-color: var(--lp-red);
-  color: var(--lp-white);
-  font-family: var(--lp-font-display);
-  font-weight: 800;
-  font-size: 0.98rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  transition: background-color 150ms ease, transform 150ms var(--lp-ease-out-expo);
-}
-
-.lp-btn-filled:hover {
-  background-color: var(--lp-red-hover);
-  border-color: var(--lp-red-hover);
-  transform: translateY(-2px);
-}
-
-.lp-btn-filled:active {
-  transform: scale(0.97);
-}
-
-.lp-btn-yellow {
-  min-height: 44px;
-  padding: 10px 20px;
-  border-radius: 15px;
-  border: 1px solid var(--lp-yellow);
-  background-color: var(--lp-yellow);
-  color: var(--lp-ink);
-  font-family: var(--lp-font-display);
-  font-weight: 900;
-  font-size: 1rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  transition: background-color 150ms ease, transform 150ms var(--lp-ease-out-expo);
-}
-
-.lp-btn-yellow:hover {
-  background-color: var(--lp-yellow-hover);
-  border-color: var(--lp-yellow-hover);
-  transform: translateY(-2px);
-}
-
-.lp-btn-yellow:active {
-  transform: scale(0.97);
-}
-
-.lp-btn-ghost {
-  min-height: 44px;
-  padding: 10px 16px;
-  border-radius: 15px;
-  border: 1px solid var(--lp-white);
+  border: 1.5px solid var(--lp-ink);
   background-color: transparent;
-  color: var(--lp-white);
-  font-family: var(--lp-font-display);
-  font-weight: 800;
-  font-size: 0.98rem;
-  letter-spacing: 0.04em;
+  color: var(--lp-ink);
+  font-family: var(--lp-font-ui);
+  font-weight: 600;
+  font-size: 0.82rem;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   text-decoration: none;
   display: inline-flex;
@@ -289,35 +665,36 @@
 }
 
 .lp-btn-ghost:hover {
-  background-color: rgba(255, 255, 255, 0.12);
-  border-color: var(--lp-yellow);
-  color: var(--lp-yellow);
+  background-color: var(--lp-surface);
+  border-color: var(--lp-red);
+  color: var(--lp-red);
 }
 
-.lp-btn-dark {
+/* Ghost outline button on Dark Espresso Footer */
+.lp-btn-ghost-dark {
   min-height: 44px;
   padding: 10px 18px;
   border-radius: 15px;
-  border: 1px solid var(--lp-canvas);
-  background-color: var(--lp-canvas);
+  border: 1.5px solid var(--lp-white);
+  background-color: transparent;
   color: var(--lp-white);
-  font-family: var(--lp-font-display);
-  font-weight: 800;
-  font-size: 0.98rem;
-  letter-spacing: 0.04em;
+  font-family: var(--lp-font-ui);
+  font-weight: 600;
+  font-size: 0.82rem;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   text-decoration: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  transition: background-color 150ms ease, color 150ms ease, transform 150ms ease;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
 }
 
-.lp-btn-dark:hover {
-  background-color: var(--lp-inset);
+.lp-btn-ghost-dark:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+  border-color: var(--lp-yellow);
   color: var(--lp-yellow);
-  transform: translateY(-2px);
 }
 
 /* Pinned Scroll-Scrubbed Hero Track (Desktop >= 1024px) matching Refero video exit choreography:
@@ -377,23 +754,22 @@
 
 .lp-hero-title {
   font-family: var(--lp-font-display);
-  font-weight: 900;
-  text-transform: uppercase;
-  font-size: clamp(3.15rem, 9.4vw, 8.2rem);
-  line-height: 0.84;
-  letter-spacing: 0.025em;
-  color: var(--lp-yellow);
+  font-weight: 700;
+  font-size: clamp(3.3rem, 8.8vw, 7.2rem);
+  line-height: 0.92;
+  letter-spacing: -0.02em;
+  color: var(--lp-red);
   white-space: nowrap;
 }
 
 .lp-hero-subline {
   font-family: var(--lp-font-display);
-  font-weight: 900;
-  text-transform: uppercase;
-  font-size: clamp(2.5rem, 7.6vw, 6.4rem);
-  line-height: 0.86;
-  letter-spacing: 0.02em;
-  color: var(--lp-red);
+  font-weight: 700;
+  font-style: italic;
+  font-size: clamp(2.65rem, 6.8vw, 5.4rem);
+  line-height: 0.96;
+  letter-spacing: -0.015em;
+  color: var(--lp-ink);
   white-space: nowrap;
 }
 
@@ -530,9 +906,11 @@
   );
 }
 
-/* Irregular Wavy Dark Product Backdrop Frame (Exact 00:03-00:04 Refero Card Backing) */
+/* Irregular Wavy Warm Butter-Cream Product Backdrop Frame */
 .lp-product-frame {
-  background-color: var(--lp-inset);
+  background-color: var(--lp-frame);
+  border: 1px solid var(--lp-border);
+  border-radius: 24px;
   clip-path: polygon(
     4% 2%, 34% 0%, 66% 3%, 96% 1%,
     100% 24%, 98% 66%, 100% 96%,
@@ -683,11 +1061,13 @@
   animation: lpFadeSwap 560ms var(--lp-ease-out-expo) both;
 }
 
-/* Shaped Dark Mission Stage (00:10-00:12 Refero Angled Bottom Panel) */
+/* Bold Namirims Red Angled Mission Stage */
 .lp-mission-stage {
-  background-color: var(--lp-inset);
+  background-color: var(--lp-red);
+  color: var(--lp-white);
   clip-path: polygon(0 0, 100% 0, 100% 94%, 50% 100%, 0 94%);
   padding: 36px 20px 68px;
+  box-shadow: 0 18px 36px rgba(200, 29, 8, 0.16);
 }
 
 @media (min-width: 768px) {
@@ -696,12 +1076,12 @@
   }
 }
 
-/* Two-Stage Arched Butter-Gold Locator Card (00:16 empty slide -> 00:17 inner cascade) */
+/* Two-Stage Arched Golden Yellow Locator Card */
 .lp-locator-shell {
   border-radius: 26px;
   overflow: hidden;
-  border: 1px solid #000000;
-  background-color: var(--lp-gold);
+  border: 1.5px solid var(--lp-ink);
+  background-color: var(--lp-yellow);
   color: var(--lp-ink);
   clip-path: polygon(0 4.5%, 50% 0, 100% 4.5%, 100% 100%, 0 100%);
   opacity: 0;
@@ -760,12 +1140,12 @@
   }
 }
 
-/* Mobile Nav Drawer */
+/* Light Editorial Mobile Nav Drawer */
 .lp-drawer-backdrop {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background-color: rgba(16, 2, 1, 0.78);
+  background-color: rgba(36, 9, 5, 0.52);
   display: flex;
   justify-content: flex-end;
 }
@@ -774,12 +1154,12 @@
   width: min(86vw, 340px);
   height: 100%;
   background-color: var(--lp-canvas);
-  color: var(--lp-white);
+  color: var(--lp-ink);
   padding: 20px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  border-left: 1px solid rgba(252, 225, 48, 0.25);
+  border-left: 1.5px solid var(--lp-border);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -827,7 +1207,43 @@
     opacity: 1 !important;
   }
 
-  .lp-accordion-body {
+  .lp-accordion-body,
+  .lp-dob-face,
+  .lp-lsb,
+  .lp-lsb-label-out,
+  .lp-lsb-label-in,
+  .lp-lsb-badge,
+  .lp-lsb-icon-out,
+  .lp-lsb-icon-in {
     transition: none !important;
+  }
+
+  .lp-dob:hover .lp-dob-face,
+  .lp-dob:focus-visible .lp-dob-face {
+    transform: none !important;
+    border-radius: var(--dob-r-rest) !important;
+    box-shadow: 0px 0px 0px var(--dob-shadow) !important;
+  }
+
+  .lp-lsb:hover .lp-lsb-label-out,
+  .lp-lsb:focus-visible .lp-lsb-label-out {
+    transform: translateY(0%) !important;
+  }
+
+  .lp-lsb:hover .lp-lsb-label-in,
+  .lp-lsb:focus-visible .lp-lsb-label-in {
+    transform: translateY(105%) !important;
+  }
+
+  .lp-lsb:hover .lp-lsb-icon-out,
+  .lp-lsb:focus-visible .lp-lsb-icon-out {
+    transform: translate(0%, 0%) !important;
+    opacity: 1 !important;
+  }
+
+  .lp-lsb:hover .lp-lsb-icon-in,
+  .lp-lsb:focus-visible .lp-lsb-icon-in {
+    transform: translate(-135%, 135%) !important;
+    opacity: 0 !important;
   }
 }
