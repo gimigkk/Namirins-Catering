@@ -44,7 +44,7 @@ services:
       interval: 10s
       timeout: 8s
       retries: 3
-    mem_limit: 384m
+    mem_limit: 1g
 
   llama-server:
     # Multi-arch arm64/amd64; pin :server-bXXXX tag/digest on VPS if reproducible build needed
