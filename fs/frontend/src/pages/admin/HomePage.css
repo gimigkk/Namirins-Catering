@@ -1,0 +1,58 @@
+@media (prefers-reduced-motion: no-preference) {
+  .admin-home {
+    --home-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --home-spring: cubic-bezier(0.2, 1.55, 0.4, 1);
+  }
+
+  .admin-home .home-card {
+    animation: home-enter 300ms var(--home-out) backwards;
+  }
+
+  .admin-home .hero-blue-card {
+    animation-delay: 40ms;
+  }
+
+  .admin-home .surface-card {
+    animation-delay: 80ms;
+  }
+
+  .admin-home button {
+    transition: transform 220ms var(--home-spring), background-color 150ms, color 150ms;
+  }
+
+  .admin-home button:enabled:active {
+    transform: scale(0.96);
+    transition: transform 80ms var(--home-out);
+  }
+
+  .admin-home button[aria-pressed] svg {
+    transition: scale 260ms var(--home-spring);
+  }
+
+  .admin-home button[aria-pressed="true"] svg {
+    scale: 1.2;
+  }
+
+  .admin-home .home-day-summary > * {
+    animation: home-enter 200ms var(--home-out);
+  }
+
+  .admin-home .modal-backdrop {
+    animation: home-fade 150ms ease-out;
+  }
+
+  .admin-home .modal-panel {
+    animation: home-enter 260ms var(--home-out);
+  }
+}
+
+@keyframes home-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+}
+
+@keyframes home-fade {
+  from { opacity: 0; }
+}

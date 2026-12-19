@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import './HomePage.css';
 import namirimsLogo from '../../assets/namirims-logo.png';
 import { Avatar } from '../../components/Avatar.jsx';
 import { Modal } from '../../components/Modal.jsx';
@@ -139,7 +140,7 @@ export function HomePage({
   const totalToday = todayStats.morning + todayStats.afternoon;
 
   return (
-    <div className="space-y-5">
+    <div className="admin-home space-y-5">
       {/* Top Bar (Exact Wireframe Screen 1 Header) */}
       <header className="flex items-center justify-between gap-3">
         <button
@@ -228,7 +229,7 @@ export function HomePage({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-5 space-y-5">
           {/* Composite Dark Tinjau Chat Alert + Red Emergency Strip */}
-          <section aria-label="Ringkasan antrean chat" className="rounded-[22px] overflow-hidden shadow-[0_6px_20px_rgba(17,24,39,0.1)]">
+          <section aria-label="Ringkasan antrean chat" className="home-card rounded-[22px] overflow-hidden shadow-[0_6px_20px_rgba(17,24,39,0.1)]">
             <div className="bg-[#141A24] text-white px-4 py-4 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3.5 min-w-0">
                 <span className="w-11 h-11 rounded-[14px] bg-[#CCF45B] text-[#111827] inline-flex items-center justify-center shrink-0">
@@ -245,7 +246,7 @@ export function HomePage({
                 type="button"
                 onClick={onOpenQueue}
                 aria-label="Buka antrean chat"
-                className="w-11 h-11 rounded-full bg-[#CCF45B] hover:bg-[#BEF03F] text-[#111827] inline-flex items-center justify-center shrink-0 transition-transform active:scale-95"
+                className="w-11 h-11 rounded-full bg-[#CCF45B] hover:bg-[#BEF03F] text-[#111827] inline-flex items-center justify-center shrink-0"
               >
                 <IconArrowUpRight className="w-5 h-5" />
               </button>
@@ -263,7 +264,7 @@ export function HomePage({
           </section>
 
           {/* Hero Cobalt Blue Card: Porsi Disetujui Hari Ini */}
-          <section aria-label="Total porsi disetujui hari ini" className="hero-blue-card p-5 sm:p-6">
+          <section aria-label="Total porsi disetujui hari ini" className="home-card hero-blue-card p-5 sm:p-6">
             <p className="text-[11px] font-bold tracking-[0.06em] uppercase text-white/90">
               PORSI DISETUJUI HARI INI
             </p>
@@ -287,7 +288,7 @@ export function HomePage({
               <button
                 type="button"
                 onClick={() => onOpenManifest(isPreviewMode ? selectedDate : todayWibIso())}
-                className="min-h-[44px] px-5 rounded-full bg-white hover:bg-[#F1F5FA] text-[#111827] text-sm font-extrabold transition-colors active:scale-98"
+                className="min-h-[44px] px-5 rounded-full bg-white hover:bg-[#F1F5FA] text-[#111827] text-sm font-extrabold transition-colors"
               >
                 Tinjau Manifes
               </button>
@@ -307,7 +308,7 @@ export function HomePage({
         {/* Right / Lower Column: Beban Dapur 3-Week Matrix */}
         <section
           aria-labelledby="beban-dapur-title"
-          className="lg:col-span-7 surface-card p-5"
+          className="home-card lg:col-span-7 surface-card p-5"
         >
           <div className="flex items-center justify-between gap-2 mb-3">
             <div>
@@ -371,7 +372,7 @@ export function HomePage({
 
           {/* Selected Day Summary Strip */}
           {selectedDay && (
-            <div className="mt-4 rounded-[18px] border border-[#DFE6EF] bg-[#FAFBFD] px-3.5 py-3 flex items-center justify-between gap-3">
+            <div key={selectedDay.date} className="home-day-summary mt-4 rounded-[18px] border border-[#DFE6EF] bg-[#FAFBFD] px-3.5 py-3 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="w-10 h-10 rounded-[12px] bg-[#125CE0] text-white inline-flex items-center justify-center shrink-0">
                   <KitchenLoadIcon portions={selectedDay.total} className="w-5 h-5" />
