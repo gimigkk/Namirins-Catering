@@ -2,6 +2,7 @@ import './env.js';
 import { createApp } from './app.js';
 import { readConfig } from './config.js';
 import { createPool } from './db/pool.js';
+import { startAnalyticsWorkers } from './services/analytics-workers.js';
 import { startMidnightCron } from './services/manifest.js';
 
 let pool;
@@ -11,11 +12,13 @@ try {
   const app = createApp(pool, config);
   const { outbox, sse } = app.locals;
   let cron;
+  let analytics;
   let stopping = false;
 
   const server = app.listen(config.port, '0.0.0.0', () => {
     if (stopping) return;
     outbox.start();
+    analytics = startAnalyticsWorkers(pool);
     cron = startMidnightCron({
       db: pool,
       logger: { error: () => console.error('Midnight manifest cron failed.') },
@@ -32,6 +35,7 @@ try {
     cron?.stop();
     sse.close();
     await new Promise((resolve) => server.close(resolve));
+    await analytics?.stop();
     await pool.end();
     clearTimeout(timeout);
   }

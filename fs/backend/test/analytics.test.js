@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import express from 'express';
-import { createAdminAnalyticsRouter } from '../src/routes/admin-analytics.js';
+import { buildSkipSummary, createAdminAnalyticsRouter } from '../src/routes/admin-analytics.js';
 import { createAdminStreamRouter } from '../src/routes/admin-stream.js';
 import { createSseHub } from '../src/services/sse.js';
 
@@ -68,95 +68,26 @@ async function readUntil(reader, expected) {
   return text;
 }
 
-test('forecast route uses the latest date window and aggregates rows for the chart', async (t) => {
-  const queries = [];
-  const db = {
-    query: async (sql, params) => {
-      queries.push({ sql, params });
-      return {
-        rows: [
-          { forecast_date: '2026-12-07', session: 'lunch', dorm_cluster: 'Asrama IPB', predicted_portions: 38, ci_lower: null, ci_upper: null, model_name: 'LightGBM' },
-          { forecast_date: '2026-12-07', session: 'lunch', dorm_cluster: 'Asrama Cifor', predicted_portions: 26, ci_lower: null, ci_upper: null, model_name: 'LightGBM' },
-          { forecast_date: '2026-12-07', session: 'dinner', dorm_cluster: 'Asrama IPB', predicted_portions: 25, ci_lower: null, ci_upper: null, model_name: 'LightGBM' },
-          { forecast_date: '2026-12-07', session: 'dinner', dorm_cluster: 'Asrama Cifor', predicted_portions: 22, ci_lower: null, ci_upper: null, model_name: 'LightGBM' },
-          { forecast_date: '2026-12-08', session: 'lunch', dorm_cluster: 'Asrama IPB', predicted_portions: 30, ci_lower: null, ci_upper: null, model_name: 'LightGBM' },
-          { forecast_date: '2026-12-08', session: 'dinner', dorm_cluster: 'Asrama IPB', predicted_portions: 20, ci_lower: null, ci_upper: null, model_name: 'LightGBM' },
-        ],
-      };
-    },
-  };
-  const app = express();
-  app.use('/api/v1/admin', createAdminAnalyticsRouter({ db, guards: { requireAdmin: allowAdmin } }));
-  const url = await listen(t, app);
-
-  const response = await fetch(`${url}/api/v1/admin/analytics/forecast?days=3`);
-  assert.equal(response.status, 200);
-  const body = await response.json();
-
-  const sql = queries[0].sql.replace(/\s+/g, ' ');
-  assert.match(sql, /WHERE forecast_date > \(\s*SELECT MAX\(forecast_date\) - \$1::int FROM ds_demand_forecasts\s*\)/);
-  assert.doesNotMatch(sql, /CURRENT_DATE/i);
-  assert.deepEqual(queries[0].params, [3]);
-  assert.equal(body.synthetic, true);
-  assert.equal(body.is_synthetic, true);
-  assert.equal(body.date_range, '7 - 8 Des 2026');
-  assert.equal(body.model_name, 'LightGBM');
-  assert.deepEqual(
-    body.rows.map(({ date, day, forecast_date, lunch, dinner, total, ci_low, ci_high }) => ({
-      date, day, forecast_date, lunch, dinner, total, ci_low, ci_high,
-    })),
-    [
-      { date: '7 Des', day: 'Sen', forecast_date: '2026-12-07', lunch: 64, dinner: 47, total: 111, ci_low: null, ci_high: null },
-      { date: '8 Des', day: 'Sel', forecast_date: '2026-12-08', lunch: 30, dinner: 20, total: 50, ci_low: null, ci_high: null },
-    ],
-  );
-
-  const defaultResponse = await fetch(`${url}/api/v1/admin/analytics/forecast`);
-  assert.equal(defaultResponse.status, 200);
-  assert.deepEqual(queries[1].params, [7]);
-
-  for (const value of ['0', 'abc', '-1']) {
-    const invalid = await fetch(`${url}/api/v1/admin/analytics/forecast?days=${value}`);
-    assert.equal(invalid.status, 400);
-    assert.equal((await invalid.json()).error.code, 'INVALID_DAYS');
-  }
-  assert.equal(queries.length, 2);
+test('forecast route selects one edition and preserves missing session values', async (t) => {
+  const queries=[];
+  const id='00000000-0000-4000-8000-000000000001';
+  const db={query:async(sql,params)=>{queries.push({sql,params});return {rows:sql.includes('FROM ds_forecast_editions')?[{id,cycle_start:'2026-12-21',cycle_end:'2027-01-03',expected_slots:84,published_slots:81,evaluation_revisions:0}]:[{forecast_date:'2026-12-21',session:'dinner',predicted_portions:17}]};}};
+  const app=express();app.use('/api/v1/admin',createAdminAnalyticsRouter({db,guards:{requireAdmin:allowAdmin}}));const url=await listen(t,app);
+  const response=await fetch(`${url}/api/v1/admin/analytics/forecast?week=1`);assert.equal(response.status,200);const data=await response.json();
+  assert.equal(data.edition.id,id);assert.equal(data.rows.length,7);assert.deepEqual(data.rows[0],{forecast_date:'2026-12-21',lunch:null,dinner:17});
+  assert.deepEqual(queries[1].params,[id,'2026-12-21','2026-12-27']);
+  assert.equal((await fetch(`${url}/api/v1/admin/analytics/forecast?week=3`)).status,400);
 });
 
-test('skip metrics route returns weighted skip percentages per dorm', async (t) => {
-  const queries = [];
-  const db = {
-    query: async (sql, params) => {
-      queries.push({ sql, params });
-      return {
-        rows: [
-          { metric_date: '2026-09-14', dorm_cluster: 'Asrama IPB', session: 'lunch', scheduled_count: 10, skipped_count: 2, is_synthetic: true },
-          { metric_date: '2026-09-15', dorm_cluster: 'Asrama IPB', session: 'lunch', scheduled_count: 90, skipped_count: 1, is_synthetic: true },
-          { metric_date: '2026-09-14', dorm_cluster: 'Asrama IPB', session: 'dinner', scheduled_count: 50, skipped_count: 5, is_synthetic: true },
-          { metric_date: '2026-09-15', dorm_cluster: 'Asrama IPB', session: 'dinner', scheduled_count: 50, skipped_count: 10, is_synthetic: true },
-          { metric_date: '2026-09-14', dorm_cluster: 'Kost', session: 'lunch', scheduled_count: 0, skipped_count: 0, is_synthetic: true },
-          { metric_date: '2026-09-14', dorm_cluster: 'Kost', session: 'dinner', scheduled_count: 0, skipped_count: 0, is_synthetic: true },
-        ],
-      };
-    },
-  };
-  const app = express();
-  app.use('/api/v1/admin', createAdminAnalyticsRouter({ db, guards: { requireAdmin: allowAdmin } }));
-  const url = await listen(t, app);
-
-  const response = await fetch(`${url}/api/v1/admin/analytics/skips`);
-  assert.equal(response.status, 200);
-  const body = await response.json();
-
-  assert.match(queries[0].sql, /FROM ds_skip_metrics/);
-  assert.equal(queries[0].params, undefined);
-  assert.equal(body.synthetic, true);
-  assert.equal(body.is_synthetic, true);
-  assert.equal(body.period, '14 - 15 Sep 2026');
-  assert.deepEqual(body.rows, [
-    { dorm: 'Asrama IPB', lunch_skip_pct: 3, dinner_skip_pct: 15 },
-    { dorm: 'Kost', lunch_skip_pct: 0, dinner_skip_pct: 0 },
-  ]);
+test('skip summary uses weighted counts and excludes incomplete dates and zero denominators', () => {
+  const rows=[];
+  for(const [day,scheduled,skipped] of [['2026-12-21',2,1],['2026-12-22',98,9],['2026-12-23',100,100]])for(const session of ['lunch','dinner'])for(const dorm_cluster of ['Asrama IPB','Asrama Cifor','Kost']){
+    if(day==='2026-12-23'&&session==='dinner')continue;
+    rows.push({metric_date:day,session,dorm_cluster,scheduled_count:session==='lunch'&&dorm_cluster==='Kost'?scheduled:0,skipped_count:session==='lunch'&&dorm_cluster==='Kost'?skipped:0});
+  }
+  const result=buildSkipSummary(rows,['2026-12-21','2026-12-22','2026-12-23'],'Kost','lunch');
+  assert.deepEqual(result.totals,{scheduled_count:100,skipped_count:10,skip_rate:0.1});assert.equal(result.coverage.complete_days,2);assert.equal(result.trend[2].skip_rate,null);assert.equal(result.recommendation_eligible,false);
+  assert.equal(buildSkipSummary(rows,['2026-12-21'],'all','dinner').totals.skip_rate,null);
 });
 
 test('analytics routes reject requests before the admin guard calls next', async (t) => {

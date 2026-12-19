@@ -16,6 +16,7 @@ import { createAdminCustomersRouter } from './routes/admin-customers.js';
 import { createAdminAuditRouter } from './routes/admin-audit.js';
 import { createAdminConfigRouter } from './routes/admin-config.js';
 import { createAdminWaRouter } from './routes/admin-wa.js';
+import { enqueueFinalization } from './services/analytics-snapshots.js';
 import { createAdminAnalyticsRouter } from './routes/admin-analytics.js';
 import { createAdminStreamRouter } from './routes/admin-stream.js';
 import { createInternalRouter } from './routes/internal.js';
@@ -54,7 +55,7 @@ export function createApp(database, config = testConfig) {
   app.use('/api/v1/auth', createAuthRouter(services));
   app.use('/api/v1/student', createStudentRouter(services));
   app.use('/api/v1/admin/hitl', createAdminHitlRouter(services));
-  app.use('/api/v1/admin', createAdminManifestRouter(services));
+  app.use('/api/v1/admin', createAdminManifestRouter({ ...services, enqueueAnalyticsFinalization: enqueueFinalization }));
   app.use('/api/v1/admin', createAdminSubsRouter(services));
   app.use('/api/v1/admin', createAdminCustomersRouter(services));
   app.use('/api/v1/admin', createAdminAuditRouter(services));
