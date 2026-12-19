@@ -4,7 +4,7 @@ from collections import Counter
 from datetime import date
 from itertools import product
 
-SESSIONS = ("lunch", "dinner")
+SESSIONS = ("morning", "afternoon")
 DORMS = ("Asrama IPB", "Asrama Cifor", "Kost")
 SERIES = set(product(SESSIONS, DORMS))
 

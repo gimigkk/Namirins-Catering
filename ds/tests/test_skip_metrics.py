@@ -19,12 +19,12 @@ def test_weighted_rate_and_incomplete_dates():
     for day, scheduled, skipped in [("2026-12-21", 2, 1), ("2026-12-22", 98, 9), ("2026-12-23", 100, 100)]:
         for session in SESSIONS:
             for dorm in DORMS:
-                if day == "2026-12-23" and session == "dinner":
+                if day == "2026-12-23" and session == "afternoon":
                     continue
                 rows.append({"metric_date": day, "session": session, "dorm_cluster": dorm,
-                             "scheduled_count": scheduled if (session, dorm) == ("lunch", "Kost") else 0,
-                             "skipped_count": skipped if (session, dorm) == ("lunch", "Kost") else 0})
-    assert aggregate_skip(rows, dorm="Kost", session="lunch") == {
+                             "scheduled_count": scheduled if (session, dorm) == ("morning", "Kost") else 0,
+                             "skipped_count": skipped if (session, dorm) == ("morning", "Kost") else 0})
+    assert aggregate_skip(rows, dorm="Kost", session="morning") == {
         "scheduled_count": 100, "skipped_count": 10, "skip_rate": 0.1,
         "complete_days": 2, "incomplete_dates": ["2026-12-23"]}
-    assert aggregate_skip(rows, session="dinner")["skip_rate"] is None
+    assert aggregate_skip(rows, session="afternoon")["skip_rate"] is None
