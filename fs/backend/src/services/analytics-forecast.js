@@ -41,7 +41,7 @@ export async function enqueueManualForecast(db, requestKey, now = new Date()) {
     await client.query("SELECT pg_advisory_xact_lock(hashtext('ds-forecast-enqueue'))");
     const { rows: [existing] } = await client.query('SELECT id,status FROM ds_forecast_jobs WHERE request_key=$1', [`manual:${requestKey}`]);
     if (existing) return existing;
-    if (!cycle || (cycle.end === origin && !isBeforeCutoff('dinner', origin, now))) throw conflict('Tidak ada slot forecast yang masih valid.');
+    if (!cycle || (cycle.end === origin && !isBeforeCutoff('afternoon', origin, now))) throw conflict('Tidak ada slot forecast yang masih valid.');
     const { rows: [active] } = await client.query(`SELECT id FROM ds_forecast_jobs WHERE cycle_end >= $1 AND status IN ('QUEUED','RUNNING','RETRY_WAIT') LIMIT 1`, [origin]);
     if (active) throw Object.assign(conflict('Job forecast sedang aktif.'), { details: { job_id: active.id } });
     const { rows: [job] } = await client.query(`INSERT INTO ds_forecast_jobs(request_key,cycle_start,cycle_end,origin,trigger,status)

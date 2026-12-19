@@ -2,7 +2,7 @@ import { inTransaction, expirePastScheduled } from './deliveries.js';
 import { todayWib, isBeforeCutoff } from './wib.js';
 
 export const CLUSTERS = ['Asrama IPB', 'Asrama Cifor', 'Kost'];
-export const SESSIONS = ['lunch', 'dinner'];
+export const SESSIONS = ['morning', 'afternoon'];
 const START_KEY = 'ds_operational_start_date';
 
 export async function recordAnalyticsStart(client, date) {

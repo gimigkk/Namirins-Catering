@@ -1,7 +1,7 @@
 -- 5. Operational analytics: immutable forecast editions and versioned final snapshots (002)
 CREATE TABLE ds_actual_snapshots (
   service_date DATE NOT NULL,
-  session VARCHAR(16) NOT NULL CHECK (session IN ('lunch','dinner')),
+  session VARCHAR(16) NOT NULL CHECK (session IN ('morning','afternoon')),
   dorm_cluster VARCHAR(64) NOT NULL CHECK (dorm_cluster IN ('Asrama IPB','Asrama Cifor','Kost')),
   snapshot_version INT NOT NULL CHECK (snapshot_version > 0),
   delivered_count INT NOT NULL CHECK (delivered_count >= 0),
@@ -63,7 +63,7 @@ CREATE TABLE ds_analytics_refresh_jobs (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   request_key TEXT UNIQUE NOT NULL,
   service_date DATE NOT NULL,
-  session VARCHAR(16) NOT NULL CHECK (session IN ('lunch','dinner')),
+  session VARCHAR(16) NOT NULL CHECK (session IN ('morning','afternoon')),
   snapshot_version INT NOT NULL CHECK (snapshot_version > 0),
   finalized_at TIMESTAMPTZ NOT NULL,
   revision_reason TEXT,
