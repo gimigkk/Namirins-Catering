@@ -1,0 +1,123 @@
+import { randomUUID } from 'node:crypto';
+import { Router } from 'express';
+import { finalizeSession, markExhaustedIfDone } from '../services/deliveries.js';
+import { todayWib } from '../services/wib.js';
+
+const STATUSES = new Set(['SCHEDULED', 'SKIPPED', 'DELIVERED', 'CANCELLED']);
+const SESSIONS = new Set(['lunch', 'dinner']);
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function requestError(status, code, message) {
+  return Object.assign(new Error(message), { status, code, details: {} });
+}
+
+function isDate(value) {
+  if (typeof value !== 'string' || !DATE_PATTERN.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+export function createAdminManifestRouter({
+  db,
+  guards,
+  sse,
+  deliveries = { finalizeSession, markExhaustedIfDone },
+  currentDate = todayWib,
+}) {
+  const router = Router();
+  router.use(guards.requireAuth, guards.requireAdmin);
+
+  function publishManifestUpdated() {
+    try {
+      sse?.publish?.('manifest.updated', { id: randomUUID(), ts: new Date().toISOString() });
+    } catch {
+      // SSE failures must not fail a committed write.
+    }
+  }
+
+  router.get('/manifest', async (req, res) => {
+    const requested = req.query.date;
+    const date = requested === undefined || requested === '' ? currentDate() : requested;
+    if (!isDate(date)) {
+      throw requestError(400, 'INVALID_DATE', 'Tanggal manifest harus berformat YYYY-MM-DD.');
+    }
+    const { rows } = await db.query(
+      `SELECT d.id, d.subscription_id, d.customer_id,
+              to_char(d.delivery_date, 'YYYY-MM-DD') AS delivery_date,
+              d.session, d.status, d.source,
+              u.full_name, u.dorm_cluster, u.room_detail, u.allergens, u.dietary_notes
+         FROM catering_deliveries d
+         JOIN users u ON u.id = d.customer_id
+        WHERE d.delivery_date = $1
+        ORDER BY d.session, u.dorm_cluster, u.full_name, d.id`,
+      [date],
+    );
+    res.json({ date, deliveries: rows });
+  });
+
+  router.patch('/deliveries/:id', async (req, res) => {
+    const id = req.params.id;
+    if (!/^[1-9]\d*$/.test(id)) {
+      throw requestError(400, 'INVALID_DELIVERY_ID', 'ID pengantaran tidak valid.');
+    }
+    const status = req.body?.status;
+    if (!STATUSES.has(status)) {
+      throw requestError(400, 'INVALID_STATUS', 'Status pengantaran tidak valid.');
+    }
+    const client = await db.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows: [delivery] } = await client.query(
+        `UPDATE catering_deliveries
+            SET status = $2, source = 'ADMIN_MANUAL', updated_at = NOW()
+          WHERE id = $1
+          RETURNING id, subscription_id, customer_id,
+                    to_char(delivery_date, 'YYYY-MM-DD') AS delivery_date,
+                    session, status, source, updated_at`,
+        [id, status],
+      );
+      if (!delivery) {
+        throw requestError(404, 'DELIVERY_NOT_FOUND', 'Pengantaran tidak ditemukan.');
+      }
+      if (status === 'DELIVERED' || status === 'CANCELLED') {
+        await deliveries.markExhaustedIfDone(client, delivery.subscription_id);
+      }
+      await client.query('COMMIT');
+      publishManifestUpdated();
+      res.json({ delivery });
+    } catch (error) {
+      await client.query('ROLLBACK');
+      if (error.code === '23505') {
+        throw requestError(409, 'DELIVERY_SLOT_CONFLICT', 'Slot pengantaran aktif sudah ada.');
+      }
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+
+  router.post('/deliveries/finalize-session', async (req, res) => {
+    const { date, session } = req.body ?? {};
+    if (!isDate(date)) {
+      throw requestError(400, 'INVALID_DATE', 'Tanggal harus berformat YYYY-MM-DD.');
+    }
+    if (!SESSIONS.has(session)) {
+      throw requestError(400, 'INVALID_SESSION', 'Sesi harus lunch atau dinner.');
+    }
+    const client = await db.connect();
+    try {
+      await client.query('BEGIN');
+      await deliveries.finalizeSession(client, { date, session });
+      await client.query('COMMIT');
+      publishManifestUpdated();
+      res.json({ date, session });
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+
+  return router;
+}

@@ -47,10 +47,10 @@ services:
     mem_limit: 384m
 
   caddy:
-    image: caddy:2-alpine
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
     restart: unless-stopped
-    volumes:
-      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
     networks:
       - namirims-net
       - coolify
@@ -73,7 +73,7 @@ services:
       traefik.http.middlewares.namirims-https.redirectscheme.scheme: https
       traefik.http.middlewares.namirims-https.redirectscheme.permanent: 'true'
     healthcheck:
-      test: [CMD, wget, -qO-, http://127.0.0.1/api/v1/health]
+      test: [CMD, wget, -qO-, 'http://127.0.0.1/api/v1/health']
       interval: 10s
       timeout: 8s
       retries: 3
