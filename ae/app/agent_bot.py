@@ -244,7 +244,8 @@ class AgentBotClient:
             "model": self.model,
             "messages": messages,
             "temperature": 0.2,
-            "max_tokens": 260,
+            # Hydrogen Medium counts reasoning toward the completion budget.
+            "max_tokens": 1024,
         }
 
         last_err: Optional[Exception] = None
