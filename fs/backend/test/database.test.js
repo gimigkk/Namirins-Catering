@@ -153,17 +153,17 @@ test('PostgreSQL 16 foundation', async (t) => {
 
   await t.test('finalized snapshot is atomic, source separated and revisions are immutable', async () => {
     const {rows:[admin]}=await database.query("SELECT id FROM users WHERE role='ADMIN'");
-    await inTransaction(database,async client=>{await finalizeSession(client,{date:'2026-12-11',session:'lunch'});await enqueueFinalization(client,'2026-12-11','lunch');});
+    await inTransaction(database,async client=>{await finalizeSession(client,{date:'2026-12-11',session:'morning'});await enqueueFinalization(client,'2026-12-11','morning');});
     assert.equal(await refreshNextSnapshot(database),true);
-    let rows=(await database.query("SELECT * FROM ds_actual_snapshots WHERE service_date='2026-12-11' AND session='lunch' ORDER BY dorm_cluster")).rows;
+    let rows=(await database.query("SELECT * FROM ds_actual_snapshots WHERE service_date='2026-12-11' AND session='morning' ORDER BY dorm_cluster")).rows;
     assert.equal(rows.length,3);assert.equal(rows.find(r=>r.dorm_cluster==='Kost').delivered_count,1);assert.equal(rows.find(r=>r.dorm_cluster==='Kost').skipped_count,0);
-    await enqueueFinalization(database,'2026-12-11','lunch');assert.equal(await refreshNextSnapshot(database),false);
-    await enqueueFinalization(database,'2026-12-11','dinner');assert.equal(await refreshNextSnapshot(database),true);
+    await enqueueFinalization(database,'2026-12-11','morning');assert.equal(await refreshNextSnapshot(database),false);
+    await enqueueFinalization(database,'2026-12-11','afternoon');assert.equal(await refreshNextSnapshot(database),true);
     assert.equal((await database.query("SELECT count(*)::int n FROM ds_skip_metrics WHERE source='operational' AND metric_date='2026-12-11'")).rows[0].n,6);
-    await database.query("UPDATE catering_deliveries SET status='SKIPPED' WHERE delivery_date='2026-12-11' AND session='lunch' AND status='DELIVERED'");
-    await enqueueSnapshotRevision(database,{date:'2026-12-11',session:'lunch',expectedVersion:1,reason:'fixture correction',actor:admin.id});
+    await database.query("UPDATE catering_deliveries SET status='SKIPPED' WHERE delivery_date='2026-12-11' AND session='morning' AND status='DELIVERED'");
+    await enqueueSnapshotRevision(database,{date:'2026-12-11',session:'morning',expectedVersion:1,reason:'fixture correction',actor:admin.id});
     assert.equal(await refreshNextSnapshot(database),true);
-    rows=(await database.query("SELECT * FROM ds_actual_snapshots WHERE service_date='2026-12-11' AND session='lunch' AND dorm_cluster='Kost' ORDER BY snapshot_version")).rows;
+    rows=(await database.query("SELECT * FROM ds_actual_snapshots WHERE service_date='2026-12-11' AND session='morning' AND dorm_cluster='Kost' ORDER BY snapshot_version")).rows;
     assert.equal(rows[0].delivered_count,1);assert.equal(rows[1].skipped_count,1);
     assert.equal((await database.query("SELECT count(*)::int n FROM ds_skip_metrics WHERE source='synthetic'")).rows[0].n,504);
   });
@@ -171,7 +171,7 @@ test('PostgreSQL 16 foundation', async (t) => {
   await t.test('forecast jobs publish real-shaped editions once, filter cutoff and retain only six', async()=>{
     const worker=async(_command,payload)=>{
       const predictions=[];
-      for(let time=Date.parse(payload.origin);time<=Date.parse(payload.cycle_end);time+=86400000)for(const session of ['lunch','dinner'])for(const dorm_cluster of ['Asrama IPB','Asrama Cifor','Kost'])predictions.push({forecast_date:new Date(time).toISOString().slice(0,10),session,dorm_cluster,predicted_portions:5});
+      for(let time=Date.parse(payload.origin);time<=Date.parse(payload.cycle_end);time+=86400000)for(const session of ['morning','afternoon'])for(const dorm_cluster of ['Asrama IPB','Asrama Cifor','Kost'])predictions.push({forecast_date:new Date(time).toISOString().slice(0,10),session,dorm_cluster,predicted_portions:5});
       return {job_id:payload.job_id,issue_date:payload.origin,source:payload.source,model_name:'LightGBM',model_version:'a'.repeat(64),training_start:'2026-09-14',training_end:'2026-12-06',comparison:{winner:'LightGBM'},predictions};
     };
     const monday=new Date('2026-12-21T09:00:00+07:00');await scheduleForecast(database,monday);await scheduleForecast(database,monday);
@@ -188,7 +188,7 @@ test('PostgreSQL 16 foundation', async (t) => {
   await t.test('missing operational history retries then publishes explicitly labeled synthetic fallback', async()=>{
     await database.query("UPDATE app_config SET value=to_jsonb('2026-09-01'::text) WHERE key='ds_operational_start_date'");
     const monday=new Date('2027-01-04T02:00:00+07:00');await scheduleForecast(database,monday);
-    const worker=async(_command,payload)=>{const predictions=[];for(let time=Date.parse(payload.origin);time<=Date.parse(payload.cycle_end);time+=86400000)for(const session of ['lunch','dinner'])for(const dorm_cluster of ['Asrama IPB','Asrama Cifor','Kost'])predictions.push({forecast_date:new Date(time).toISOString().slice(0,10),session,dorm_cluster,predicted_portions:5});return {job_id:payload.job_id,issue_date:payload.origin,source:payload.source,model_name:'LightGBM',model_version:'b'.repeat(64),training_start:'2026-09-14',training_end:'2026-12-06',comparison:{winner:'LightGBM'},predictions};};
+    const worker=async(_command,payload)=>{const predictions=[];for(let time=Date.parse(payload.origin);time<=Date.parse(payload.cycle_end);time+=86400000)for(const session of ['morning','afternoon'])for(const dorm_cluster of ['Asrama IPB','Asrama Cifor','Kost'])predictions.push({forecast_date:new Date(time).toISOString().slice(0,10),session,dorm_cluster,predicted_portions:5});return {job_id:payload.job_id,issue_date:payload.origin,source:payload.source,model_name:'LightGBM',model_version:'b'.repeat(64),training_start:'2026-09-14',training_end:'2026-12-06',comparison:{winner:'LightGBM'},predictions};};
     await runNextForecast(database,{worker,clock:()=>monday});
     const {rows:[retry]}=await database.query("SELECT * FROM ds_forecast_jobs WHERE request_key='automatic:2027-01-04'");assert.equal(retry.status,'RETRY_WAIT');assert.equal(retry.error_code,'OPERATIONAL_HISTORY_INCOMPLETE');
     await database.query('UPDATE ds_forecast_jobs SET next_attempt_at=NOW() WHERE id=$1',[retry.id]);
@@ -198,11 +198,11 @@ test('PostgreSQL 16 foundation', async (t) => {
 
   await t.test('incomplete refresh retries without inventing zero and succeeds after finalization', async()=>{
     const {rows:[sub]}=await database.query('SELECT id,customer_id FROM subscriptions LIMIT 1');
-    await database.query("INSERT INTO catering_deliveries(subscription_id,customer_id,delivery_date,session,status) VALUES($1,$2,'2026-12-12','lunch','SCHEDULED')",[sub.id,sub.customer_id]);
-    await enqueueFinalization(database,'2026-12-12','lunch');await refreshNextSnapshot(database);
-    const {rows:[job]}=await database.query("SELECT id,status,error_code FROM ds_analytics_refresh_jobs WHERE service_date='2026-12-12' AND session='lunch'");assert.equal(job.status,'RETRY_WAIT');assert.equal(job.error_code,'SESSION_INCOMPLETE');
+    await database.query("INSERT INTO catering_deliveries(subscription_id,customer_id,delivery_date,session,status) VALUES($1,$2,'2026-12-12','morning','SCHEDULED')",[sub.id,sub.customer_id]);
+    await enqueueFinalization(database,'2026-12-12','morning');await refreshNextSnapshot(database);
+    const {rows:[job]}=await database.query("SELECT id,status,error_code FROM ds_analytics_refresh_jobs WHERE service_date='2026-12-12' AND session='morning'");assert.equal(job.status,'RETRY_WAIT');assert.equal(job.error_code,'SESSION_INCOMPLETE');
     assert.equal((await database.query("SELECT count(*)::int n FROM ds_actual_snapshots WHERE service_date='2026-12-12'")).rows[0].n,0);
-    await inTransaction(database,client=>finalizeSession(client,{date:'2026-12-12',session:'lunch'}));await database.query('UPDATE ds_analytics_refresh_jobs SET next_attempt_at=NOW() WHERE id=$1',[job.id]);await refreshNextSnapshot(database);
+    await inTransaction(database,client=>finalizeSession(client,{date:'2026-12-12',session:'morning'}));await database.query('UPDATE ds_analytics_refresh_jobs SET next_attempt_at=NOW() WHERE id=$1',[job.id]);await refreshNextSnapshot(database);
     assert.equal((await database.query("SELECT count(*)::int n FROM ds_actual_snapshots WHERE service_date='2026-12-12'")).rows[0].n,3);
   });
 
@@ -210,8 +210,8 @@ test('PostgreSQL 16 foundation', async (t) => {
     const oldName=`fs01_upgrade_${randomUUID().replaceAll('-','')}`;await control.query(`CREATE DATABASE "${oldName}"`);const oldUrl=new URL(process.env.DATABASE_URL);oldUrl.pathname=`/${oldName}`;const old=createPool(oldUrl.toString());
     try{
       await old.query(await readFile(new URL('../migrations/001_init.sql',import.meta.url),'utf8'));
-      await old.query("INSERT INTO ds_demand_forecasts(forecast_date,session,dorm_cluster,predicted_portions,model_name) VALUES('2026-12-07','lunch','Kost',6,'LightGBM')");
-      await old.query("INSERT INTO ds_skip_metrics(metric_date,dorm_cluster,session,scheduled_count,skipped_count,skip_rate,is_synthetic) VALUES('2026-12-06','Kost','lunch',0,0,0,true)");
+      await old.query("INSERT INTO ds_demand_forecasts(forecast_date,session,dorm_cluster,predicted_portions,model_name) VALUES('2026-12-07','morning','Kost',6,'LightGBM')");
+      await old.query("INSERT INTO ds_skip_metrics(metric_date,dorm_cluster,session,scheduled_count,skipped_count,skip_rate,is_synthetic) VALUES('2026-12-06','Kost','morning',0,0,0,true)");
       await migrate(old);assert.equal((await old.query("SELECT count(*)::int n FROM pg_tables WHERE schemaname='public'")).rows[0].n,17);
       assert.equal((await old.query('SELECT predicted_portions FROM ds_demand_forecasts')).rows[0].predicted_portions,6);
       assert.equal((await old.query('SELECT source FROM ds_forecast_editions')).rows[0].source,'synthetic');assert.equal((await old.query('SELECT skip_rate FROM ds_skip_metrics')).rows[0].skip_rate,null);
@@ -243,7 +243,7 @@ test('PostgreSQL 16 foundation', async (t) => {
     // 2. Existing 12 tables -> upgraded to 17, then skipped on repeat
     await withTempDb(async (tempPool) => {
       await tempPool.query(await readFile(new URL('../migrations/001_init.sql', import.meta.url), 'utf8'));
-      await tempPool.query("INSERT INTO ds_demand_forecasts(forecast_date,session,dorm_cluster,predicted_portions,model_name) VALUES('2026-12-07','lunch','Kost',8,'LightGBM')");
+      await tempPool.query("INSERT INTO ds_demand_forecasts(forecast_date,session,dorm_cluster,predicted_portions,model_name) VALUES('2026-12-07','morning','Kost',8,'LightGBM')");
       assert.equal(await ensureSchema(tempPool), 'upgraded');
       assert.equal((await tempPool.query('SELECT predicted_portions FROM ds_demand_forecasts')).rows[0].predicted_portions, 8);
       assert.equal(await ensureSchema(tempPool), 'skipped');

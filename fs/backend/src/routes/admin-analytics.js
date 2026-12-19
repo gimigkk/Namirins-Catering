@@ -21,97 +21,21 @@ function counts(rows) {
 export function buildSkipSummary(rows, dates, dorm, session) {
   const byDate = new Map();
   for (const row of rows) {
-    const iso = toIsoDate(row.forecast_date ?? row.date);
-    if (!iso) continue;
-    if (row.model_name) models.add(row.model_name);
-    if (!byDate.has(iso)) {
-      byDate.set(iso, {
-        iso,
-        morning: 0,
-        afternoon: 0,
-        ciLow: null,
-        ciHigh: null,
-        ciLowComplete: true,
-        ciHighComplete: true,
-        models: new Set(),
-      });
-    }
-    const day = byDate.get(iso);
-    if (row.model_name) day.models.add(row.model_name);
-    const portions = Number(row.predicted_portions) || 0;
-    if (row.session === 'morning') day.morning += portions;
-    else if (row.session === 'afternoon') day.afternoon += portions;
-    if (row.ci_lower == null) day.ciLowComplete = false;
-    else day.ciLow = (day.ciLow ?? 0) + Number(row.ci_lower);
-    if (row.ci_upper == null) day.ciHighComplete = false;
-    else day.ciHigh = (day.ciHigh ?? 0) + Number(row.ci_upper);
+    const day = dateString(row.metric_date);
+    if (!byDate.has(day)) byDate.set(day,[]);
+    byDate.get(day).push(row);
   }
-
-  const ordered = [...byDate.values()].sort((a, b) => a.iso.localeCompare(b.iso));
-  const forecastRows = ordered.map((day) => {
-    const parts = parseIsoDate(day.iso);
-    return {
-      date: `${parts.day} ${MONTH_NAMES[parts.month - 1]}`,
-      day: DAY_NAMES[parts.weekday],
-      forecast_date: day.iso,
-      morning: day.morning,
-      afternoon: day.afternoon,
-      total: day.morning + day.afternoon,
-      ci_low: day.ciLowComplete ? day.ciLow : null,
-      ci_high: day.ciHighComplete ? day.ciHigh : null,
-      model_name: day.models.size ? [...day.models].join(', ') : null,
-    };
-  });
-
-  return {
-    rows: forecastRows,
-    date_range: ordered.length
-      ? formatDateRange(ordered[0].iso, ordered[ordered.length - 1].iso)
-      : null,
-    model_name: models.size ? [...models].join(', ') : null,
-    synthetic: true,
-    is_synthetic: true,
-  };
-}
-
-function buildSkips(rows) {
-  const byDorm = new Map();
-  let minDate = null;
-  let maxDate = null;
-  let synthetic = true;
-  for (const row of rows) {
-    const dorm = row.dorm_cluster ?? row.dorm ?? 'ALL';
-    if (!byDorm.has(dorm)) {
-      byDorm.set(dorm, {
-        morning: { scheduled: 0, skipped: 0 },
-        afternoon: { scheduled: 0, skipped: 0 },
-      });
-    }
-    const bucket = byDorm.get(dorm);
-    if (row.session === 'morning' || row.session === 'afternoon') {
-      bucket[row.session].scheduled += Number(row.scheduled_count) || 0;
-      bucket[row.session].skipped += Number(row.skipped_count) || 0;
-    }
-    if (row.is_synthetic === false) synthetic = false;
-    const iso = toIsoDate(row.metric_date ?? row.date);
-    if (iso) {
-      if (!minDate || iso < minDate) minDate = iso;
-      if (!maxDate || iso > maxDate) maxDate = iso;
-    }
+  const complete = dates.filter(day=>new Set((byDate.get(day)??[]).filter(r=>CLUSTERS.includes(r.dorm_cluster)&&SESSIONS.includes(r.session)).map(r=>`${r.session}|${r.dorm_cluster}`)).size===6);
+  const completeSet = new Set(complete);
+  const selected = day => (byDate.get(day)??[]).filter(r=>(dorm==='all'||r.dorm_cluster===dorm)&&(session==='all'||r.session===session));
+  const eligible = complete.flatMap(selected);
+  const trend = dates.map(metric_date=>({metric_date,complete:completeSet.has(metric_date),...(completeSet.has(metric_date)?counts(selected(metric_date)):{scheduled_count:null,skipped_count:null,skip_rate:null})}));
+  const breakdown = [];
+  for (const cluster of CLUSTERS.filter(c=>dorm==='all'||c===dorm)) for (const meal of SESSIONS.filter(s=>session==='all'||s===session)) {
+    breakdown.push({dorm_cluster:cluster,session:meal,...counts(eligible.filter(r=>r.dorm_cluster===cluster&&r.session===meal))});
   }
-
-  const skipRows = [...byDorm.entries()].map(([dorm, bucket]) => ({
-    dorm,
-    morning_skip_pct: skipPercent(bucket.morning.skipped, bucket.morning.scheduled),
-    afternoon_skip_pct: skipPercent(bucket.afternoon.skipped, bucket.afternoon.scheduled),
-  }));
-
-  return {
-    rows: skipRows,
-    period: minDate && maxDate ? formatDateRange(minDate, maxDate) : null,
-    synthetic,
-    is_synthetic: synthetic,
-  };
+  return {coverage:{complete_days:complete.length,expected_days:dates.length,missing_dates:dates.filter(d=>!completeSet.has(d))},totals:counts(eligible),trend,breakdown,
+    recommendation_eligible:complete.length>=7&&breakdown.filter(r=>r.scheduled_count>0).length>=2};
 }
 
 export function createAdminAnalyticsRouter({ db, guards }) {

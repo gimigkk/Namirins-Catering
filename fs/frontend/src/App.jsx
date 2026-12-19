@@ -26,8 +26,6 @@ import {
   INITIAL_AUDIT_LOGS,
   INITIAL_CONFIG,
   INITIAL_CUSTOMERS,
-  INITIAL_DS_FORECAST,
-  INITIAL_DS_SKIP_METRICS,
   INITIAL_HITL_DRAFTS,
   INITIAL_MANIFEST_DELIVERIES,
   INITIAL_PACKAGES,
@@ -150,8 +148,6 @@ export default function App() {
   const [config, setConfig] = useState(INITIAL_CONFIG);
   const [waQrData, setWaQrData] = useState(null);
   const [auditLogs, setAuditLogs] = useState(INITIAL_AUDIT_LOGS);
-  const [forecastData, setForecastData] = useState(INITIAL_DS_FORECAST);
-  const [skipMetricsData, setSkipMetricsData] = useState(INITIAL_DS_SKIP_METRICS);
   const [studentData, setStudentData] = useState(INITIAL_STUDENT_DASHBOARD);
 
   const showToast = useCallback((message, tone = 'info') => {
@@ -231,8 +227,6 @@ export default function App() {
         subRes,
         cfgRes,
         logRes,
-        fcRes,
-        skipRes,
       ] = await Promise.allSettled([
         api.getHitlQueue(),
         api.getManifest(todayIso),
@@ -241,8 +235,6 @@ export default function App() {
         api.getSubscriptions(),
         api.getConfig(),
         api.getAuditLogs(50),
-        api.getDemandForecast(7),
-        api.getSkipMetrics(),
       ]);
 
       if (hitlRes.status === 'fulfilled' && Array.isArray(hitlRes.value.data?.drafts)) {
@@ -284,12 +276,6 @@ export default function App() {
             timestamp: formatWibDateTime(log.timestamp),
           })),
         );
-      }
-      if (fcRes.status === 'fulfilled' && Array.isArray(fcRes.value.data?.rows)) {
-        setForecastData(fcRes.value.data);
-      }
-      if (skipRes.status === 'fulfilled' && Array.isArray(skipRes.value.data?.rows)) {
-        setSkipMetricsData(skipRes.value.data);
       }
       setUiState('ready');
     } catch {
@@ -965,8 +951,6 @@ export default function App() {
               initialSubTab={customersSubTab}
               customers={customers}
               pendingSubs={pendingSubs}
-              forecastData={forecastData}
-              skipMetricsData={skipMetricsData}
               isPreviewMode={isPreviewMode}
               uiState={uiState}
               onRetryLoad={hydrateFromBackend}

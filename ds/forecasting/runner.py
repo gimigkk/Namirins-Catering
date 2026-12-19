@@ -15,7 +15,7 @@ import lightgbm as lgb
 import numpy as np
 
 
-SESSIONS = ("lunch", "dinner")
+SESSIONS = ("morning", "afternoon")
 DORMS = ("Asrama IPB", "Asrama Cifor", "Kost")
 PACKAGES = ("Paket Harian", "Paket Hemat", "Paket Nikmat", "Paket Kenyang")
 SERIES = tuple(product(SESSIONS, DORMS))

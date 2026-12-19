@@ -95,7 +95,7 @@ def test_operational_history_distinguishes_explicit_zero_from_missing_data():
     rows = actual_rows(issue_date)
     history = runner.read_operational_history(rows, issue_date)
     assert len(history) == 504
-    assert history[date(2027, 3, 14), "lunch", "Kost"] == 0
+    assert history[date(2027, 3, 14), "morning", "Kost"] == 0
     with pytest.raises(ValueError, match="84 consecutive complete days"):
         runner.read_operational_history([row for row in rows if row != rows[2]], issue_date)
     with pytest.raises(ValueError, match="Duplicate"):
@@ -196,7 +196,7 @@ def test_manual_synthetic_origin_aligns_weekdays_and_ends_cycle(synthetic_histor
 
 def test_evaluate_edition_handles_partial_weeks_and_missing_actuals():
     start = date(2026, 12, 21)
-    key = (start + timedelta(days=8), 'lunch', 'Kost')
+    key = (start + timedelta(days=8), 'morning', 'Kost')
     assert runner.evaluate_edition({key: 4}, {}, start)['status'] == 'pending'
     result = runner.evaluate_edition({key: 4}, {key: 0}, start)
     assert result['week_one']['mae'] is None

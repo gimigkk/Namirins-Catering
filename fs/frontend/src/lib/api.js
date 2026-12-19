@@ -81,8 +81,12 @@ export const api = {
   getWaStatus: () => apiClient.get('/admin/wa/status'),
 
   // Admin DS Analytics
-  getDemandForecast: (days = 7) => apiClient.get('/admin/analytics/forecast', { params: { days } }),
-  getSkipMetrics: () => apiClient.get('/admin/analytics/skips'),
+  getDemandForecast: (params = {}) => apiClient.get('/admin/analytics/forecast', { params }),
+  getForecastEditions: () => apiClient.get('/admin/analytics/forecast/editions'),
+  getForecastJob: () => apiClient.get('/admin/analytics/forecast/jobs/latest'),
+  getForecastEvaluation: (id) => apiClient.get(`/admin/analytics/forecast/editions/${id}/evaluation`),
+  triggerForecast: (payload) => apiClient.post('/admin/analytics/forecast/jobs', payload),
+  getSkipMetrics: (params = {}) => apiClient.get('/admin/analytics/skips', { params }),
 };
 
 // Realtime SSE subscription with bounded exponential backoff reconnect + 5s polling fallback

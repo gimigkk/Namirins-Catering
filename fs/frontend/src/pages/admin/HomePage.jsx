@@ -363,7 +363,7 @@ export function HomePage({
               onClick={onOpenAnalytics}
               className="min-h-[44px] px-3 rounded-xl text-xs font-bold text-[#125CE0] hover:bg-[#E8F0FE] transition-colors shrink-0"
             >
-              Prediksi 7 Hari
+              Prediksi 14 Hari
             </button>
           </div>
 

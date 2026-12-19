@@ -1,14 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
+import { AnalyticsDashboard } from './AnalyticsDashboard.jsx';
 import { Avatar } from '../../components/Avatar.jsx';
 import { Modal } from '../../components/Modal.jsx';
 import { IconCheckCircle, IconPencil, IconPlus } from '../../components/Icons.jsx';
@@ -19,8 +10,6 @@ export function CustomersAnalyticsPage({
   initialSubTab = 'customers',
   customers,
   pendingSubs,
-  forecastData,
-  skipMetricsData,
   isPreviewMode,
   uiState = 'ready',
   onRetryLoad,
@@ -57,41 +46,6 @@ export function CustomersAnalyticsPage({
         c.phone.includes(q),
     );
   }, [customers, query]);
-
-  const forecastTakeaway = useMemo(() => {
-    const rows = forecastData?.rows || [];
-    if (rows.length === 0) return 'Belum ada data prediksi harian.';
-    const rowMorning = (r) => r.morning ?? 0;
-    const rowAfternoon = (r) => r.afternoon ?? 0;
-    const zeroDays = rows.filter((r) => rowMorning(r) + rowAfternoon(r) === 0).map((r) => r.date);
-    const peak = rows.reduce((best, r) => {
-      const total = rowMorning(r) + rowAfternoon(r);
-      const bestTotal = rowMorning(best) + rowAfternoon(best);
-      return total > bestTotal ? r : best;
-    }, rows[0]);
-    const peakTotal = rowMorning(peak) + rowAfternoon(peak);
-    const zeroNote = zeroDays.length > 0 ? ` Tanggal tanpa jadwal: ${zeroDays.join(', ')} (0 porsi).` : '';
-    return `Puncak beban pada ${peak.date} (${peakTotal} porsi: Pagi ${rowMorning(peak)}, Sore ${rowAfternoon(peak)}).${zeroNote}`;
-  }, [forecastData]);
-
-  const skipTakeaway = useMemo(() => {
-    const rows = skipMetricsData?.rows || [];
-    if (rows.length === 0) return 'Belum ada metrik skip klaster.';
-    const firstMorning = rows[0].morning_skip_pct ?? 0;
-    let top = { dorm: rows[0].dorm, session: 'Pagi', pct: firstMorning };
-    rows.forEach((r) => {
-      const m = r.morning_skip_pct ?? 0;
-      const a = r.afternoon_skip_pct ?? 0;
-      if (m > top.pct) {
-        top = { dorm: r.dorm, session: 'Pagi', pct: m };
-      }
-      if (a > top.pct) {
-        top = { dorm: r.dorm, session: 'Sore', pct: a };
-      }
-    });
-    const cutoffHint = top.session === 'Sore' ? '12:00 WIB' : '00:00 WIB (H-1)';
-    return `Rasio skip tertinggi pada sesi ${top.session} di klaster ${top.dorm} (${top.pct}%). Konfirmasi sebelum cut-off ${cutoffHint} membantu menekan sisa bahan.`;
-  }, [skipMetricsData]);
 
   function openAddModal() {
     setEditingCustomer(null);
@@ -390,95 +344,7 @@ export function CustomersAnalyticsPage({
         </section>
       )}
 
-      {/* TAB 3: DS Analytics (Recharts 7-day Forecast & Skip Rate per Contract 4 & 5) */}
-      {subTab === 'analytics' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          {/* Chart 1: 7-Day Kitchen Demand Forecast */}
-          <section className="surface-card p-5 space-y-3" aria-labelledby="ds-forecast-title">
-            <div className="flex items-start justify-between gap-2 flex-wrap">
-              <div>
-                <h2 id="ds-forecast-title" className="text-base font-extrabold text-[#111827]">
-                  Berapa estimasi porsi masak 7 hari ke depan?
-                </h2>
-                <p className="text-xs text-[#526071] mt-0.5">
-                  Periode {forecastData.date_range} · Model: {forecastData.model_name}
-                </p>
-              </div>
-              {forecastData.is_synthetic && (
-                <span className="px-2.5 py-1 rounded-md bg-[#E6F6F4] text-[#0F766E] text-[11px] font-extrabold">
-                  Data Sintetis (DS)
-                </span>
-              )}
-            </div>
-
-            <div className="w-full h-[260px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={forecastData.rows} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                  <XAxis dataKey="date" tick={{ fill: '#526071', fontSize: 11 }} />
-                  <YAxis tick={{ fill: '#526071', fontSize: 11 }} />
-                  <Tooltip
-                    contentStyle={{
-                      borderRadius: 12,
-                      borderColor: '#DFE6EF',
-                      fontSize: 12,
-                    }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="morning" name="Pagi (porsi)" fill="#125CE0" radius={[6, 6, 0, 0]} />
-                  <Bar dataKey="afternoon" name="Sore (porsi)" fill="#141A24" radius={[6, 6, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-            <p className="text-xs text-[#526071]">{forecastTakeaway}</p>
-          </section>
-
-          {/* Chart 2: Skip Rate by Dorm & Session */}
-          <section className="surface-card p-5 space-y-3" aria-labelledby="ds-skip-title">
-            <div className="flex items-start justify-between gap-2 flex-wrap">
-              <div>
-                <h2 id="ds-skip-title" className="text-base font-extrabold text-[#111827]">
-                  Klaster mana dengan tingkat skip tertinggi?
-                </h2>
-                <p className="text-xs text-[#526071] mt-0.5">
-                  Persentase skip terbobot ({skipMetricsData.period})
-                </p>
-              </div>
-              {skipMetricsData.is_synthetic && (
-                <span className="px-2.5 py-1 rounded-md bg-[#E6F6F4] text-[#0F766E] text-[11px] font-extrabold">
-                  Data Sintetis (DS)
-                </span>
-              )}
-            </div>
-
-            <div className="w-full h-[260px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={skipMetricsData.rows}
-                  layout="vertical"
-                  margin={{ top: 8, right: 16, left: 16, bottom: 0 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" horizontal={false} />
-                  <XAxis type="number" unit="%" tick={{ fill: '#526071', fontSize: 11 }} />
-                  <YAxis type="category" dataKey="dorm" width={92} tick={{ fill: '#111827', fontSize: 11, fontWeight: 700 }} />
-                  <Tooltip
-                    formatter={(val) => `${val}%`}
-                    contentStyle={{
-                      borderRadius: 12,
-                      borderColor: '#DFE6EF',
-                      fontSize: 12,
-                    }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="morning_skip_pct" name="Skip Pagi (%)" fill="#125CE0" radius={[0, 6, 6, 0]} />
-                  <Bar dataKey="afternoon_skip_pct" name="Skip Sore (%)" fill="#C42424" radius={[0, 6, 6, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-            <p className="text-xs text-[#526071]">{skipTakeaway}</p>
-          </section>
-        </div>
-      )}
+      {subTab === 'analytics' && <AnalyticsDashboard />}
 
       {/* Add / Edit Customer Modal */}
       <Modal
