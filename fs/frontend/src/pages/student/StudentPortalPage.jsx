@@ -40,40 +40,52 @@ export function StudentPortalPage({
     window.setTimeout(() => setFeedback(''), 3200);
   }
 
-  function handleSkip(delivery) {
+  async function handleSkip(delivery) {
     if (!isBeforeSkipCutoff(delivery.delivery_date, delivery.session)) {
       showNotice(
         `Batas waktu skip ${delivery.session === 'lunch' ? 'makan siang (08:30 WIB)' : 'makan malam (15:00 WIB)'} sudah terlewat.`,
       );
       return;
     }
-    onSkipDelivery(delivery.id);
-    showNotice('Jadwal berhasil di-skip dan +1 slot rollover ditambahkan otomatis.');
+    try {
+      await onSkipDelivery(delivery.id);
+      showNotice('Jadwal berhasil di-skip dan +1 slot rollover ditambahkan otomatis.');
+    } catch (err) {
+      showNotice(err instanceof Error ? err.message : 'Gagal memproses skip.');
+    }
   }
 
-  function handleCancelSkip(delivery) {
+  async function handleCancelSkip(delivery) {
     if (!isBeforeSkipCutoff(delivery.delivery_date, delivery.session)) {
       showNotice('Batas waktu pembatalan skip untuk sesi ini sudah terlewat.');
       return;
     }
-    onCancelSkip(delivery.id);
-    showNotice('Skip dibatalkan. Slot makan dikembalikan dan slot tail terbaru dihapus.');
+    try {
+      await onCancelSkip(delivery.id);
+      showNotice('Skip dibatalkan. Slot makan dikembalikan dan slot tail terbaru dihapus.');
+    } catch (err) {
+      showNotice(err instanceof Error ? err.message : 'Gagal membatalkan skip.');
+    }
   }
 
   function toggleAllergen(alg) {
     setAllergens((prev) => (prev.includes(alg) ? prev.filter((x) => x !== alg) : [...prev, alg]));
   }
 
-  function handleSaveProfile(e) {
+  async function handleSaveProfile(e) {
     e.preventDefault();
-    onUpdateProfile({
-      full_name: fullName,
-      dorm_cluster: dormCluster,
-      room_detail: roomDetail,
-      dietary_notes: dietaryNotes,
-      allergens,
-    });
-    showNotice('Profil dan catatan pantangan berhasil diperbarui.');
+    try {
+      await onUpdateProfile({
+        full_name: fullName,
+        dorm_cluster: dormCluster,
+        room_detail: roomDetail,
+        dietary_notes: dietaryNotes,
+        allergens,
+      });
+      showNotice('Profil dan catatan pantangan berhasil diperbarui.');
+    } catch (err) {
+      showNotice(err instanceof Error ? err.message : 'Gagal memperbarui profil.');
+    }
   }
 
   return (
@@ -107,7 +119,7 @@ export function StudentPortalPage({
         </p>
         <p className="text-4xl font-extrabold tabular-nums leading-none">{remainingQuota} porsi</p>
         <p className="text-sm text-white/90 font-medium">
-          {studentData.subscription.package_name} · {studentData.profile.room_detail}
+          {studentData.subscription?.package_name || 'Belum ada langganan aktif'} · {studentData.profile.room_detail || studentData.profile.dorm_cluster}
         </p>
         <p className="text-xs text-white/85 pt-1">
           Cut-off WIB: Siang &lt; 08:30 WIB · Malam &lt; 15:00 WIB
@@ -223,9 +235,13 @@ export function StudentPortalPage({
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  onRequestSubscription(pkg);
-                  showNotice(`Pengajuan ${pkg.name} dikirim ke Admin (Menunggu Pembayaran).`);
+                onClick={async () => {
+                  try {
+                    await onRequestSubscription(pkg);
+                    showNotice(`Pengajuan ${pkg.name} dikirim ke Admin (Menunggu Pembayaran).`);
+                  } catch (err) {
+                    showNotice(err instanceof Error ? err.message : 'Gagal mengajukan langganan.');
+                  }
                 }}
                 className="btn-primary-blue text-xs w-full"
               >

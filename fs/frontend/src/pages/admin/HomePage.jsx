@@ -24,6 +24,8 @@ export function HomePage({
   todayStats,
   auditLogs,
   isPreviewMode,
+  currentUser,
+  authRequired,
   sseStatus,
   uiState,
   onRetryLoad,
@@ -33,6 +35,7 @@ export function HomePage({
   onOpenAnalytics,
   onOpenStudentPortal,
   onOpenAuth,
+  onLogout,
 }) {
   const [selectedDate, setSelectedDate] = useState('2026-11-02');
   const [notifOpen, setNotifOpen] = useState(false);
@@ -182,6 +185,26 @@ export function HomePage({
           )}
         </div>
       </section>
+
+      {/* Live Backend Auth Prompt Banner (when backend is reachable but session cookie not set) */}
+      {!isPreviewMode && authRequired && (
+        <section
+          role="status"
+          className="surface-card p-4 border-l-4 border-l-[#125CE0] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div>
+            <p className="text-sm font-extrabold text-[#111827]">
+              Server API terhubung, silakan masuk untuk memuat data live
+            </p>
+            <p className="text-xs text-[#526071] mt-0.5">
+              Masuk dengan akun Admin Dapur atau Mahasiswa berbasis nomor WhatsApp.
+            </p>
+          </div>
+          <button type="button" onClick={onOpenAuth} className="btn-primary-blue text-xs shrink-0">
+            Masuk Sekarang
+          </button>
+        </section>
+      )}
 
       {/* Desktop 2-column grid for primary operational cards */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -436,10 +459,16 @@ export function HomePage({
           <div className="p-4 rounded-2xl bg-[#F1F5FA] border border-[#DFE6EF]">
             <p className="text-xs font-bold text-[#526071] uppercase">Status Koneksi</p>
             <p className="text-sm font-extrabold text-[#111827] mt-1">
-              {isPreviewMode ? 'Mode Pratinjau Lokal (Backend offline)' : 'Terhubung ke API Dapur (/api/v1)'}
+              {isPreviewMode
+                ? 'Mode Pratinjau Lokal (Backend offline)'
+                : currentUser
+                  ? `Terhubung · ${currentUser.full_name} (${currentUser.role})`
+                  : 'Server API Aktif (Belum masuk sesi)'}
             </p>
             <p className="text-xs text-[#526071] mt-1">
-              Semua perubahan di mode pratinjau dapat dicoba langsung tanpa memengaruhi database produksi.
+              {isPreviewMode
+                ? 'Semua perubahan di mode pratinjau dapat dicoba langsung tanpa memengaruhi database produksi.'
+                : 'Semua perubahan tersimpan langsung ke PostgreSQL melalui /api/v1.'}
             </p>
           </div>
 
@@ -451,19 +480,32 @@ export function HomePage({
             }}
             className="w-full btn-primary-blue"
           >
-            Buka Portal Mahasiswa (Skip & Paket)
+            Buka Portal Mahasiswa (Skip &amp; Paket)
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setAccountOpen(false);
-              onOpenAuth();
-            }}
-            className="w-full btn-ghost"
-          >
-            Masuk / Daftar via OTP WhatsApp
-          </button>
+          {currentUser && !isPreviewMode ? (
+            <button
+              type="button"
+              onClick={() => {
+                setAccountOpen(false);
+                onLogout?.();
+              }}
+              className="w-full btn-ghost"
+            >
+              Keluar dari Sesi ({currentUser.phone})
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setAccountOpen(false);
+                onOpenAuth();
+              }}
+              className="w-full btn-ghost"
+            >
+              Masuk / Daftar via OTP WhatsApp
+            </button>
+          )}
         </div>
       </Modal>
     </div>

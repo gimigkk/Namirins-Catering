@@ -60,11 +60,20 @@ export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated }) {
         onAuthenticated?.(res.data?.user);
         onClose();
       } else if (mode === 'register') {
-        const res = await api.register({ phone: normalized, password, full_name: fullName, otp });
+        const res = await api.register({
+          phone: normalized,
+          password,
+          full_name: fullName,
+          otp_code: otp.trim(),
+        });
         onAuthenticated?.(res.data?.user);
         onClose();
       } else {
-        await api.resetPassword({ phone: normalized, new_password: password, otp });
+        await api.resetPassword({
+          phone: normalized,
+          password,
+          otp_code: otp.trim(),
+        });
         setStatusMsg('Kata sandi berhasil diperbarui. Silakan masuk kembali.');
         setMode('login');
       }

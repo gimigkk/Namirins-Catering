@@ -37,6 +37,97 @@ function nowWibTime() {
   }).format(new Date());
 }
 
+function todayWibIso() {
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
+function formatAuditTimestamp(raw) {
+  if (!raw) return '';
+  if (typeof raw === 'string' && raw.endsWith('WIB')) return raw;
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return String(raw);
+  const datePart = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    day: 'numeric',
+    month: 'short',
+  }).format(parsed);
+  const timePart = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(parsed);
+  return `${datePart} · ${timePart} WIB`;
+}
+
+function computeStatsFromDeliveries(rows) {
+  let lunch = 0;
+  let dinner = 0;
+  let skipsApproved = 0;
+  (rows || []).forEach((row) => {
+    if (row.status === 'SCHEDULED') {
+      if (row.session === 'lunch') lunch += 1;
+      else if (row.session === 'dinner') dinner += 1;
+    } else if (row.status === 'SKIPPED') {
+      skipsApproved += 1;
+    }
+  });
+  return { lunch, dinner, skipsApproved };
+}
+
+function cleanConfigPayload(cfg) {
+  const payload = {};
+  if (cfg.bot_mode_override) payload.bot_mode_override = cfg.bot_mode_override;
+  if (Array.isArray(cfg.bot_schedule)) {
+    payload.bot_schedule = cfg.bot_schedule.map(({ id, label, days, start, end, enabled }) => ({
+      id,
+      label,
+      days,
+      start,
+      end,
+      enabled: Boolean(enabled),
+    }));
+  }
+  if (cfg.today_menu) {
+    payload.today_menu = {
+      lunch: cfg.today_menu.lunch ?? '',
+      dinner: cfg.today_menu.dinner ?? '',
+    };
+  }
+  if (typeof cfg.sop_faq === 'string') payload.sop_faq = cfg.sop_faq;
+  if (cfg.wa_status && cfg.wa_status.status) {
+    payload.wa_status = {
+      session: cfg.wa_status.session || 'default',
+      status: cfg.wa_status.status,
+      me_phone: cfg.wa_status.me_phone || null,
+      detail: cfg.wa_status.detail ?? null,
+    };
+  }
+  return payload;
+}
+
+function cleanOverridePayload(op) {
+  const out = {};
+  if (op.action) out.action = op.action;
+  if (op.urgent_resolution) out.urgent_resolution = op.urgent_resolution;
+  if (Array.isArray(op.target_slots) && op.target_slots.length > 0) {
+    out.target_slots = op.target_slots.filter((s) => s.date && s.session);
+  }
+  if (typeof op.compensation_quota === 'number' && op.compensation_quota >= 0) {
+    out.compensation_quota = op.compensation_quota;
+  }
+  if (op.dietary_notes !== undefined) out.dietary_notes = op.dietary_notes;
+  if (Array.isArray(op.allergens)) out.allergens = op.allergens.filter(Boolean);
+  if (op.package_id) out.package_id = op.package_id;
+  if (op.note !== undefined) out.note = op.note;
+  return out;
+}
+
 function nextDeliverySlot(deliveries) {
   const scheduled = deliveries
     .filter((d) => d.status === 'SCHEDULED')
@@ -61,6 +152,8 @@ export default function App() {
   const [authOpen, setAuthOpen] = useState(false);
 
   const [isPreviewMode, setIsPreviewMode] = useState(true);
+  const [currentUser, setCurrentUser] = useState(null);
+  const [authRequired, setAuthRequired] = useState(false);
   const [sseStatus, setSseStatus] = useState('offline');
   const [uiState, setUiState] = useState('ready'); // 'loading' | 'ready' | 'error'
   const [toast, setToast] = useState(null);
@@ -90,14 +183,58 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [toast]);
 
+  const hydrateStudentDashboard = useCallback(async () => {
+    const res = await api.getStudentDashboard();
+    if (res.data?.profile) {
+      setStudentData({
+        profile: res.data.profile,
+        subscription: res.data.subscription ?? null,
+        deliveries: res.data.deliveries ?? [],
+      });
+    }
+  }, []);
+
   const hydrateFromBackend = useCallback(async () => {
     try {
       await api.getHealth();
       setIsPreviewMode(false);
-      const [pkgRes, hitlRes, custRes, subRes, cfgRes, logRes, fcRes, skipRes] =
+
+      // Load public packages immediately
+      const pkgRes = await api.getPackages().catch(() => null);
+      if (Array.isArray(pkgRes?.data?.packages)) {
+        setPackages(pkgRes.data.packages);
+      }
+
+      // Check existing HttpOnly cookie session
+      let user = null;
+      try {
+        const meRes = await api.getMe();
+        user = meRes.data?.user ?? null;
+      } catch (err) {
+        if (err?.response?.status === 401) {
+          setCurrentUser(null);
+          setAuthRequired(true);
+          setUiState('ready');
+          return;
+        }
+        throw err;
+      }
+
+      setCurrentUser(user);
+      setAuthRequired(false);
+
+      if (user?.role === 'STUDENT') {
+        setPortalMode('student');
+        await hydrateStudentDashboard();
+        setUiState('ready');
+        return;
+      }
+
+      const todayIso = todayWibIso();
+      const [hitlRes, manifestRes, custRes, subRes, cfgRes, logRes, fcRes, skipRes] =
         await Promise.allSettled([
-          api.getPackages(),
           api.getHitlQueue(),
+          api.getManifest(todayIso),
           api.getCustomers(),
           api.getSubscriptions(),
           api.getConfig(),
@@ -106,11 +243,16 @@ export default function App() {
           api.getSkipMetrics(),
         ]);
 
-      if (pkgRes.status === 'fulfilled' && Array.isArray(pkgRes.value.data?.packages)) {
-        setPackages(pkgRes.value.data.packages);
-      }
       if (hitlRes.status === 'fulfilled' && Array.isArray(hitlRes.value.data?.drafts)) {
-        setDrafts(hitlRes.value.data.drafts);
+        const openDrafts = hitlRes.value.data.drafts.filter(
+          (d) => d.status === 'DRAFT_PENDING' || d.status === 'PROCESSING_DEGRADED',
+        );
+        setDrafts(openDrafts);
+      }
+      if (manifestRes.status === 'fulfilled' && Array.isArray(manifestRes.value.data?.deliveries)) {
+        const rows = manifestRes.value.data.deliveries;
+        setManifestDeliveries(rows);
+        setTodayStats(computeStatsFromDeliveries(rows));
       }
       if (custRes.status === 'fulfilled' && Array.isArray(custRes.value.data?.customers)) {
         setCustomers(custRes.value.data.customers);
@@ -122,7 +264,12 @@ export default function App() {
         setConfig((prev) => ({ ...prev, ...cfgRes.value.data }));
       }
       if (logRes.status === 'fulfilled' && Array.isArray(logRes.value.data?.logs)) {
-        setAuditLogs(logRes.value.data.logs);
+        setAuditLogs(
+          logRes.value.data.logs.map((log) => ({
+            ...log,
+            timestamp: formatAuditTimestamp(log.timestamp),
+          })),
+        );
       }
       if (fcRes.status === 'fulfilled' && Array.isArray(fcRes.value.data?.rows)) {
         setForecastData(fcRes.value.data);
@@ -134,17 +281,20 @@ export default function App() {
     } catch {
       // Backend offline -> stay cleanly in preview mode with zero console clutter
       setIsPreviewMode(true);
+      setAuthRequired(false);
       setUiState('ready');
     }
-  }, []);
+  }, [hydrateStudentDashboard]);
 
   useEffect(() => {
     hydrateFromBackend();
   }, [hydrateFromBackend]);
 
-  // Realtime SSE stream when connected to live backend
+  // Realtime SSE stream when authenticated as Admin against live backend
   useEffect(() => {
-    if (isPreviewMode || portalMode !== 'admin') return undefined;
+    if (isPreviewMode || authRequired || currentUser?.role !== 'ADMIN' || portalMode !== 'admin') {
+      return undefined;
+    }
     return subscribeAdminStream({
       onStatus: setSseStatus,
       onEvent: (eventType) => {
@@ -154,7 +304,20 @@ export default function App() {
       },
       onPollFallback: hydrateFromBackend,
     });
-  }, [isPreviewMode, portalMode, hydrateFromBackend]);
+  }, [isPreviewMode, authRequired, currentUser, portalMode, hydrateFromBackend]);
+
+  // Refetch manifest when viewing a specific date against live backend
+  useEffect(() => {
+    if (isPreviewMode || !manifestDate || currentUser?.role !== 'ADMIN') return;
+    api
+      .getManifest(manifestDate)
+      .then((res) => {
+        if (Array.isArray(res.data?.deliveries)) {
+          setManifestDeliveries(res.data.deliveries);
+        }
+      })
+      .catch(() => {});
+  }, [isPreviewMode, manifestDate, currentUser]);
 
   const selectedDraft = useMemo(
     () => drafts.find((d) => d.id === selectedDraftId) || null,
@@ -197,7 +360,7 @@ export default function App() {
       try {
         await api.approveHitlDraft(draftId, {
           expected_version: payload.expected_version,
-          override_payload: payload.override_payload,
+          override_payload: cleanOverridePayload(payload.override_payload || {}),
           send_receipt: payload.send_receipt,
         });
         await hydrateFromBackend();
@@ -322,7 +485,8 @@ export default function App() {
     setConfig(nextConfig);
     if (!isPreviewMode) {
       try {
-        await api.updateConfig(nextConfig);
+        const res = await api.updateConfig(cleanConfigPayload(nextConfig));
+        if (res.data) setConfig((prev) => ({ ...prev, ...res.data }));
       } catch (err) {
         showToast(extractApiError(err, 'Gagal menyimpan konfigurasi.'), 'error');
         return;
@@ -482,8 +646,17 @@ export default function App() {
     showToast('Pengajuan langganan ditolak.', 'info');
   }
 
-  // Student Portal Mutations (conserving exact COUNT(SCHEDULED) per ADR-09)
-  function handleStudentSkip(deliveryId) {
+  // Student Portal Mutations (live API when connected, conserving COUNT(SCHEDULED) per ADR-09)
+  async function handleStudentSkip(deliveryId) {
+    if (!isPreviewMode) {
+      try {
+        await api.createStudentSkip({ delivery_id: deliveryId });
+        await hydrateStudentDashboard();
+        return;
+      } catch (err) {
+        throw new Error(extractApiError(err, 'Gagal mengajukan skip.'));
+      }
+    }
     setStudentData((prev) => {
       const updated = prev.deliveries.map((d) =>
         d.id === deliveryId ? { ...d, status: 'SKIPPED' } : d,
@@ -499,7 +672,16 @@ export default function App() {
     });
   }
 
-  function handleStudentCancelSkip(deliveryId) {
+  async function handleStudentCancelSkip(deliveryId) {
+    if (!isPreviewMode) {
+      try {
+        await api.cancelStudentSkip(deliveryId);
+        await hydrateStudentDashboard();
+        return;
+      } catch (err) {
+        throw new Error(extractApiError(err, 'Gagal membatalkan skip.'));
+      }
+    }
     setStudentData((prev) => {
       const scheduled = prev.deliveries.filter((d) => d.status === 'SCHEDULED');
       const tail = scheduled[scheduled.length - 1];
@@ -513,7 +695,16 @@ export default function App() {
     });
   }
 
-  function handleStudentRequestSub(pkg) {
+  async function handleStudentRequestSub(pkg) {
+    if (!isPreviewMode) {
+      try {
+        await api.createStudentSubscription({ package_id: pkg.id });
+        await hydrateStudentDashboard();
+        return;
+      } catch (err) {
+        throw new Error(extractApiError(err, 'Gagal mengajukan langganan.'));
+      }
+    }
     setPendingSubs((prev) => [
       {
         id: `sub-req-${Date.now()}`,
@@ -532,11 +723,30 @@ export default function App() {
     ]);
   }
 
-  function handleStudentProfileUpdate(patch) {
+  async function handleStudentProfileUpdate(patch) {
+    if (!isPreviewMode) {
+      try {
+        await api.updateStudentProfile(patch);
+        await hydrateStudentDashboard();
+        return;
+      } catch (err) {
+        throw new Error(extractApiError(err, 'Gagal memperbarui profil.'));
+      }
+    }
     setStudentData((prev) => ({
       ...prev,
       profile: { ...prev.profile, ...patch },
     }));
+  }
+
+  async function handleLogout() {
+    if (!isPreviewMode) {
+      await api.logout().catch(() => {});
+    }
+    setCurrentUser(null);
+    setAuthRequired(!isPreviewMode);
+    setPortalMode('admin');
+    showToast('Sesi keluar berhasil.', 'info');
   }
 
   return (
@@ -567,6 +777,7 @@ export default function App() {
             date={manifestDate}
             deliveries={manifestDeliveries}
             onBack={() => setManifestDate(null)}
+            onChangeDate={(nextDate) => setManifestDate(nextDate)}
             onChangeDeliveryStatus={handleChangeDeliveryStatus}
             onFinalizeSession={handleFinalizeSession}
           />
@@ -590,6 +801,8 @@ export default function App() {
             todayStats={todayStats}
             auditLogs={auditLogs}
             isPreviewMode={isPreviewMode}
+            currentUser={currentUser}
+            authRequired={authRequired}
             sseStatus={sseStatus}
             uiState={uiState}
             onRetryLoad={hydrateFromBackend}
@@ -598,13 +811,14 @@ export default function App() {
               setActiveTab('queue');
               setSelectedDraftId(id);
             }}
-            onOpenManifest={(date) => setManifestDate(date)}
+            onOpenManifest={(date) => setManifestDate(isPreviewMode ? date : todayWibIso())}
             onOpenAnalytics={() => {
               setCustomersSubTab('analytics');
               handleSelectTab('customers');
             }}
             onOpenStudentPortal={() => setPortalMode('student')}
             onOpenAuth={() => setAuthOpen(true)}
+            onLogout={handleLogout}
           />
         ) : activeTab === 'queue' ? (
           <QueuePage
@@ -654,9 +868,15 @@ export default function App() {
         open={authOpen}
         onClose={() => setAuthOpen(false)}
         isPreviewMode={isPreviewMode}
-        onAuthenticated={(user) => {
+        onAuthenticated={async (user) => {
+          setCurrentUser(user || null);
+          setAuthRequired(false);
           showToast(`Masuk sebagai ${user?.full_name || 'Pengguna'}.`, 'success');
           if (user?.role === 'STUDENT') setPortalMode('student');
+          else setPortalMode('admin');
+          if (!isPreviewMode) {
+            await hydrateFromBackend();
+          }
         }}
       />
 

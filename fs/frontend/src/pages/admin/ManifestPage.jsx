@@ -13,6 +13,7 @@ export function ManifestPage({
   date,
   deliveries,
   onBack,
+  onChangeDate,
   onChangeDeliveryStatus,
   onFinalizeSession,
 }) {
@@ -72,9 +73,21 @@ export function ManifestPage({
           <h1 className="mt-1 text-[28px] sm:text-[32px] font-extrabold text-[#111827] leading-[1.1] tracking-[-0.025em]">
             Manifest Dapur
           </h1>
-          <p className="mt-1 text-xs font-semibold text-[#526071]">
-            Tanggal {date} · Operasi manual tetap aktif meski layanan AI berhenti.
-          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <label htmlFor="manifest-date-picker" className="text-xs font-bold text-[#526071]">
+              Tanggal:
+            </label>
+            <input
+              id="manifest-date-picker"
+              type="date"
+              value={date}
+              onChange={(e) => e.target.value && onChangeDate?.(e.target.value)}
+              className="min-h-[40px] px-3 rounded-xl bg-white border border-[#C5D1E0] text-xs font-bold text-[#111827]"
+            />
+            <span className="text-xs font-semibold text-[#526071]">
+              Operasi manual tetap aktif meski layanan AI berhenti.
+            </span>
+          </div>
         </div>
       </header>
 
