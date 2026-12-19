@@ -2,7 +2,7 @@
 
 - **Team:** `A26-CS120` (Asah 2026 Capstone — 3 FS, 2 AE, 1 DS)
 - **Technical Architecture & Frozen Contracts:** See [`docs/TECHNICAL_BLUEPRINT.md`](./TECHNICAL_BLUEPRINT.md).
-- **Last Updated:** 2026-12-11
+- **Last Updated:** 2026-12-19
 
 ---
 
@@ -198,7 +198,18 @@ Status values: `TODO` | `IN_PROGRESS` | `BLOCKED` | `DONE`
 
 ### 4.1 Infrastructure & Tech Lead (`OPS`)
 
-**Dec 11 deployment checkpoint:** The backend-only stack is deployed at `/opt/namirims` on the Project Lead's existing Oracle A1 ARM64 VPS (2 CPU / 12 GB). `postgres`, `fs-api`, and `caddy` are healthy; the initial migration created exactly 12 tables. Verified through Caddy: `/api/v1/health` -> 200; `/internal`, `/internal/test`, `/internal/chat/turns` -> 404; documented AI paths -> 503 until AE deployment. Existing Traefik routes HTTP requests for `namirims.raftfeed.dev` to HTTPS (308). Backend and PostgreSQL have no host port bindings; only Caddy joins `coolify`. Secrets are outside Git with mode 600. Cloudflare DNS and public TLS verified Dec 11 through the OpenCode Brave MCP: record A namirims targets the VPS with proxy enabled, the origin has a valid Let's Encrypt certificate, the Cloudflare edge returns health 200 with Server: cloudflare, internal paths return 404, and HTTP redirects to HTTPS (308). The zone-wide SSL setting was preserved. The frontend, AE/llama/WAHA stack, model benchmark, and WA session acceptance criteria remain pending, so OPS-01 is not DONE.
+**Dec 19 Coolify deployment checkpoint:**
+- **Live Public URL:** `https://namirims.129.225.2.162.sslip.io` (valid Let's Encrypt TLS via Coolify Traefik -> Caddy).
+- **Coolify Topology (`Namirims-Catering` -> `production`):**
+  - `namirims` (`docker-compose.coolify.yml`): `namirims-db` (`postgres:16-alpine`), `migrate`, `fs-api`, `caddy` — **Running (healthy)**.
+  - `namirims-ae` (`docker-compose.ae.coolify.yml`): `llama-server`, `waha`, `ae-api` — pre-configured on shared `namirims-net` with synced `INTERNAL_API_KEY`; pending GGUF upload to `/opt/namirims/models/` + `LLM_BASE_URL`/`LLM_API_KEY` (9router) before Deploy.
+- **CI/CD (`.github/workflows/deploy.yml`):** Native `ubuntu-24.04-arm` builds & pushes `ghcr.io/gimigkk/namirims-api:latest`, `ghcr.io/gimigkk/namirims-web:latest`, and `ghcr.io/gimigkk/namirims-ae:latest` on push to `main`, triggering Coolify webhooks.
+- **Production DB Seed State (`namirims-db`):** `users=1` (admin), `packages=1` (`REGULER`), `ds_demand_forecasts=42`, `ds_skip_metrics=504`, `app_config=5`.
+- **Verified Live Endpoints:** `GET /` -> `200`, `GET /api/v1/health` -> `200`, `GET /api/v1/packages` -> `200`, `GET /api/v1/auth/me` -> `401`, `GET /api/v1/admin/manifest` -> `401`, `GET /internal/chat/turns` -> `404`.
+- **FE Handoff:** Use `https://namirims.129.225.2.162.sslip.io/api/v1` with `withCredentials: true` (same-origin HttpOnly JWT cookies). Manual Student/Admin workflows run independently of `namirims-ae`.
+- **AE Handoff:** Upload `palipi-qwen3-1.7b-q4_k_m.gguf` to `/opt/namirims/models/` on VPS, set `LLM_BASE_URL` & `LLM_API_KEY` in `namirims-ae` env vars, deploy `namirims-ae`, then pair WAHA via Admin WA Setup.
+
+*(Historical Dec 11 checkpoint: `/opt/namirims` backend-only stack + `namirims.raftfeed.dev` Cloudflare DNS/TLS was verified prior to the Dec 19 Coolify migration.)*
 
 | ID | Status | Task | Target | Depends On | Unblocks | Priority | Acceptance Criteria (DoD) |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
