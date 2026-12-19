@@ -15,7 +15,7 @@ const seedSchema = Joi.object({
     tier: Joi.string().valid('unspecified', 'hemat', 'nikmat', 'kenyang', 'bulanan', 'mingguan', 'ayam', 'protein', 'reguler', 'vegetarian').required(),
     meals_included: Joi.number().integer().min(1).max(2147483647).required(),
     price_idr: Joi.number().integer().min(0).max(2147483647).required(),
-    sessions_allowed: Joi.array().items(Joi.string().valid('lunch', 'dinner')).min(1).max(2).unique().default(['lunch', 'dinner']),
+    sessions_allowed: Joi.array().items(Joi.string().valid('morning', 'afternoon')).min(1).max(2).unique().default(['morning', 'afternoon']),
     delivery_days: Joi.array().items(Joi.number().integer().min(1).max(7)).min(1).max(7).unique().default([1, 2, 3, 4, 5, 6]),
   })).min(1).max(100).unique('code').required(),
 });

@@ -11,7 +11,7 @@ function defaultConfig() {
   return {
     bot_mode_override: 'PASSIVE',
     bot_schedule: [],
-    today_menu: { lunch: '', dinner: '' },
+    today_menu: { morning: '', afternoon: '' },
     sop_faq: '',
     wa_status: { session: 'default', status: 'STOPPED', me_phone: null, detail: null },
   };
@@ -28,8 +28,8 @@ const configSchema = Joi.object({
     enabled: Joi.boolean().default(true),
   })),
   today_menu: Joi.object({
-    lunch: Joi.string().max(6000).allow('').default(''),
-    dinner: Joi.string().max(6000).allow('').default(''),
+    morning: Joi.string().max(6000).allow('').default(''),
+    afternoon: Joi.string().max(6000).allow('').default(''),
   }),
   sop_faq: Joi.string().max(20000).allow(''),
   wa_status: Joi.object({

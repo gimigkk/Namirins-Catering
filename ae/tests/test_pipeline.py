@@ -51,40 +51,40 @@ def test_all() -> None:
 
     mock_http = AsyncMock()
     mock_http.post.return_value = _mock_resp(
-        json.dumps({"a": "APPLY_SKIP", "d": [0], "s": "lunch", "k": "unspecified", "u": 0, "r": 0})
+        json.dumps({"a": "APPLY_SKIP", "d": [0], "s": "dinner", "k": "unspecified", "u": 0, "r": 0})
     )
     with patch.object(eng, "_client", return_value=mock_http):
-        # 4. Warmup + valid same-day skip before 08:30
+        # 4. Warmup + valid same-day afternoon skip before 12:00 WIB (GGUF "dinner" -> canonical "afternoon")
         assert asyncio.run(eng.warmup()) is True
-        res = asyncio.run(eng.decide("2026-11-28 07:45:00", [{"role": "customer", "text": "skip siang hari ini"}]))
+        res = asyncio.run(eng.decide("2026-11-28 07:45:00", [{"role": "customer", "text": "skip sore hari ini"}]))
         assert res["action"] == "APPLY_SKIP" and res["arguments"]["dates"] == ["2026-11-28"]
-        assert res["arguments"]["slots"] == [{"date": "2026-11-28", "session": "lunch"}]
+        assert res["arguments"]["slots"] == [{"date": "2026-11-28", "session": "afternoon"}]
         assert not res["cutoff_rejected"] and not res["partial_cutoff"] and not res["needs_review"]
 
-        # 5. All-expired skip -> rejected
-        res_late = asyncio.run(eng.decide("2026-11-28 09:05:00", [{"role": "customer", "text": "skip siang hari ini"}]))
+        # 5. All-expired skip -> rejected (afternoon after 12:00 WIB)
+        res_late = asyncio.run(eng.decide("2026-11-28 12:05:00", [{"role": "customer", "text": "skip sore hari ini"}]))
         assert res_late["action"] is None and res_late["cutoff_rejected"] is True
-        assert res_late["rejected_slots"] == [{"date": "2026-11-28", "session": "lunch"}]
+        assert res_late["rejected_slots"] == [{"date": "2026-11-28", "session": "afternoon"}]
 
-        # 6. Mixed-date partial cutoff: 09:00 today + tomorrow lunch -> keeps tomorrow, flags today expired
+        # 6. Mixed-date partial cutoff: 09:00 today + tomorrow morning -> keeps tomorrow, flags today expired
         mock_http.post.return_value = _mock_resp(
             json.dumps({"a": "APPLY_SKIP", "d": [0, 1], "s": "lunch", "k": "unspecified", "u": 0, "r": 0})
         )
-        res_mix1 = asyncio.run(eng.decide("2026-11-28 09:00:00", [{"role": "customer", "text": "skip lunch hari ini dan besok"}]))
+        res_mix1 = asyncio.run(eng.decide("2026-11-28 09:00:00", [{"role": "customer", "text": "skip pagi hari ini dan besok"}]))
         assert res_mix1["action"] == "APPLY_SKIP" and res_mix1["arguments"]["dates"] == ["2026-11-29"]
-        assert res_mix1["arguments"]["session"] == "lunch"
+        assert res_mix1["arguments"]["session"] == "morning"
         assert res_mix1["partial_cutoff"] is True and res_mix1["needs_review"] is True
-        assert res_mix1["rejected_slots"] == [{"date": "2026-11-28", "session": "lunch"}]
+        assert res_mix1["rejected_slots"] == [{"date": "2026-11-28", "session": "morning"}]
 
-        # 7. Mixed-date partial cutoff: 09:00 today..+3 both -> keeps today dinner + future both, drops today lunch
+        # 7. Mixed-date partial cutoff: 09:00 today..+3 both -> keeps today afternoon + future both, drops today morning
         mock_http.post.return_value = _mock_resp(
             json.dumps({"a": "APPLY_SKIP", "d": [0, 1, 2, 3], "s": "both", "k": "unspecified", "u": 0, "r": 0})
         )
-        res_mix2 = asyncio.run(eng.decide("2026-11-28 09:00:00", [{"role": "customer", "text": "skip hari ini sampai 3 hari ke depan siang malam"}]))
+        res_mix2 = asyncio.run(eng.decide("2026-11-28 09:00:00", [{"role": "customer", "text": "skip hari ini sampai 3 hari ke depan pagi sore"}]))
         assert res_mix2["action"] == "APPLY_SKIP" and res_mix2["arguments"]["session"] == "mixed"
         assert len(res_mix2["arguments"]["slots"]) == 7
-        assert {"date": "2026-11-28", "session": "dinner"} in res_mix2["arguments"]["slots"]
-        assert res_mix2["rejected_slots"] == [{"date": "2026-11-28", "session": "lunch"}]
+        assert {"date": "2026-11-28", "session": "afternoon"} in res_mix2["arguments"]["slots"]
+        assert res_mix2["rejected_slots"] == [{"date": "2026-11-28", "session": "morning"}]
         assert res_mix2["partial_cutoff"] is True and res_mix2["needs_review"] is True
 
         # 8. Truncated ESCALATE_OWNER JSON -> fail-safe NEEDS_REVIEW_CLARIFY + ESCALATE_TO_HUMAN (never silent None)
@@ -130,8 +130,10 @@ def test_all() -> None:
     assert C.parse_clock("2026-11-28T01:15:00Z") == datetime(2026, 11, 28, 8, 15, 0)
     assert C.parse_clock("2026-11-28T01:45:00Z") == datetime(2026, 11, 28, 8, 45, 0)
     assert C.parse_clock("2026-11-28T23:30:00Z") == datetime(2026, 11, 29, 6, 30, 0)
-    assert C.cutoff_ok(datetime(2026, 11, 28, 1, 15, tzinfo=timezone.utc), ["2026-11-28"], "lunch") == (True, "lunch")
-    assert C.cutoff_ok(datetime(2026, 11, 28, 1, 45, tzinfo=timezone.utc), ["2026-11-28"], "lunch") == (False, None)
+    assert C.cutoff_ok(datetime(2026, 11, 27, 16, 45, tzinfo=timezone.utc), ["2026-11-28"], "morning") == (True, "morning")
+    assert C.cutoff_ok(datetime(2026, 11, 27, 17, 5, tzinfo=timezone.utc), ["2026-11-28"], "morning") == (False, None)
+    assert C.cutoff_ok(datetime(2026, 11, 28, 4, 45, tzinfo=timezone.utc), ["2026-11-28"], "afternoon") == (True, "afternoon")
+    assert C.cutoff_ok(datetime(2026, 11, 28, 5, 5, tzinfo=timezone.utc), ["2026-11-28"], "afternoon") == (False, None)
 
     iso_row = normalize_row(
         "2026-11-28T01:45:00Z",
@@ -148,12 +150,12 @@ def test_all() -> None:
 
     with patch.object(eng, "_client", return_value=mock_http):
         mock_http.post.return_value = _mock_resp(
-            json.dumps({"a": "APPLY_SKIP", "d": [0], "s": "lunch", "k": "unspecified", "u": 0, "r": 0})
+            json.dumps({"a": "APPLY_SKIP", "d": [0], "s": "dinner", "k": "unspecified", "u": 0, "r": 0})
         )
-        res_utc_ok = asyncio.run(eng.decide("2026-11-28T01:15:00Z", [{"role": "customer", "text": "skip siang"}]))
+        res_utc_ok = asyncio.run(eng.decide("2026-11-28T04:45:00Z", [{"role": "customer", "text": "skip sore"}]))
         assert res_utc_ok["action"] == "APPLY_SKIP" and not res_utc_ok["cutoff_rejected"]
 
-        res_utc_late = asyncio.run(eng.decide("2026-11-28T01:45:00Z", [{"role": "customer", "text": "skip siang"}]))
+        res_utc_late = asyncio.run(eng.decide("2026-11-28T05:05:00Z", [{"role": "customer", "text": "skip sore"}]))
         assert res_utc_late["action"] is None and res_utc_late["cutoff_rejected"] is True
 
         # 14. AE-01: UPDATE_DIETARY allergen extraction (ignores admin turn, applies customer correction) + CONF-05 fallback

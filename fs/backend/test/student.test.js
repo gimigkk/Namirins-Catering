@@ -10,9 +10,9 @@ import {
 const customer = '11111111-1111-4111-8111-111111111111';
 const packageId = '22222222-2222-4222-8222-222222222222';
 const saturday = '2026-12-19';
-const packageRow = { delivery_days: [1, 2, 6], sessions_allowed: ['dinner', 'lunch'], meals_included: 3 };
+const packageRow = { delivery_days: [1, 2, 6], sessions_allowed: ['afternoon', 'morning'], meals_included: 3 };
 const target = {
-  ...packageRow, id: '7', subscription_id: 'sub', delivery_date: saturday, session: 'lunch', status: 'SCHEDULED',
+  ...packageRow, id: '7', subscription_id: 'sub', delivery_date: saturday, session: 'morning', status: 'SCHEDULED',
 };
 
 // Dispatch through Express without requiring a listening socket.
@@ -52,12 +52,12 @@ function fixture(respond, { role = 'STUDENT', time = '2026-12-19T01:29:59Z' } = 
 test('WIB midnight, strict meal boundaries, offsets and past dates', () => {
   assert.equal(todayWib('2026-12-18T17:00:00Z'), saturday);
   assert.equal(todayWib('2026-12-18T16:59:59Z'), '2026-12-18');
-  assert.equal(isBeforeCutoff('lunch', saturday, '2026-12-19T01:29:59.999Z'), true);
-  assert.equal(isBeforeCutoff('lunch', saturday, '2026-12-19T09:30:00+08:00'), false);
-  assert.equal(isBeforeCutoff('dinner', saturday, '2026-12-19T07:59:59Z'), true);
-  assert.equal(isBeforeCutoff('dinner', saturday, '2026-12-19T08:00:00Z'), false);
-  assert.equal(isBeforeCutoff('dinner', saturday, '2026-12-19T17:00:00Z'), false);
-  assert.equal(isBeforeCutoff('lunch', saturday, '2026-12-18T15:00:00Z'), true);
+  assert.equal(isBeforeCutoff('morning', saturday, '2026-12-18T16:59:59.999Z'), true);
+  assert.equal(isBeforeCutoff('morning', saturday, '2026-12-19T00:00:00+07:00'), false);
+  assert.equal(isBeforeCutoff('afternoon', saturday, '2026-12-19T04:59:59Z'), true);
+  assert.equal(isBeforeCutoff('afternoon', saturday, '2026-12-19T05:00:00Z'), false);
+  assert.equal(isBeforeCutoff('afternoon', saturday, '2026-12-19T17:00:00Z'), false);
+  assert.equal(isBeforeCutoff('morning', saturday, '2026-12-18T15:00:00Z'), true);
 });
 
 test('public packages are active and ordered by price', async () => {
@@ -125,7 +125,7 @@ test('profile updates only permitted fields, validates lengths and supports clea
   await assert.rejects(admin.send('GET', '/dashboard'), { status: 403 });
 });
 
-test('skip locks customer, skips occupied Monday lunch after Saturday dinner and appends one meal', async () => {
+test('skip locks customer, skips occupied Monday morning after Saturday afternoon and appends one meal', async () => {
   const { send, calls, events } = fixture((sql, params) => {
     if (sql.includes('FOR UPDATE OF d')) {
       assert.match(sql, /d.id = \$1 AND d.customer_id = \$2/);
@@ -139,12 +139,12 @@ test('skip locks customer, skips occupied Monday lunch after Saturday dinner and
     }
     if (sql.startsWith('SELECT')) {
       assert.match(sql, /status IN \('SCHEDULED', 'SKIPPED', 'DELIVERED'\)/);
-      return [{ ...target, session: 'dinner' }, { ...target, delivery_date: '2026-12-21', status: 'SKIPPED' }];
+      return [{ ...target, session: 'afternoon' }, { ...target, delivery_date: '2026-12-21', status: 'SKIPPED' }];
     }
     assert.match(sql, /INSERT INTO catering_deliveries/);
-    assert.deepEqual(params, ['sub', customer, 'WEB_PORTAL', ['2026-12-21'], ['dinner']]);
+    assert.deepEqual(params, ['sub', customer, 'WEB_PORTAL', ['2026-12-21'], ['afternoon']]);
     return [];
-  });
+  }, { time: '2026-12-18T16:59:59Z' });
   assert.equal((await send('POST', '/skips', { delivery_id: 7 })).data.delivery.status, 'SKIPPED');
   assert.equal(calls[0].sql, 'BEGIN');
   assert.match(calls[1].sql, /pg_advisory_xact_lock.*cust:/);
@@ -158,8 +158,8 @@ test('unskip deletes only the latest scheduled replacement of the same subscript
   const { send, calls } = fixture((sql, params) => {
     if (sql.includes('FOR UPDATE OF d')) return [{ ...target, status: 'SKIPPED' }];
     if (sql.startsWith('SELECT id')) {
-      assert.match(sql, /subscription_id = \$2 AND status = 'SCHEDULED'.*ORDER BY delivery_date DESC, \(session = 'dinner'\) DESC LIMIT 1 FOR UPDATE/);
-      assert.deepEqual(params, [customer, 'sub', saturday, 'lunch']);
+      assert.match(sql, /subscription_id = \$2 AND status = 'SCHEDULED'.*ORDER BY delivery_date DESC, \(session = 'afternoon'\) DESC LIMIT 1 FOR UPDATE/);
+      assert.deepEqual(params, [customer, 'sub', saturday, 'morning']);
       return [{ id: '12' }];
     }
     if (sql.startsWith('DELETE')) {
@@ -168,7 +168,7 @@ test('unskip deletes only the latest scheduled replacement of the same subscript
     }
     assert.deepEqual(params, ['7', 'SCHEDULED']);
     return [target];
-  });
+  }, { time: '2026-12-18T16:59:59Z' });
   assert.equal((await send('DELETE', '/skips/7')).data.delivery.status, 'SCHEDULED');
   assert.equal(calls.filter(c => c.sql.startsWith('DELETE')).length, 1);
 });
@@ -176,10 +176,10 @@ test('unskip deletes only the latest scheduled replacement of the same subscript
 test('missing or identical tail, incorrect state, ownership and cutoff failures roll back', async () => {
   const skipped = { ...target, status: 'SKIPPED' };
   for (const [row, tail, code, time] of [
-    [skipped, [], 'NO_SCHEDULED_TAIL'], [skipped, [{ id: 7 }], 'NO_SCHEDULED_TAIL'],
-    [target, [], 'INVALID_DELIVERY_STATUS'], [null, [], 'DELIVERY_NOT_FOUND'],
-    [skipped, [], 'LUNCH_CUTOFF_EXCEEDED', '2026-12-19T01:30:00Z'],
-    [{ ...skipped, session: 'dinner' }, [], 'DINNER_CUTOFF_EXCEEDED', '2026-12-19T08:00:00Z'],
+    [skipped, [], 'NO_SCHEDULED_TAIL', '2026-12-18T16:59:59Z'], [skipped, [{ id: 7 }], 'NO_SCHEDULED_TAIL', '2026-12-18T16:59:59Z'],
+    [target, [], 'INVALID_DELIVERY_STATUS', '2026-12-18T16:59:59Z'], [null, [], 'DELIVERY_NOT_FOUND', '2026-12-18T16:59:59Z'],
+    [skipped, [], 'MORNING_CUTOFF_EXCEEDED', '2026-12-18T17:00:00Z'],
+    [{ ...skipped, session: 'afternoon' }, [], 'AFTERNOON_CUTOFF_EXCEEDED', '2026-12-19T05:00:00Z'],
   ]) {
     const { send, calls, events } = fixture(sql => sql.includes('FOR UPDATE OF d') ? [row] : tail, { time });
     await assert.rejects(send('DELETE', '/skips/7'), { code });
@@ -189,7 +189,7 @@ test('missing or identical tail, incorrect state, ownership and cutoff failures 
   }
 });
 
-test('approval respects requested start, schedules after lunch and rolls into the next allowed day', async () => {
+test('approval respects requested start, schedules after morning and rolls into the next allowed day', async () => {
   const date = '2099-01-03'; // Saturday
   const { db, calls } = fixture((sql, params) => {
     if (sql.includes('FROM subscriptions')) return [{ start_date: date }];
@@ -197,7 +197,7 @@ test('approval respects requested start, schedules after lunch and rolls into th
       assert.equal(params[1], date);
       return [{ ...target, delivery_date: date }];
     }
-    assert.deepEqual(params.slice(3), [[date, '2099-01-05', '2099-01-05'], ['dinner', 'lunch', 'dinner']]);
+    assert.deepEqual(params.slice(3), [[date, '2099-01-05', '2099-01-05'], ['afternoon', 'morning', 'afternoon']]);
     return [];
   });
   await scheduleSubscriptionDeliveries(db, { subscriptionId: 'sub', customerId: customer, packageRow, startDate: '2099-01-01' });
@@ -217,7 +217,7 @@ test('finalization and expiry lock affected customers and check exhaustion only 
       return [];
     });
     const result = cron ? await expirePastScheduled({ totalCount: 1, connect: db.connect }, saturday)
-      : await finalizeSession(db, { date: saturday, session: 'lunch' });
+      : await finalizeSession(db, { date: saturday, session: 'morning' });
     assert.equal(result, 2);
     assert.equal(calls.filter(c => c.sql.startsWith('UPDATE subscriptions')).length, 1);
     assert.match(calls[cron ? 2 : 1].sql, /pg_advisory_xact_lock/);
@@ -225,12 +225,12 @@ test('finalization and expiry lock affected customers and check exhaustion only 
   }
 });
 
-test('skipping the final dinner cannot reuse earlier lunch, and an insert failure rolls back the skip', async () => {
+test('skipping the final afternoon cannot reuse earlier morning, and an insert failure rolls back the skip', async () => {
   const { send, calls, events } = fixture((sql, params) => {
-    if (sql.includes('FOR UPDATE OF d')) return [{ ...target, session: 'dinner' }];
+    if (sql.includes('FOR UPDATE OF d')) return [{ ...target, session: 'afternoon' }];
     if (sql.startsWith('UPDATE')) return [{ ...target, status: 'SKIPPED' }];
     if (sql.startsWith('SELECT')) return [];
-    assert.deepEqual(params.slice(3), [['2026-12-21'], ['lunch']]);
+    assert.deepEqual(params.slice(3), [['2026-12-21'], ['morning']]);
     throw new Error('insert failed');
   });
   await assert.rejects(send('POST', '/skips', { delivery_id: '7' }), /insert failed/);
@@ -240,7 +240,7 @@ test('skipping the final dinner cannot reuse earlier lunch, and an insert failur
 
 test('repeating a completed session does no writes', async () => {
   const { db, calls } = fixture(() => []);
-  assert.equal(await finalizeSession(db, { date: saturday, session: 'dinner' }), 0);
+  assert.equal(await finalizeSession(db, { date: saturday, session: 'afternoon' }), 0);
   assert.equal(calls.length, 1);
   assert.match(calls[0].sql, /SELECT DISTINCT customer_id.*status = 'SCHEDULED'/);
 });

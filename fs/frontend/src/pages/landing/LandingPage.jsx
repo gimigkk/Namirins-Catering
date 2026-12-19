@@ -96,12 +96,12 @@ function FeatureStampGraphic({ type }) {
         <div className="space-y-3 text-center py-2">
           <p className="lp-ui-caps text-xs tracking-widest text-white">BATAS WAKTU WIB</p>
           <div className="rounded-xl bg-[#2B0602] p-3">
-            <p className="text-[11px] font-bold text-[#FFE896] uppercase">Makan Siang</p>
-            <p className="lp-display text-4xl text-[#FCE130] mt-1 tabular-nums">08:30</p>
+            <p className="text-[11px] font-bold text-[#FFE896] uppercase">Makan Pagi (H-1)</p>
+            <p className="lp-display text-4xl text-[#FCE130] mt-1 tabular-nums">00:00</p>
           </div>
           <div className="rounded-xl bg-[#2B0602] p-3">
-            <p className="text-[11px] font-bold text-[#FFE896] uppercase">Makan Malam</p>
-            <p className="lp-display text-4xl text-[#FCE130] mt-1 tabular-nums">15:00</p>
+            <p className="text-[11px] font-bold text-[#FFE896] uppercase">Makan Sore</p>
+            <p className="lp-display text-4xl text-[#FCE130] mt-1 tabular-nums">12:00</p>
           </div>
         </div>
       )}
@@ -132,7 +132,7 @@ function FeatureStampGraphic({ type }) {
           <p className="lp-ui-caps text-xs text-white">SINKRON REAL-TIME</p>
           <div className="rounded-xl bg-[#FCE130] text-[#2B0602] p-3 text-left">
             <p className="text-[10px] font-extrabold uppercase">Pintu 2 · WhatsApp</p>
-            <p className="text-xs font-extrabold mt-0.5">&ldquo;Min besok siang skip ya&rdquo;</p>
+            <p className="text-xs font-extrabold mt-0.5">&ldquo;Min besok pagi skip ya&rdquo;</p>
           </div>
         </div>
       )}
@@ -208,7 +208,7 @@ function DramagaClusterMapSvg() {
 
 export function LandingPage({ onNavigate }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [pkgCategory, setPkgCategory] = useState('all'); // 'all' | 'siang' | 'lengkap'
+  const [pkgCategory, setPkgCategory] = useState('all'); // 'all' | 'pagi' | 'lengkap'
   const [activeCarouselIdx, setActiveCarouselIdx] = useState(0);
   const [menuFilter, setMenuFilter] = useState('favorit'); // 'favorit' | 'bento' | 'ricebowl'
   const [activeSkipTab, setActiveSkipTab] = useState(SKIP_FEATURE_TABS[0].id);
@@ -612,8 +612,8 @@ export function LandingPage({ onNavigate }) {
               >
                 {[
                   { id: 'all', label: 'SEMUA PAKET', count: LANDING_PACKAGES.length },
-                  { id: 'siang', label: 'SIANG SAJA', count: 1 },
-                  { id: 'lengkap', label: 'SIANG & MALAM', count: 2 },
+                  { id: 'pagi', label: 'PAGI SAJA', count: 1 },
+                  { id: 'lengkap', label: 'PAGI & SORE', count: 2 },
                 ].map((tab) => {
                   const active = pkgCategory === tab.id;
                   return (
@@ -1225,7 +1225,7 @@ export function LandingPage({ onNavigate }) {
                 SIAP LANGGANAN KATERING MINGGU INI?
               </p>
               <p className="text-xs sm:text-sm text-[#FFE896] mt-1">
-                Daftar pakai nomor WhatsApp aktif. Batas skip WIB: Siang &lt; 08:30, Malam &lt; 15:00.
+                Daftar pakai nomor WhatsApp aktif. Batas skip WIB: Pagi &lt; 00:00 (H-1), Sore &lt; 12:00.
               </p>
             </div>
             <div className="flex flex-wrap gap-2.5 shrink-0">

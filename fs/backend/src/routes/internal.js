@@ -16,7 +16,7 @@ const DAY_ALIASES = {
 
 const slotSchema = Joi.object({
   date: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).required(),
-  session: Joi.string().valid('lunch', 'dinner').required(),
+  session: Joi.string().valid('morning', 'afternoon').required(),
 });
 
 const chatTurnSchema = Joi.object({
@@ -149,8 +149,8 @@ function resolveActiveMode(override, schedule, at) {
 function normalizeMenu(value) {
   const menu = parseJson(value, {});
   return {
-    lunch: typeof menu?.lunch === 'string' ? menu.lunch : '',
-    dinner: typeof menu?.dinner === 'string' ? menu.dinner : '',
+    morning: typeof menu?.morning === 'string' ? menu.morning : '',
+    afternoon: typeof menu?.afternoon === 'string' ? menu.afternoon : '',
   };
 }
 
@@ -221,7 +221,7 @@ async function loadDossier(client, chatKey) {
      FROM catering_deliveries
      WHERE customer_id = $1 AND status IN ('SCHEDULED', 'SKIPPED')
        AND delivery_date >= (NOW() AT TIME ZONE 'Asia/Jakarta')::date
-     ORDER BY delivery_date ASC, CASE session WHEN 'lunch' THEN 1 ELSE 2 END ASC
+     ORDER BY delivery_date ASC, CASE session WHEN 'morning' THEN 1 ELSE 2 END ASC
      LIMIT 10`,
     [customer.id],
   );

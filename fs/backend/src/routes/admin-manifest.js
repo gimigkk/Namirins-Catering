@@ -4,7 +4,7 @@ import { finalizeSession, markExhaustedIfDone } from '../services/deliveries.js'
 import { todayWib } from '../services/wib.js';
 
 const STATUSES = new Set(['SCHEDULED', 'SKIPPED', 'DELIVERED', 'CANCELLED']);
-const SESSIONS = new Set(['lunch', 'dinner']);
+const SESSIONS = new Set(['morning', 'afternoon']);
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 function requestError(status, code, message) {
@@ -102,7 +102,7 @@ export function createAdminManifestRouter({
       throw requestError(400, 'INVALID_DATE', 'Tanggal harus berformat YYYY-MM-DD.');
     }
     if (!SESSIONS.has(session)) {
-      throw requestError(400, 'INVALID_SESSION', 'Sesi harus lunch atau dinner.');
+      throw requestError(400, 'INVALID_SESSION', 'Sesi harus morning atau afternoon.');
     }
     const client = await db.connect();
     try {

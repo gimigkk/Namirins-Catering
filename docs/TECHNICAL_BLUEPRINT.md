@@ -118,7 +118,7 @@ sequenceDiagram
     rect rgb(240, 248, 255)
         Note over S,PG: Path 1 — Deterministic Student Skip / Cancel-Skip (Zero AI)
         S->>FS: POST /api/v1/student/skips (HttpOnly Cookie)
-        FS->>FS: Enforce Asia/Jakarta WIB cutoff (lunch < 08:30, dinner < 15:00)
+        FS->>FS: Enforce Asia/Jakarta WIB cutoff (morning < 00:00, afternoon < 12:00)
         FS->>PG: TX: flip target -> SKIPPED + append 1 SCHEDULED tail slot
         PG-->>FS: Committed
         FS-->>S: 200 OK (updated schedule + derived remaining_quota)
@@ -230,7 +230,7 @@ Every item below was verified against primary docs or local source code and MUST
 11. **`ae-api` Restart During 2.5s Debounce (Zero Duplicate Replies):** Startup hook calls `GET fs-api:4000/internal/chat/pending-episodes`, which selects only chats (`sent_at >= NOW() - INTERVAL '12 hours'`, latest turn `sender_role != 'bot'`) whose `MAX(chat_messages.id) FILTER (WHERE sender_role != 'bot') > GREATEST(COALESCE(open_draft.last_turn_id, 0), COALESCE(MAX(ai_decision_logs.last_turn_id), 0))` and age > 5s — preventing duplicate Agentic Reply Bot replies or `QUERY_ONLY` inference storms on restart.
 12. **Mobile `EventSource` Auth:** Use same-origin HttpOnly `SameSite=Lax; Secure` cookie (Caddy), never Bearer-only header for SSE.
 13. **4 Verified Patches Required in Existing `ae/palipi/` Code (`PALIPI_CONFIDENCE_THRESHOLD` already defaults to `0.55` at `ae/palipi/serve_api.py:16`):**
-    - `ae/palipi/common.py:60-67,118`: Convert tz-aware clocks to `ZoneInfo("Asia/Jakarta")` before comparing `08:30`/`15:00`.
+    - `ae/palipi/common.py`: Convert tz-aware clocks to `ZoneInfo("Asia/Jakarta")` before comparing `00:00`/`12:00`; `ae/palipi/pipeline.py` maps GGUF raw `lunch`/`dinner` tokens to canonical `morning`/`afternoon`.
     - `ae/palipi/common.py:235-236`: Parse both `" "` and `"T"`/`"Z"` ISO-8601 turn timestamps and convert to WIB `[HH:MM:SS]`.
     - `ae/palipi/pipeline.py:54` & `ae/palipi/serve_api.py:35`: Accept `role in ("bot", "BOT")` -> `"assistant"`.
     - `ae/palipi/pipeline.py` & `ae/palipi/serve_api.py`: Configure `docs_url="/ai/docs"`, `openapi_url="/ai/openapi.json"`, OpenAPI `APIKeyHeader` (`X-Internal-Api-Key`), allergen extractor hook on `UPDATE_DIETARY` (`arguments.dietary_notes`, `arguments.allergens`), and map cutoff-rejected `action=None -> "CUTOFF_REJECTED"` / `session=None -> "unspecified"` before `/internal/hitl/ingest`.
@@ -282,7 +282,7 @@ CREATE TABLE packages (
   name VARCHAR(120) NOT NULL,
   tier VARCHAR(32) NOT NULL,                 -- matches palipi.common.TIERS
   meals_included INT NOT NULL CHECK (meals_included > 0),
-  sessions_allowed TEXT[] NOT NULL DEFAULT ARRAY['lunch', 'dinner'],
+  sessions_allowed TEXT[] NOT NULL DEFAULT ARRAY['morning', 'afternoon'],
   delivery_days SMALLINT[] NOT NULL DEFAULT ARRAY[1,2,3,4,5,6], -- ISO 1=Mon..7=Sun [FS DEFAULT]
   price_idr INT NOT NULL CHECK (price_idr >= 0),
   is_active BOOLEAN NOT NULL DEFAULT TRUE
@@ -307,7 +307,7 @@ CREATE TABLE catering_deliveries (
   subscription_id UUID NOT NULL REFERENCES subscriptions(id),
   customer_id UUID NOT NULL REFERENCES users(id),
   delivery_date DATE NOT NULL,
-  session VARCHAR(16) NOT NULL CHECK (session IN ('lunch', 'dinner')),
+  session VARCHAR(16) NOT NULL CHECK (session IN ('morning', 'afternoon')),
   status VARCHAR(16) NOT NULL DEFAULT 'SCHEDULED'
     CHECK (status IN ('SCHEDULED', 'SKIPPED', 'DELIVERED', 'CANCELLED')),
   source VARCHAR(16) NOT NULL DEFAULT 'SYSTEM'
@@ -332,9 +332,9 @@ CREATE TABLE hitl_drafts (
   version INT NOT NULL DEFAULT 1,            -- optimistic lock for Approve TOCTOU
   last_turn_id BIGINT NOT NULL,              -- monotonic watermark vs chat_messages.id
   ai_action VARCHAR(32) NOT NULL,            -- PaLiPi intent, 'CUTOFF_REJECTED', or 'DEGRADED_MANUAL'
-  target_slots JSONB NOT NULL DEFAULT '[]',  -- [{"date":"2026-11-29","session":"lunch"}, ...]
+  target_slots JSONB NOT NULL DEFAULT '[]',  -- [{"date":"2026-11-29","session":"morning"}, ...]
   rejected_slots JSONB NOT NULL DEFAULT '[]',-- expired slots from partial/full cutoff
-  target_session VARCHAR(16) NOT NULL DEFAULT 'unspecified', -- 'lunch'|'dinner'|'both'|'mixed'|'unspecified'
+  target_session VARCHAR(16) NOT NULL DEFAULT 'unspecified', -- 'morning'|'afternoon'|'both'|'mixed'|'unspecified'
   package_tier VARCHAR(32) NOT NULL DEFAULT 'unspecified',
   dietary_notes TEXT,
   allergens TEXT[] NOT NULL DEFAULT '{}',
@@ -411,7 +411,7 @@ CREATE TABLE app_config (
 -- 4. DS ANALYTICS TABLES (Populated by DS batch SQL seed / refresh)
 CREATE TABLE ds_demand_forecasts (
   forecast_date DATE NOT NULL,
-  session VARCHAR(16) NOT NULL CHECK (session IN ('lunch', 'dinner')),
+  session VARCHAR(16) NOT NULL CHECK (session IN ('morning', 'afternoon')),
   dorm_cluster VARCHAR(64) NOT NULL DEFAULT 'ALL',
   predicted_portions INT NOT NULL CHECK (predicted_portions >= 0),
   ci_lower INT,
@@ -424,7 +424,7 @@ CREATE TABLE ds_demand_forecasts (
 CREATE TABLE ds_skip_metrics (
   metric_date DATE NOT NULL,
   dorm_cluster VARCHAR(64) NOT NULL DEFAULT 'ALL',
-  session VARCHAR(16) NOT NULL CHECK (session IN ('lunch', 'dinner')),
+  session VARCHAR(16) NOT NULL CHECK (session IN ('morning', 'afternoon')),
   scheduled_count INT NOT NULL CHECK (scheduled_count >= 0),
   skipped_count INT NOT NULL CHECK (skipped_count >= 0),
   skip_rate REAL NOT NULL CHECK (skip_rate >= 0 AND skip_rate <= 1),
@@ -449,7 +449,7 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
        "chat_key": "6281234567890",
        "wa_chat_id": "6281234567890@c.us",
        "sender_role": "user",
-       "body": "Min besok siang skip ya",
+       "body": "Min besok pagi skip ya",
        "media_mime": null,
        "sent_at": "2026-11-28T07:45:00+07:00"
      }
@@ -465,7 +465,7 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
        ],
        "clock_wib": "2026-11-28 07:45:00",
        "turns": [
-         { "role": "user", "content": "Min besok siang skip ya", "timestamp": "2026-11-28 07:45:00" }
+         { "role": "user", "content": "Min besok pagi skip ya", "timestamp": "2026-11-28 07:45:00" }
        ],
        "customer_dossier": {
          "registered": true,
@@ -476,12 +476,12 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
          "allergens": ["udang"],
          "remaining_quota": 12,
          "upcoming_deliveries": [
-           { "date": "2026-11-29", "session": "lunch", "status": "SCHEDULED" }
+           { "date": "2026-11-29", "session": "morning", "status": "SCHEDULED" }
          ]
        },
        "context_doc": {
-         "today_menu": { "lunch": "Ayam Bakar + Sayur Asem", "dinner": "Telur Balado + Capcay" },
-         "sop_faq": "Paket Harian Rp12.000-16.000/porsi. Cutoff skip: Siang 08:30 WIB, Malam 15:00 WIB..."
+         "today_menu": { "morning": "Ayam Bakar + Sayur Asem", "afternoon": "Telur Balado + Capcay" },
+         "sop_faq": "Paket Harian Rp12.000-16.000/porsi. Cutoff skip: Pagi 00:00 WIB (H-1), Sore 12:00 WIB..."
        }
      }
      ```
@@ -501,10 +501,10 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
        "decision": {
          "action": "APPLY_SKIP",
          "target_slots": [
-           { "date": "2026-11-29", "session": "lunch" }
+           { "date": "2026-11-29", "session": "morning" }
          ],
          "rejected_slots": [],
-         "session": "lunch",
+         "session": "morning",
          "package_tier": "unspecified",
          "dietary_notes": null,
          "allergens": [],
@@ -512,7 +512,7 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
          "confidence": 0.91,
          "abstained": false,
          "cutoff_blocked": false,
-         "raw_json": { "a": "APPLY_SKIP", "d": [1], "s": "lunch", "k": "unspecified", "u": 0, "r": 0 }
+         "raw_json": { "a": "APPLY_SKIP", "d": [1], "s": "morning", "k": "unspecified", "u": 0, "r": 0 }
        },
        "agent_reply_text": null
      }
@@ -585,8 +585,8 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
 ```json
 {
   "error": {
-    "code": "LUNCH_CUTOFF_EXCEEDED",
-    "message": "Batas waktu skip makan siang (08:30 WIB) sudah terlewat.",
+    "code": "MORNING_CUTOFF_EXCEEDED",
+    "message": "Batas waktu skip makan pagi (00:00 WIB) sudah terlewat.",
     "details": {}
   }
 }
@@ -606,7 +606,7 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
 | :--- | :--- | :--- |
 | **Public / Health** | `GET /health`, `GET /packages` | `GET /health` verifies PG connectivity (`200 OK`). `GET /packages` returns active catering packages for catalog & subscription forms. |
 | **Auth** | `POST /auth/otp/request`, `POST /auth/register`, `POST /auth/reset-password`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` | Normalize phone (`strip non-digits; leading 0 -> 62`), coerce empty `email=""` -> `NULL`. `otp/request` enforces `1 OTP / 60s / phone` + `10 req / 15m / IP`, sends only existing phones on `RESET_PASSWORD` (generic `200`), and calls `ae-api /internal/wa/send` **synchronously** (5s timeout). `register` & `reset-password` verify `phone_otps` (`attempts <= 5`, TTL 5m). `DEV_OTP_BYPASS` blocked when `NODE_ENV=production`. |
-| **Student** | `GET /student/dashboard`, `POST /student/subscriptions`, `POST /student/skips`, `DELETE /student/skips/:deliveryId`, `PATCH /student/profile` | `GET /dashboard` returns active sub, derived `remaining_quota`, upcoming `deliveries[]`, `skip_history[]`, and profile/dietary fields. Acquire `pg_advisory_xact_lock(hashtext('cust:' || customer_id::text))` on skip mutations; enforce WIB cutoff (`lunch < 08:30`, `dinner < 15:00`). `POST /skips` requires `status='SCHEDULED'`, flips -> `SKIPPED` + appends next free `delivery_days x sessions_allowed` tail row. `DELETE /skips/:id` requires `status='SKIPPED'`, before cutoff, and `tail.id != target.id`, flips -> `SCHEDULED` + deletes latest tail row. `PATCH /profile` accepts partial `{ full_name, dorm_cluster, room_detail, dietary_notes, allergens[] }`. |
+| **Student** | `GET /student/dashboard`, `POST /student/subscriptions`, `POST /student/skips`, `DELETE /student/skips/:deliveryId`, `PATCH /student/profile` | `GET /dashboard` returns active sub, derived `remaining_quota`, upcoming `deliveries[]`, `skip_history[]`, and profile/dietary fields. Acquire `pg_advisory_xact_lock(hashtext('cust:' || customer_id::text))` on skip mutations; enforce WIB cutoff (`morning < 00:00`, `afternoon < 12:00`). `POST /skips` requires `status='SCHEDULED'`, flips -> `SKIPPED` + appends next free `delivery_days x sessions_allowed` tail row. `DELETE /skips/:id` requires `status='SKIPPED'`, before cutoff, and `tail.id != target.id`, flips -> `SCHEDULED` + deletes latest tail row. `PATCH /profile` accepts partial `{ full_name, dorm_cluster, room_detail, dietary_notes, allergens[] }`. |
 | **Admin HITL** | `GET /admin/hitl`, `POST /admin/hitl/:id/approve`, `POST /admin/hitl/:id/reject`, `POST /admin/hitl/:id/link-customer` | Approve runs in PG TX under `pg_advisory_xact_lock(hashtext(chat_key))` (+ customer delivery lock if mutating slots), checks `expected_version` & `last_turn_id` watermark (else **`409 Conflict`** + `latest_draft`), applies `override_payload` (`target_slots[]` or `package_id` for `RENEW_PACKAGE`), soft-archives `chat_messages`, enqueues `APPROVE_RECEIPT` outbox (capped at `attempts >= 8 -> FAILED`). `link-customer` attaches/creates `users` row (requiring canonical `628...` phone if `chat_key` is unresolved `@lid`). |
 | **Admin Subs, Manifest & Log** | `GET /admin/manifest?date=YYYY-MM-DD`, `PATCH /admin/deliveries/:id`, `POST /admin/deliveries/finalize-session`, `GET /admin/subscriptions`, `POST /admin/subscriptions/:id/approve`, `POST /admin/subscriptions/:id/reject`, `GET/POST/PATCH /admin/customers`, `GET /admin/audit-logs?limit=50` | 100% functional manually with `ae-api` stopped. `subscriptions/:id/approve` locks customer, sets `ACTIVE`, and walks `delivery_days x sessions_allowed` after `COALESCE(MAX(existing SCHEDULED slot), today_wib)` skipping active occupied slots. `finalize-session` (`{ date, session }`) and midnight WIB cron BOTH flip `SCHEDULED -> DELIVERED` and mark subscriptions `EXHAUSTED` when 0 `SCHEDULED` rows remain. `GET /admin/audit-logs?limit=50` is computed via a **read-only SQL `UNION ALL`** over `hitl_drafts` (`resolved_at IS NOT NULL`), `subscriptions` (`approved_at IS NOT NULL`), and `catering_deliveries` (`source = 'ADMIN_MANUAL'`) ordered by timestamp DESC — zero extra 13th table required. |
 | **Admin WA & Config** | `GET /admin/config`, `PUT /admin/config`, `POST /admin/wa/pair-code`, `GET /admin/wa/qr`, `GET /admin/wa/status` | Reads/updates `app_config` (`bot_mode_override`, `bot_schedule` multi-rule weekly WIB schedule, `today_menu`, `sop_faq`); proxies WA pairing/status via `ae-api` (displays `WORKING`, `SCAN_QR_CODE`, `STOPPED`, `FAILED`, or `PASSKEY_*` statuses clearly). |
@@ -619,7 +619,7 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
 
 1. **Data Wrangling & Synthetic Ops (`Playbook:278-289`):**
    - `ds/notebooks/01_raw_xlsx_assessment.ipynb` documents gathering, assessment, and exploratory analysis for the authorized workbook. `ds/notebooks/01b_raw_xlsx_cleaning.ipynb` documents cleaning and generates the synthetic CSV. If the workbook is unavailable, record the access gap and use the synthetic pipeline. Publish only aggregate assessment results.
-   - `ds/data_public/namirims_synthetic_ops.csv` + `ds/DATA_DICTIONARY.md`: 12 complete calendar weeks (84 days) ending on an explicit WIB reference date, generated from a fixed seed. Grain is `service_date × session × dorm_cluster × package`, covering Asrama IPB, Asrama Cifor, Kost, Paket Harian/Hemat/Nikmat/Kenyang, and lunch/dinner. Each row contains `scheduled_count` (original slots), `skipped_count`, and `is_synthetic=true`. Sundays have zero slots in the simulation. Missing keys fail validation.
+   - `ds/data_public/namirims_synthetic_ops.csv` + `ds/DATA_DICTIONARY.md`: 12 complete calendar weeks (84 days) ending on an explicit WIB reference date, generated from a fixed seed. Grain is `service_date × session × dorm_cluster × package`, covering Asrama IPB, Asrama Cifor, Kost, Paket Harian/Hemat/Nikmat/Kenyang, and morning/afternoon. Each row contains `scheduled_count` (original slots), `skipped_count`, and `is_synthetic=true`. Sundays have zero slots in the simulation. Missing keys fail validation.
 2. **7-Day Forecasting & Skip Analytics (`Playbook:360-366`):**
    - `ds/notebooks/02_demand_forecasting.ipynb`: Analyzes portion variation, weighted skip rates and excess portions under a schedule-before-skips scenario. Aggregate across packages per date, dorm and session. Net portions are scheduled minus skipped. Skip rate is total skipped divided by total scheduled. At zero scheduled slots, store rate 0 and display “tidak ada jadwal”.
    - Compare Seasonal Naive (lag 7) and LightGBM using chronological 8-week training, 2-week validation and 2-week holdout splits. Evaluate aligned 7-day origins with recursive LightGBM lags, choose the lower validation MAE (Seasonal Naive wins ties) and report both holdout MAE, RMSE and MAPE of positive actuals with the number excluded. Refit the winner on all history and forecast the seven dates after the WIB reference date.

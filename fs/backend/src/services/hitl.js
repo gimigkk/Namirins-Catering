@@ -8,7 +8,7 @@ const WIB_FORMATTER = new Intl.DateTimeFormat('en-CA', {
   hourCycle: 'h23',
 });
 
-const CUTOFF_MINUTES = { lunch: 8 * 60 + 30, dinner: 15 * 60 };
+const CUTOFF_MINUTES = { morning: 0, afternoon: 12 * 60 };
 
 export function wibParts(now = new Date()) {
   const parts = Object.fromEntries(
@@ -46,8 +46,8 @@ export function normalizeTargetSlots(input) {
     if (!isIsoDate(date)) continue;
     const rawSession = String(item.session ?? '').trim().toLowerCase();
     const sessions = rawSession === 'both'
-      ? ['lunch', 'dinner']
-      : (rawSession === 'lunch' || rawSession === 'dinner' ? [rawSession] : []);
+      ? ['morning', 'afternoon']
+      : (rawSession === 'morning' || rawSession === 'afternoon' ? [rawSession] : []);
     for (const session of sessions) {
       const key = `${date}|${session}`;
       if (seen.has(key)) continue;

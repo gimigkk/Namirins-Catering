@@ -51,11 +51,11 @@ test('PostgreSQL 16 foundation', async (t) => {
     const { rows: [pack] } = await database.query('SELECT * FROM packages');
     assert.equal(pack.meals_included, 10);
     assert.deepEqual(pack.delivery_days, [1, 2, 3, 4, 5, 6]);
-    assert.deepEqual(pack.sessions_allowed, ['lunch', 'dinner']);
+    assert.deepEqual(pack.sessions_allowed, ['morning', 'afternoon']);
     const config = Object.fromEntries((await database.query('SELECT key, value FROM app_config')).rows.map(({ key, value }) => [key, value]));
     assert.deepEqual(config.bot_schedule, []);
     assert.equal(config.bot_mode_override, 'PASSIVE');
-    assert.deepEqual(config.today_menu, { lunch: '', dinner: '' });
+    assert.deepEqual(config.today_menu, { morning: '', afternoon: '' });
     assert.equal(config.wa_status.status, 'STOPPED');
     assert.equal(config.sop_faq, '');
   });
@@ -111,7 +111,7 @@ test('PostgreSQL 16 foundation', async (t) => {
     const { rows: [admin] } = await database.query('SELECT id FROM users');
     const { rows: [pack] } = await database.query('SELECT id FROM packages');
     const { rows: [sub] } = await database.query("INSERT INTO subscriptions (customer_id, package_id, status, total_meals, start_date) VALUES ($1,$2,'ACTIVE',10,'2026-12-11') RETURNING id", [admin.id, pack.id]);
-    const slot = "INSERT INTO catering_deliveries (subscription_id, customer_id, delivery_date, session, status) VALUES ($1,$2,'2026-12-11','lunch',$3)";
+    const slot = "INSERT INTO catering_deliveries (subscription_id, customer_id, delivery_date, session, status) VALUES ($1,$2,'2026-12-11','morning',$3)";
     await database.query(slot, [sub.id, admin.id, 'CANCELLED']);
     await database.query(slot, [sub.id, admin.id, 'SCHEDULED']);
     await assert.rejects(database.query(slot, [sub.id, admin.id, 'SKIPPED']), { code: '23505' });

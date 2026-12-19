@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import namirimsLogo from '../assets/namirims-logo.png';
 import {
   IconHome,
-  IconClipboardList,
   IconInbox,
+  IconClipboardList,
   IconUser,
   IconSliders,
   IconSidebarToggle,
@@ -11,8 +11,8 @@ import {
 
 const NAV_ITEMS = [
   { id: 'home', label: 'Beranda', icon: IconHome },
-  { id: 'manifest', label: 'Manifest', icon: IconClipboardList },
   { id: 'queue', label: 'Antrean', icon: IconInbox },
+  { id: 'manifest', label: 'Manifes', icon: IconClipboardList },
   { id: 'customers', label: 'Pelanggan', icon: IconUser },
   { id: 'settings', label: 'Bot', icon: IconSliders },
 ];
@@ -21,11 +21,10 @@ export function AppShell({
   activeTab,
   onSelectTab,
   pendingCount,
-  pendingSubsCount = 0,
-  hideBottomNav = false,
   portalMode,
   onTogglePortalMode,
   isPreviewMode,
+  hideMobileNav = false,
   children,
 }) {
   const [collapsed, setCollapsed] = useState(false);
@@ -46,16 +45,16 @@ export function AppShell({
               <img
                 src={namirimsLogo}
                 alt="Logo Namirims Catering"
-                width={40}
-                height={40}
-                className={`${collapsed ? 'w-9 h-9' : 'w-10 h-10'} object-contain shrink-0 select-none`}
+                width={38}
+                height={38}
+                className="w-[38px] h-[38px] object-contain shrink-0 select-none"
               />
               {!collapsed && (
                 <div className="min-w-0">
                   <p className="text-sm font-extrabold text-white tracking-tight truncate">
                     Namirims Catering
                   </p>
-                  <p className="text-xs text-[#E5CFC0] truncate">
+                  <p className="text-xs text-[#A5B4C7] truncate">
                     {isPreviewMode ? 'Portal Dapur · Pratinjau' : 'Portal Dapur · Online'}
                   </p>
                 </div>
@@ -66,7 +65,7 @@ export function AppShell({
               onClick={() => setCollapsed((v) => !v)}
               aria-expanded={!collapsed}
               aria-label={collapsed ? 'Buka sidebar navigasi' : 'Ringkas sidebar navigasi'}
-              className="w-11 h-11 rounded-xl text-[#E7D5C6] hover:bg-white/10 inline-flex items-center justify-center shrink-0"
+              className="w-11 h-11 rounded-xl text-[#D7E0EC] hover:bg-white/10 inline-flex items-center justify-center shrink-0"
             >
               <IconSidebarToggle className="w-5 h-5" />
             </button>
@@ -74,19 +73,13 @@ export function AppShell({
 
           <nav className="mt-5 flex-1 flex flex-col gap-1.5" aria-label="Menu Admin">
             {!collapsed && (
-              <span className="px-3 pb-1 text-[11px] font-bold tracking-wider uppercase text-[#C8A896]">
+              <span className="px-3 pb-1 text-[11px] font-bold tracking-wider uppercase text-[#8FA0B5]">
                 Operasional
               </span>
             )}
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
-              const badgeCount =
-                item.id === 'queue'
-                  ? pendingCount
-                  : item.id === 'customers'
-                    ? pendingSubsCount
-                    : 0;
               return (
                 <button
                   key={item.id}
@@ -99,9 +92,9 @@ export function AppShell({
                 >
                   <span className="relative inline-flex items-center justify-center shrink-0">
                     <Icon className="w-5 h-5" />
-                    {badgeCount > 0 && (
-                      <span className="absolute -top-1.5 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-[#C81D08] text-white ring-2 ring-[#22130A] text-[10px] font-extrabold inline-flex items-center justify-center">
-                        {badgeCount}
+                    {item.id === 'queue' && pendingCount > 0 && (
+                      <span className="absolute -top-1.5 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-[#C42424] text-white text-[10px] font-extrabold inline-flex items-center justify-center">
+                        {pendingCount}
                       </span>
                     )}
                   </span>
@@ -126,43 +119,16 @@ export function AppShell({
       )}
 
       <main className="app-main" id="main-content">
-        {portalMode === 'admin' && activeTab !== 'home' && (
-          <div className="lg:hidden mb-4 flex items-center justify-between gap-2.5 px-3 py-2 rounded-2xl bg-white border border-[#EFE4BE] shadow-[0_2px_8px_rgba(36,20,11,0.05)]">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <img
-                src={namirimsLogo}
-                alt="Logo Namirims Catering"
-                width={32}
-                height={32}
-                className="w-8 h-8 object-contain shrink-0 select-none"
-              />
-              <div className="min-w-0">
-                <p className="text-xs font-extrabold text-[#24140B] leading-tight truncate">
-                  Namirims Catering
-                </p>
-                <p className="text-[11px] text-[#705543] leading-tight truncate">
-                  {isPreviewMode ? 'Portal Dapur · Pratinjau' : 'Portal Dapur · Online'}
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
         {children}
       </main>
 
-      {/* Mobile & Tablet Floating Dark Capsule Bottom Nav (5-Tab Kitchen UX) */}
-      {portalMode === 'admin' && !hideBottomNav && (
+      {/* Mobile & Tablet Floating Dark Capsule Bottom Nav (5 primary tabs) */}
+      {portalMode === 'admin' && !hideMobileNav && (
         <div className="floating-nav-wrap">
           <nav className="floating-nav" aria-label="Navigasi utama">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
-              const badgeCount =
-                item.id === 'queue'
-                  ? pendingCount
-                  : item.id === 'customers'
-                    ? pendingSubsCount
-                    : 0;
               return (
                 <button
                   key={item.id}
@@ -174,16 +140,16 @@ export function AppShell({
                 >
                   <span className="relative inline-flex items-center justify-center">
                     <Icon className="w-5 h-5" />
-                    {badgeCount > 0 && (
+                    {item.id === 'queue' && pendingCount > 0 && (
                       <span
-                        className="absolute -top-1.5 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-[#C81D08] text-white ring-2 ring-[#22130A] text-[9px] font-extrabold inline-flex items-center justify-center"
-                        aria-label={`${badgeCount} menunggu`}
+                        className="absolute -top-1 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#C42424] text-white text-[9px] font-extrabold inline-flex items-center justify-center"
+                        aria-label={`${pendingCount} antrean menunggu`}
                       >
-                        {badgeCount}
+                        {pendingCount}
                       </span>
                     )}
                   </span>
-                  <span>{item.label}</span>
+                  <span className="truncate max-w-full">{item.label}</span>
                 </button>
               );
             })}

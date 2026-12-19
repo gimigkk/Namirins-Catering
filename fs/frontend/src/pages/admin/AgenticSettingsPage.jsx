@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import toolboxIllustration from '../../assets/illustrations/ops-toolbox.png';
 import { Modal } from '../../components/Modal.jsx';
-import { IconArrowLeft, IconPlus } from '../../components/Icons.jsx';
+import { IconPlus } from '../../components/Icons.jsx';
+import { nowWibDayKey } from '../../lib/wib.js';
 
 const DAYS = [
   { key: 'MON', label: 'Sen' },
@@ -126,7 +127,6 @@ export function AgenticSettingsPage({
   config,
   waQrData,
   isPreviewMode,
-  onBack,
   onUpdateConfig,
   onRequestPairCode,
   onRefreshWaStatus,
@@ -135,20 +135,31 @@ export function AgenticSettingsPage({
   const [waTab, setWaTab] = useState('qr'); // 'qr' | 'pair'
   const [pairPhone, setPairPhone] = useState('');
   const [pairCode, setPairCode] = useState('');
+  const [pairError, setPairError] = useState('');
   const [pairLoading, setPairLoading] = useState(false);
   const [pairCopied, setPairCopied] = useState(false);
 
   // Add schedule form state
   const [newLabel, setNewLabel] = useState('');
   const [newStart, setNewStart] = useState('12:00');
-  const [newEnd, setNewEnd] = useState('15:00');
+  const [newEnd, setNewEnd] = useState('12:00');
   const [newDays, setNewDays] = useState(['MON', 'TUE', 'WED', 'THU', 'FRI']);
+  const [ruleError, setRuleError] = useState('');
 
-  // Menu & SOP inline editor state
-  const [menuLunch, setMenuLunch] = useState(config.today_menu?.lunch || '');
-  const [menuDinner, setMenuDinner] = useState(config.today_menu?.dinner || '');
+  // Menu & SOP inline editor state (synced when live config hydrates)
+  const [menuMorning, setMenuMorning] = useState(config.today_menu?.morning || '');
+  const [menuAfternoon, setMenuAfternoon] = useState(config.today_menu?.afternoon || '');
   const [sopFaq, setSopFaq] = useState(config.sop_faq || '');
+  const [menuDirty, setMenuDirty] = useState(false);
+  const [menuSaving, setMenuSaving] = useState(false);
   const [menuSaved, setMenuSaved] = useState(false);
+
+  useEffect(() => {
+    if (menuDirty) return;
+    setMenuMorning(config.today_menu?.morning || '');
+    setMenuAfternoon(config.today_menu?.afternoon || '');
+    setSopFaq(config.sop_faq || '');
+  }, [config.today_menu?.morning, config.today_menu?.afternoon, config.sop_faq, menuDirty]);
 
   const weeklySegments = useMemo(
     () => buildWeeklySegments(config.bot_schedule || []),
@@ -156,29 +167,32 @@ export function AgenticSettingsPage({
   );
 
   // Highlight Wednesday ("Rab") in preview to match wireframe, or actual WIB weekday live
-  const todayKey = isPreviewMode
-    ? 'WED'
-    : ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][new Date().getDay()];
+  const todayKey = isPreviewMode ? 'WED' : nowWibDayKey();
 
   function handleModeChange(mode) {
-    onUpdateConfig({ ...config, bot_mode_override: mode });
+    onUpdateConfig({ bot_mode_override: mode }).catch(() => {});
   }
 
   function handleToggleRule(id) {
     const next = (config.bot_schedule || []).map((rule) =>
       rule.id === id ? { ...rule, enabled: !rule.enabled } : rule,
     );
-    onUpdateConfig({ ...config, bot_schedule: next });
+    onUpdateConfig({ bot_schedule: next }).catch(() => {});
   }
 
   function handleDeleteRule(id) {
     const next = (config.bot_schedule || []).filter((rule) => rule.id !== id);
-    onUpdateConfig({ ...config, bot_schedule: next });
+    onUpdateConfig({ bot_schedule: next }).catch(() => {});
   }
 
-  function handleAddRule(e) {
+  async function handleAddRule(e) {
     e.preventDefault();
     if (!newLabel.trim() || newDays.length === 0) return;
+    if (newStart === newEnd) {
+      setRuleError('Jam mulai dan jam selesai tidak boleh sama.');
+      return;
+    }
+    setRuleError('');
     const nextRule = {
       id: `rule-${Date.now()}`,
       label: newLabel.trim(),
@@ -187,12 +201,15 @@ export function AgenticSettingsPage({
       end: newEnd,
       enabled: true,
     };
-    onUpdateConfig({
-      ...config,
-      bot_schedule: [...(config.bot_schedule || []), nextRule],
-    });
-    setNewLabel('');
-    setAddRuleOpen(false);
+    try {
+      await onUpdateConfig({
+        bot_schedule: [...(config.bot_schedule || []), nextRule],
+      });
+      setNewLabel('');
+      setAddRuleOpen(false);
+    } catch {
+      setRuleError('Gagal menyimpan jadwal baru.');
+    }
   }
 
   function toggleNewDay(dayKey) {
@@ -201,24 +218,35 @@ export function AgenticSettingsPage({
     );
   }
 
-  function handleSaveMenuSop(e) {
+  async function handleSaveMenuSop(e) {
     e.preventDefault();
-    onUpdateConfig({
-      ...config,
-      today_menu: { lunch: menuLunch, dinner: menuDinner },
-      sop_faq: sopFaq,
-    });
-    setMenuSaved(true);
-    window.setTimeout(() => setMenuSaved(false), 2500);
+    setMenuSaving(true);
+    setMenuSaved(false);
+    try {
+      await onUpdateConfig({
+        today_menu: { morning: menuMorning, afternoon: menuAfternoon },
+        sop_faq: sopFaq,
+      });
+      setMenuDirty(false);
+      setMenuSaved(true);
+      window.setTimeout(() => setMenuSaved(false), 2500);
+    } catch {
+      setMenuSaved(false);
+    } finally {
+      setMenuSaving(false);
+    }
   }
 
   async function handlePairSubmit(e) {
     e.preventDefault();
     if (!pairPhone.trim()) return;
     setPairLoading(true);
+    setPairError('');
     try {
       const code = await onRequestPairCode(pairPhone);
       setPairCode(code);
+    } catch (err) {
+      setPairError(err instanceof Error ? err.message : 'Gagal meminta kode pairing WhatsApp.');
     } finally {
       setPairLoading(false);
     }
@@ -239,30 +267,30 @@ export function AgenticSettingsPage({
 
   return (
     <div className="space-y-5">
-      {/* Header matching Wireframe Screen 5 */}
+      {/* Compact Operate Header on mobile (<768px) */}
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label="Kembali ke Beranda"
-            className="w-11 h-11 -ml-2.5 rounded-full hover:bg-white/80 text-[#26110B] inline-flex items-center justify-center"
-          >
-            <IconArrowLeft className="w-5 h-5" />
-          </button>
-          <h1 className="mt-1 text-[30px] sm:text-[34px] font-extrabold text-[#24140B] leading-[1.08] tracking-[-0.025em]">
-            Bot &amp; Jadwal
-            <br />
-            operasional.
-          </h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-[24px] sm:text-[32px] font-extrabold text-[#111827] leading-[1.1] tracking-[-0.025em]">
+              Pengaturan Bot WA
+            </h1>
+            {isPreviewMode && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#E6EDF6] text-[#334155] text-[11px] font-bold">
+                Data Pratinjau
+              </span>
+            )}
+          </div>
+          <p className="mt-1 text-xs font-medium text-[#526071]">
+            Atur jadwal balasan otomatis, tautan WhatsApp dapur, dan menu harian.
+          </p>
         </div>
         <img
           src={toolboxIllustration}
           alt=""
-          width={120}
-          height={102}
+          width={110}
+          height={94}
           fetchPriority="high"
-          className="hidden sm:block w-[122px] h-auto shrink-0 select-none pointer-events-none mt-2"
+          className="hidden md:block w-[110px] h-auto shrink-0 select-none pointer-events-none"
         />
       </header>
 
@@ -272,23 +300,23 @@ export function AgenticSettingsPage({
           {/* Card 1: Mode Operasional Bot */}
           <section aria-labelledby="bot-mode-heading" className="surface-card p-5 space-y-3.5">
             <div>
-              <h2 id="bot-mode-heading" className="text-[16px] font-extrabold text-[#26110B]">
+              <h2 id="bot-mode-heading" className="text-[16px] font-extrabold text-[#111827]">
                 Mode Operasional Bot
               </h2>
-              <p className="text-xs text-[#745042] mt-0.5">
+              <p className="text-xs text-[#526071] mt-0.5">
                 Pilih kendali eksekusi balasan otomatis &amp; manifes:
               </p>
             </div>
 
             <div
-              className="grid grid-cols-3 gap-1.5 p-1.5 rounded-[16px] bg-[#FCF4D9]"
+              className="grid grid-cols-3 gap-1.5 p-1.5 rounded-[16px] bg-[#EDF2F8]"
               role="radiogroup"
               aria-label="Mode operasional bot"
             >
               {[
-                { id: 'AGENTIC', title: 'Otomatis', sub: 'Auto-reply' },
-                { id: 'PASSIVE', title: 'Manual', sub: '100% Admin' },
-                { id: 'AUTO', title: 'Terjadwal', sub: 'Ikut Jam' },
+                { id: 'AGENTIC', title: 'Aktif', sub: 'Balas Otomatis' },
+                { id: 'PASSIVE', title: 'Pasif', sub: 'Hanya Catat' },
+                { id: 'AUTO', title: 'Otomatis', sub: 'Ikut Jadwal' },
               ].map((opt) => {
                 const active = config.bot_mode_override === opt.id;
                 return (
@@ -300,12 +328,12 @@ export function AgenticSettingsPage({
                     onClick={() => handleModeChange(opt.id)}
                     className={`min-h-[54px] rounded-[12px] px-2 py-2 text-center transition-all ${
                       active
-                        ? 'bg-[#FCE130] text-[#24140B] shadow-[0_2px_8px_rgba(36,20,11,0.1)]'
-                        : 'text-[#705543] hover:text-[#24140B]'
+                        ? 'bg-white text-[#111827] shadow-[0_2px_8px_rgba(17,24,39,0.08)]'
+                        : 'text-[#526071] hover:text-[#111827]'
                     }`}
                   >
                     <span className="block text-sm font-extrabold leading-tight">{opt.title}</span>
-                    <span className={`block text-[11px] font-medium mt-0.5 ${active ? 'text-[#4A3121]' : 'text-[#705543]'}`}>
+                    <span className="block text-[11px] font-medium text-[#526071] mt-0.5">
                       {opt.sub}
                     </span>
                   </button>
@@ -313,7 +341,7 @@ export function AgenticSettingsPage({
               })}
             </div>
 
-            <p className="text-xs text-[#745042] leading-relaxed">
+            <p className="text-xs text-[#526071] leading-relaxed">
               Perhatian: Master switch mengabaikan jadwal operasional secara instan tanpa konfirmasi ulang.
             </p>
           </section>
@@ -321,11 +349,11 @@ export function AgenticSettingsPage({
           {/* Card 2: Jadwal Mingguan Bot (Data-driven 7-day vertical timeline) */}
           <section aria-labelledby="weekly-timeline-heading" className="surface-card p-5 space-y-4">
             <div>
-              <h2 id="weekly-timeline-heading" className="text-[16px] font-extrabold text-[#26110B]">
+              <h2 id="weekly-timeline-heading" className="text-[16px] font-extrabold text-[#111827]">
                 Jadwal mingguan bot
               </h2>
-              <p className="text-xs text-[#745042] mt-0.5">
-                Visualisasi jam aktif agentic 7 hari
+              <p className="text-xs text-[#526071] mt-0.5">
+                Visualisasi jam aktif balas otomatis 7 hari (WIB)
               </p>
             </div>
 
@@ -340,7 +368,7 @@ export function AgenticSettingsPage({
                       <span
                         key={d.key}
                         className={`text-xs ${
-                          isToday ? 'font-extrabold text-[#26110B]' : 'font-semibold text-[#745042]'
+                          isToday ? 'font-extrabold text-[#111827]' : 'font-semibold text-[#526071]'
                         }`}
                       >
                         {d.label}
@@ -357,7 +385,7 @@ export function AgenticSettingsPage({
                       <span
                         key={label}
                         style={{ top: `${(idx / 6) * 100}%` }}
-                        className="absolute left-0 -translate-y-1/2 text-[10px] font-semibold text-[#745042] tabular-nums"
+                        className="absolute left-0 -translate-y-1/2 text-[10px] font-semibold text-[#526071] tabular-nums"
                       >
                         {label}
                       </span>
@@ -374,7 +402,7 @@ export function AgenticSettingsPage({
                           <span
                             key={h}
                             style={{ top: `${(idx / 6) * 100}%` }}
-                            className="absolute inset-x-0 border-t border-[#F7EDE0] pointer-events-none"
+                            className="absolute inset-x-0 border-t border-[#EDF2F8] pointer-events-none"
                             aria-hidden="true"
                           />
                         ))}
@@ -382,7 +410,7 @@ export function AgenticSettingsPage({
                         {/* Passive center line */}
                         <span
                           className={`w-[1.5px] h-full ${
-                            isToday ? 'bg-[#24140B]/60' : 'bg-[#E5C542]'
+                            isToday ? 'bg-[#141A24]/60' : 'bg-[#CBD5E1]'
                           }`}
                           aria-hidden="true"
                         />
@@ -397,25 +425,21 @@ export function AgenticSettingsPage({
                                 style={{ top: `${topPct}%`, height: `${heightPct}%` }}
                                 title={`${day.label}: ${formatHour(startMin)} - ${formatHour(endMin)} WIB`}
                                 className={`absolute w-2.5 rounded-full ${
-                                  isToday ? 'bg-[#24140B]' : 'bg-[#E5C542]'
+                                  isToday ? 'bg-[#141A24]' : 'bg-[#CBD5E1]'
                                 }`}
                               />
-                              {endMin < 1440 && (
+                              {isToday && endMin < 1440 && (
                                 <span
                                   style={{ top: `${topPct + heightPct}%` }}
-                                  className={`absolute translate-y-1 px-1 rounded bg-white/95 text-[9px] font-bold tabular-nums ${
-                                    isToday ? 'text-[#26110B]' : 'text-[#745042]'
-                                  }`}
+                                  className="absolute translate-y-1 px-1 rounded bg-white/95 text-[9px] font-bold tabular-nums text-[#111827] z-10"
                                 >
                                   {formatHour(endMin)}
                                 </span>
                               )}
-                              {startMin > 0 && (
+                              {isToday && startMin > 0 && (
                                 <span
                                   style={{ top: `${topPct}%` }}
-                                  className={`absolute -translate-y-3.5 px-1 rounded bg-white/95 text-[9px] font-bold tabular-nums ${
-                                    isToday ? 'text-[#26110B]' : 'text-[#745042]'
-                                  }`}
+                                  className="absolute -translate-y-3.5 px-1 rounded bg-white/95 text-[9px] font-bold tabular-nums text-[#111827] z-10"
                                 >
                                   {formatHour(startMin)}
                                 </span>
@@ -431,17 +455,17 @@ export function AgenticSettingsPage({
             </div>
 
             {/* Legend */}
-            <div className="pt-2 border-t border-[#EFE4BE] flex flex-wrap items-center justify-center gap-4 text-[11px] font-semibold text-[#705543]">
-              <span className="inline-flex items-center gap-1.5 text-[#24140B]">
-                <span className="w-2.5 h-2.5 rounded-xs bg-[#24140B]" aria-hidden="true" />
+            <div className="pt-2 border-t border-[#EDF2F8] flex flex-wrap items-center justify-center gap-4 text-[11px] font-semibold text-[#526071]">
+              <span className="inline-flex items-center gap-1.5 text-[#111827]">
+                <span className="w-2.5 h-2.5 rounded-xs bg-[#141A24]" aria-hidden="true" />
                 Hari ini (Aktif)
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-xs bg-[#E5C542]" aria-hidden="true" />
+                <span className="w-2.5 h-2.5 rounded-xs bg-[#CBD5E1]" aria-hidden="true" />
                 Jadwal aktif
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-0.5 bg-[#C4A48A]" aria-hidden="true" />
+                <span className="w-3 h-0.5 bg-[#94A3B8]" aria-hidden="true" />
                 Pasif (Manual)
               </span>
             </div>
@@ -451,12 +475,12 @@ export function AgenticSettingsPage({
           <section aria-labelledby="setup-jadwal-heading" className="space-y-2">
             <h2
               id="setup-jadwal-heading"
-              className="px-1 text-[11px] font-bold tracking-[0.06em] uppercase text-[#745042]"
+              className="px-1 text-[11px] font-bold tracking-[0.06em] uppercase text-[#526071]"
             >
               SETUP JADWAL
             </h2>
 
-            <div className="surface-card divide-y divide-[#EBD9C7]">
+            <div className="surface-card divide-y divide-[#EDF2F8]">
               {(config.bot_schedule || []).map((rule) => (
                 <div
                   key={rule.id}
@@ -465,12 +489,12 @@ export function AgenticSettingsPage({
                   <div className="min-w-0">
                     <p
                       className={`text-[16px] font-extrabold tabular-nums ${
-                        rule.enabled ? 'text-[#26110B]' : 'text-[#9C7B6D]'
+                        rule.enabled ? 'text-[#111827]' : 'text-[#6B778C]'
                       }`}
                     >
                       {rule.start} - {rule.end} WIB
                     </p>
-                    <p className="text-xs text-[#745042] mt-0.5 truncate">
+                    <p className="text-xs text-[#526071] mt-0.5 truncate">
                       {rule.label}, {formatDaysIndonesian(rule.days)}
                     </p>
                   </div>
@@ -480,7 +504,7 @@ export function AgenticSettingsPage({
                       type="button"
                       onClick={() => handleDeleteRule(rule.id)}
                       aria-label={`Hapus jadwal ${rule.label}`}
-                      className="min-h-[44px] px-2 text-xs font-semibold text-[#745042] hover:text-[#A81508] rounded-lg"
+                      className="min-h-[44px] px-2 text-xs font-semibold text-[#526071] hover:text-[#C42424] rounded-lg"
                     >
                       Hapus
                     </button>
@@ -490,9 +514,9 @@ export function AgenticSettingsPage({
                       aria-checked={rule.enabled}
                       aria-label={`Aktifkan jadwal ${rule.label}`}
                       onClick={() => handleToggleRule(rule.id)}
-                      className="brand-switch"
+                      className="lime-switch"
                     >
-                      <span className="brand-switch-thumb" />
+                      <span className="lime-switch-thumb" />
                     </button>
                   </div>
                 </div>
@@ -501,7 +525,7 @@ export function AgenticSettingsPage({
               <button
                 type="button"
                 onClick={() => setAddRuleOpen(true)}
-                className="w-full min-h-[50px] text-sm font-extrabold text-[#24140B] hover:bg-[#FFF7CC] inline-flex items-center justify-center gap-1.5 rounded-b-[22px] transition-colors"
+                className="w-full min-h-[50px] text-sm font-bold text-[#125CE0] hover:bg-[#F7FAFE] inline-flex items-center justify-center gap-1.5 rounded-b-[22px] transition-colors"
               >
                 <IconPlus className="w-4 h-4" />
                 Tambah Jadwal
@@ -516,12 +540,12 @@ export function AgenticSettingsPage({
           <section aria-labelledby="waha-heading" className="surface-card p-5 space-y-4">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <h2 id="waha-heading" className="text-[16px] font-extrabold text-[#26110B]">
+                <h2 id="waha-heading" className="text-[16px] font-extrabold text-[#111827]">
                   Koneksi WhatsApp (WAHA)
                 </h2>
                 <p
                   className={`text-xs font-bold mt-0.5 ${
-                    waWorking ? 'text-[#0F766E]' : 'text-[#C81D08]'
+                    waWorking ? 'text-[#0F766E]' : 'text-[#125CE0]'
                   }`}
                 >
                   {waWorking
@@ -532,21 +556,21 @@ export function AgenticSettingsPage({
               <button
                 type="button"
                 onClick={onRefreshWaStatus}
-                className="min-h-[40px] px-3 rounded-xl bg-[#F7EDE0] hover:bg-[#EBD9C7] text-xs font-bold text-[#26110B] shrink-0"
+                className="min-h-[44px] px-3 rounded-xl bg-[#EDF2F8] hover:bg-[#DCE5F1] text-xs font-bold text-[#111827] shrink-0"
               >
                 Segarkan
               </button>
             </div>
 
             {/* Switch between Scan QR (wireframe) and Mobile 8-char Pairing Code (Contract 4) */}
-            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#F7EDE0]" role="tablist">
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#EDF2F8]" role="tablist">
               <button
                 type="button"
                 role="tab"
                 aria-selected={waTab === 'qr'}
                 onClick={() => setWaTab('qr')}
-                className={`min-h-[40px] rounded-[10px] text-xs font-bold transition-colors ${
-                  waTab === 'qr' ? 'bg-white text-[#26110B] shadow-xs' : 'text-[#745042]'
+                className={`min-h-[44px] rounded-[10px] text-xs font-bold transition-colors ${
+                  waTab === 'qr' ? 'bg-white text-[#111827] shadow-xs' : 'text-[#526071]'
                 }`}
               >
                 Scan QR
@@ -556,8 +580,8 @@ export function AgenticSettingsPage({
                 role="tab"
                 aria-selected={waTab === 'pair'}
                 onClick={() => setWaTab('pair')}
-                className={`min-h-[40px] rounded-[10px] text-xs font-bold transition-colors ${
-                  waTab === 'pair' ? 'bg-white text-[#26110B] shadow-xs' : 'text-[#745042]'
+                className={`min-h-[44px] rounded-[10px] text-xs font-bold transition-colors ${
+                  waTab === 'pair' ? 'bg-white text-[#111827] shadow-xs' : 'text-[#526071]'
                 }`}
               >
                 Kode Pairing (HP)
@@ -566,7 +590,7 @@ export function AgenticSettingsPage({
 
             {waTab === 'qr' ? (
               <div className="space-y-4">
-                <div className="p-4 rounded-2xl bg-white border border-[#EBD9C7] flex flex-col items-center">
+                <div className="p-4 rounded-2xl bg-white border border-[#EDF2F8] flex flex-col items-center">
                   {waQrData ? (
                     <img
                       src={`data:${waQrData.mimetype || 'image/png'};base64,${waQrData.data}`}
@@ -579,27 +603,27 @@ export function AgenticSettingsPage({
                     <PreviewQrSvg />
                   )}
                   {isPreviewMode && (
-                    <p className="mt-2 text-[11px] font-semibold text-[#745042]">
+                    <p className="mt-2 text-[11px] font-semibold text-[#526071]">
                       Pratinjau QR (sambungkan server WAHA untuk QR aktif)
                     </p>
                   )}
                 </div>
 
-                <ol className="space-y-2 text-xs text-[#4A3121] list-none p-0 m-0">
+                <ol className="space-y-2 text-xs text-[#374151] list-none p-0 m-0">
                   <li className="flex items-start gap-2.5">
-                    <span className="w-5 h-5 rounded-md bg-[#FCE130] text-[#24140B] font-extrabold text-[11px] inline-flex items-center justify-center shrink-0">
+                    <span className="w-5 h-5 rounded-md bg-[#E8F0FE] text-[#125CE0] font-extrabold text-[11px] inline-flex items-center justify-center shrink-0">
                       1
                     </span>
                     <span>Buka aplikasi WhatsApp di ponsel Anda</span>
                   </li>
                   <li className="flex items-start gap-2.5">
-                    <span className="w-5 h-5 rounded-md bg-[#FCE130] text-[#24140B] font-extrabold text-[11px] inline-flex items-center justify-center shrink-0">
+                    <span className="w-5 h-5 rounded-md bg-[#E8F0FE] text-[#125CE0] font-extrabold text-[11px] inline-flex items-center justify-center shrink-0">
                       2
                     </span>
                     <span>Buka Pengaturan atau Menu lalu pilih Perangkat Tertaut</span>
                   </li>
                   <li className="flex items-start gap-2.5">
-                    <span className="w-5 h-5 rounded-md bg-[#FCE130] text-[#24140B] font-extrabold text-[11px] inline-flex items-center justify-center shrink-0">
+                    <span className="w-5 h-5 rounded-md bg-[#E8F0FE] text-[#125CE0] font-extrabold text-[11px] inline-flex items-center justify-center shrink-0">
                       3
                     </span>
                     <span>Ketuk Tautkan Perangkat dan arahkan kamera ke kode QR</span>
@@ -608,11 +632,11 @@ export function AgenticSettingsPage({
               </div>
             ) : (
               <form onSubmit={handlePairSubmit} className="space-y-3">
-                <p className="text-xs text-[#745042]">
+                <p className="text-xs text-[#526071]">
                   Tautkan langsung dari 1 ponsel tanpa kamera dengan kode 8 karakter.
                 </p>
                 <div>
-                  <label htmlFor="wa-pair-phone" className="block text-xs font-bold text-[#4D2C20] mb-1">
+                  <label htmlFor="wa-pair-phone" className="block text-xs font-bold text-[#374151] mb-1">
                     Nomor WhatsApp Dapur (628...)
                   </label>
                   <input
@@ -622,19 +646,25 @@ export function AgenticSettingsPage({
                     placeholder="0812xxxxxxxx"
                     value={pairPhone}
                     onChange={(e) => setPairPhone(e.target.value)}
-                    className="w-full min-h-[46px] px-3.5 rounded-xl border border-[#D8BDA4] text-sm"
+                    className="w-full min-h-[46px] px-3.5 rounded-xl border border-[#C5D1E0] text-sm"
                   />
                 </div>
-                <button type="submit" disabled={pairLoading} className="w-full btn-primary-brand">
+                <button type="submit" disabled={pairLoading} className="w-full btn-primary-blue">
                   {pairLoading ? 'Meminta Kode...' : 'Minta Kode Pairing 8 Karakter'}
                 </button>
 
+                {pairError && (
+                  <p className="text-xs font-bold text-[#C42424]" role="alert">
+                    {pairError}
+                  </p>
+                )}
+
                 {pairCode && (
-                  <div className="p-4 rounded-2xl bg-[#FDF8F0] border border-[#D8BDA4] text-center space-y-2">
-                    <p className="text-xs font-semibold text-[#745042]">
+                  <div className="p-4 rounded-2xl bg-[#F1F5FA] border border-[#C5D1E0] text-center space-y-2">
+                    <p className="text-xs font-semibold text-[#526071]">
                       Masukkan kode ini di WhatsApp (Perangkat Tertaut &gt; Tautkan dengan nomor)
                     </p>
-                    <p className="text-2xl font-extrabold tracking-[0.14em] text-[#26110B] tabular-nums">
+                    <p className="text-2xl font-extrabold tracking-[0.14em] text-[#111827] tabular-nums">
                       {pairCode}
                     </p>
                     <button
@@ -653,54 +683,63 @@ export function AgenticSettingsPage({
           {/* Card 4: Today's Menu & SOP/FAQ Editor (Contract 4: PUT /admin/config) */}
           <form onSubmit={handleSaveMenuSop} className="surface-card p-5 space-y-3.5">
             <div>
-              <h2 className="text-[16px] font-extrabold text-[#26110B]">Menu Hari Ini &amp; SOP Bot</h2>
-              <p className="text-xs text-[#745042] mt-0.5">
+              <h2 className="text-[16px] font-extrabold text-[#111827]">Menu Hari Ini &amp; SOP Bot</h2>
+              <p className="text-xs text-[#526071] mt-0.5">
                 Digunakan langsung sebagai rujukan balasan Agentic Reply Bot.
               </p>
             </div>
 
             <div>
-              <label htmlFor="menu-lunch" className="block text-xs font-bold text-[#4D2C20] mb-1">
-                Menu Makan Siang
+              <label htmlFor="menu-morning" className="block text-xs font-bold text-[#374151] mb-1">
+                Menu Makan Pagi
               </label>
               <input
-                id="menu-lunch"
+                id="menu-morning"
                 type="text"
-                value={menuLunch}
-                onChange={(e) => setMenuLunch(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#D8BDA4] text-sm"
+                value={menuMorning}
+                onChange={(e) => {
+                  setMenuMorning(e.target.value);
+                  setMenuDirty(true);
+                }}
+                className="w-full min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] text-sm"
               />
             </div>
 
             <div>
-              <label htmlFor="menu-dinner" className="block text-xs font-bold text-[#4D2C20] mb-1">
-                Menu Makan Malam
+              <label htmlFor="menu-afternoon" className="block text-xs font-bold text-[#374151] mb-1">
+                Menu Makan Sore
               </label>
               <input
-                id="menu-dinner"
+                id="menu-afternoon"
                 type="text"
-                value={menuDinner}
-                onChange={(e) => setMenuDinner(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#D8BDA4] text-sm"
+                value={menuAfternoon}
+                onChange={(e) => {
+                  setMenuAfternoon(e.target.value);
+                  setMenuDirty(true);
+                }}
+                className="w-full min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] text-sm"
               />
             </div>
 
             <div>
-              <label htmlFor="sop-faq" className="block text-xs font-bold text-[#4D2C20] mb-1">
+              <label htmlFor="sop-faq" className="block text-xs font-bold text-[#374151] mb-1">
                 Ringkasan SOP &amp; Harga Paket
               </label>
               <textarea
                 id="sop-faq"
                 rows={3}
                 value={sopFaq}
-                onChange={(e) => setSopFaq(e.target.value)}
-                className="w-full p-3 rounded-xl border border-[#D8BDA4] text-sm leading-relaxed"
+                onChange={(e) => {
+                  setSopFaq(e.target.value);
+                  setMenuDirty(true);
+                }}
+                className="w-full p-3 rounded-xl border border-[#C5D1E0] text-sm leading-relaxed"
               />
             </div>
 
             <div className="flex items-center justify-between gap-2">
-              <button type="submit" className="btn-primary-brand text-sm">
-                Simpan Menu &amp; SOP
+              <button type="submit" disabled={menuSaving} className="btn-primary-blue text-sm">
+                {menuSaving ? 'Menyimpan...' : 'Simpan Menu & SOP'}
               </button>
               {menuSaved && (
                 <span className="text-xs font-bold text-[#0F766E]" role="status">
@@ -721,7 +760,7 @@ export function AgenticSettingsPage({
       >
         <form onSubmit={handleAddRule} className="space-y-4">
           <div>
-            <label htmlFor="rule-label" className="block text-xs font-bold text-[#4D2C20] mb-1">
+            <label htmlFor="rule-label" className="block text-xs font-bold text-[#374151] mb-1">
               Nama Jadwal
             </label>
             <input
@@ -731,13 +770,13 @@ export function AgenticSettingsPage({
               placeholder="Contoh: Shift Sore Dapur"
               value={newLabel}
               onChange={(e) => setNewLabel(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-[#D8BDA4] text-sm"
+              className="w-full min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] text-sm"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="rule-start" className="block text-xs font-bold text-[#4D2C20] mb-1">
+              <label htmlFor="rule-start" className="block text-xs font-bold text-[#374151] mb-1">
                 Mulai (WIB)
               </label>
               <input
@@ -746,11 +785,11 @@ export function AgenticSettingsPage({
                 required
                 value={newStart}
                 onChange={(e) => setNewStart(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#D8BDA4] text-sm"
+                className="w-full min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] text-sm"
               />
             </div>
             <div>
-              <label htmlFor="rule-end" className="block text-xs font-bold text-[#4D2C20] mb-1">
+              <label htmlFor="rule-end" className="block text-xs font-bold text-[#374151] mb-1">
                 Selesai (WIB)
               </label>
               <input
@@ -759,13 +798,13 @@ export function AgenticSettingsPage({
                 required
                 value={newEnd}
                 onChange={(e) => setNewEnd(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#D8BDA4] text-sm"
+                className="w-full min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] text-sm"
               />
             </div>
           </div>
 
           <div>
-            <span className="block text-xs font-bold text-[#4D2C20] mb-2">Hari Berlaku</span>
+            <span className="block text-xs font-bold text-[#374151] mb-2">Hari Berlaku</span>
             <div className="flex flex-wrap gap-2">
               {DAYS.map((d) => {
                 const active = newDays.includes(d.key);
@@ -775,10 +814,10 @@ export function AgenticSettingsPage({
                     type="button"
                     aria-pressed={active}
                     onClick={() => toggleNewDay(d.key)}
-                    className={`min-h-[40px] min-w-[46px] px-3 rounded-xl text-xs font-bold border transition-colors ${
+                    className={`min-h-[44px] min-w-[46px] px-3 rounded-xl text-xs font-bold border transition-colors ${
                       active
-                        ? 'bg-[#2B0602] text-[#FCE130] border-[#2B0602]'
-                        : 'bg-white text-[#4D2C20] border-[#D8BDA4]'
+                        ? 'bg-[#141A24] text-white border-[#141A24]'
+                        : 'bg-white text-[#374151] border-[#C5D1E0]'
                     }`}
                   >
                     {d.label}
@@ -788,11 +827,17 @@ export function AgenticSettingsPage({
             </div>
           </div>
 
+          {ruleError && (
+            <p className="text-xs font-bold text-[#C42424]" role="alert">
+              {ruleError}
+            </p>
+          )}
+
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setAddRuleOpen(false)} className="btn-ghost">
               Batal
             </button>
-            <button type="submit" disabled={newDays.length === 0} className="btn-primary-brand">
+            <button type="submit" disabled={newDays.length === 0} className="btn-primary-blue">
               Simpan Jadwal
             </button>
           </div>

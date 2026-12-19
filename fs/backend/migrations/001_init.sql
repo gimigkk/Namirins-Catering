@@ -37,7 +37,7 @@ CREATE TABLE packages (
   name VARCHAR(120) NOT NULL,
   tier VARCHAR(32) NOT NULL,                 -- matches palipi.common.TIERS
   meals_included INT NOT NULL CHECK (meals_included > 0),
-  sessions_allowed TEXT[] NOT NULL DEFAULT ARRAY['lunch', 'dinner'],
+  sessions_allowed TEXT[] NOT NULL DEFAULT ARRAY['morning', 'afternoon'],
   delivery_days SMALLINT[] NOT NULL DEFAULT ARRAY[1,2,3,4,5,6], -- ISO 1=Mon..7=Sun [FS DEFAULT]
   price_idr INT NOT NULL CHECK (price_idr >= 0),
   is_active BOOLEAN NOT NULL DEFAULT TRUE
@@ -62,7 +62,7 @@ CREATE TABLE catering_deliveries (
   subscription_id UUID NOT NULL REFERENCES subscriptions(id),
   customer_id UUID NOT NULL REFERENCES users(id),
   delivery_date DATE NOT NULL,
-  session VARCHAR(16) NOT NULL CHECK (session IN ('lunch', 'dinner')),
+  session VARCHAR(16) NOT NULL CHECK (session IN ('morning', 'afternoon')),
   status VARCHAR(16) NOT NULL DEFAULT 'SCHEDULED'
     CHECK (status IN ('SCHEDULED', 'SKIPPED', 'DELIVERED', 'CANCELLED')),
   source VARCHAR(16) NOT NULL DEFAULT 'SYSTEM'
@@ -87,9 +87,9 @@ CREATE TABLE hitl_drafts (
   version INT NOT NULL DEFAULT 1,            -- optimistic lock for Approve TOCTOU
   last_turn_id BIGINT NOT NULL,              -- monotonic watermark vs chat_messages.id
   ai_action VARCHAR(32) NOT NULL,            -- PaLiPi intent, 'CUTOFF_REJECTED', or 'DEGRADED_MANUAL'
-  target_slots JSONB NOT NULL DEFAULT '[]',  -- [{"date":"2026-11-29","session":"lunch"}, ...]
+  target_slots JSONB NOT NULL DEFAULT '[]',  -- [{"date":"2026-11-29","session":"morning"}, ...]
   rejected_slots JSONB NOT NULL DEFAULT '[]',-- expired slots from partial/full cutoff
-  target_session VARCHAR(16) NOT NULL DEFAULT 'unspecified', -- 'lunch'|'dinner'|'both'|'mixed'|'unspecified'
+  target_session VARCHAR(16) NOT NULL DEFAULT 'unspecified', -- 'morning'|'afternoon'|'both'|'mixed'|'unspecified'
   package_tier VARCHAR(32) NOT NULL DEFAULT 'unspecified',
   dietary_notes TEXT,
   allergens TEXT[] NOT NULL DEFAULT '{}',
@@ -166,7 +166,7 @@ CREATE TABLE app_config (
 -- 4. DS ANALYTICS TABLES (Populated by DS batch SQL seed / refresh)
 CREATE TABLE ds_demand_forecasts (
   forecast_date DATE NOT NULL,
-  session VARCHAR(16) NOT NULL CHECK (session IN ('lunch', 'dinner')),
+  session VARCHAR(16) NOT NULL CHECK (session IN ('morning', 'afternoon')),
   dorm_cluster VARCHAR(64) NOT NULL DEFAULT 'ALL',
   predicted_portions INT NOT NULL CHECK (predicted_portions >= 0),
   ci_lower INT,
@@ -179,7 +179,7 @@ CREATE TABLE ds_demand_forecasts (
 CREATE TABLE ds_skip_metrics (
   metric_date DATE NOT NULL,
   dorm_cluster VARCHAR(64) NOT NULL DEFAULT 'ALL',
-  session VARCHAR(16) NOT NULL CHECK (session IN ('lunch', 'dinner')),
+  session VARCHAR(16) NOT NULL CHECK (session IN ('morning', 'afternoon')),
   scheduled_count INT NOT NULL CHECK (scheduled_count >= 0),
   skipped_count INT NOT NULL CHECK (skipped_count >= 0),
   skip_rate REAL NOT NULL CHECK (skip_rate >= 0 AND skip_rate <= 1),

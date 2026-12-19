@@ -81,8 +81,8 @@ function buildForecast(rows) {
     if (!byDate.has(iso)) {
       byDate.set(iso, {
         iso,
-        lunch: 0,
-        dinner: 0,
+        morning: 0,
+        afternoon: 0,
         ciLow: null,
         ciHigh: null,
         ciLowComplete: true,
@@ -93,8 +93,8 @@ function buildForecast(rows) {
     const day = byDate.get(iso);
     if (row.model_name) day.models.add(row.model_name);
     const portions = Number(row.predicted_portions) || 0;
-    if (row.session === 'lunch') day.lunch += portions;
-    else if (row.session === 'dinner') day.dinner += portions;
+    if (row.session === 'morning') day.morning += portions;
+    else if (row.session === 'afternoon') day.afternoon += portions;
     if (row.ci_lower == null) day.ciLowComplete = false;
     else day.ciLow = (day.ciLow ?? 0) + Number(row.ci_lower);
     if (row.ci_upper == null) day.ciHighComplete = false;
@@ -108,9 +108,9 @@ function buildForecast(rows) {
       date: `${parts.day} ${MONTH_NAMES[parts.month - 1]}`,
       day: DAY_NAMES[parts.weekday],
       forecast_date: day.iso,
-      lunch: day.lunch,
-      dinner: day.dinner,
-      total: day.lunch + day.dinner,
+      morning: day.morning,
+      afternoon: day.afternoon,
+      total: day.morning + day.afternoon,
       ci_low: day.ciLowComplete ? day.ciLow : null,
       ci_high: day.ciHighComplete ? day.ciHigh : null,
       model_name: day.models.size ? [...day.models].join(', ') : null,
@@ -137,12 +137,12 @@ function buildSkips(rows) {
     const dorm = row.dorm_cluster ?? row.dorm ?? 'ALL';
     if (!byDorm.has(dorm)) {
       byDorm.set(dorm, {
-        lunch: { scheduled: 0, skipped: 0 },
-        dinner: { scheduled: 0, skipped: 0 },
+        morning: { scheduled: 0, skipped: 0 },
+        afternoon: { scheduled: 0, skipped: 0 },
       });
     }
     const bucket = byDorm.get(dorm);
-    if (row.session === 'lunch' || row.session === 'dinner') {
+    if (row.session === 'morning' || row.session === 'afternoon') {
       bucket[row.session].scheduled += Number(row.scheduled_count) || 0;
       bucket[row.session].skipped += Number(row.skipped_count) || 0;
     }
@@ -156,8 +156,8 @@ function buildSkips(rows) {
 
   const skipRows = [...byDorm.entries()].map(([dorm, bucket]) => ({
     dorm,
-    lunch_skip_pct: skipPercent(bucket.lunch.skipped, bucket.lunch.scheduled),
-    dinner_skip_pct: skipPercent(bucket.dinner.skipped, bucket.dinner.scheduled),
+    morning_skip_pct: skipPercent(bucket.morning.skipped, bucket.morning.scheduled),
+    afternoon_skip_pct: skipPercent(bucket.afternoon.skipped, bucket.afternoon.scheduled),
   }));
 
   return {

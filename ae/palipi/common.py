@@ -33,7 +33,7 @@ INTENTS = [
     "QUERY_ONLY",
     "None",
 ]
-SESSIONS = ["unspecified", "lunch", "dinner", "both"]
+SESSIONS = ["unspecified", "morning", "afternoon", "both"]
 RISKS = ["SAFE_AUTOMATED", "ESCALATE_TO_HUMAN"]
 TIERS = [
     "unspecified", "hemat", "nikmat", "kenyang", "bulanan",
@@ -45,8 +45,8 @@ MUTATING_ACTIONS = {"APPLY_SKIP", "CANCEL_SKIP", "RENEW_PACKAGE", "UPDATE_DIETAR
 
 INDO_DAYS = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
 INDO_MONTHS = ["", "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
-LUNCH_CUTOFF = dt_time(8, 30, 0)
-DINNER_CUTOFF = dt_time(15, 0, 0)
+MORNING_CUTOFF = dt_time(0, 0, 0)
+AFTERNOON_CUTOFF = dt_time(12, 0, 0)
 
 INTENT_TO_ID = {v: i for i, v in enumerate(INTENTS)}
 SESSION_TO_ID = {v: i for i, v in enumerate(SESSIONS)}
@@ -126,8 +126,8 @@ def parse_tier(sku: Optional[str]) -> str:
 
 
 def cutoff_ok(clock: datetime, target_dates: List[str], session: str) -> Tuple[bool, Optional[str]]:
-    """Deterministic kitchen cutoff rule (08:30 lunch, 15:00 dinner WIB)."""
-    if not target_dates or session not in {"lunch", "dinner", "both"}:
+    """Deterministic kitchen cutoff rule (00:00 morning / H-1, 12:00 afternoon WIB)."""
+    if not target_dates or session not in {"morning", "afternoon", "both"}:
         return False, None
     clock = to_wib_naive(clock)
     uniq = sorted(set(target_dates))
@@ -138,13 +138,13 @@ def cutoff_ok(clock: datetime, target_dates: List[str], session: str) -> Tuple[b
         if t_date == clock.date():
             now = clock.time()
             if session == "both":
-                if now >= DINNER_CUTOFF:
+                if now >= AFTERNOON_CUTOFF:
                     return False, None
-                if now >= LUNCH_CUTOFF:
-                    return (True, "dinner") if len(uniq) == 1 else (False, None)
-            elif session == "lunch" and now >= LUNCH_CUTOFF:
+                if now >= MORNING_CUTOFF:
+                    return (True, "afternoon") if len(uniq) == 1 else (False, None)
+            elif session == "morning" and now >= MORNING_CUTOFF:
                 return False, None
-            elif session == "dinner" and now >= DINNER_CUTOFF:
+            elif session == "afternoon" and now >= AFTERNOON_CUTOFF:
                 return False, None
     return True, session
 
@@ -335,7 +335,7 @@ def resolve_decision(row: Dict[str, Any], pred: Dict[str, Any]) -> Dict[str, Any
 
     # Tier 2: Skip / Cancel skip with deterministic kitchen cutoff
     if intent in SKIP_ACTIONS:
-        if dates and session in {"lunch", "dinner", "both"}:
+        if dates and session in {"morning", "afternoon", "both"}:
             clk = decisive_clock(row, pred.get("turn_age"))
             ok, eff = cutoff_ok(clk, dates, session)
             if ok:

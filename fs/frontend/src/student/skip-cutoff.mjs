@@ -9,8 +9,8 @@ const WIB_CLOCK = new Intl.DateTimeFormat('sv-SE', {
 });
 
 const CUTOFF_BY_SESSION = new Map([
-  ['lunch', '08:30'],
-  ['dinner', '15:00'],
+  ['morning', '00:00'],
+  ['afternoon', '12:00'],
 ]);
 
 // The API validates eligibility again when a skip or cancellation is submitted.

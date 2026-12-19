@@ -38,3 +38,6 @@ ds/data_privat/
 .DS_Store
 Thumbs.db
 .ipynb_checkpoints/
+
+fs/frontend/src/data/excelSource.local.json
+fs/backend/seeds/seed_excel.local.sql

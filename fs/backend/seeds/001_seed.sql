@@ -3,7 +3,7 @@
 INSERT INTO app_config (key, value) VALUES
   ('bot_mode_override', '"PASSIVE"'::jsonb),
   ('bot_schedule', '[]'::jsonb),
-  ('today_menu', '{"lunch":"","dinner":""}'::jsonb),
+  ('today_menu', '{"morning":"","afternoon":""}'::jsonb),
   ('sop_faq', '""'::jsonb),
   ('wa_status', '{"session":"default","status":"STOPPED","me_phone":null,"detail":null}'::jsonb)
 ON CONFLICT (key) DO NOTHING;

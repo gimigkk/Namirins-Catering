@@ -37,16 +37,16 @@ export function Modal({ open, onClose, title, subtitle, children }) {
       <div className="modal-panel" ref={panelRef} tabIndex={-1}>
         <div className="flex items-start justify-between gap-3 mb-4">
           <div>
-            <h2 id="modal-title" className="text-lg font-extrabold text-[#26110B] leading-snug">
+            <h2 id="modal-title" className="text-lg font-extrabold text-[#111827] leading-snug">
               {title}
             </h2>
-            {subtitle && <p className="text-sm text-[#745042] mt-0.5">{subtitle}</p>}
+            {subtitle && <p className="text-sm text-[#526071] mt-0.5">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup dialog"
-            className="w-11 h-11 rounded-full bg-[#F7EDE0] hover:bg-[#EBD9C7] text-[#26110B] inline-flex items-center justify-center shrink-0"
+            className="w-11 h-11 rounded-full bg-[#EDF2F8] hover:bg-[#DCE5F1] text-[#111827] inline-flex items-center justify-center shrink-0"
           >
             <IconClose className="w-5 h-5" />
           </button>

@@ -82,7 +82,7 @@ const slotSchema = Joi.object({
       ? value
       : helpers.error('any.invalid');
   }).required(),
-  session: Joi.string().valid('lunch', 'dinner', 'both').required(),
+  session: Joi.string().valid('morning', 'afternoon', 'both').required(),
 });
 
 const overrideSchema = Joi.object({
@@ -177,7 +177,7 @@ function formatWibDate(value) {
 
 function summarizeSlots(slots) {
   return slots
-    .map((slot) => `${slot.date} ${slot.session === 'lunch' ? 'siang' : 'malam'}`)
+    .map((slot) => `${slot.date} ${slot.session === 'morning' ? 'pagi' : 'sore'}`)
     .join(', ');
 }
 
@@ -241,7 +241,7 @@ function toIsoDate(value) {
 }
 
 function sessionRank(session) {
-  return session === 'dinner' ? 2 : 1;
+  return session === 'afternoon' ? 2 : 1;
 }
 
 function compareSlots(left, right) {
@@ -317,8 +317,8 @@ async function insertFreeDeliveries(client, {
       .map(Number)
       .filter((day) => day >= 1 && day <= 7),
   );
-  const allowedSessions = ['lunch', 'dinner'].filter((session) => (
-    packageRow.sessions_allowed ?? ['lunch', 'dinner']
+  const allowedSessions = ['morning', 'afternoon'].filter((session) => (
+    packageRow.sessions_allowed ?? ['morning', 'afternoon']
   ).includes(session));
   if (allowedDays.size === 0 || allowedSessions.length === 0) {
     throw httpError(409, 'INVALID_PACKAGE_SCHEDULE', 'Paket tidak memiliki jadwal pengiriman yang valid.');
@@ -414,7 +414,7 @@ async function cancelSkipSlots(client, customerId, slots) {
          FROM catering_deliveries
         WHERE subscription_id = $1 AND status = 'SCHEDULED' AND id <> $2
         ORDER BY delivery_date DESC,
-                 CASE session WHEN 'dinner' THEN 2 ELSE 1 END DESC,
+                 CASE session WHEN 'afternoon' THEN 2 ELSE 1 END DESC,
                  id DESC
         LIMIT 1
         FOR UPDATE`,

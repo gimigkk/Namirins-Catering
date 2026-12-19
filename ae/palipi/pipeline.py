@@ -30,6 +30,14 @@ from . import common as C
 MUTATING_ACTIONS = frozenset({"APPLY_SKIP", "CANCEL_SKIP", "UPDATE_DIETARY", "RENEW_PACKAGE"})
 _ALLERGEN_LABELS = ("udang", "seafood", "kacang", "telur", "susu", "gluten", "ikan", "cumi", "kedelai")
 _NEGATION_WORDS = frozenset({"tidak", "tak", "nggak", "enggak", "gak", "ga", "bukan"})
+_GGUF_TO_CANONICAL_SESSION = {
+    "lunch": "morning",
+    "dinner": "afternoon",
+    "morning": "morning",
+    "afternoon": "afternoon",
+    "both": "both",
+    "unspecified": "unspecified",
+}
 _ALLERGEN_EXTRACTOR: Optional[Callable[[str], Dict[str, Any]]] = None
 
 
@@ -164,7 +172,8 @@ def parse_compact_json(text: str, row: Dict[str, Any]) -> Tuple[Dict[str, Any], 
         intent = "NEEDS_REVIEW_CLARIFY"
 
     raw_s = obj.get("s", "unspecified")
-    session = str(raw_s) if raw_s is not None else "unspecified"
+    raw_s_str = str(raw_s).strip() if raw_s is not None else "unspecified"
+    session = _GGUF_TO_CANONICAL_SESSION.get(raw_s_str, "")
     if session not in C.SESSION_TO_ID:
         schema_ok = False
         session = "unspecified"
@@ -224,10 +233,10 @@ def parse_compact_json(text: str, row: Dict[str, Any]) -> Tuple[Dict[str, Any], 
 def partition_cutoff_slots(
     clock: datetime, target_dates: List[str], session: str
 ) -> Tuple[List[Dict[str, str]], List[Dict[str, str]]]:
-    """Split requested (date, meal) slots into valid vs expired under 08:30/15:00 WIB cutoffs."""
-    if not target_dates or session not in {"lunch", "dinner", "both"}:
+    """Split requested (date, meal) slots into valid vs expired under 00:00/12:00 WIB cutoffs."""
+    if not target_dates or session not in {"morning", "afternoon", "both"}:
         return [], []
-    meals = ("lunch", "dinner") if session == "both" else (session,)
+    meals = ("morning", "afternoon") if session == "both" else (session,)
     valid: List[Dict[str, str]] = []
     rejected: List[Dict[str, str]] = []
     clock = C.to_wib_naive(clock)
@@ -236,7 +245,7 @@ def partition_cutoff_slots(
     for d_str in sorted(set(target_dates)):
         t_date = date.fromisoformat(d_str)
         for m in meals:
-            cutoff = C.LUNCH_CUTOFF if m == "lunch" else C.DINNER_CUTOFF
+            cutoff = C.MORNING_CUTOFF if m == "morning" else C.AFTERNOON_CUTOFF
             if t_date < today or (t_date == today and now >= cutoff):
                 rejected.append({"date": d_str, "session": m})
             else:
@@ -252,11 +261,11 @@ def _summarize_slots(slots: List[Dict[str, str]]) -> Tuple[List[str], Optional[s
         by_date.setdefault(sl["date"], set()).add(sl["session"])
     dates = sorted(by_date.keys())
     meal_sets = list(by_date.values())
-    if all(ms == {"lunch"} for ms in meal_sets):
-        sess = "lunch"
-    elif all(ms == {"dinner"} for ms in meal_sets):
-        sess = "dinner"
-    elif all(ms == {"lunch", "dinner"} for ms in meal_sets):
+    if all(ms == {"morning"} for ms in meal_sets):
+        sess = "morning"
+    elif all(ms == {"afternoon"} for ms in meal_sets):
+        sess = "afternoon"
+    elif all(ms == {"morning", "afternoon"} for ms in meal_sets):
         sess = "both"
     else:
         sess = "mixed"
@@ -335,7 +344,7 @@ class PaLiPiEngine:
 
         if not json_ok:
             final_action: Optional[str] = "NEEDS_REVIEW_CLARIFY"
-        elif pred["intent"] in C.SKIP_ACTIONS and pred["dates"] and pred["session"] in {"lunch", "dinner", "both"} and pred["risk"] != "ESCALATE_TO_HUMAN":
+        elif pred["intent"] in C.SKIP_ACTIONS and pred["dates"] and pred["session"] in {"morning", "afternoon", "both"} and pred["risk"] != "ESCALATE_TO_HUMAN":
             clk = C.decisive_clock(row, pred.get("turn_age"))
             valid_slots, rejected_slots = partition_cutoff_slots(clk, pred["dates"], pred["session"])
             if valid_slots:

@@ -75,12 +75,12 @@ test('forecast route uses the latest date window and aggregates rows for the cha
       queries.push({ sql, params });
       return {
         rows: [
-          { forecast_date: '2026-12-07', session: 'lunch', dorm_cluster: 'Asrama IPB', predicted_portions: 38, ci_lower: null, ci_upper: null, model_name: 'LightGBM' },
-          { forecast_date: '2026-12-07', session: 'lunch', dorm_cluster: 'Asrama Cifor', predicted_portions: 26, ci_lower: null, ci_upper: null, model_name: 'LightGBM' },
-          { forecast_date: '2026-12-07', session: 'dinner', dorm_cluster: 'Asrama IPB', predicted_portions: 25, ci_lower: null, ci_upper: null, model_name: 'LightGBM' },
-          { forecast_date: '2026-12-07', session: 'dinner', dorm_cluster: 'Asrama Cifor', predicted_portions: 22, ci_lower: null, ci_upper: null, model_name: 'LightGBM' },
-          { forecast_date: '2026-12-08', session: 'lunch', dorm_cluster: 'Asrama IPB', predicted_portions: 30, ci_lower: null, ci_upper: null, model_name: 'LightGBM' },
-          { forecast_date: '2026-12-08', session: 'dinner', dorm_cluster: 'Asrama IPB', predicted_portions: 20, ci_lower: null, ci_upper: null, model_name: 'LightGBM' },
+          { forecast_date: '2026-12-07', session: 'morning', dorm_cluster: 'Asrama IPB', predicted_portions: 38, ci_lower: null, ci_upper: null, model_name: 'LightGBM' },
+          { forecast_date: '2026-12-07', session: 'morning', dorm_cluster: 'Asrama Cifor', predicted_portions: 26, ci_lower: null, ci_upper: null, model_name: 'LightGBM' },
+          { forecast_date: '2026-12-07', session: 'afternoon', dorm_cluster: 'Asrama IPB', predicted_portions: 25, ci_lower: null, ci_upper: null, model_name: 'LightGBM' },
+          { forecast_date: '2026-12-07', session: 'afternoon', dorm_cluster: 'Asrama Cifor', predicted_portions: 22, ci_lower: null, ci_upper: null, model_name: 'LightGBM' },
+          { forecast_date: '2026-12-08', session: 'morning', dorm_cluster: 'Asrama IPB', predicted_portions: 30, ci_lower: null, ci_upper: null, model_name: 'LightGBM' },
+          { forecast_date: '2026-12-08', session: 'afternoon', dorm_cluster: 'Asrama IPB', predicted_portions: 20, ci_lower: null, ci_upper: null, model_name: 'LightGBM' },
         ],
       };
     },
@@ -102,12 +102,12 @@ test('forecast route uses the latest date window and aggregates rows for the cha
   assert.equal(body.date_range, '7 - 8 Des 2026');
   assert.equal(body.model_name, 'LightGBM');
   assert.deepEqual(
-    body.rows.map(({ date, day, forecast_date, lunch, dinner, total, ci_low, ci_high }) => ({
-      date, day, forecast_date, lunch, dinner, total, ci_low, ci_high,
+    body.rows.map(({ date, day, forecast_date, morning, afternoon, total, ci_low, ci_high }) => ({
+      date, day, forecast_date, morning, afternoon, total, ci_low, ci_high,
     })),
     [
-      { date: '7 Des', day: 'Sen', forecast_date: '2026-12-07', lunch: 64, dinner: 47, total: 111, ci_low: null, ci_high: null },
-      { date: '8 Des', day: 'Sel', forecast_date: '2026-12-08', lunch: 30, dinner: 20, total: 50, ci_low: null, ci_high: null },
+      { date: '7 Des', day: 'Sen', forecast_date: '2026-12-07', morning: 64, afternoon: 47, total: 111, ci_low: null, ci_high: null },
+      { date: '8 Des', day: 'Sel', forecast_date: '2026-12-08', morning: 30, afternoon: 20, total: 50, ci_low: null, ci_high: null },
     ],
   );
 
@@ -130,12 +130,12 @@ test('skip metrics route returns weighted skip percentages per dorm', async (t) 
       queries.push({ sql, params });
       return {
         rows: [
-          { metric_date: '2026-09-14', dorm_cluster: 'Asrama IPB', session: 'lunch', scheduled_count: 10, skipped_count: 2, is_synthetic: true },
-          { metric_date: '2026-09-15', dorm_cluster: 'Asrama IPB', session: 'lunch', scheduled_count: 90, skipped_count: 1, is_synthetic: true },
-          { metric_date: '2026-09-14', dorm_cluster: 'Asrama IPB', session: 'dinner', scheduled_count: 50, skipped_count: 5, is_synthetic: true },
-          { metric_date: '2026-09-15', dorm_cluster: 'Asrama IPB', session: 'dinner', scheduled_count: 50, skipped_count: 10, is_synthetic: true },
-          { metric_date: '2026-09-14', dorm_cluster: 'Kost', session: 'lunch', scheduled_count: 0, skipped_count: 0, is_synthetic: true },
-          { metric_date: '2026-09-14', dorm_cluster: 'Kost', session: 'dinner', scheduled_count: 0, skipped_count: 0, is_synthetic: true },
+          { metric_date: '2026-09-14', dorm_cluster: 'Asrama IPB', session: 'morning', scheduled_count: 10, skipped_count: 2, is_synthetic: true },
+          { metric_date: '2026-09-15', dorm_cluster: 'Asrama IPB', session: 'morning', scheduled_count: 90, skipped_count: 1, is_synthetic: true },
+          { metric_date: '2026-09-14', dorm_cluster: 'Asrama IPB', session: 'afternoon', scheduled_count: 50, skipped_count: 5, is_synthetic: true },
+          { metric_date: '2026-09-15', dorm_cluster: 'Asrama IPB', session: 'afternoon', scheduled_count: 50, skipped_count: 10, is_synthetic: true },
+          { metric_date: '2026-09-14', dorm_cluster: 'Kost', session: 'morning', scheduled_count: 0, skipped_count: 0, is_synthetic: true },
+          { metric_date: '2026-09-14', dorm_cluster: 'Kost', session: 'afternoon', scheduled_count: 0, skipped_count: 0, is_synthetic: true },
         ],
       };
     },
@@ -154,8 +154,8 @@ test('skip metrics route returns weighted skip percentages per dorm', async (t) 
   assert.equal(body.is_synthetic, true);
   assert.equal(body.period, '14 - 15 Sep 2026');
   assert.deepEqual(body.rows, [
-    { dorm: 'Asrama IPB', lunch_skip_pct: 3, dinner_skip_pct: 15 },
-    { dorm: 'Kost', lunch_skip_pct: 0, dinner_skip_pct: 0 },
+    { dorm: 'Asrama IPB', morning_skip_pct: 3, afternoon_skip_pct: 15 },
+    { dorm: 'Kost', morning_skip_pct: 0, afternoon_skip_pct: 0 },
   ]);
 });
 

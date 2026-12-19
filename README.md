@@ -11,12 +11,12 @@ Monorepo produksi lintas jalur (**Full-Stack**, **AI Engineering**, **Data Scien
 
 ### Latar Belakang Masalah & Kondisi Sebelum vs Sesudah Solusi
 - **Pengguna sasaran:** Owner/Admin dapur Namirims Catering (pengguna utama) serta mahasiswa pelanggan katering harian di Asrama IPB, Asrama Cifor, dan kos sekitar IPB Dramaga.
-- **Penanganan sebelum solusi:** Seluruh pesanan rutin, pengajuan skip jadwal makan, ralat tanggal, dan catatan pantangan/alergi masuk melalui chat WhatsApp yang tidak terstruktur lalu disalin manual oleh Owner ke spreadsheet. Menjelang batas cutoff (`08:30 WIB` makan siang, `15:00 WIB` makan malam), pesan sering terbaca namun terlupa dicatat sehingga porsi tetap dimasak (risiko pemborosan bahan), sisa kuota pelanggan tidak sinkron, dan ~1–2 jam kerja per hari tersita untuk rekap manual (lihat `docs/Submission Stuff/INTERVIEW.md`).
+- **Penanganan sebelum solusi:** Seluruh pesanan rutin, pengajuan skip jadwal makan, ralat tanggal, dan catatan pantangan/alergi masuk melalui chat WhatsApp yang tidak terstruktur lalu disalin manual oleh Owner ke spreadsheet. Menjelang batas cutoff (`00:00 WIB` makan pagi / H-1, `12:00 WIB` makan sore), pesan sering terbaca namun terlupa dicatat sehingga porsi tetap dimasak (risiko pemborosan bahan), sisa kuota pelanggan tidak sinkron, dan ~1–2 jam kerja per hari tersita untuk rekap manual (lihat `docs/Submission Stuff/INTERVIEW.md`).
 - **Pendekatan sesudah solusi:** Arsitektur **Dual-Intake** (Web Portal Mandiri + WhatsApp `PaLiPi`) dengan mekanisme **Human-in-the-Loop (HITL)** — model AI hanya menyusun draf keputusan terstruktur secara pasif agar Owner cukup memverifikasi dan menyetujui dengan 1 klik tanpa mutasi manifes dapur secara otonom.
 
 - **Mobile-First Web App (`fs/`)**: Portal Mahasiswa (daftar via WA OTP, pilih paket, skip/batal skip dengan cutoff WIB, pantangan/alergi) + Admin Dashboard (Kitchen Manifest realtime SSE, approval langganan, antrean HITL, pairing WhatsApp, analitik DS). 100% beroperasi manual meski modul AI mati.
 - **Hybrid AI & WhatsApp Gateway (`ae/`)**:
-  - **PaLiPi (Passive Listening Pipeline)**: SLM lokal `Qwen3-1.7B Q4_K_M` (`llama-server` CPU 24/7) mengubah chat multi-turn WA menjadi draf keputusan terstruktur (`APPLY_SKIP`, `CANCEL_SKIP`, `UPDATE_DIETARY`, `RENEW_PACKAGE`, `ESCALATE_OWNER`, `NEEDS_REVIEW_CLARIFY`, `QUERY_ONLY`) dengan cutoff deterministik (`08:30 WIB` makan siang, `15:00 WIB` makan malam).
+  - **PaLiPi (Passive Listening Pipeline)**: SLM lokal `Qwen3-1.7B Q4_K_M` (`llama-server` CPU 24/7) mengubah chat multi-turn WA menjadi draf keputusan terstruktur (`APPLY_SKIP`, `CANCEL_SKIP`, `UPDATE_DIETARY`, `RENEW_PACKAGE`, `ESCALATE_OWNER`, `NEEDS_REVIEW_CLARIFY`, `QUERY_ONLY`) dengan cutoff deterministik (`00:00 WIB` makan pagi, `12:00 WIB` makan sore).
   - **Mode Pasif (`PASSIVE`)**: *Passive autofill* — staging draf HITL tanpa auto-reply agar Admin selalu pegang kendali saat sedang aktif membalas.
   - **Mode Agentic (`AGENTIC` / sesuai `bot_schedule` mingguan Admin)**: *Two-Step Agentic Reply Bot* (dapat aktif pagi, siang, malam, akhir pekan, atau 24 jam sesuai jadwal & toggle Admin) — PaLiPi mengekstrak draf, lalu LLM proprietary via `9router` membalas sopan dalam Bahasa Indonesia (netral waktu, tanpa mengklaim approval, menolak topik di luar konteks, dan otomatis mundur saat Admin ikut membalas).
 - **Data Science & Forecasting (`ds/`)**: Assessment data mentah UMKM, dataset operasional sintetis berlabel, peramalan permintaan 7 hari ke depan + analitik skip, serta modul pure-Python `ds/allergens/allergen_ner.py`.
@@ -74,7 +74,7 @@ npm run db:migrate
 
 Migrasi awal menerapkan DDL Contract 1 secara transaksional, satu kali pada schema `public` yang belum memiliki tabel. Database yang sudah terisi ditolak tanpa mengubah data, termasuk ketika sebagian tabel atau indeksnya hilang. Ini menghindari klaim migrasi berhasil hanya berdasarkan keberadaan tabel, tanpa menambah tabel metadata ke kontrak 12 tabel. Tidak ada migrasi otomatis saat server mulai; perubahan skema berikutnya memerlukan persetujuan kontrak.
 
-Seed menerima JSON dari stdin: `admin` berisi `phone`, `full_name`, `password`, dan opsional `email`; `packages` berisi daftar `code`, `name`, `tier`, `meals_included`, `price_idr`, serta opsional `sessions_allowed` dan `delivery_days`. Harga adalah total paket dalam rupiah. Isi katalog yang sudah dikonfirmasi Owner; repo tidak menetapkan harga atau jumlah porsi paket harian rekaan. Default sesi adalah lunch+dinner dan hari pengiriman Senin–Sabtu.
+Seed menerima JSON dari stdin: `admin` berisi `phone`, `full_name`, `password`, dan opsional `email`; `packages` berisi daftar `code`, `name`, `tier`, `meals_included`, `price_idr`, serta opsional `sessions_allowed` dan `delivery_days`. Harga adalah total paket dalam rupiah. Isi katalog yang sudah dikonfirmasi Owner; repo tidak menetapkan harga atau jumlah porsi paket harian rekaan. Default sesi adalah morning+afternoon (Pagi & Sore) dan hari pengiriman Senin–Sabtu.
 
 Contoh PowerShell berikut meminta data secara lokal dan menyembunyikan input password:
 
@@ -204,7 +204,7 @@ Seluruh model dievaluasi pada 600 skenario tersegel yang identik (`ae/datasets/s
 </details>
 
 ### Benchmark Latensi & Memori (`palipi-qwen3-1.7b-q4_k_m.gguf`)
-Dengan `-np 1` dan `cache_prompt: true` (ditambah `engine.warmup()` saat startup), prefix `SYSTEM_PROMPT` (`311` token) tetap hangat di KV cache lintas pelanggan. *Catatan: angka CPU di bawah diukur pada laptop x86_64 i7-13620H; target VPS ARM64 Oracle Cloud A1 dan antrean burst menjelang cutoff 08:30/15:00 wajib dibenchmark pada tahap `AE-04` sebelum go-live.*
+Dengan `-np 1` dan `cache_prompt: true` (ditambah `engine.warmup()` saat startup), prefix `SYSTEM_PROMPT` (`311` token) tetap hangat di KV cache lintas pelanggan. *Catatan: angka CPU di bawah diukur pada laptop x86_64 i7-13620H; target VPS ARM64 Oracle Cloud A1 dan antrean burst menjelang cutoff 00:00/12:00 wajib dibenchmark pada tahap `AE-04` sebelum go-live.*
 
 | Target Runtime | Konfigurasi `llama-server` | Warm Latency | Memori (RSS) |
 |:---|:---|:---:|:---:|

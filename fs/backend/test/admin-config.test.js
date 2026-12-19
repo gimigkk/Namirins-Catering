@@ -65,7 +65,7 @@ test('GET /admin/config returns stored values merged with defaults', async (t) =
   assert.deepEqual(await response.json(), {
     bot_mode_override: 'AGENTIC',
     bot_schedule: [],
-    today_menu: { lunch: '', dinner: '' },
+    today_menu: { morning: '', afternoon: '' },
     sop_faq: 'Halo',
     wa_status: { session: 'default', status: 'STOPPED', me_phone: null, detail: null },
   });
@@ -88,7 +88,7 @@ test('PUT /admin/config upserts allowed keys and returns merged config', async (
       end: '08:00',
       enabled: true,
     }],
-    today_menu: { lunch: 'Nasi', dinner: 'Mie' },
+    today_menu: { morning: 'Nasi', afternoon: 'Mie' },
     sop_faq: 'FAQ',
     wa_status: { session: 'default', status: 'WORKING', me_phone: '628111111111', detail: null },
   };

@@ -5,7 +5,7 @@ Dataset `data_public/namirims_synthetic_ops.csv` berisi **2.016 baris sintetis**
 | Kolom | Tipe | Definisi |
 | --- | --- | --- |
 | `service_date` | Tanggal `YYYY-MM-DD` | Tanggal layanan pada kalender `Asia/Jakarta`. |
-| `session` | Teks | `lunch` atau `dinner`. |
+| `session` | Teks | `morning` (Pagi) atau `afternoon` (Sore). |
 | `dorm_cluster` | Teks | `Asrama IPB`, `Asrama Cifor`, atau `Kost`. |
 | `package` | Teks | `Paket Harian`, `Paket Hemat`, `Paket Nikmat`, atau `Paket Kenyang`. |
 | `scheduled_count` | Bilangan bulat ≥ 0 | Porsi yang dijadwalkan sebelum skip pada kombinasi tersebut. |
@@ -22,9 +22,9 @@ Jalankan bagian simulasi di [Notebook 01b](notebooks/01b_raw_xlsx_cleaning.ipynb
 | --- | --- |
 | Jumlah dasar per asrama | Asrama IPB 14, Asrama Cifor 9, Kost 7. |
 | Pengali menurut paket | Harian 1,00, Hemat 0,80, Nikmat 0,60, Kenyang 0,45. |
-| Pengali menurut sesi | Lunch 1,00 dan dinner 0,80. |
+| Pengali menurut sesi | `morning` (Pagi) 1,00 dan `afternoon` (Sore) 0,80. |
 | Pengali Senin sampai Minggu | 1,08 · 1,02 · 1,00 · 1,00 · 1,07 · 0,75 · 0,00. |
-| Peluang skip per slot | Lunch 7% dan dinner 10%, dengan tambahan 2 poin persentase pada Jumat dan 3 poin pada Sabtu. |
+| Peluang skip per slot | `morning` (Pagi) 7% dan `afternoon` (Sore) 10%, dengan tambahan 2 poin persentase pada Jumat dan 3 poin pada Sabtu. |
 
 Untuk Senin sampai Sabtu, generator membulatkan hasil perkalian jumlah dasar dan pengali, menambahkan bilangan acak dari −2 sampai +2, lalu membatasi hasil minimum pada nol. Setiap slot terjadwal menjalani satu percobaan skip dengan peluang sesuai sesi dan hari. Hari Minggu langsung mendapat nol jadwal dan skip. Generator berjalan tanpa workbook privat.
 

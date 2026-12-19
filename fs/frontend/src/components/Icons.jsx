@@ -156,21 +156,39 @@ export function IconSidebarToggle({ className = 'w-5 h-5' }) {
   );
 }
 
-// Kitchen Load Tier Icons (Exact wireframe Screen 1 "Beban dapur" vocabulary)
 export function IconClipboardList({ className = 'w-5 h-5' }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="6" y="4" width="12" height="16" rx="2" />
-      <path d="M9 4.5h6a1 1 0 00-1-1h-4a1 1 0 00-1 1z" />
-      <path d="M9.5 10h5M9.5 14h5" />
+      <rect x="5" y="4" width="14" height="17" rx="2.5" />
+      <path d="M9 4.5a2 2 0 012-2h2a2 2 0 012 2v1H9v-1z" />
+      <path d="M9 10h6M9 14h6M9 18h4" />
     </svg>
   );
 }
 
+export function IconCopy({ className = 'w-4 h-4' }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="9" y="9" width="11" height="11" rx="2" />
+      <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
+    </svg>
+  );
+}
+
+export function IconPencil({ className = 'w-4 h-4' }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z" />
+    </svg>
+  );
+}
+
+// Kitchen Load Tier Icons (Exact wireframe Screen 1 "Beban dapur" vocabulary)
 export function KitchenLoadIcon({ portions, className = 'w-5 h-5' }) {
   if (!portions || portions <= 0) {
     return (
-      <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#DECB8E]" aria-hidden="true" />
+      <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#B9C6DB]" aria-hidden="true" />
     );
   }
   if (portions <= 40) {

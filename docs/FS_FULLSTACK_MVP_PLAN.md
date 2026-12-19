@@ -195,18 +195,18 @@ Endpoints:
 - `PATCH /student/profile` body partial `{ full_name, dorm_cluster, room_detail, dietary_notes, allergens[] }`. Validate lengths and allergen array. Return `{ profile }`.
 
 Cutoff rules:
-- Lunch: before 08:30 WIB on delivery date.
-- Dinner: before 15:00 WIB on delivery date.
+- Morning (Pagi): before 00:00 WIB on delivery date.
+- Afternoon (Sore): before 12:00 WIB on delivery date.
 - Past dates are never skippable.
 
 Scheduling rules:
-- Use package `delivery_days` (ISO 1=Mon..7=Sun) and `sessions_allowed` in lunch then dinner order.
+- Use package `delivery_days` (ISO 1=Mon..7=Sun) and `sessions_allowed` in morning then afternoon order.
 - Start at `COALESCE(MAX(existing SCHEDULED slot), today_wib)` when approving a subscription.
 - Skip occupied active slots.
 - Tail row uses the next free slot after the current maximum.
 
 Acceptance:
-- Tests cover remaining quota, skip cutoff lunch and dinner, skip appends tail, unskip removes latest tail, cannot unskip non-latest tail, and profile patch.
+- Tests cover remaining quota, skip cutoff morning and afternoon, skip appends tail, unskip removes latest tail, cannot unskip non-latest tail, and profile patch.
 - `GET /packages` works with fake DB.
 
 ### WS3 - Admin HITL

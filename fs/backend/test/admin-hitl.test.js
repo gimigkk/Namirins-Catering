@@ -84,21 +84,21 @@ const hitlEvent = { type: 'hitl.updated', id: draft.id, committed: true };
 
 test('approve applies the override, replaces the skipped meal, archives and queues a receipt', async () => {
   const date = '2099-01-05';
-  const slots = [{ date, session: 'lunch' }];
+  const slots = [{ date, session: 'morning' }];
   const approved = { ...draft, status: 'APPROVED', resolved_by: 'admin-1', target_slots: slots };
   const { status, result, events } = await post('approve', {
     expected_version: draft.version, override_payload: { target_slots: slots },
   }, [
     watermark(draft.last_turn_id),
     [/pg_advisory_xact_lock\(hashtext\('cust:' \|\| \$1::text\)\)/, [draft.customer_id]],
-    [/FROM catering_deliveries .*FOR UPDATE/, [draft.customer_id, date, 'lunch'],
+    [/FROM catering_deliveries .*FOR UPDATE/, [draft.customer_id, date, 'morning'],
       [{ id: 'meal-1', subscription_id: 'sub-1', status: 'SCHEDULED' }]],
     [/UPDATE catering_deliveries SET status = 'SKIPPED'/, ['meal-1']],
     [/FROM subscriptions s JOIN packages/, ['sub-1'],
-      [{ id: 'sub-1', delivery_days: [1, 2, 3, 4, 5, 6, 7], sessions_allowed: ['lunch', 'dinner'] }]],
+      [{ id: 'sub-1', delivery_days: [1, 2, 3, 4, 5, 6, 7], sessions_allowed: ['morning', 'afternoon'] }]],
     [/FROM catering_deliveries WHERE customer_id/, [draft.customer_id],
-      [{ delivery_date: date, session: 'lunch' }]],
-    [/INSERT INTO catering_deliveries .*'SCHEDULED'/, ['sub-1', draft.customer_id, date, 'dinner', 'HITL_WA'],
+      [{ delivery_date: date, session: 'morning' }]],
+    [/INSERT INTO catering_deliveries .*'SCHEDULED'/, ['sub-1', draft.customer_id, date, 'afternoon', 'HITL_WA'],
       [{ id: 'meal-2' }]],
     archive,
     [/UPDATE hitl_drafts SET status = 'APPROVED', resolved_by = \$1, resolved_at = NOW\(\)/,
@@ -164,24 +164,27 @@ for (const existing of [true, false]) {
 }
 
 const date = '2026-12-19';
-const lunch = { delivery_date: date, session: 'lunch', status: 'SCHEDULED' };
-const dinner = { ...lunch, session: 'dinner' };
+const morning = { delivery_date: date, session: 'morning', status: 'SCHEDULED' };
+const afternoon = { ...morning, session: 'afternoon' };
 for (const [name, options, expected] of [
   ['unknown phone', { registered: false }, ['UNREGISTERED_PHONE']],
   ['inactive subscription', { active: false }, ['NO_ACTIVE_SUBSCRIPTION']],
-  ['missing dinner', { deliveries: [lunch] }, ['NO_DELIVERY_ON_DATE']],
-  ['skipped lunch', { deliveries: [{ ...lunch, status: 'SKIPPED' }, dinner] }, ['ALREADY_SKIPPED']],
-  ['before lunch cutoff', { time: '01:29' }, []],
-  ['08:30 WIB', { time: '01:30' }, ['PARTIAL_CUTOFF']],
-  ['15:00 WIB', { time: '08:00' }, ['CUTOFF_MISSED']],
+  ['missing afternoon', { deliveries: [morning] }, ['NO_DELIVERY_ON_DATE']],
+  ['skipped morning', { deliveries: [{ ...morning, status: 'SKIPPED' }, afternoon] }, ['ALREADY_SKIPPED']],
+  ['before morning cutoff', { time: '16:59', dayOffset: -1 }, []],
+  ['00:00 WIB', { time: '17:00', dayOffset: -1 }, ['PARTIAL_CUTOFF']],
+  ['12:00 WIB', { time: '05:00', dayOffset: 0 }, ['CUTOFF_MISSED']],
 ]) {
   test(`computeValidationWarnings: ${name}`, async () => {
-    const { registered = true, active = true, time = '01:00', deliveries = [lunch, dinner] } = options;
+    const { registered = true, active = true, time = '16:00', dayOffset = -1, deliveries = [morning, afternoon] } = options;
+    const baseDate = new Date(`${date}T00:00:00Z`);
+    baseDate.setUTCDate(baseDate.getUTCDate() + dayOffset);
+    const clockIso = `${baseDate.toISOString().slice(0, 10)}T${time}:00Z`;
     const client = {
       async query(sql, params) {
         if (sql.includes('FROM users')) {
           assert.deepEqual(params, [phone, draft.last_turn_id]);
-          return { rows: registered ? [{ id: draft.customer_id, last_turn_sent_at: `${date}T${time}:00Z` }] : [] };
+          return { rows: registered ? [{ id: draft.customer_id, last_turn_sent_at: clockIso }] : [] };
         }
         assert.equal(params[0], draft.customer_id);
         if (sql.includes('FROM subscriptions')) {
@@ -189,7 +192,7 @@ for (const [name, options, expected] of [
           return { rows: active ? [{ id: 'sub-1' }] : [] };
         }
         assert.match(sql, /FROM catering_deliveries/);
-        assert.deepEqual(params.slice(1), [[date], ['lunch', 'dinner']]);
+        assert.deepEqual(params.slice(1), [[date], ['morning', 'afternoon']]);
         return { rows: deliveries };
       },
     };

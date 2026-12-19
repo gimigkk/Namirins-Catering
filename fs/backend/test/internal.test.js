@@ -26,9 +26,9 @@ const INGEST = {
   latency_ms: 1420,
   decision: {
     action: 'APPLY_SKIP',
-    target_slots: [{ date: '2026-11-29', session: 'lunch' }],
+    target_slots: [{ date: '2026-11-29', session: 'morning' }],
     rejected_slots: [],
-    session: 'lunch',
+    session: 'morning',
     package_tier: 'unspecified',
     dietary_notes: null,
     allergens: [],
@@ -46,7 +46,7 @@ function createFakeDb() {
     config: new Map([
       ['bot_mode_override', 'PASSIVE'],
       ['bot_schedule', []],
-      ['today_menu', { lunch: 'Ayam Bakar + Sayur Asem', dinner: 'Telur Balado + Capcay' }],
+      ['today_menu', { morning: 'Ayam Bakar + Sayur Asem', afternoon: 'Telur Balado + Capcay' }],
       ['sop_faq', 'Paket Harian Rp12.000-16.000/porsi.'],
     ]),
     users: new Map(),
@@ -369,7 +369,7 @@ test('chat turns persist one message and dedupe by wamid with dossier and contex
   state.deliveries.push({
     customer_id: 'customer-1',
     date: '2026-11-29',
-    session: 'lunch',
+    session: 'morning',
     status: 'SCHEDULED',
   });
   const url = await serveRouter(t, { db, sse: createSse() });
@@ -396,10 +396,10 @@ test('chat turns persist one message and dedupe by wamid with dossier and contex
     dietary_notes: 'no udang',
     allergens: ['udang'],
     remaining_quota: 12,
-    upcoming_deliveries: [{ date: '2026-11-29', session: 'lunch', status: 'SCHEDULED' }],
+    upcoming_deliveries: [{ date: '2026-11-29', session: 'morning', status: 'SCHEDULED' }],
   });
   assert.deepEqual(firstBody.context_doc, {
-    today_menu: { lunch: 'Ayam Bakar + Sayur Asem', dinner: 'Telur Balado + Capcay' },
+    today_menu: { morning: 'Ayam Bakar + Sayur Asem', afternoon: 'Telur Balado + Capcay' },
     sop_faq: 'Paket Harian Rp12.000-16.000/porsi.',
   });
 
@@ -468,7 +468,7 @@ test('hitl ingest upserts open draft, logs decision, enqueues bot reply, and pub
   assert.equal(firstBody.draft_version, 1);
   assert.ok(Array.isArray(firstBody.validation_warnings));
   assert.equal(state.drafts.length, 1);
-  assert.deepEqual(state.drafts[0].target_slots, [{ date: '2026-11-29', session: 'lunch' }]);
+  assert.deepEqual(state.drafts[0].target_slots, [{ date: '2026-11-29', session: 'morning' }]);
   assert.equal(state.aiLogs.length, 1);
   assert.equal(state.aiLogs[0].draft_id, 'draft-1');
   assert.equal(state.aiLogs[0].action, 'APPLY_SKIP');
@@ -588,7 +588,7 @@ test('pending episodes include turn window, resolved mode, dossier, and context 
   assert.equal(episodes[0].customer_dossier.registered, true);
   assert.equal(episodes[0].customer_dossier.remaining_quota, 4);
   assert.deepEqual(episodes[0].context_doc.today_menu, {
-    lunch: 'Ayam Bakar + Sayur Asem', dinner: 'Telur Balado + Capcay',
+    morning: 'Ayam Bakar + Sayur Asem', afternoon: 'Telur Balado + Capcay',
   });
 });
 

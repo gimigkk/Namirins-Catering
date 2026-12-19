@@ -17,7 +17,7 @@ export async function appendMeals(client, {
   subscriptionId, customerId, packageRow, startDate, source, count, afterSession,
 }) {
   const days = new Set(packageRow.delivery_days.filter(day => day >= 1 && day <= 7));
-  const sessions = ['lunch', 'dinner'].filter(s => packageRow.sessions_allowed.includes(s));
+  const sessions = ['morning', 'afternoon'].filter(s => packageRow.sessions_allowed.includes(s));
   if (!days.size || !sessions.length || !Number.isInteger(count) || count <= 0) {
     throw Object.assign(new Error('Jadwal paket tidak valid.'), {
       status: 409, code: 'INVALID_PACKAGE_SCHEDULE', details: {},
@@ -30,7 +30,7 @@ export async function appendMeals(client, {
       AND status IN ('SCHEDULED', 'SKIPPED', 'DELIVERED')
   `, [customerId, startDate]);
   // Lexical session order is the reverse of meal order.
-  const slot = (date, session) => date + (session === 'lunch' ? '1' : '2');
+  const slot = (date, session) => date + (session === 'morning' ? '1' : '2');
   let last = afterSession ? slot(startDate, afterSession) : startDate;
   const occupied = new Set();
   for (const row of rows) {

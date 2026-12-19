@@ -69,12 +69,12 @@ services:
       traefik.enable: 'true'
       traefik.docker.network: coolify
       traefik.http.services.namirims.loadbalancer.server.port: '80'
-      traefik.http.routers.namirims-https.rule: Host(`namirims.129.225.2.162.sslip.io`)
+      traefik.http.routers.namirims-https.rule: Host(`namirims.raftfeed.dev`)
       traefik.http.routers.namirims-https.entrypoints: https
       traefik.http.routers.namirims-https.service: namirims
       traefik.http.routers.namirims-https.tls: 'true'
       traefik.http.routers.namirims-https.tls.certresolver: letsencrypt
-      traefik.http.routers.namirims-http.rule: Host(`namirims.129.225.2.162.sslip.io`)
+      traefik.http.routers.namirims-http.rule: Host(`namirims.raftfeed.dev`)
       traefik.http.routers.namirims-http.entrypoints: http
       traefik.http.routers.namirims-http.service: namirims
       traefik.http.routers.namirims-http.middlewares: namirims-https

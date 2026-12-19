@@ -85,11 +85,22 @@ export const api = {
   getSkipMetrics: () => apiClient.get('/admin/analytics/skips'),
 };
 
-// Realtime SSE subscription with 5s polling fallback per TECHNICAL_BLUEPRINT.md Contract 4
+// Realtime SSE subscription with bounded exponential backoff reconnect + 5s polling fallback
 export function subscribeAdminStream({ onEvent, onStatus, onPollFallback }) {
   let source = null;
   let pollTimer = null;
+  let reconnectTimer = null;
+  let retryCount = 0;
   let closed = false;
+
+  const RETRY_DELAYS = [2000, 4000, 8000];
+
+  const stopPolling = () => {
+    if (pollTimer) {
+      window.clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  };
 
   const startPolling = () => {
     if (pollTimer || closed) return;
@@ -99,10 +110,19 @@ export function subscribeAdminStream({ onEvent, onStatus, onPollFallback }) {
     }, 5000);
   };
 
-  if (typeof window !== 'undefined' && typeof window.EventSource !== 'undefined') {
+  const connect = () => {
+    if (closed) return;
+    if (typeof window === 'undefined' || typeof window.EventSource === 'undefined') {
+      startPolling();
+      return;
+    }
     try {
       source = new window.EventSource('/api/v1/admin/stream', { withCredentials: true });
-      source.onopen = () => onStatus?.('connected');
+      source.onopen = () => {
+        retryCount = 0;
+        stopPolling();
+        onStatus?.('connected');
+      };
       ['hitl.updated', 'manifest.updated', 'wa.status'].forEach((type) => {
         source.addEventListener(type, (event) => {
           try {
@@ -116,17 +136,23 @@ export function subscribeAdminStream({ onEvent, onStatus, onPollFallback }) {
         source?.close();
         source = null;
         startPolling();
+        if (!closed && retryCount < RETRY_DELAYS.length) {
+          const delay = RETRY_DELAYS[retryCount];
+          retryCount += 1;
+          reconnectTimer = window.setTimeout(connect, delay);
+        }
       };
     } catch {
       startPolling();
     }
-  } else {
-    startPolling();
-  }
+  };
+
+  connect();
 
   return () => {
     closed = true;
     source?.close();
-    if (pollTimer) window.clearInterval(pollTimer);
+    stopPolling();
+    if (reconnectTimer) window.clearTimeout(reconnectTimer);
   };
 }

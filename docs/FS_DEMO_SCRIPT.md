@@ -38,7 +38,7 @@ send POST "admin/subscriptions/$sub/approve" '{}'
 
 ## 3. Conserve the quota
 
-In the student shell note the scheduled count and last slot. Choose a future scheduled delivery. Same-day changes close at 08:30 WIB for lunch and 15:00 WIB for dinner.
+In the student shell note the scheduled count and last slot. Choose a future scheduled delivery. Same-day changes close at 00:00 WIB for morning and 12:00 WIB for afternoon.
 
 ```bash
 dashboard() { get student/dashboard | jq '{remaining_quota,deliveries,skip_history}'; }
@@ -63,7 +63,7 @@ Show the skipped slot, replacement tail and unchanged quota. Undo should restore
 ```bash
 read -rp 'Completed demo date (YYYY-MM-DD): ' day
 get "admin/manifest?date=$day" | jq '.deliveries[] | {id,session,status}'
-send POST admin/deliveries/finalize-session "$(jq -nc --arg date "$day" '{date:$date,session:"lunch"}')"
+send POST admin/deliveries/finalize-session "$(jq -nc --arg date "$day" '{date:$date,session:"morning"}')"
 get "admin/manifest?date=$day" | jq '.deliveries[] | {id,session,status}'
 get admin/audit-logs | jq '.logs | length'
 get 'admin/analytics/forecast?days=7' | jq '.rows | length'

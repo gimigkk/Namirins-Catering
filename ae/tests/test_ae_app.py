@@ -53,7 +53,7 @@ def _sample_turn_resp(turn_id: int, mode: str = "PASSIVE", duplicate: bool = Fal
         "clock_wib": "2026-11-28 07:45:00",
         "turns": turns or [{"role": "user", "content": f"pesan #{turn_id}", "timestamp": "2026-11-28 07:45:00"}],
         "customer_dossier": {"registered": True, "full_name": "Budi", "dorm_cluster": "Asrama IPB", "remaining_quota": 10},
-        "context_doc": {"today_menu": {"lunch": "Ayam Bakar", "dinner": "Telur Balado"}, "sop_faq": "Cutoff 08:30/15:00 WIB"},
+        "context_doc": {"today_menu": {"morning": "Ayam Bakar", "afternoon": "Telur Balado"}, "sop_faq": "Cutoff 00:00/12:00 WIB"},
     }
 
 
@@ -176,7 +176,7 @@ def test_agent_bot_schedule_takeover_and_fallback() -> None:
         [{"role": "user", "content": "menu besok apa?"}],
         {"action": "QUERY_ONLY", "risk_flag": "SAFE_AUTOMATED"},
         {"registered": True, "full_name": "Siti", "dorm_cluster": "Asrama Cifor", "remaining_quota": 5, "allergens": ["udang"]},
-        {"today_menu": {"lunch": "Soto Ayam", "dinner": "Lele"}, "sop_faq": "Cutoff 08:30 WIB"},
+        {"today_menu": {"morning": "Soto Ayam", "afternoon": "Lele"}, "sop_faq": "Cutoff 00:00 WIB"},
     )
     assert msgs[0]["role"] == "system"
     assert "Soto Ayam" in msgs[0]["content"] and "Siti" in msgs[0]["content"]
@@ -222,14 +222,14 @@ def test_living_buffer_burst_dedup_cutoff_degraded_and_recovery() -> None:
         # 1. 3-message rapid burst -> exactly 1 PaLiPi call + 1 ingest with turn_id=3
         mock_palipi.decide.return_value = {
             "action": "APPLY_SKIP",
-            "arguments": {"slots": [{"date": "2026-11-29", "session": "lunch"}], "session": "lunch", "tier": "unspecified", "dietary_notes": None, "allergens": []},
+            "arguments": {"slots": [{"date": "2026-11-29", "session": "morning"}], "session": "morning", "tier": "unspecified", "dietary_notes": None, "allergens": []},
             "rejected_slots": [],
             "risk": "SAFE_AUTOMATED",
             "min_token_prob": 0.92,
             "abstained": False,
             "cutoff_rejected": False,
             "latency_ms": 120.0,
-            "raw_output": '{"a":"APPLY_SKIP","d":[1],"s":"lunch","k":"unspecified","u":0,"r":0}',
+            "raw_output": '{"a":"APPLY_SKIP","d":[1],"s":"morning","k":"unspecified","u":0,"r":0}',
         }
         await buf.on_turn_persisted("628123", "628123@c.us", _sample_turn_resp(1))
         await buf.on_turn_persisted("628123", "628123@c.us", _sample_turn_resp(2))
@@ -251,7 +251,7 @@ def test_living_buffer_burst_dedup_cutoff_degraded_and_recovery() -> None:
             {
                 "action": None,
                 "arguments": {"slots": [], "session": None, "tier": "unspecified", "dietary_notes": None, "allergens": []},
-                "rejected_slots": [{"date": "2026-11-28", "session": "lunch"}],
+                "rejected_slots": [{"date": "2026-11-28", "session": "morning"}],
                 "risk": "SAFE_AUTOMATED",
                 "min_token_prob": 0.95,
                 "abstained": False,
@@ -334,7 +334,7 @@ def test_fastapi_endpoints_webhook_and_swagger() -> None:
                 "fromMe": False,
                 "source": "app",
                 "from": "628123@c.us",
-                "body": "Min besok skip lunch",
+                "body": "Min besok skip pagi",
                 "timestamp": 1764290700,
             },
         }

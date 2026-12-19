@@ -46,8 +46,8 @@ async function removeTail(client, customerId, target) {
   const { rows: [tail] } = await client.query(`
     SELECT id FROM catering_deliveries
     WHERE customer_id = $1 AND subscription_id = $2 AND status = 'SCHEDULED'
-      AND (delivery_date > $3 OR (delivery_date = $3 AND session = 'dinner' AND $4 = 'lunch'))
-    ORDER BY delivery_date DESC, (session = 'dinner') DESC
+      AND (delivery_date > $3 OR (delivery_date = $3 AND session = 'afternoon' AND $4 = 'morning'))
+    ORDER BY delivery_date DESC, (session = 'afternoon') DESC
     LIMIT 1 FOR UPDATE
   `, [customerId, target.subscription_id, target.delivery_date, target.session]);
   if (!tail || String(tail.id) === String(target.id)) {
@@ -71,9 +71,9 @@ async function changeSkip(client, customerId, id, cancel, now) {
     throw failure(409, 'INVALID_DELIVERY_STATUS', 'Status pengantaran tidak sesuai.');
   }
   if (!isBeforeCutoff(target.session, target.delivery_date, now())) {
-    const lunch = target.session === 'lunch';
-    throw failure(409, lunch ? 'LUNCH_CUTOFF_EXCEEDED' : 'DINNER_CUTOFF_EXCEEDED',
-      `Batas waktu skip makan ${lunch ? 'siang (08:30 WIB)' : 'malam (15:00 WIB)'} sudah terlewat.`);
+    const morning = target.session === 'morning';
+    throw failure(409, morning ? 'MORNING_CUTOFF_EXCEEDED' : 'AFTERNOON_CUTOFF_EXCEEDED',
+      `Batas waktu skip makan ${morning ? 'pagi (00:00 WIB)' : 'sore (12:00 WIB)'} sudah terlewat.`);
   }
 
   if (cancel) await removeTail(client, customerId, target);
@@ -110,7 +110,7 @@ export function createStudentRouter({ db, guards, sse, now = () => new Date() })
     const { rows: deliveries } = await db.query(`
       SELECT id, subscription_id, delivery_date::text AS delivery_date, session, status, source
       FROM catering_deliveries WHERE customer_id = $1 AND delivery_date >= $2
-        AND status IN ('SCHEDULED', 'SKIPPED') ORDER BY delivery_date, (session = 'dinner')
+        AND status IN ('SCHEDULED', 'SKIPPED') ORDER BY delivery_date, (session = 'afternoon')
     `, [customerId, todayWib(now())]);
     const { rows: skip_history } = await db.query(`
       SELECT id, subscription_id, delivery_date::text AS delivery_date, session, status, source, updated_at

@@ -80,7 +80,7 @@ test('GET /admin/manifest defaults to today WIB and validates explicit dates', a
     subscription_id: 'sub-1',
     customer_id: 'cust-1',
     delivery_date: '2026-12-19',
-    session: 'lunch',
+    session: 'morning',
     status: 'SCHEDULED',
     source: 'SYSTEM',
     full_name: 'Sinta Nurhaliza',
@@ -119,7 +119,7 @@ test('PATCH /admin/deliveries/:id sets ADMIN_MANUAL, exhausts on terminal status
     subscription_id: 'sub-1',
     customer_id: 'cust-1',
     delivery_date: '2026-12-19',
-    session: 'lunch',
+    session: 'morning',
     status: 'DELIVERED',
     source: 'ADMIN_MANUAL',
     updated_at: '2026-12-19T02:00:00.000Z',
@@ -249,13 +249,13 @@ test('POST /admin/deliveries/finalize-session delegates once per call and is ide
     const response = await fetch(`${url}/api/v1/admin/deliveries/finalize-session`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ date: '2026-12-19', session: 'lunch' }),
+      body: JSON.stringify({ date: '2026-12-19', session: 'morning' }),
     });
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { date: '2026-12-19', session: 'lunch' });
+    assert.deepEqual(await response.json(), { date: '2026-12-19', session: 'morning' });
   }
   assert.equal(finalizeCalls.length, 2);
-  assert.deepEqual(finalizeCalls[0], { client, payload: { date: '2026-12-19', session: 'lunch' } });
+  assert.deepEqual(finalizeCalls[0], { client, payload: { date: '2026-12-19', session: 'morning' } });
   assert.equal(calls.clientQueries.filter(({ text }) => text === 'BEGIN').length, 2);
   assert.equal(calls.clientQueries.filter(({ text }) => text === 'COMMIT').length, 2);
   assert.equal(calls.releases, 2);
@@ -278,7 +278,7 @@ test('POST /admin/deliveries/finalize-session validates input and rolls back on 
     },
   }));
 
-  for (const body of [{ date: '2026-02-30', session: 'lunch' }, { date: '2026-12-19', session: 'brunch' }, {}]) {
+  for (const body of [{ date: '2026-02-30', session: 'morning' }, { date: '2026-12-19', session: 'brunch' }, {}]) {
     const response = await fetch(`${url}/api/v1/admin/deliveries/finalize-session`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -292,7 +292,7 @@ test('POST /admin/deliveries/finalize-session validates input and rolls back on 
   const failed = await fetch(`${url}/api/v1/admin/deliveries/finalize-session`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ date: '2026-12-19', session: 'lunch' }),
+    body: JSON.stringify({ date: '2026-12-19', session: 'morning' }),
   });
   assert.equal(failed.status, 500);
   assert.equal(calls.clientQueries.at(-1).text, 'ROLLBACK');

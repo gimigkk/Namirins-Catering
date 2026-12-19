@@ -81,7 +81,7 @@ test('approve locks customer, activates subscription, schedules deliveries, and 
   const approved = { ...subscription, status: 'ACTIVE', approved_by: ADMIN_ID, approved_at: '2026-12-19T02:00:00.000Z' };
   const packageRow = {
     id: PACKAGE_ID, name: 'Paket Hemat', meals_included: 10,
-    delivery_days: [1, 2, 3, 4, 5, 6], sessions_allowed: ['lunch', 'dinner'],
+    delivery_days: [1, 2, 3, 4, 5, 6], sessions_allowed: ['morning', 'afternoon'],
   };
   const scheduled = [];
   const scheduledClient = [];
@@ -142,7 +142,7 @@ test('approve falls back to today WIB when customer has no scheduled slot', asyn
   const client = {
     async query(text) {
       if (text.includes('FROM subscriptions')) return { rows: [subscription] };
-      if (text.includes('FROM packages')) return { rows: [{ id: PACKAGE_ID, name: 'Paket', delivery_days: [1], sessions_allowed: ['lunch'] }] };
+      if (text.includes('FROM packages')) return { rows: [{ id: PACKAGE_ID, name: 'Paket', delivery_days: [1], sessions_allowed: ['morning'] }] };
       if (text.includes('UPDATE subscriptions')) return { rows: [{ ...subscription, status: 'ACTIVE' }] };
       if (text.includes('MAX(delivery_date)')) return { rows: [{ start_date: null }] };
       return { rows: [] };

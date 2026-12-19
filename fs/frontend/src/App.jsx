@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppShell } from './components/AppShell.jsx';
 import { LandingPage } from './pages/landing/LandingPage.jsx';
 import { HomePage } from './pages/admin/HomePage.jsx';
@@ -9,6 +9,12 @@ import { ManifestPage } from './pages/admin/ManifestPage.jsx';
 import { StudentPortalPage } from './pages/student/StudentPortalPage.jsx';
 import { AuthModal } from './pages/auth/AuthModal.jsx';
 import { useRoute } from './lib/router.js';
+import {
+  PREVIEW_TODAY_ISO,
+  formatWibDateTime,
+  nowWibTime,
+  todayWibIso,
+} from './lib/wib.js';
 
 const CustomersAnalyticsPage = lazy(() =>
   import('./pages/admin/CustomersAnalyticsPage.jsx').then((m) => ({
@@ -27,59 +33,23 @@ import {
   INITIAL_PACKAGES,
   INITIAL_PENDING_SUBS,
   INITIAL_STUDENT_DASHBOARD,
+  INITIAL_TODAY_STATS,
   INITIAL_WEEKLY_LOAD,
 } from './data/previewData.js';
 
-function nowWibTime() {
-  return new Intl.DateTimeFormat('id-ID', {
-    timeZone: 'Asia/Jakarta',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(new Date());
-}
-
-function todayWibIso() {
-  return new Intl.DateTimeFormat('sv-SE', {
-    timeZone: 'Asia/Jakarta',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date());
-}
-
-function formatAuditTimestamp(raw) {
-  if (!raw) return '';
-  if (typeof raw === 'string' && raw.endsWith('WIB')) return raw;
-  const parsed = new Date(raw);
-  if (Number.isNaN(parsed.getTime())) return String(raw);
-  const datePart = new Intl.DateTimeFormat('id-ID', {
-    timeZone: 'Asia/Jakarta',
-    day: 'numeric',
-    month: 'short',
-  }).format(parsed);
-  const timePart = new Intl.DateTimeFormat('id-ID', {
-    timeZone: 'Asia/Jakarta',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(parsed);
-  return `${datePart} · ${timePart} WIB`;
-}
-
 function computeStatsFromDeliveries(rows) {
-  let lunch = 0;
-  let dinner = 0;
+  let morning = 0;
+  let afternoon = 0;
   let skipsApproved = 0;
   (rows || []).forEach((row) => {
     if (row.status === 'SCHEDULED') {
-      if (row.session === 'lunch') lunch += 1;
-      else if (row.session === 'dinner') dinner += 1;
+      if (row.session === 'morning') morning += 1;
+      else if (row.session === 'afternoon') afternoon += 1;
     } else if (row.status === 'SKIPPED') {
       skipsApproved += 1;
     }
   });
-  return { lunch, dinner, skipsApproved };
+  return { morning, afternoon, skipsApproved };
 }
 
 function cleanConfigPayload(cfg) {
@@ -97,19 +67,11 @@ function cleanConfigPayload(cfg) {
   }
   if (cfg.today_menu) {
     payload.today_menu = {
-      lunch: cfg.today_menu.lunch ?? '',
-      dinner: cfg.today_menu.dinner ?? '',
+      morning: cfg.today_menu.morning ?? '',
+      afternoon: cfg.today_menu.afternoon ?? '',
     };
   }
   if (typeof cfg.sop_faq === 'string') payload.sop_faq = cfg.sop_faq;
-  if (cfg.wa_status && cfg.wa_status.status) {
-    payload.wa_status = {
-      session: cfg.wa_status.session || 'default',
-      status: cfg.wa_status.status,
-      me_phone: cfg.wa_status.me_phone || null,
-      detail: cfg.wa_status.detail ?? null,
-    };
-  }
   return payload;
 }
 
@@ -135,23 +97,27 @@ function nextDeliverySlot(deliveries) {
     .filter((d) => d.status === 'SCHEDULED')
     .sort((a, b) => a.delivery_date.localeCompare(b.delivery_date));
   const last = scheduled[scheduled.length - 1];
-  if (!last) return { delivery_date: '2026-12-23', session: 'lunch' };
-  if (last.session === 'lunch') {
-    return { delivery_date: last.delivery_date, session: 'dinner' };
+  if (!last) return { delivery_date: '2026-12-23', session: 'morning' };
+  if (last.session === 'morning') {
+    return { delivery_date: last.delivery_date, session: 'afternoon' };
   }
   const d = new Date(`${last.delivery_date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + 1);
   if (d.getUTCDay() === 0) d.setUTCDate(d.getUTCDate() + 1); // Skip Sunday (delivery_days 1..6)
-  return { delivery_date: d.toISOString().slice(0, 10), session: 'lunch' };
+  return { delivery_date: d.toISOString().slice(0, 10), session: 'morning' };
 }
 
 export default function App() {
   const { path, pkgCode, navigate } = useRoute();
   const portalMode = path === '/order' ? 'student' : 'admin';
 
-  const [activeTab, setActiveTab] = useState('home'); // 'home' | 'queue' | 'customers' | 'settings'
+  const [activeTab, setActiveTab] = useState('home'); // 'home' | 'queue' | 'manifest' | 'customers' | 'settings'
   const [selectedDraftId, setSelectedDraftId] = useState(null);
-  const [manifestDate, setManifestDate] = useState(null);
+  const [manifestDate, setManifestDate] = useState(PREVIEW_TODAY_ISO);
+  const manifestDateRef = useRef(manifestDate);
+  useEffect(() => {
+    manifestDateRef.current = manifestDate;
+  }, [manifestDate]);
   const [customersSubTab, setCustomersSubTab] = useState('customers');
   const [authOpen, setAuthOpen] = useState(false);
 
@@ -178,7 +144,7 @@ export default function App() {
   const [customers, setCustomers] = useState(INITIAL_CUSTOMERS);
   const [drafts, setDrafts] = useState(INITIAL_HITL_DRAFTS);
   const [weeklyLoad] = useState(INITIAL_WEEKLY_LOAD);
-  const [todayStats, setTodayStats] = useState({ lunch: 48, dinner: 38, skipsApproved: 6 });
+  const [todayStats, setTodayStats] = useState(INITIAL_TODAY_STATS);
   const [manifestDeliveries, setManifestDeliveries] = useState(INITIAL_MANIFEST_DELIVERIES);
   const [pendingSubs, setPendingSubs] = useState(INITIAL_PENDING_SUBS);
   const [config, setConfig] = useState(INITIAL_CONFIG);
@@ -229,6 +195,12 @@ export default function App() {
         if (err?.response?.status === 401) {
           setCurrentUser(null);
           setAuthRequired(true);
+          setDrafts([]);
+          setCustomers([]);
+          setManifestDeliveries([]);
+          setPendingSubs([]);
+          setAuditLogs([]);
+          setTodayStats({ morning: 0, afternoon: 0, skipsApproved: 0 });
           setUiState('ready');
           return;
         }
@@ -245,17 +217,33 @@ export default function App() {
       }
 
       const todayIso = todayWibIso();
-      const [hitlRes, manifestRes, custRes, subRes, cfgRes, logRes, fcRes, skipRes] =
-        await Promise.allSettled([
-          api.getHitlQueue(),
-          api.getManifest(todayIso),
-          api.getCustomers(),
-          api.getSubscriptions(),
-          api.getConfig(),
-          api.getAuditLogs(50),
-          api.getDemandForecast(7),
-          api.getSkipMetrics(),
-        ]);
+      if (manifestDateRef.current === PREVIEW_TODAY_ISO) {
+        setManifestDate(todayIso);
+        manifestDateRef.current = todayIso;
+      }
+      const activeManifestDate = manifestDateRef.current || todayIso;
+
+      const [
+        hitlRes,
+        todayManifestRes,
+        activeManifestRes,
+        custRes,
+        subRes,
+        cfgRes,
+        logRes,
+        fcRes,
+        skipRes,
+      ] = await Promise.allSettled([
+        api.getHitlQueue(),
+        api.getManifest(todayIso),
+        activeManifestDate === todayIso ? Promise.resolve(null) : api.getManifest(activeManifestDate),
+        api.getCustomers(),
+        api.getSubscriptions(),
+        api.getConfig(),
+        api.getAuditLogs(50),
+        api.getDemandForecast(7),
+        api.getSkipMetrics(),
+      ]);
 
       if (hitlRes.status === 'fulfilled' && Array.isArray(hitlRes.value.data?.drafts)) {
         const openDrafts = hitlRes.value.data.drafts.filter(
@@ -263,10 +251,22 @@ export default function App() {
         );
         setDrafts(openDrafts);
       }
-      if (manifestRes.status === 'fulfilled' && Array.isArray(manifestRes.value.data?.deliveries)) {
-        const rows = manifestRes.value.data.deliveries;
-        setManifestDeliveries(rows);
-        setTodayStats(computeStatsFromDeliveries(rows));
+      if (
+        todayManifestRes.status === 'fulfilled' &&
+        Array.isArray(todayManifestRes.value.data?.deliveries)
+      ) {
+        const todayRows = todayManifestRes.value.data.deliveries;
+        setTodayStats(computeStatsFromDeliveries(todayRows));
+        if (activeManifestDate === todayIso) {
+          setManifestDeliveries(todayRows);
+        }
+      }
+      if (
+        activeManifestDate !== todayIso &&
+        activeManifestRes.status === 'fulfilled' &&
+        Array.isArray(activeManifestRes.value?.data?.deliveries)
+      ) {
+        setManifestDeliveries(activeManifestRes.value.data.deliveries);
       }
       if (custRes.status === 'fulfilled' && Array.isArray(custRes.value.data?.customers)) {
         setCustomers(custRes.value.data.customers);
@@ -281,7 +281,7 @@ export default function App() {
         setAuditLogs(
           logRes.value.data.logs.map((log) => ({
             ...log,
-            timestamp: formatAuditTimestamp(log.timestamp),
+            timestamp: formatWibDateTime(log.timestamp),
           })),
         );
       }
@@ -313,9 +313,12 @@ export default function App() {
     }
   }, [path, isPreviewMode, authRequired]);
 
+  const currentUserId = currentUser?.id ?? null;
+  const currentUserRole = currentUser?.role ?? null;
+
   // Realtime SSE stream when authenticated as Admin against live backend
   useEffect(() => {
-    if (path !== '/admin' || isPreviewMode || authRequired || currentUser?.role !== 'ADMIN') {
+    if (path !== '/admin' || isPreviewMode || authRequired || currentUserRole !== 'ADMIN') {
       return undefined;
     }
     return subscribeAdminStream({
@@ -327,11 +330,11 @@ export default function App() {
       },
       onPollFallback: hydrateFromBackend,
     });
-  }, [path, isPreviewMode, authRequired, currentUser, hydrateFromBackend]);
+  }, [path, isPreviewMode, authRequired, currentUserId, currentUserRole, hydrateFromBackend]);
 
   // Refetch manifest when viewing a specific date against live backend
   useEffect(() => {
-    if (isPreviewMode || !manifestDate || currentUser?.role !== 'ADMIN') return;
+    if (isPreviewMode || !manifestDate || currentUserRole !== 'ADMIN') return;
     api
       .getManifest(manifestDate)
       .then((res) => {
@@ -340,7 +343,7 @@ export default function App() {
         }
       })
       .catch(() => {});
-  }, [isPreviewMode, manifestDate, currentUser]);
+  }, [isPreviewMode, manifestDate, currentUserId, currentUserRole]);
 
   const selectedDraft = useMemo(
     () => drafts.find((d) => d.id === selectedDraftId) || null,
@@ -369,10 +372,8 @@ export default function App() {
   function handleSelectTab(tab) {
     setActiveTab(tab);
     setSelectedDraftId(null);
-    if (tab === 'manifest') {
-      setManifestDate((prev) => prev || (isPreviewMode ? '2026-11-02' : todayWibIso()));
-    } else {
-      setManifestDate(null);
+    if (tab === 'manifest' && !manifestDate) {
+      setManifestDate(isPreviewMode ? PREVIEW_TODAY_ISO : todayWibIso());
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -395,23 +396,23 @@ export default function App() {
         showToast(`Draf ${custName} disetujui dan tersimpan.`, 'success');
         return;
       } catch (err) {
-        if (err?.response?.status === 409 && err?.response?.data?.latest_draft) {
-          const latest = err.response.data.latest_draft;
-          setDrafts((prev) => prev.map((d) => (d.id === draftId ? { ...d, ...latest } : d)));
+        if (err?.response?.status === 409) {
+          await hydrateFromBackend();
           throw new Error(
-            'Pesan baru masuk saat meninjau draf. Versi terbaru telah dimuat, silakan tinjau ulang.',
+            'Pesan WA baru masuk saat meninjau draf. Versi terbaru sudah dimuat—tinjau ulang sebelum menyetujui.',
           );
         }
         throw new Error(extractApiError(err, 'Gagal menyetujui draf.'));
       }
     }
 
-    // Preview mode deterministic state mutation
+    // Preview mode deterministic state mutation (ADR-09: skip/cancel-skip preserves remaining_quota)
     const { override_payload: op, impact } = payload;
-    if (impact?.manifestDelta) {
+    if (impact?.morningDelta || impact?.afternoonDelta || op.action === 'APPLY_SKIP' || op.action === 'CANCEL_SKIP') {
       setTodayStats((prev) => ({
         ...prev,
-        lunch: Math.max(0, prev.lunch + impact.manifestDelta),
+        morning: Math.max(0, prev.morning + (impact?.morningDelta || 0)),
+        afternoon: Math.max(0, prev.afternoon + (impact?.afternoonDelta || 0)),
         skipsApproved:
           op.action === 'APPLY_SKIP'
             ? prev.skipsApproved + 1
@@ -451,8 +452,14 @@ export default function App() {
     const custName = cust?.full_name || targetDraft?.chat_key || 'Pelanggan';
 
     if (!isPreviewMode) {
-      await api.rejectHitlDraft(draftId);
-      await hydrateFromBackend();
+      try {
+        await api.rejectHitlDraft(draftId);
+        await hydrateFromBackend();
+      } catch (err) {
+        const msg = extractApiError(err, 'Gagal menolak draf.');
+        showToast(msg, 'error');
+        throw new Error(msg);
+      }
     } else {
       setDrafts((prev) => prev.filter((d) => d.id !== draftId));
       pushAudit('HITL_REJECT', `Draf Ditolak · ${custName}`, 'Chat diarsipkan tanpa mutasi manifes.');
@@ -464,8 +471,14 @@ export default function App() {
   async function handleLinkCustomer(draftId, { full_name, phone }) {
     const normalized = normalizePhone(phone);
     if (!isPreviewMode) {
-      await api.linkHitlCustomer(draftId, { full_name, phone: normalized });
-      await hydrateFromBackend();
+      try {
+        await api.linkHitlCustomer(draftId, { full_name, phone: normalized });
+        await hydrateFromBackend();
+      } catch (err) {
+        const msg = extractApiError(err, 'Gagal menautkan pelanggan.');
+        showToast(msg, 'error');
+        throw new Error(msg);
+      }
     } else {
       const newId = `cust-${Date.now()}`;
       setCustomers((prev) => [
@@ -473,7 +486,7 @@ export default function App() {
           id: newId,
           full_name,
           phone: normalized,
-          dorm_cluster: 'Asrama IPB',
+          dorm_cluster: 'A1',
           room_detail: 'Belum diisi',
           package_name: 'Belum berlangganan',
           remaining_quota: 0,
@@ -489,6 +502,7 @@ export default function App() {
   }
 
   async function handleRetryParseDraft(draftId) {
+    if (!isPreviewMode) return;
     await new Promise((resolve) => window.setTimeout(resolve, 450));
     setDrafts((prev) =>
       prev.map((d) =>
@@ -498,8 +512,8 @@ export default function App() {
               status: 'DRAFT_PENDING',
               group: 'decision',
               ai_action: 'APPLY_SKIP',
-              action_title: 'Skip Malam (Hasil Parse Ulang)',
-              summary_line: 'Besok malam skip · Siap ditinjau Admin',
+              action_title: 'Skip Sore (Hasil Parse Ulang)',
+              summary_line: 'Besok sore skip · Siap ditinjau Admin',
               has_retry: false,
             }
           : d,
@@ -508,15 +522,19 @@ export default function App() {
     showToast('Draf berhasil diproses ulang dan dipindahkan ke Draf Menunggu Keputusan.', 'success');
   }
 
-  async function handleUpdateConfig(nextConfig) {
+  async function handleUpdateConfig(partialPatch) {
+    const prevConfig = config;
+    const nextConfig = { ...config, ...partialPatch };
     setConfig(nextConfig);
     if (!isPreviewMode) {
       try {
-        const res = await api.updateConfig(cleanConfigPayload(nextConfig));
+        const res = await api.updateConfig(cleanConfigPayload(partialPatch));
         if (res.data) setConfig((prev) => ({ ...prev, ...res.data }));
       } catch (err) {
-        showToast(extractApiError(err, 'Gagal menyimpan konfigurasi.'), 'error');
-        return;
+        setConfig(prevConfig);
+        const msg = extractApiError(err, 'Gagal menyimpan konfigurasi.');
+        showToast(msg, 'error');
+        throw new Error(msg);
       }
     }
     showToast('Pengaturan operasional bot diperbarui.', 'success');
@@ -559,8 +577,14 @@ export default function App() {
 
   async function handleChangeDeliveryStatus(deliveryId, status) {
     if (!isPreviewMode) {
-      await api.updateDeliveryStatus(deliveryId, { status });
-      await hydrateFromBackend();
+      try {
+        await api.updateDeliveryStatus(deliveryId, { status });
+        await hydrateFromBackend();
+      } catch (err) {
+        const msg = extractApiError(err, 'Gagal mengubah status pengantaran.');
+        showToast(msg, 'error');
+        throw new Error(msg);
+      }
     } else {
       const prevRow = manifestDeliveries.find((r) => r.id === deliveryId);
       setManifestDeliveries((prev) =>
@@ -582,7 +606,7 @@ export default function App() {
         pushAudit(
           'ADMIN_MANUAL',
           `Override Manifest · ${prevRow.full_name}`,
-          `Status sesi ${prevRow.session === 'lunch' ? 'Siang' : 'Malam'} diubah ke ${status}`,
+          `Status sesi ${prevRow.session === 'morning' ? 'Pagi' : 'Sore'} diubah ke ${status}`,
         );
       }
     }
@@ -591,29 +615,43 @@ export default function App() {
 
   async function handleFinalizeSession(date, session) {
     if (!isPreviewMode) {
-      await api.finalizeSession({ date, session });
-      await hydrateFromBackend();
+      try {
+        await api.finalizeSession({ date, session });
+        await hydrateFromBackend();
+      } catch (err) {
+        const msg = extractApiError(err, 'Gagal memfinalisasi sesi.');
+        showToast(msg, 'error');
+        throw new Error(msg);
+      }
     } else {
       setManifestDeliveries((prev) =>
         prev.map((row) =>
-          row.session === session && row.status === 'SCHEDULED'
+          row.session === session &&
+          (!row.delivery_date || row.delivery_date === date) &&
+          row.status === 'SCHEDULED'
             ? { ...row, status: 'DELIVERED' }
             : row,
         ),
       );
       pushAudit(
         'SESSION_FINALIZE',
-        `Finalisasi Sesi ${session === 'lunch' ? 'Siang' : 'Malam'}`,
+        `Finalisasi Sesi ${session === 'morning' ? 'Pagi' : 'Sore'}`,
         `Seluruh porsi SCHEDULED pada ${date} ditandai DELIVERED.`,
       );
     }
-    showToast(`Sesi ${session === 'lunch' ? 'Siang' : 'Malam'} selesai ditandai terkirim.`, 'success');
+    showToast(`Sesi ${session === 'morning' ? 'Pagi' : 'Sore'} selesai ditandai terkirim.`, 'success');
   }
 
   async function handleAddCustomer(newCust) {
     if (!isPreviewMode) {
-      await api.createCustomer(newCust);
-      await hydrateFromBackend();
+      try {
+        await api.createCustomer(newCust);
+        await hydrateFromBackend();
+      } catch (err) {
+        const msg = extractApiError(err, 'Gagal menambahkan pelanggan.');
+        showToast(msg, 'error');
+        throw new Error(msg);
+      }
     } else {
       setCustomers((prev) => [
         {
@@ -631,12 +669,45 @@ export default function App() {
     showToast(`Pelanggan ${newCust.full_name} berhasil ditambahkan.`, 'success');
   }
 
+  async function handleEditCustomer(customerId, patch) {
+    const payload = {
+      ...patch,
+      phone: patch.phone ? normalizePhone(patch.phone) : undefined,
+    };
+    if (!isPreviewMode) {
+      try {
+        await api.updateCustomer(customerId, payload);
+        await hydrateFromBackend();
+      } catch (err) {
+        const msg = extractApiError(err, 'Gagal memperbarui data pelanggan.');
+        showToast(msg, 'error');
+        throw new Error(msg);
+      }
+    } else {
+      setCustomers((prev) =>
+        prev.map((c) => (c.id === customerId ? { ...c, ...payload } : c)),
+      );
+      pushAudit(
+        'CUSTOMER_EDIT',
+        `Perbarui Pelanggan · ${patch.full_name || customerId}`,
+        `${patch.dorm_cluster || ''} ${patch.room_detail || ''}`.trim(),
+      );
+    }
+    showToast(`Data ${patch.full_name || 'pelanggan'} diperbarui.`, 'success');
+  }
+
   async function handleApproveSub(subId) {
     const sub = pendingSubs.find((s) => s.id === subId);
     if (!sub) return;
     if (!isPreviewMode) {
-      await api.approveSubscription(subId);
-      await hydrateFromBackend();
+      try {
+        await api.approveSubscription(subId);
+        await hydrateFromBackend();
+      } catch (err) {
+        const msg = extractApiError(err, 'Gagal menyetujui langganan.');
+        showToast(msg, 'error');
+        throw new Error(msg);
+      }
     } else {
       setPendingSubs((prev) => prev.filter((s) => s.id !== subId));
       setCustomers((prev) =>
@@ -662,8 +733,14 @@ export default function App() {
   async function handleRejectSub(subId) {
     const sub = pendingSubs.find((s) => s.id === subId);
     if (!isPreviewMode) {
-      await api.rejectSubscription(subId);
-      await hydrateFromBackend();
+      try {
+        await api.rejectSubscription(subId);
+        await hydrateFromBackend();
+      } catch (err) {
+        const msg = extractApiError(err, 'Gagal menolak pengajuan langganan.');
+        showToast(msg, 'error');
+        throw new Error(msg);
+      }
     } else {
       setPendingSubs((prev) => prev.filter((s) => s.id !== subId));
       if (sub) {
@@ -787,11 +864,10 @@ export default function App() {
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
         pendingCount={drafts.length}
-        pendingSubsCount={pendingSubs.length}
-        hideBottomNav={Boolean(selectedDraft)}
         portalMode={portalMode}
         onTogglePortalMode={() => navigate(path === '/order' ? '/admin' : '/order')}
         isPreviewMode={isPreviewMode}
+        hideMobileNav={Boolean(selectedDraft)}
       >
         {portalMode === 'student' ? (
           <StudentPortalPage
@@ -809,23 +885,14 @@ export default function App() {
             onRequestSubscription={handleStudentRequestSub}
             onUpdateProfile={handleStudentProfileUpdate}
           />
-        ) : activeTab === 'manifest' || manifestDate ? (
-          <ManifestPage
-            date={manifestDate || (isPreviewMode ? '2026-11-02' : todayWibIso())}
-            deliveries={manifestDeliveries}
-            isTopLevelTab={activeTab === 'manifest'}
-            onBack={() => handleSelectTab('home')}
-            onChangeDate={(nextDate) => setManifestDate(nextDate)}
-            onChangeDeliveryStatus={handleChangeDeliveryStatus}
-            onFinalizeSession={handleFinalizeSession}
-          />
         ) : selectedDraft ? (
           <DraftDetailPage
-            key={`${selectedDraft.id}-v${selectedDraft.version}`}
+            key={selectedDraft.id}
             draft={selectedDraft}
             customer={selectedCustomer}
             packages={packages}
             todayStats={todayStats}
+            isPreviewMode={isPreviewMode}
             onBack={() => setSelectedDraftId(null)}
             onApprove={handleApproveDraft}
             onReject={handleRejectDraft}
@@ -850,8 +917,9 @@ export default function App() {
               setSelectedDraftId(id);
             }}
             onOpenManifest={(date) => {
-              setManifestDate(date || (isPreviewMode ? '2026-11-02' : todayWibIso()));
+              setManifestDate(date || (isPreviewMode ? PREVIEW_TODAY_ISO : todayWibIso()));
               setActiveTab('manifest');
+              setSelectedDraftId(null);
             }}
             onOpenAnalytics={() => {
               setCustomersSubTab('analytics');
@@ -867,11 +935,22 @@ export default function App() {
             drafts={drafts}
             customers={customers}
             auditLogs={auditLogs}
+            isPreviewMode={isPreviewMode}
             uiState={uiState}
             onRetryLoad={hydrateFromBackend}
-            onBack={() => handleSelectTab('home')}
             onSelectDraft={(id) => setSelectedDraftId(id)}
             onRetryParseDraft={handleRetryParseDraft}
+          />
+        ) : activeTab === 'manifest' ? (
+          <ManifestPage
+            date={manifestDate || (isPreviewMode ? PREVIEW_TODAY_ISO : todayWibIso())}
+            deliveries={manifestDeliveries}
+            isPreviewMode={isPreviewMode}
+            uiState={uiState}
+            onRetryLoad={hydrateFromBackend}
+            onChangeDate={(nextDate) => setManifestDate(nextDate)}
+            onChangeDeliveryStatus={handleChangeDeliveryStatus}
+            onFinalizeSession={handleFinalizeSession}
           />
         ) : activeTab === 'customers' ? (
           <Suspense
@@ -888,7 +967,11 @@ export default function App() {
               pendingSubs={pendingSubs}
               forecastData={forecastData}
               skipMetricsData={skipMetricsData}
+              isPreviewMode={isPreviewMode}
+              uiState={uiState}
+              onRetryLoad={hydrateFromBackend}
               onAddCustomer={handleAddCustomer}
+              onEditCustomer={handleEditCustomer}
               onApproveSub={handleApproveSub}
               onRejectSub={handleRejectSub}
             />
@@ -898,7 +981,6 @@ export default function App() {
             config={config}
             waQrData={waQrData}
             isPreviewMode={isPreviewMode}
-            onBack={() => handleSelectTab('home')}
             onUpdateConfig={handleUpdateConfig}
             onRequestPairCode={handleRequestPairCode}
             onRefreshWaStatus={handleRefreshWaStatus}
@@ -930,26 +1012,21 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,420px)] px-4 py-3 rounded-2xl shadow-lg text-sm font-bold flex items-center justify-between gap-3"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,420px)] px-4 py-3 rounded-2xl shadow-lg text-sm font-bold text-white flex items-center justify-between gap-3"
           style={{
             backgroundColor:
               toast.tone === 'error'
-                ? '#C81D08'
+                ? '#C42424'
                 : toast.tone === 'success'
-                  ? '#22130A'
-                  : '#FCE130',
-            color: toast.tone === 'info' ? '#24140B' : '#FFFFFF',
+                  ? '#141A24'
+                  : '#125CE0',
           }}
         >
           <span>{toast.message}</span>
           <button
             type="button"
             onClick={() => setToast(null)}
-            className={`text-xs font-extrabold shrink-0 px-2 py-1 rounded-lg ${
-              toast.tone === 'info'
-                ? 'text-[#24140B] hover:bg-black/10'
-                : 'text-[#FCE130] hover:bg-white/10'
-            }`}
+            className="text-xs font-extrabold text-[#CCF45B] shrink-0 px-2 py-1 rounded-lg hover:bg-white/10"
           >
             Tutup
           </button>
