@@ -231,7 +231,7 @@ export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated }) {
             </p>
           )}
 
-          <button type="submit" disabled={busy} className="btn-primary-blue w-full text-sm">
+          <button type="submit" disabled={busy} className="btn-primary-brand w-full text-sm">
             {busy
               ? 'Memproses...'
               : mode === 'login'

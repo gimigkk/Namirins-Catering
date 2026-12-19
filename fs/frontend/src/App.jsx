@@ -924,17 +924,17 @@ export default function App() {
           style={{
             backgroundColor:
               toast.tone === 'error'
-                ? '#C42424'
+                ? '#A81508'
                 : toast.tone === 'success'
-                  ? '#141A24'
-                  : '#125CE0',
+                  ? '#2B0602'
+                  : '#C81D08',
           }}
         >
           <span>{toast.message}</span>
           <button
             type="button"
             onClick={() => setToast(null)}
-            className="text-xs font-extrabold text-[#CCF45B] shrink-0 px-2 py-1 rounded-lg hover:bg-white/10"
+            className="text-xs font-extrabold text-[#FCE130] shrink-0 px-2 py-1 rounded-lg hover:bg-white/10"
           >
             Tutup
           </button>

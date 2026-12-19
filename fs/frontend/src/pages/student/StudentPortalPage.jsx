@@ -146,14 +146,14 @@ export function StudentPortalPage({
                 : 'Masuk untuk melihat jadwal makan dan kuota aktifmu.'}
             </p>
           </div>
-          <button type="button" onClick={onOpenAuth} className="btn-primary-blue text-xs shrink-0">
+          <button type="button" onClick={onOpenAuth} className="btn-primary-brand text-xs shrink-0">
             Masuk / Daftar OTP
           </button>
         </section>
       )}
 
       {/* Active Subscription Hero Card */}
-      <section className="hero-blue-card p-5 space-y-2" aria-label="Ringkasan kuota mahasiswa">
+      <section className="hero-brand-card p-5 space-y-2" aria-label="Ringkasan kuota mahasiswa">
         <p className="text-[11px] font-bold uppercase tracking-wider text-white/90">
           SISA KUOTA TERJADWAL
         </p>
@@ -176,7 +176,7 @@ export function StudentPortalPage({
       )}
 
       {/* Sub Navigation */}
-      <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-[16px] bg-white border border-[#DFE6EF]" role="tablist">
+      <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-[16px] bg-white border border-[#EBD9C7]" role="tablist">
         {[
           { id: 'calendar', label: 'Jadwal & Skip' },
           { id: 'packages', label: 'Paket Katering' },
@@ -189,7 +189,7 @@ export function StudentPortalPage({
             aria-selected={tab === item.id}
             onClick={() => setTab(item.id)}
             className={`min-h-[44px] rounded-[12px] text-xs font-extrabold transition-colors ${
-              tab === item.id ? 'bg-[#141A24] text-white' : 'text-[#526071]'
+              tab === item.id ? 'bg-[#2B0602] text-[#FCE130]' : 'text-[#745042]'
             }`}
           >
             {item.label}
@@ -232,7 +232,7 @@ export function StudentPortalPage({
                       type="button"
                       disabled={!canEdit}
                       onClick={() => handleCancelSkip(item)}
-                      className="btn-primary-blue text-xs shrink-0"
+                      className="btn-primary-brand text-xs shrink-0"
                     >
                       Batalkan Skip
                     </button>
@@ -272,7 +272,7 @@ export function StudentPortalPage({
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-block px-2.5 py-0.5 rounded-md bg-[#E8F0FE] text-[#0F47B5] text-[11px] font-extrabold uppercase">
+                    <span className="inline-block px-2.5 py-0.5 rounded-md bg-[#FFF7CC] text-[#8A5A00] text-[11px] font-extrabold uppercase">
                       {pkg.meals_included} Porsi
                     </span>
                     {isPreselected && (
@@ -281,8 +281,8 @@ export function StudentPortalPage({
                       </span>
                     )}
                   </div>
-                  <h2 className="mt-2 text-base font-extrabold text-[#111827]">{pkg.name}</h2>
-                  <p className="mt-1 text-lg font-extrabold text-[#125CE0] tabular-nums">
+                  <h2 className="mt-2 text-base font-extrabold text-[#26110B]">{pkg.name}</h2>
+                  <p className="mt-1 text-lg font-extrabold text-[#C81D08] tabular-nums">
                     Rp{pkg.price_idr.toLocaleString('id-ID')}
                   </p>
                   <p className="mt-1 text-xs text-[#526071]">
@@ -303,7 +303,7 @@ export function StudentPortalPage({
                       showNotice(err instanceof Error ? err.message : 'Gagal mengajukan langganan.');
                     }
                   }}
-                  className="btn-primary-blue text-xs w-full"
+                  className="btn-primary-brand text-xs w-full"
                 >
                   <IconCheckCircle className="w-4 h-4" />
                   Ajukan Langganan
@@ -398,7 +398,7 @@ export function StudentPortalPage({
             />
           </div>
 
-          <button type="submit" className="btn-primary-blue text-sm">
+          <button type="submit" className="btn-primary-brand text-sm">
             Simpan Perubahan Profil
           </button>
         </form>
