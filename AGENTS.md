@@ -22,7 +22,7 @@ Do not edit files outside your track folder unless fixing an approved cross-trac
 | `infra/` & root configs | `OPS` | `docker-compose.yml`, `infra/Caddyfile`, `infra/Dockerfile.caddy`, `.env.example`, `.gitignore`, `.dockerignore` | Caddy serves SPA + `/api/v1/*` + `/ai/docs` + `/ai/openapi.json` + key-gated `/ai/v1/*`; MUST return `404` for `/internal/*`. |
 
 ## 3. Non-Negotiable Architecture Invariants (Do Not Break)
-1. **PVE / "Super Friendly Autofill":** Zero autonomous DB mutations from `PaLiPi` or `9router-go`. Every Student & Admin workflow MUST work 100% manually when `ae-api` and `llama-server` are stopped.
+1. **PVE / "Super Friendly Autofill":** Zero autonomous DB mutations from `PaLiPi` or external `9router`. Every Student & Admin workflow MUST work 100% manually when `ae-api` and `llama-server` are stopped.
 2. **Database Concurrency & Watermarks (`fs/backend/`):**
    - Acquire `pg_advisory_xact_lock(hashtext('cust:' || customer_id::text))` on ALL delivery mutations (`student/skips`, `admin/deliveries`, `hitl/approve`, `subscriptions/approve`, midnight cron).
    - Acquire `pg_advisory_xact_lock(hashtext(chat_key))` on HITL ingest & approve; approve MUST verify `expected_version` + `last_turn_id` (else `409 Conflict` + `latest_draft`).
