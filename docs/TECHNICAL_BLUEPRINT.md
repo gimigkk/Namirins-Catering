@@ -15,7 +15,7 @@
 2. **Mobile-First Everywhere:** Student Web Portal and Admin Dashboard (HITL Queue, Kitchen Manifest, WA Pairing, DS Analytics) are designed mobile-first (`375px` viewport primary; desktop split-screen is progressive enhancement).
 3. **Single PostgreSQL Writer (`fs-api`):** Only `fs-api` (Express) connects to and writes PostgreSQL. `ae-api` (FastAPI) NEVER accesses Postgres directly — eliminating dual-ORM schema drift, TOCTOU lock splits, and `LISTEN/NOTIFY` plumbing.
 4. **Zero Public Webhook Surface:** WAHA GOWS communicates exclusively with `ae-api` over the private Docker bridge (`namirims-net`). Caddy blocks `/internal/*` with `404`.
-5. **Phone-Rooted Identity + Ownership Proof:** Student identity is rooted strictly on canonical digits-only E.164 phone (`628...`), matching WhatsApp 1:1. Email is NOT required for students (Admin optional). Student signup/reset MUST verify phone ownership via a synchronous 6-digit WhatsApp OTP sent through WAHA GOWS (`DEV_OTP_BYPASS` hard-blocked when `NODE_ENV=production`).
+5. **Phone-Rooted Identity + Ownership Proof:** Student identity uses a unique digits-only E.164 WhatsApp phone (`628...`). Email remains optional. Signup, reset and first Google link require a synchronous 6-digit WhatsApp OTP via WAHA GOWS (`DEV_OTP_BYPASS` blocked in production). Returning active students can sign in by their verified Google subject. Admin login stays password-only.
 6. **Zero Demo Code in Prod:** No `/dev/simulate-wa` endpoints or fake chat buttons inside the production repo. Offline simulation lives in a separate ~40-line `namirims-sim` repo posting real `HMAC-SHA512`-signed WAHA payloads to `/internal/webhooks/waha`.
 7. **Zero Real PII / Zero Secrets (`Playbook:256,704`):** No real customer PII, API keys, or `.gguf` weights committed to Git. Final model shared via Google Drive with `capstone@student.devacademy.id`.
 
@@ -234,7 +234,7 @@ Every item below was verified against primary docs or local source code and MUST
     - `ae/palipi/common.py:235-236`: Parse both `" "` and `"T"`/`"Z"` ISO-8601 turn timestamps and convert to WIB `[HH:MM:SS]`.
     - `ae/palipi/pipeline.py:54` & `ae/palipi/serve_api.py:35`: Accept `role in ("bot", "BOT")` -> `"assistant"`.
     - `ae/palipi/pipeline.py` & `ae/palipi/serve_api.py`: Configure `docs_url="/ai/docs"`, `openapi_url="/ai/openapi.json"`, OpenAPI `APIKeyHeader` (`X-Internal-Api-Key`), allergen extractor hook on `UPDATE_DIETARY` (`arguments.dietary_notes`, `arguments.allergens`), and map cutoff-rejected `action=None -> "CUTOFF_REJECTED"` / `session=None -> "unspecified"` before `/internal/hitl/ingest`.
-14. **Public OTP Abuse & Input Hygiene:** Rate-limit `POST /api/v1/auth/otp/request` (`1 OTP / 60s / phone` via `phone_otps.created_at` + Express IP limit `10 req / 15m`; `RESET_PASSWORD` sends WA only if phone exists while returning generic `200 OK`). Normalize all phone inputs (`strip non-digits; leading 0 -> 62`) and coerce empty `email=""` to `NULL` before `INSERT`.
+14. **Public OTP Abuse & Input Hygiene:** Share one limit between `POST /api/v1/auth/otp/request` and `POST /api/v1/auth/google/otp` (1 OTP per 60s per phone via `phone_otps.created_at` and 10 requests per 15m per IP). Caddy overwrites X-Forwarded-For with the resolved client IP. Private production Express trusts only the immediate proxy hop. RESET_PASSWORD sends only for known phones with generic 200. Normalize phone digits, replace leading 0 with 62 and coerce empty emails to NULL.
 
 ---
 
@@ -537,11 +537,33 @@ FS alone writes analytics. A snapshot revision consists of three canonical clust
 
 ---
 
+**Migration 003 — Google Sign-In for students.** Apply after 002, including on existing 17-table databases. Keep the original account ID and subscriptions on linking. An OTP row with a hashed, single-use pairing token can await a phone and code for up to 15 minutes. Only a verified OTP can bind a Google subject to a student. Reject admin phone edits on linked accounts until a verified change flow exists.
+
+```sql
+ALTER TABLE users ADD COLUMN google_sub VARCHAR(255) UNIQUE,
+  ALTER COLUMN password_hash DROP NOT NULL,
+  ADD CONSTRAINT users_login_method CHECK (password_hash IS NOT NULL OR google_sub IS NOT NULL),
+  ADD CONSTRAINT users_google_student CHECK (google_sub IS NULL OR (role = 'STUDENT' AND phone_verified));
+ALTER TABLE phone_otps DROP CONSTRAINT phone_otps_purpose_check,
+  ADD COLUMN link_hash CHAR(64) UNIQUE,
+  ADD COLUMN link_wamid TEXT UNIQUE,
+  ALTER COLUMN phone DROP NOT NULL,
+  ALTER COLUMN code_hash DROP NOT NULL,
+  ADD CONSTRAINT phone_otps_purpose_check CHECK (purpose IN ('REGISTER','RESET_PASSWORD','GOOGLE_LINK')),
+  ADD CONSTRAINT phone_otps_link_check CHECK (
+    (purpose = 'GOOGLE_LINK') = (link_hash IS NOT NULL)
+    AND (purpose = 'GOOGLE_LINK' OR (phone IS NOT NULL AND code_hash IS NOT NULL AND link_wamid IS NULL))
+    AND (phone IS NOT NULL OR (code_hash IS NULL AND link_wamid IS NULL))
+  );
+```
+
 ### Contract 2 — Internal Service API (`ae-api <-> fs-api`, Private Docker LAN)
 
 Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
 
 #### A. `ae-api` -> `fs-api` (`http://fs-api:4000`)
+
+**`POST /internal/auth/google/whatsapp`** accepts `{ token, phone, wamid }` after HMAC, direct incoming peer, allowlist and sender checks. Reserve `NAMIRIMS-LINK <token>` (32 base64url characters) before chat persistence, debounce and AI. Drop malformed, outgoing and unresolved identifiers from this flow and never pass pairing messages to chat. Bind the first resolved sender to the pending hash once, deduplicate wamid, return `{ok:true}` even for stale or duplicate events. Only the original browser can request the OTP and complete the link.
 
 1. **`POST /internal/chat/turns`** (Immediate turn persistence on WAHA arrival)
    - **Request:**
@@ -707,6 +729,8 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
 | Group | Endpoints | Hard Behavioral Contract |
 | :--- | :--- | :--- |
 | **Public / Health** | `GET /health`, `GET /packages` | `GET /health` verifies PG connectivity (`200 OK`). `GET /packages` returns active catering packages for catalog & subscription forms. |
+| **Student Google** | `GET /auth/google/config` → `{client_id, nonce}` (null when disabled), `POST /auth/google` JSON `{credential}` → `{user}` or `{full_name, wa_url}` | Verify Google signature, issuer, audience, expiry and browser nonce. Use only `sub` for lookup. No linking by email. For first use, set a separate 15-minute HttpOnly signed cookie bound to the pairing hash and Google identity. Never issue a session until OTP verification. |
+| **WhatsApp linking** | `GET /auth/google/status` → `{phone_hint, otp_sent}`, `POST /auth/google/otp` JSON `{phone?}` → `{phone_hint, otp_sent}`, `POST /auth/google/verify` JSON `{otp_code}` → `{user}` | Poll for masked sender, request OTP from original browser after detection or manual phone entry, share phone/IP limits and 5 min/5 attempts. Transactionally consume the matching GOOGLE_LINK OTP and create or link only an active student. Refuse conflicting subjects. Use normal session cookie after success. |
 | **Auth** | `POST /auth/otp/request`, `POST /auth/register`, `POST /auth/reset-password`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` | Normalize phone (`strip non-digits; leading 0 -> 62`), coerce empty `email=""` -> `NULL`. `otp/request` enforces `1 OTP / 60s / phone` + `10 req / 15m / IP`, sends only existing phones on `RESET_PASSWORD` (generic `200`), and calls `ae-api /internal/wa/send` **synchronously** (5s timeout). `register` & `reset-password` verify `phone_otps` (`attempts <= 5`, TTL 5m). `DEV_OTP_BYPASS` blocked when `NODE_ENV=production`. |
 | **Student** | `GET /student/dashboard`, `POST /student/subscriptions`, `POST /student/skips`, `DELETE /student/skips/:deliveryId`, `PATCH /student/profile` | `GET /dashboard` returns active sub, derived `remaining_quota`, upcoming `deliveries[]`, `skip_history[]`, and profile/dietary fields. Acquire `pg_advisory_xact_lock(hashtext('cust:' || customer_id::text))` on skip mutations; enforce WIB cutoff (`morning < 00:00`, `afternoon < 12:00`). `POST /skips` requires `status='SCHEDULED'`, flips -> `SKIPPED` + appends next free `delivery_days x sessions_allowed` tail row. `DELETE /skips/:id` requires `status='SKIPPED'`, before cutoff, and `tail.id != target.id`, flips -> `SCHEDULED` + deletes latest tail row. `PATCH /profile` accepts partial `{ full_name, dorm_cluster, room_detail, dietary_notes, allergens[] }`. |
 | **Admin HITL** | `GET /admin/hitl`, `POST /admin/hitl/:id/approve`, `POST /admin/hitl/:id/reject`, `POST /admin/hitl/:id/link-customer` | Approve runs in PG TX under `pg_advisory_xact_lock(hashtext(chat_key))` (+ customer delivery lock if mutating slots), checks `expected_version` & `last_turn_id` watermark (else **`409 Conflict`** + `latest_draft`), applies `override_payload` (`target_slots[]` or `package_id` for `RENEW_PACKAGE`), soft-archives `chat_messages`, enqueues `APPROVE_RECEIPT` outbox (capped at `attempts >= 8 -> FAILED`). `link-customer` attaches/creates `users` row (requiring canonical `628...` phone if `chat_key` is unresolved `@lid`). |
@@ -758,6 +782,8 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
 | `WAHA_DEV_ALLOWLIST` | `ae-api` | Optional comma-separated test phone list (`628...`) during dev so shared test WA number ignores unrelated chats/agents; empty in prod |
 | `NODE_ENV` | `fs-api` | `production` in Oracle A1 (`development` locally); hard-blocks `DEV_OTP_BYPASS` when `production` |
 | `DEV_OTP_BYPASS` | `fs-api` | `false` in prod (hard-blocked if `NODE_ENV=production`) |
+| `GOOGLE_CLIENT_ID` | `fs-api` | Optional Google Identity Services Web client ID. Register the exact SPA origin. Empty disables Google login. |
+| `WAHA_BUSINESS_PHONE` | `fs-api` | Optional public digits-only 628... number paired to WAHA for click-to-chat. Empty uses manual phone entry. |
 
 DS analytics approved runtime: FS API image includes a Python environment with `ds/forecasting/requirements.txt` and synthetic CSV, invoking an isolated child worker with JSON stdin/stdout (no inherited DATABASE_URL or other secrets), single concurrent job, timeout 120 seconds. No new environment variable; use `/opt/ds-venv/bin/python` in image and a local Python executable with dependencies for development. Analytics workers start with FS server and recover durable jobs; finalization/refresh remains independent of model worker. Benchmark actual ARM64 memory, CPU and latency before deployment.
 
@@ -799,7 +825,7 @@ namirims-catering/                  # Private GitHub Monorepo (~15-20 MB zipped;
 │   └── backend/                    # Node.js 20 + Express (/api/v1/*) — SOLE PostgreSQL Writer
 │       ├── Dockerfile
 │       ├── package.json
-│       ├── migrations/             # 001_init.sql (Contract 1 canonical 17-table PG16 DDL)
+│       ├── migrations/             # 001_init.sql, 002_analytics.sql, 003_google.sql (17 tables)
 │       ├── seeds/                  # 001_seed.sql (packages, admin user, app_config defaults)
 │       └── src/
 │           ├── db/                 # pg pool, advisory-lock helpers, WIB cutoff + slot generator

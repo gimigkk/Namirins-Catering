@@ -104,7 +104,7 @@ export function AppShell({
             })}
           </nav>
 
-          <div className="pt-4 border-t border-white/10">
+          {isPreviewMode && <div className="pt-4 border-t border-white/10">
             <button
               type="button"
               onClick={onTogglePortalMode}
@@ -114,7 +114,7 @@ export function AppShell({
               <IconUser className="w-4 h-4 shrink-0" />
               {!collapsed && <span>Portal Mahasiswa</span>}
             </button>
-          </div>
+          </div>}
         </aside>
       )}
 

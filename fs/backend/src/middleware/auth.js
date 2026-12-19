@@ -3,6 +3,7 @@ import { sessionUserId } from '../services/tokens.js';
 export function publicUser(row) {
   const user = { ...row };
   delete user.password_hash;
+  delete user.google_sub;
   return user;
 }
 
