@@ -18,9 +18,14 @@
 		}
 	}
 
-	@ai path /ai/docs /ai/openapi.json /ai/v1/*
-	handle @ai {
-		respond "AI service is not deployed." 503
+	@ai_docs path /ai/docs /ai/openapi.json
+	handle @ai_docs {
+		reverse_proxy ae-api:8000
+	}
+
+	handle /ai/v1/* {
+		uri strip_prefix /ai
+		reverse_proxy ae-api:8000
 	}
 
 	handle {
