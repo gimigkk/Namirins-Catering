@@ -11,6 +11,7 @@
     "dev": "node --watch src/server.js",
     "db:migrate": "node src/db/cli.js migrate",
     "db:seed": "node src/db/cli.js seed",
+    "db:seed:analytics": "node src/db/cli.js seed-analytics",
     "lint": "eslint .",
     "build": "node --check src/server.js",
     "test": "node --test --test-concurrency=1"
