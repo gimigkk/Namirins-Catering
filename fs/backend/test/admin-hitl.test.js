@@ -1,0 +1,201 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createAdminHitlRouter } from '../src/routes/admin-hitl.js';
+import { computeValidationWarnings } from '../src/services/hitl.js';
+
+const phone = '6280000000000';
+const draft = {
+  id: 'draft-1', chat_key: phone, wa_chat_id: phone + '@c.us', customer_id: 'student-1',
+  status: 'DRAFT_PENDING', version: 3, last_turn_id: '99', ai_action: 'APPLY_SKIP',
+  target_slots: [], dietary_notes: '', allergens: [],
+};
+
+// Compare the full transaction after the request so the router cannot mask assertion failures.
+async function post(action, body, steps, { row = draft, rollback = false } = {}) {
+  const script = [
+    [/^BEGIN$/],
+    [/^SELECT .* FROM hitl_drafts WHERE id = \$1$/, [row.id], [row]],
+    [/pg_advisory_xact_lock\(hashtext\(\$1\)\)/, [row.chat_key]],
+    [/FROM hitl_drafts WHERE id = \$1 FOR UPDATE/, [row.id], [row]],
+    ...steps,
+    [rollback ? /^ROLLBACK$/ : /^COMMIT$/],
+  ];
+  const calls = [];
+  const events = [];
+  const client = {
+    async query(sql, params = []) {
+      const rows = script[calls.length]?.[2] ?? [];
+      calls.push({ sql: sql.trim().replace(/\s+/g, ' '), params });
+      return { rows };
+    },
+    release() {
+      calls.push({ sql: 'release', params: [] });
+    },
+  };
+  const router = createAdminHitlRouter({
+    db: { async connect() { return client; } },
+    guards: {
+      requireAdmin(req, _res, next) {
+        req.user = { id: 'admin-1', role: 'ADMIN' };
+        next();
+      },
+    },
+    sse: {
+      publish(type, data) {
+        events.push({ type, id: data.id, committed: calls.some(({ sql }) => sql === 'COMMIT') });
+      },
+    },
+  });
+  const req = { method: 'POST', url: `/${row.id}/${action}`, body };
+  const res = {
+    statusCode: 200,
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+  };
+  const result = await new Promise((resolve, reject) => {
+    res.json = resolve;
+    router(req, res, (error) => reject(error ?? new Error(`Unhandled route: ${req.url}`)));
+  });
+  script.push([/^release$/]);
+  assert.equal(calls.length, script.length, JSON.stringify(calls.map(({ sql }) => sql)));
+  script.forEach(([pattern, params = []], index) => {
+    const call = calls[index];
+    assert.match(call.sql, pattern);
+    if (typeof params === 'function') params(call.params);
+    else assert.deepEqual(call.params, params, call.sql);
+  });
+  return { status: res.statusCode, result, events };
+}
+
+function watermark(maxId) {
+  return [
+    /MAX\(id\).*FROM chat_messages WHERE chat_key = \$1 AND consumed_by_draft_id IS NULL AND sender_role <> 'bot'/,
+    [draft.chat_key], [{ max_id: maxId }],
+  ];
+}
+
+const archive = [
+  /UPDATE chat_messages SET consumed_by_draft_id = \$1 WHERE chat_key = \$2 AND consumed_by_draft_id IS NULL/,
+  [draft.id, draft.chat_key],
+];
+const hitlEvent = { type: 'hitl.updated', id: draft.id, committed: true };
+
+test('approve applies the override, replaces the skipped meal, archives and queues a receipt', async () => {
+  const date = '2099-01-05';
+  const slots = [{ date, session: 'lunch' }];
+  const approved = { ...draft, status: 'APPROVED', resolved_by: 'admin-1', target_slots: slots };
+  const { status, result, events } = await post('approve', {
+    expected_version: draft.version, override_payload: { target_slots: slots },
+  }, [
+    watermark(draft.last_turn_id),
+    [/pg_advisory_xact_lock\(hashtext\('cust:' \|\| \$1::text\)\)/, [draft.customer_id]],
+    [/FROM catering_deliveries .*FOR UPDATE/, [draft.customer_id, date, 'lunch'],
+      [{ id: 'meal-1', subscription_id: 'sub-1', status: 'SCHEDULED' }]],
+    [/UPDATE catering_deliveries SET status = 'SKIPPED'/, ['meal-1']],
+    [/FROM subscriptions s JOIN packages/, ['sub-1'],
+      [{ id: 'sub-1', delivery_days: [1, 2, 3, 4, 5, 6, 7], sessions_allowed: ['lunch', 'dinner'] }]],
+    [/FROM catering_deliveries WHERE customer_id/, [draft.customer_id],
+      [{ delivery_date: date, session: 'lunch' }]],
+    [/INSERT INTO catering_deliveries .*'SCHEDULED'/, ['sub-1', draft.customer_id, date, 'dinner', 'HITL_WA'],
+      [{ id: 'meal-2' }]],
+    archive,
+    [/UPDATE hitl_drafts SET status = 'APPROVED', resolved_by = \$1, resolved_at = NOW\(\)/,
+      ['admin-1', JSON.stringify(slots), '', [], draft.id], [approved]],
+    [/INSERT INTO outbox_messages .*'APPROVE_RECEIPT'.*'PENDING'/, ([key, chatId, message]) => {
+      assert.equal(key, draft.chat_key);
+      assert.equal(chatId, draft.wa_chat_id);
+      assert.match(message, /\S/);
+    }],
+  ]);
+  assert.equal(status, 200);
+  assert.deepEqual(result, { draft: approved });
+  assert.deepEqual(events, [hitlEvent, { ...hitlEvent, type: 'manifest.updated' }]);
+});
+
+for (const [reason, version, steps] of [
+  ['stale expected_version', draft.version - 1, []],
+  ['newer unconsumed turn than last_turn_id', draft.version, [watermark('100')]],
+]) {
+  test(`approve rolls back without writes on ${reason}`, async () => {
+    const { status, result, events } = await post('approve', { expected_version: version }, steps,
+      { rollback: true });
+    assert.equal(status, 409);
+    assert.equal(result.error.code, 'STALE_DRAFT');
+    assert.match(result.error.message, /\S/);
+    assert.deepEqual(result.latest_draft, draft);
+    assert.deepEqual(events, []);
+  });
+}
+
+test('reject archives messages without changing deliveries or queuing a receipt', async () => {
+  const rejected = { ...draft, status: 'REJECTED', resolved_by: 'admin-1' };
+  const { status, result, events } = await post('reject', {}, [
+    archive,
+    [/UPDATE hitl_drafts SET status = 'REJECTED', resolved_by = \$1, resolved_at = NOW\(\)/,
+      ['admin-1', draft.id], [rejected]],
+  ]);
+  assert.equal(status, 200);
+  assert.deepEqual(result, { draft: rejected });
+  assert.deepEqual(events, [hitlEvent]);
+});
+
+for (const existing of [true, false]) {
+  test(`link-customer normalizes the phone and ${existing ? 'reuses' : 'creates'} a student`, async () => {
+    const row = { ...draft, chat_key: '123@lid', wa_chat_id: '123@lid', customer_id: null };
+    const student = { id: 'student-2', role: 'STUDENT', phone };
+    const linked = { ...row, customer_id: student.id };
+    const steps = [[/FROM users WHERE phone = \$1/, [phone], existing ? [student] : []]];
+    if (!existing) {
+      steps.push([/INSERT INTO users .*'STUDENT'/, ([normalized, name, hash]) => {
+        assert.equal(normalized, phone);
+        assert.equal(name, 'Test Student');
+        assert.match(hash, /^\$2[aby]\$/);
+      }, [{ id: student.id }]]);
+    }
+    steps.push([/UPDATE hitl_drafts SET customer_id = \$1/, [student.id, row.id], [linked]]);
+    const { status, result } = await post('link-customer', {
+      full_name: 'Test Student', phone: '0800-0000-0000',
+    }, steps, { row });
+    assert.equal(status, 200);
+    assert.deepEqual(result, { draft: linked });
+  });
+}
+
+const date = '2026-12-19';
+const lunch = { delivery_date: date, session: 'lunch', status: 'SCHEDULED' };
+const dinner = { ...lunch, session: 'dinner' };
+for (const [name, options, expected] of [
+  ['unknown phone', { registered: false }, ['UNREGISTERED_PHONE']],
+  ['inactive subscription', { active: false }, ['NO_ACTIVE_SUBSCRIPTION']],
+  ['missing dinner', { deliveries: [lunch] }, ['NO_DELIVERY_ON_DATE']],
+  ['skipped lunch', { deliveries: [{ ...lunch, status: 'SKIPPED' }, dinner] }, ['ALREADY_SKIPPED']],
+  ['before lunch cutoff', { time: '01:29' }, []],
+  ['08:30 WIB', { time: '01:30' }, ['PARTIAL_CUTOFF']],
+  ['15:00 WIB', { time: '08:00' }, ['CUTOFF_MISSED']],
+]) {
+  test(`computeValidationWarnings: ${name}`, async () => {
+    const { registered = true, active = true, time = '01:00', deliveries = [lunch, dinner] } = options;
+    const client = {
+      async query(sql, params) {
+        if (sql.includes('FROM users')) {
+          assert.deepEqual(params, [phone, draft.last_turn_id]);
+          return { rows: registered ? [{ id: draft.customer_id, last_turn_sent_at: `${date}T${time}:00Z` }] : [] };
+        }
+        assert.equal(params[0], draft.customer_id);
+        if (sql.includes('FROM subscriptions')) {
+          assert.match(sql, /status = 'ACTIVE'/);
+          return { rows: active ? [{ id: 'sub-1' }] : [] };
+        }
+        assert.match(sql, /FROM catering_deliveries/);
+        assert.deepEqual(params.slice(1), [[date], ['lunch', 'dinner']]);
+        return { rows: deliveries };
+      },
+    };
+    const warnings = await computeValidationWarnings(client, {
+      chatKey: phone, targetSlots: [{ date, session: 'both' }], lastTurnId: draft.last_turn_id,
+    });
+    assert.deepEqual(warnings, expected);
+  });
+}

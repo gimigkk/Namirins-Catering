@@ -1,0 +1,256 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createPublicRouter } from '../src/routes/public.js';
+import { createStudentRouter } from '../src/routes/student.js';
+import { isBeforeCutoff, todayWib } from '../src/services/wib.js';
+import {
+  expirePastScheduled, finalizeSession, getRemainingQuota, scheduleSubscriptionDeliveries,
+} from '../src/services/deliveries.js';
+
+const customer = '11111111-1111-4111-8111-111111111111';
+const packageId = '22222222-2222-4222-8222-222222222222';
+const saturday = '2026-12-19';
+const packageRow = { delivery_days: [1, 2, 6], sessions_allowed: ['dinner', 'lunch'], meals_included: 3 };
+const target = {
+  ...packageRow, id: '7', subscription_id: 'sub', delivery_date: saturday, session: 'lunch', status: 'SCHEDULED',
+};
+
+// Dispatch through Express without requiring a listening socket.
+function request(router, method, url, body) {
+  return new Promise((resolve, reject) => {
+    const res = {
+      locals: {}, statusCode: 200,
+      status(code) { this.statusCode = code; return this; },
+      json(data) { resolve({ status: this.statusCode, data }); },
+    };
+    router({ method, url, body, headers: {} }, res, err => reject(err ?? new Error('Route missing')));
+  });
+}
+
+function fixture(respond, { role = 'STUDENT', time = '2026-12-19T01:29:59Z' } = {}) {
+  const calls = [];
+  const events = [];
+  const db = {
+    async connect() { return db; },
+    release() { calls.push({ sql: 'release' }); },
+    async query(text, params) {
+      const sql = text.trim().replace(/\s+/g, ' ');
+      calls.push({ sql, params });
+      if (/^(BEGIN|COMMIT|ROLLBACK|SELECT pg_advisory_xact_lock)/.test(sql)) return { rows: [] };
+      const rows = respond(sql, params);
+      return { rows, rowCount: rows.length };
+    },
+  };
+  const router = createStudentRouter({
+    db, now: () => new Date(time),
+    guards: { requireAuth(req, _res, next) { req.user = { sub: customer, role }; next(); } },
+    sse: { publish(type) { events.push(type); } },
+  });
+  return { db, calls, events, send: (...args) => request(router, ...args) };
+}
+
+test('WIB midnight, strict meal boundaries, offsets and past dates', () => {
+  assert.equal(todayWib('2026-12-18T17:00:00Z'), saturday);
+  assert.equal(todayWib('2026-12-18T16:59:59Z'), '2026-12-18');
+  assert.equal(isBeforeCutoff('lunch', saturday, '2026-12-19T01:29:59.999Z'), true);
+  assert.equal(isBeforeCutoff('lunch', saturday, '2026-12-19T09:30:00+08:00'), false);
+  assert.equal(isBeforeCutoff('dinner', saturday, '2026-12-19T07:59:59Z'), true);
+  assert.equal(isBeforeCutoff('dinner', saturday, '2026-12-19T08:00:00Z'), false);
+  assert.equal(isBeforeCutoff('dinner', saturday, '2026-12-19T17:00:00Z'), false);
+  assert.equal(isBeforeCutoff('lunch', saturday, '2026-12-18T15:00:00Z'), true);
+});
+
+test('public packages are active and ordered by price', async () => {
+  const { db } = fixture(sql => {
+    assert.match(sql, /FROM packages WHERE is_active = TRUE ORDER BY price_idr/);
+    return [packageRow];
+  });
+  const result = await request(createPublicRouter({ db }), 'GET', '/packages');
+  assert.deepEqual(result.data, { packages: [packageRow] });
+});
+
+test('dashboard scopes profile, subscription, quota, upcoming meals and skip history to student', async () => {
+  const { send, db } = fixture((sql, params) => {
+    assert.equal(params[0], customer);
+    assert.doesNotMatch(sql, /password_hash|SELECT \*/);
+    if (sql.includes('FROM users')) return [{ full_name: 'Test' }];
+    if (sql.includes('FROM subscriptions')) {
+      assert.match(sql, /status = 'ACTIVE'/);
+      return [{ id: 'sub' }];
+    }
+    if (sql.includes('COUNT(*)')) {
+      assert.match(sql, /customer_id = \$1 AND status = 'SCHEDULED'/);
+      return [{ remaining_quota: 2 }];
+    }
+    if (sql.includes('delivery_date >= ')) {
+      assert.equal(params[1], saturday);
+      return [target];
+    }
+    assert.match(sql, /status = 'SKIPPED'/);
+    return [{ id: '2' }];
+  });
+  assert.equal(await getRemainingQuota(db, customer), 2);
+  assert.deepEqual((await send('GET', '/dashboard')).data, {
+    profile: { full_name: 'Test' }, subscription: { id: 'sub' }, remaining_quota: 2,
+    deliveries: [target], skip_history: [{ id: '2' }],
+  });
+});
+
+test('subscription uses active package meal count, defaults to WIB today and creates no slots', async () => {
+  const { send, calls } = fixture((sql, params) => {
+    assert.match(sql, /INSERT INTO subscriptions .*'PENDING_PAYMENT', meals_included, \$3 FROM packages WHERE id = \$2 AND is_active/);
+    assert.deepEqual(params, [customer, packageId, saturday]);
+    return [{ status: 'PENDING_PAYMENT' }];
+  });
+  const result = await send('POST', '/subscriptions', { package_id: packageId });
+  assert.equal(result.status, 201);
+  assert.equal(result.data.subscription.status, 'PENDING_PAYMENT');
+  await assert.rejects(send('POST', '/subscriptions', { package_id: packageId, start_date: '2026-02-30' }), { status: 400 });
+  assert.equal(calls.length, 1);
+});
+
+test('profile updates only permitted fields, validates lengths and supports clearing allergens', async () => {
+  const { send, calls } = fixture((sql, params) => {
+    assert.match(sql, /SET full_name = \$2, allergens = \$3, updated_at = NOW\(\) WHERE id = \$1/);
+    assert.deepEqual(params, [customer, 'Test', []]);
+    return [{ full_name: 'Test', allergens: [] }];
+  });
+  assert.deepEqual((await send('PATCH', '/profile', { full_name: ' Test ', allergens: [] })).data,
+    { profile: { full_name: 'Test', allergens: [] } });
+  for (const body of [{}, { role: 'ADMIN' }, { room_detail: 'x'.repeat(65) }, { allergens: [' '] }, { allergens: 'egg' }]) {
+    await assert.rejects(send('PATCH', '/profile', body), { status: 400 });
+  }
+  assert.equal(calls.length, 1);
+  const admin = fixture(assert.fail, { role: 'ADMIN' });
+  await assert.rejects(admin.send('GET', '/dashboard'), { status: 403 });
+});
+
+test('skip locks customer, skips occupied Monday lunch after Saturday dinner and appends one meal', async () => {
+  const { send, calls, events } = fixture((sql, params) => {
+    if (sql.includes('FOR UPDATE OF d')) {
+      assert.match(sql, /d.id = \$1 AND d.customer_id = \$2/);
+      assert.deepEqual(params, [7, customer]);
+      return [target];
+    }
+    if (sql.startsWith('UPDATE')) {
+      assert.match(sql, /source = 'WEB_PORTAL'/);
+      assert.equal(params[1], 'SKIPPED');
+      return [{ id: '7', status: 'SKIPPED' }];
+    }
+    if (sql.startsWith('SELECT')) {
+      assert.match(sql, /status IN \('SCHEDULED', 'SKIPPED', 'DELIVERED'\)/);
+      return [{ ...target, session: 'dinner' }, { ...target, delivery_date: '2026-12-21', status: 'SKIPPED' }];
+    }
+    assert.match(sql, /INSERT INTO catering_deliveries/);
+    assert.deepEqual(params, ['sub', customer, 'WEB_PORTAL', ['2026-12-21'], ['dinner']]);
+    return [];
+  });
+  assert.equal((await send('POST', '/skips', { delivery_id: 7 })).data.delivery.status, 'SKIPPED');
+  assert.equal(calls[0].sql, 'BEGIN');
+  assert.match(calls[1].sql, /pg_advisory_xact_lock.*cust:/);
+  assert.deepEqual(calls[1].params, [customer]);
+  assert.equal(calls.length, 8);
+  assert.deepEqual(calls.slice(-2).map(c => c.sql), ['COMMIT', 'release']);
+  assert.deepEqual(events, ['manifest.updated']);
+});
+
+test('unskip deletes only the latest scheduled replacement of the same subscription', async () => {
+  const { send, calls } = fixture((sql, params) => {
+    if (sql.includes('FOR UPDATE OF d')) return [{ ...target, status: 'SKIPPED' }];
+    if (sql.startsWith('SELECT id')) {
+      assert.match(sql, /subscription_id = \$2 AND status = 'SCHEDULED'.*ORDER BY delivery_date DESC, \(session = 'dinner'\) DESC LIMIT 1 FOR UPDATE/);
+      assert.deepEqual(params, [customer, 'sub', saturday, 'lunch']);
+      return [{ id: '12' }];
+    }
+    if (sql.startsWith('DELETE')) {
+      assert.deepEqual(params, ['12']);
+      return [];
+    }
+    assert.deepEqual(params, ['7', 'SCHEDULED']);
+    return [target];
+  });
+  assert.equal((await send('DELETE', '/skips/7')).data.delivery.status, 'SCHEDULED');
+  assert.equal(calls.filter(c => c.sql.startsWith('DELETE')).length, 1);
+});
+
+test('missing or identical tail, incorrect state, ownership and cutoff failures roll back', async () => {
+  const skipped = { ...target, status: 'SKIPPED' };
+  for (const [row, tail, code, time] of [
+    [skipped, [], 'NO_SCHEDULED_TAIL'], [skipped, [{ id: 7 }], 'NO_SCHEDULED_TAIL'],
+    [target, [], 'INVALID_DELIVERY_STATUS'], [null, [], 'DELIVERY_NOT_FOUND'],
+    [skipped, [], 'LUNCH_CUTOFF_EXCEEDED', '2026-12-19T01:30:00Z'],
+    [{ ...skipped, session: 'dinner' }, [], 'DINNER_CUTOFF_EXCEEDED', '2026-12-19T08:00:00Z'],
+  ]) {
+    const { send, calls, events } = fixture(sql => sql.includes('FOR UPDATE OF d') ? [row] : tail, { time });
+    await assert.rejects(send('DELETE', '/skips/7'), { code });
+    assert.deepEqual(calls.slice(-2).map(c => c.sql), ['ROLLBACK', 'release']);
+    assert.ok(!calls.some(c => /^(DELETE|UPDATE|INSERT)/.test(c.sql)));
+    assert.deepEqual(events, []);
+  }
+});
+
+test('approval respects requested start, schedules after lunch and rolls into the next allowed day', async () => {
+  const date = '2099-01-03'; // Saturday
+  const { db, calls } = fixture((sql, params) => {
+    if (sql.includes('FROM subscriptions')) return [{ start_date: date }];
+    if (sql.startsWith('SELECT')) {
+      assert.equal(params[1], date);
+      return [{ ...target, delivery_date: date }];
+    }
+    assert.deepEqual(params.slice(3), [[date, '2099-01-05', '2099-01-05'], ['dinner', 'lunch', 'dinner']]);
+    return [];
+  });
+  await scheduleSubscriptionDeliveries(db, { subscriptionId: 'sub', customerId: customer, packageRow, startDate: '2099-01-01' });
+  assert.match(calls.at(-1).sql, /INSERT INTO catering_deliveries/);
+});
+
+test('finalization and expiry lock affected customers and check exhaustion only for changed subscriptions', async () => {
+  for (const cron of [false, true]) {
+    const { db, calls } = fixture(sql => {
+      if (sql.startsWith('SELECT DISTINCT')) return [{ customer_id: customer }];
+      if (sql.startsWith('UPDATE catering')) {
+        assert.match(sql, cron ? /delivery_date < \$1/ : /delivery_date = \$1 AND session = \$2/);
+        assert.match(sql, /status = 'DELIVERED'.*WHERE status = 'SCHEDULED'/);
+        return [{ subscription_id: 'sub' }, { subscription_id: 'sub' }];
+      }
+      assert.match(sql, /SET status = 'EXHAUSTED'.*NOT EXISTS.*status = 'SCHEDULED'/);
+      return [];
+    });
+    const result = cron ? await expirePastScheduled({ totalCount: 1, connect: db.connect }, saturday)
+      : await finalizeSession(db, { date: saturday, session: 'lunch' });
+    assert.equal(result, 2);
+    assert.equal(calls.filter(c => c.sql.startsWith('UPDATE subscriptions')).length, 1);
+    assert.match(calls[cron ? 2 : 1].sql, /pg_advisory_xact_lock/);
+    if (cron) assert.equal(calls.at(-2).sql, 'COMMIT');
+  }
+});
+
+test('skipping the final dinner cannot reuse earlier lunch, and an insert failure rolls back the skip', async () => {
+  const { send, calls, events } = fixture((sql, params) => {
+    if (sql.includes('FOR UPDATE OF d')) return [{ ...target, session: 'dinner' }];
+    if (sql.startsWith('UPDATE')) return [{ ...target, status: 'SKIPPED' }];
+    if (sql.startsWith('SELECT')) return [];
+    assert.deepEqual(params.slice(3), [['2026-12-21'], ['lunch']]);
+    throw new Error('insert failed');
+  });
+  await assert.rejects(send('POST', '/skips', { delivery_id: '7' }), /insert failed/);
+  assert.deepEqual(calls.slice(-2).map(c => c.sql), ['ROLLBACK', 'release']);
+  assert.deepEqual(events, []);
+});
+
+test('repeating a completed session does no writes', async () => {
+  const { db, calls } = fixture(() => []);
+  assert.equal(await finalizeSession(db, { date: saturday, session: 'dinner' }), 0);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].sql, /SELECT DISTINCT customer_id.*status = 'SCHEDULED'/);
+});
+
+test('malformed delivery IDs and wrong skip state cannot change the schedule', async () => {
+  const { send, calls } = fixture(() => [{ ...target, status: 'SKIPPED' }]);
+  for (const delivery_id of [0, -1, 1.5, '9223372036854775808', '1x']) {
+    await assert.rejects(send('POST', '/skips', { delivery_id }), { status: 400 });
+  }
+  assert.equal(calls.length, 0);
+  await assert.rejects(send('POST', '/skips', { delivery_id: '7' }), { status: 409 });
+  assert.equal(calls.at(-2).sql, 'ROLLBACK');
+});

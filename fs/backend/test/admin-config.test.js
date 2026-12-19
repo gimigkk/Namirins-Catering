@@ -1,0 +1,318 @@
+import assert from 'node:assert/strict';
+import express from 'express';
+import test from 'node:test';
+import { createAdminConfigRouter } from '../src/routes/admin-config.js';
+import { createAdminWaRouter } from '../src/routes/admin-wa.js';
+import { createAeClient } from '../src/services/ae-client.js';
+
+const allow = (_req, _res, next) => next();
+const guards = { requireAuth: allow, requireAdmin: allow };
+
+function createFakeDb(initial = {}) {
+  const rows = new Map(Object.entries(initial));
+  const queries = [];
+  return {
+    rows,
+    queries,
+    async query(sql, params = []) {
+      queries.push({ sql, params });
+      if (sql.startsWith('SELECT key, value FROM app_config')) {
+        return { rows: [...rows].map(([key, value]) => ({ key, value })) };
+      }
+      if (sql.startsWith('INSERT INTO app_config')) {
+        for (let index = 0; index < params.length; index += 2) {
+          rows.set(params[index], JSON.parse(params[index + 1]));
+        }
+        return { rows: [] };
+      }
+      throw new Error(`Unexpected query: ${sql}`);
+    },
+  };
+}
+
+async function serve(t, router) {
+  const app = express();
+  app.use(express.json());
+  app.use('/api/v1/admin', router);
+  app.use((error, _req, res, _next) => {
+    res.status(error.status || 500).json({
+      error: {
+        code: error.code || 'INTERNAL_ERROR',
+        message: error.message,
+        details: error.details || {},
+      },
+    });
+  });
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  return `http://127.0.0.1:${server.address().port}`;
+}
+
+function send(url, method, body) {
+  return fetch(url, {
+    method,
+    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+test('GET /admin/config returns stored values merged with defaults', async (t) => {
+  const db = createFakeDb({ bot_mode_override: 'AGENTIC', sop_faq: 'Halo' });
+  const base = await serve(t, createAdminConfigRouter({ db, guards, sse: {} }));
+  const response = await fetch(`${base}/api/v1/admin/config`);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    bot_mode_override: 'AGENTIC',
+    bot_schedule: [],
+    today_menu: { lunch: '', dinner: '' },
+    sop_faq: 'Halo',
+    wa_status: { session: 'default', status: 'STOPPED', me_phone: null, detail: null },
+  });
+});
+
+test('PUT /admin/config upserts allowed keys and returns merged config', async (t) => {
+  const db = createFakeDb({
+    bot_mode_override: 'PASSIVE',
+    wa_status: { session: 'default', status: 'WORKING', me_phone: '628111111111', detail: null },
+  });
+  const sse = { published: [], publish(type, data) { this.published.push({ type, data }); } };
+  const base = await serve(t, createAdminConfigRouter({ db, guards, sse }));
+  const payload = {
+    bot_mode_override: 'AGENTIC',
+    bot_schedule: [{
+      id: 'malam',
+      label: 'Shift Malam',
+      days: ['MON', 'TUE'],
+      start: '21:00',
+      end: '08:00',
+      enabled: true,
+    }],
+    today_menu: { lunch: 'Nasi', dinner: 'Mie' },
+    sop_faq: 'FAQ',
+    wa_status: { session: 'default', status: 'WORKING', me_phone: '628111111111', detail: null },
+  };
+
+  const response = await send(`${base}/api/v1/admin/config`, 'PUT', payload);
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.bot_mode_override, 'AGENTIC');
+  assert.deepEqual(body.bot_schedule, payload.bot_schedule);
+  assert.deepEqual(body.today_menu, payload.today_menu);
+  assert.equal(body.sop_faq, 'FAQ');
+  assert.deepEqual(db.rows.get('bot_schedule'), payload.bot_schedule);
+  assert.deepEqual(db.rows.get('wa_status'), payload.wa_status);
+  assert.equal(sse.published.length, 0);
+
+  const partial = await send(`${base}/api/v1/admin/config`, 'PUT', { sop_faq: 'Baru' });
+  assert.equal(partial.status, 200);
+  const partialBody = await partial.json();
+  assert.equal(partialBody.sop_faq, 'Baru');
+  assert.equal(partialBody.bot_mode_override, 'AGENTIC');
+  assert.equal(db.rows.get('sop_faq'), 'Baru');
+  assert.equal(db.rows.get('bot_mode_override'), 'AGENTIC');
+});
+
+test('PUT /admin/config publishes wa.status only when WA status changes', async (t) => {
+  const db = createFakeDb({
+    wa_status: { session: 'default', status: 'WORKING', me_phone: '628111111111', detail: null },
+  });
+  const sse = { published: [], publish(type, data) { this.published.push({ type, data }); } };
+  const base = await serve(t, createAdminConfigRouter({ db, guards, sse }));
+  const waStatus = { status: 'SCAN_QR_CODE', me_phone: null };
+
+  const changed = await send(`${base}/api/v1/admin/config`, 'PUT', { wa_status: waStatus });
+  assert.equal(changed.status, 200);
+  assert.equal(sse.published.length, 1);
+  assert.equal(sse.published[0].type, 'wa.status');
+  assert.equal(typeof sse.published[0].data.id, 'string');
+  assert.ok(sse.published[0].data.ts);
+  assert.deepEqual(await changed.json().then((body) => body.wa_status), {
+    session: 'default',
+    status: 'SCAN_QR_CODE',
+    me_phone: null,
+    detail: null,
+  });
+
+  const same = await send(`${base}/api/v1/admin/config`, 'PUT', {
+    wa_status: { session: 'default', status: 'SCAN_QR_CODE', me_phone: null, detail: null },
+  });
+  assert.equal(same.status, 200);
+  assert.equal(sse.published.length, 1);
+});
+
+test('PUT /admin/config rejects unknown keys and invalid values without writing', async (t) => {
+  const db = createFakeDb();
+  const base = await serve(t, createAdminConfigRouter({ db, guards, sse: {} }));
+
+  const unknown = await send(`${base}/api/v1/admin/config`, 'PUT', {
+    bot_mode_override: 'AGENTIC',
+    admin_only: true,
+  });
+  assert.equal(unknown.status, 400);
+  assert.equal((await unknown.json()).error.code, 'VALIDATION_ERROR');
+
+  const invalid = await send(`${base}/api/v1/admin/config`, 'PUT', {
+    bot_schedule: [{
+      id: 'x',
+      label: 'X',
+      days: ['FUNDAY'],
+      start: '25:00',
+      end: '08:00',
+      enabled: true,
+    }],
+  });
+  assert.equal(invalid.status, 400);
+  assert.equal((await invalid.json()).error.code, 'VALIDATION_ERROR');
+  assert.equal(db.queries.length, 0);
+});
+
+test('admin WA proxy normalizes phone and passes through AE payloads', async (t) => {
+  const calls = [];
+  const ae = {
+    async requestPairCode(phone) {
+      calls.push(phone);
+      return { code: 'ABCD-ABCD' };
+    },
+    async getQr() {
+      return { mimetype: 'image/png', data: 'qrcode', ignored: true };
+    },
+    async getStatus() {
+      return { status: 'WORKING', me_phone: '628123456789', ignored: true };
+    },
+  };
+  const base = await serve(t, createAdminWaRouter({ guards, ae }));
+
+  const pair = await send(`${base}/api/v1/admin/wa/pair-code`, 'POST', {
+    phone_number: '0812-3456-7890',
+  });
+  assert.equal(pair.status, 200);
+  assert.deepEqual(await pair.json(), { code: 'ABCD-ABCD' });
+  assert.deepEqual(calls, ['6281234567890']);
+
+  const invalid = await send(`${base}/api/v1/admin/wa/pair-code`, 'POST', {
+    phone_number: '12345',
+  });
+  assert.equal(invalid.status, 400);
+  assert.equal((await invalid.json()).error.code, 'VALIDATION_ERROR');
+  assert.deepEqual(calls, ['6281234567890']);
+
+  const qr = await fetch(`${base}/api/v1/admin/wa/qr`);
+  assert.equal(qr.status, 200);
+  assert.deepEqual(await qr.json(), { mimetype: 'image/png', data: 'qrcode' });
+
+  const status = await fetch(`${base}/api/v1/admin/wa/status`);
+  assert.equal(status.status, 200);
+  assert.deepEqual(await status.json(), { status: 'WORKING', me_phone: '628123456789' });
+});
+
+test('admin WA proxy maps AE unavailability to a stable 503 error', async (t) => {
+  const unavailable = async () => {
+    throw Object.assign(new Error('down'), { status: 503, code: 'AE_UNAVAILABLE', details: {} });
+  };
+  const ae = { requestPairCode: unavailable, getQr: unavailable, getStatus: unavailable };
+  const base = await serve(t, createAdminWaRouter({ guards, ae }));
+
+  for (const [path, method, body] of [
+    ['/wa/pair-code', 'POST', { phone_number: '08123456789' }],
+    ['/wa/qr', 'GET'],
+    ['/wa/status', 'GET'],
+  ]) {
+    const response = await send(`${base}/api/v1/admin${path}`, method, body);
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).error.code, 'AE_UNAVAILABLE');
+  }
+});
+
+test('admin config and WA routers require both auth and admin guards', async (t) => {
+  const deny = (_req, res) => res.status(401).json({ error: { code: 'UNAUTHENTICATED' } });
+  const denied = { requireAuth: deny, requireAdmin: allow };
+  const configBase = await serve(t, createAdminConfigRouter({
+    db: createFakeDb(),
+    guards: denied,
+    sse: {},
+  }));
+  assert.equal((await fetch(`${configBase}/api/v1/admin/config`)).status, 401);
+
+  const forbidden = (_req, res) => res.status(403).json({ error: { code: 'FORBIDDEN' } });
+  const waBase = await serve(t, createAdminWaRouter({
+    guards: { requireAuth: allow, requireAdmin: forbidden },
+    ae: {},
+  }));
+  assert.equal((await fetch(`${waBase}/api/v1/admin/wa/status`)).status, 403);
+});
+
+test('AE client sends contract requests with internal key and parses JSON', async (t) => {
+  const calls = [];
+  const payloads = {
+    '/internal/wa/send': { wamid: 'true_1', dry_run: false },
+    '/internal/wa/pair-code': { code: 'ABCD-ABCD' },
+    '/internal/wa/qr': { mimetype: 'image/png', data: 'abc' },
+    '/internal/wa/status': { status: 'WORKING', me_phone: '628111111111' },
+    '/health': { status: 'ok', llama_ok: true, waha_status: 'WORKING' },
+  };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, options });
+    return { ok: true, status: 200, json: async () => payloads[new URL(url).pathname] };
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const client = createAeClient({
+    baseUrl: 'http://ae-api:8000/',
+    internalApiKey: 'secret-key',
+    timeoutMs: 1000,
+  });
+
+  assert.deepEqual(
+    await client.sendWaMessage({ chatId: '628111111111@c.us', text: 'Halo' }),
+    payloads['/internal/wa/send'],
+  );
+  assert.deepEqual(await client.requestPairCode('628111111111'), payloads['/internal/wa/pair-code']);
+  assert.deepEqual(await client.getQr(), payloads['/internal/wa/qr']);
+  assert.deepEqual(await client.getStatus(), payloads['/internal/wa/status']);
+  assert.deepEqual(await client.health(), payloads['/health']);
+  assert.equal(calls.length, 5);
+
+  assert.equal(calls[0].url, 'http://ae-api:8000/internal/wa/send');
+  assert.equal(calls[0].options.method, 'POST');
+  assert.equal(calls[0].options.headers['X-Internal-Api-Key'], 'secret-key');
+  assert.deepEqual(JSON.parse(calls[0].options.body), {
+    chat_id: '628111111111@c.us',
+    text: 'Halo',
+    send_seen: true,
+  });
+  assert.equal(calls[1].url, 'http://ae-api:8000/internal/wa/pair-code');
+  assert.deepEqual(JSON.parse(calls[1].options.body), { phone_number: '628111111111' });
+  assert.equal(calls[2].url, 'http://ae-api:8000/internal/wa/qr');
+  assert.equal(calls[2].options.method, 'GET');
+  assert.equal(calls[3].url, 'http://ae-api:8000/internal/wa/status');
+  assert.equal(calls[4].url, 'http://ae-api:8000/health');
+});
+
+test('AE client maps network, timeout, HTTP and JSON failures to AE_UNAVAILABLE', async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  const client = createAeClient({
+    baseUrl: 'http://ae-api:8000',
+    internalApiKey: 'secret-key',
+    timeoutMs: 20,
+  });
+  const isUnavailable = (error) => error.status === 503 && error.code === 'AE_UNAVAILABLE';
+
+  globalThis.fetch = async () => { throw new Error('connect ECONNREFUSED'); };
+  await assert.rejects(() => client.getStatus(), isUnavailable);
+
+  globalThis.fetch = () => new Promise(() => {});
+  await assert.rejects(() => client.health(), isUnavailable);
+
+  globalThis.fetch = async () => ({ ok: false, status: 502, json: async () => ({ detail: 'WAHA down' }) });
+  await assert.rejects(() => client.getQr(), isUnavailable);
+
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => { throw new SyntaxError('bad json'); },
+  });
+  await assert.rejects(() => client.requestPairCode('628111111111'), isUnavailable);
+});
