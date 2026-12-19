@@ -62,6 +62,81 @@ Namirims-Catering/
 
 ---
 
+## Menjalankan Backend FS Secara Lokal (`FS-01`)
+
+Gunakan Node.js 20.19+ dan PostgreSQL 16. Salin `.env.example` menjadi `.env` di root repo, lalu isi `DATABASE_URL` sesuai database lokal. CLI dan server membaca `.env` tersebut; environment yang sudah disetel tetap diutamakan. Jangan commit `.env` atau input seed.
+
+```bash
+cd fs/backend
+npm ci
+npm run db:migrate
+```
+
+Migrasi awal menerapkan DDL Contract 1 secara transaksional, satu kali pada schema `public` yang belum memiliki tabel. Database yang sudah terisi ditolak tanpa mengubah data, termasuk ketika sebagian tabel atau indeksnya hilang. Ini menghindari klaim migrasi berhasil hanya berdasarkan keberadaan tabel, tanpa menambah tabel metadata ke kontrak 12 tabel. Tidak ada migrasi otomatis saat server mulai; perubahan skema berikutnya memerlukan persetujuan kontrak.
+
+Seed menerima JSON dari stdin: `admin` berisi `phone`, `full_name`, `password`, dan opsional `email`; `packages` berisi daftar `code`, `name`, `tier`, `meals_included`, `price_idr`, serta opsional `sessions_allowed` dan `delivery_days`. Harga adalah total paket dalam rupiah. Isi katalog yang sudah dikonfirmasi Owner; repo tidak menetapkan harga atau jumlah porsi paket harian rekaan. Default sesi adalah lunch+dinner dan hari pengiriman Senin–Sabtu.
+
+Contoh PowerShell berikut meminta data secara lokal dan menyembunyikan input password:
+
+```powershell
+$seedPassword = Read-Host 'Password admin (minimal 12 karakter, maksimal 72 byte UTF-8)' -AsSecureString
+$seedInput = @{
+  admin = @{
+    phone = Read-Host 'Nomor WhatsApp admin'
+    full_name = Read-Host 'Nama admin'
+    password = [pscredential]::new('seed', $seedPassword).GetNetworkCredential().Password
+  }
+  packages = @(@{
+    code = Read-Host 'Kode paket (huruf kapital/angka/underscore)'
+    name = Read-Host 'Nama paket'
+    tier = Read-Host 'Tier PaLiPi, misalnya hemat'
+    meals_included = [int](Read-Host 'Jumlah porsi paket')
+    price_idr = [int](Read-Host 'Harga total paket (IDR)')
+  })
+}
+$seedInput | ConvertTo-Json -Depth 4 -Compress | npm run db:seed
+Remove-Variable seedInput, seedPassword
+npm start
+```
+
+Seed menormalisasi nomor telepon, menyimpan hash bcrypt, dan mengisi konfigurasi awal bot `PASSIVE`, jadwal kosong, menu/SOP kosong, serta status WA `STOPPED`. Seed ulang tidak menimpa password, harga paket, atau konfigurasi yang sudah ada. Nomor milik Student tidak dapat dipakai sebagai admin seed. `DEV_OTP_BYPASS=true` ditolak saat `NODE_ENV=production`.
+
+`GET http://localhost:4000/api/v1/health` mengembalikan `200` setelah berhasil mengakses PostgreSQL, atau `503` dengan envelope error JSON saat DB tidak tersedia. FS-01 belum mencakup endpoint autentikasi maupun UI.
+
+```bash
+# Jalankan di fs/backend. DATABASE_URL wajib menunjuk instance PG16 lokal/disposable
+# dengan izin CREATEDB; test membuat dan menghapus database fs01_test_* sendiri.
+# Test tidak membaca .env: set DATABASE_URL secara eksplisit di environment shell.
+npm run lint
+npm run build  # Pemeriksaan sintaks entrypoint JavaScript; tidak ada tahap transpile.
+npm test
+npm audit
+
+# Build image dari root repo; proses berjalan sebagai user node di port 4000.
+docker build -f fs/backend/Dockerfile -t namirims-fs-api .
+```
+
+## Deployment VPS Namirims
+
+Stack awal di `/opt/namirims` memakai `docker-compose.yml`: PostgreSQL 16, `fs-api`, dan Caddy. Traefik milik Coolify sudah dikonfigurasi untuk menangani HTTPS bagi `namirims.raftfeed.dev` (DNS Cloudflare proxied dan sertifikat origin Let's Encrypt sudah terverifikasi); Caddy mempertahankan routing aplikasi dan mengembalikan 404 untuk `/internal` serta `/internal/*`. Backend dan DB tidak memublikasikan port host. Hanya Caddy terhubung ke network eksternal `coolify`.
+
+Sebelum deployment baru, buat `.env` privat dari `.env.example` dan `secrets/postgres_password` dengan permission 600. Gunakan password acak yang sama pada file secret dan `DATABASE_URL=postgres://namirims:<password>@postgres:5432/namirims`. Set `DOMAIN`, `JWT_SECRET`, dan `INTERNAL_API_KEY`; Compose menetapkan `NODE_ENV=production` serta menonaktifkan bypass OTP. Jangan menimpa kredensial atau menghapus volume `namirims_pg_data` saat memperbarui deployment.
+
+```bash
+cd /opt/namirims
+docker compose config --quiet
+docker compose build fs-api
+docker compose up -d --wait postgres
+# Hanya pada database baru, bukan saat update:
+docker compose run --rm fs-api node src/db/cli.js migrate
+docker compose up -d --wait fs-api caddy
+docker compose ps
+```
+
+Pada update aplikasi, ulangi build dan `docker compose up -d --wait fs-api caddy` tanpa migrasi awal. Pembuatan admin dan katalog paket melalui `db:seed` menunggu data operasional yang dikonfirmasi; deployment awal tidak membuat akun/password default atau paket rekaan.
+
+Record A `namirims` sudah mengarah ke VPS dengan proxy Cloudflare aktif. Sertifikat origin Let's Encrypt diterbitkan dan diverifikasi sebelum proxy diaktifkan; mode SSL seluruh zona tidak diubah. Verifikasi publik pada 11 Desember 2026 membuktikan `https://namirims.raftfeed.dev/api/v1/health` (200), `/internal` dan `/internal/test` (404). Frontend belum dibangun sehingga `/` mengembalikan 404; path AI yang terdokumentasi mengembalikan 503 sampai layanan AE tersedia. Status DNS/HTTPS dan sisa OPS-01 dicatat di `docs/PROJECT_TRACKER.md`.
+
 ## Menjalankan Modul AE (`PaLiPi`) Secara Lokal
 
 ### 1. Jalankan `llama-server` (CPU 24/7 — mis. Oracle Cloud Ampere A1 4 OCPU / 24 GB RAM)

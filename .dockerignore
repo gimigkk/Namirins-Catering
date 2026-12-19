@@ -3,6 +3,7 @@
 venv/
 .env
 .env.*
+secrets/
 **/__pycache__/
 **/*.pyc
 **/node_modules/
