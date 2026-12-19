@@ -1,0 +1,96 @@
+name: namirims
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: namirims
+      POSTGRES_DB: namirims
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in Coolify}
+      TZ: Asia/Jakarta
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    networks:
+      - namirims-net
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U namirims -d namirims']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 512m
+
+  migrate:
+    image: ghcr.io/gimigkk/namirins-api:latest
+    restart: "no"
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://namirims:${POSTGRES_PASSWORD}@postgres:5432/namirims
+    networks:
+      - namirims-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["node", "src/db/cli.js", "migrate"]
+
+  fs-api:
+    image: ghcr.io/gimigkk/namirins-api:latest
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://namirims:${POSTGRES_PASSWORD}@postgres:5432/namirims
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in Coolify}
+      DEV_OTP_BYPASS: 'false'
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY in Coolify}
+      AE_API_URL: http://ae-api:8000
+    networks:
+      - namirims-net
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, node, -e, 'fetch("http://127.0.0.1:4000/api/v1/health").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))']
+      interval: 10s
+      timeout: 8s
+      retries: 3
+    mem_limit: 384m
+
+  caddy:
+    image: ghcr.io/gimigkk/namirins-web:latest
+    restart: unless-stopped
+    networks:
+      - namirims-net
+      - coolify
+    depends_on:
+      fs-api:
+        condition: service_healthy
+    labels:
+      traefik.enable: 'true'
+      traefik.docker.network: coolify
+      traefik.http.services.namirims.loadbalancer.server.port: '80'
+      traefik.http.routers.namirims-https.rule: Host(`${DOMAIN:?Set DOMAIN in Coolify}`)
+      traefik.http.routers.namirims-https.entrypoints: https
+      traefik.http.routers.namirims-https.service: namirims
+      traefik.http.routers.namirims-https.tls: 'true'
+      traefik.http.routers.namirims-https.tls.certresolver: letsencrypt
+      traefik.http.routers.namirims-http.rule: Host(`${DOMAIN:?Set DOMAIN in Coolify}`)
+      traefik.http.routers.namirims-http.entrypoints: http
+      traefik.http.routers.namirims-http.service: namirims
+      traefik.http.routers.namirims-http.middlewares: namirims-https
+      traefik.http.middlewares.namirims-https.redirectscheme.scheme: https
+      traefik.http.middlewares.namirims-https.redirectscheme.permanent: 'true'
+    healthcheck:
+      test: [CMD, wget, -qO-, 'http://127.0.0.1/api/v1/health']
+      interval: 10s
+      timeout: 8s
+      retries: 3
+    mem_limit: 128m
+
+networks:
+  namirims-net:
+    name: namirims-net
+  coolify:
+    external: true
+
+volumes:
+  pg_data:
