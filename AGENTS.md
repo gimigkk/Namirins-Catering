@@ -3,7 +3,7 @@
 Read this BEFORE editing any file. Violations cause cross-track breakage or Asah 2026 grading penalties.
 
 ## 1. Source-of-Truth Hierarchy (Zero Documentation Drift)
-1. **`docs/TECHNICAL_BLUEPRINT.md`** — Frozen architecture, 12-table PG16 DDL, and Contracts 1–6. **Do NOT invent tables, columns, endpoints, status enums, or env vars outside this file.**
+1. **`docs/TECHNICAL_BLUEPRINT.md`** — Frozen architecture, 17-table PG16 DDL, and Contracts 1–6. **Do NOT invent tables, columns, endpoints, status enums, or env vars outside this file.**
 2. **`docs/PROJECT_TRACKER.md`** — Locked decisions (`CONF-01..05`), 42 features (`F-*`), track backlog DAG, and milestones. Check off items ONLY after empirical verification passes.
 3. **`docs/Asah_2026_Capstone_Playbook.md`** — Grading rubrics & submission limits.
 4. **Historical Reference Only:** `docs/PRODUCT_BIBLE.md`, `docs/AE_BIBLE.md`, and `docs/Submission Stuff/*` may contain superseded drafts (e.g. `Intern-Decision-4B`, `[TEMP]` DDL). **If anything conflicts with `docs/TECHNICAL_BLUEPRINT.md`, `TECHNICAL_BLUEPRINT.md` wins.**
