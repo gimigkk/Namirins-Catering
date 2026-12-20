@@ -434,7 +434,6 @@ export function buildHomeAnalyticsSummary({ forecast = null, job = null, skips =
 
     return {
       mode: 'collecting',
-      badge: sourceMeta('synthetic'),
       skipHighlight,
       progress,
       forecastSnippet,
@@ -474,7 +473,6 @@ export function buildHomeAnalyticsSummary({ forecast = null, job = null, skips =
 
   return {
     mode: 'operational',
-    badge: sourceMeta('operational'),
     state: forecast?.state ?? 'ready',
     tomorrow,
     staleNote: !tomorrow && job?.next_automatic_at

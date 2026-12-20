@@ -113,9 +113,13 @@ export function DraftDetailPage({
 
   return (
     <div className="hitl-review space-y-4" data-urgent={isUrgent}>
-      <AdminHeader onBack={onBack} backLabel="Kembali ke Antrean Chat" illustration={isUrgent ? urgentIllustration : reviewIllustration} preview={isPreviewMode}>
-        {actions.length > 1 && !isUrgent ? 'Tinjau pesan' : getHeaderPrefix(actions[0].action || draft.ai_action)}<br />{isUrgent ? firstName : displayName}
-      </AdminHeader>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-5 min-w-0">
+          <AdminHeader onBack={onBack} backLabel="Kembali ke Antrean Chat" illustration={isUrgent ? urgentIllustration : reviewIllustration} preview={isPreviewMode}>
+            {actions.length > 1 && !isUrgent ? 'Tinjau pesan' : getHeaderPrefix(actions[0].action || draft.ai_action)}<br />{isUrgent ? firstName : displayName}
+          </AdminHeader>
+        </div>
+      </div>
       {/* Degraded / Retraction / Cutoff Warnings (Never color-only: explicit icon + text) */}
       {isDegraded && (
         <div className="surface-card p-3.5 border-l-4 border-l-[#861826] text-sm text-[#351513]" role="status">

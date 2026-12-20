@@ -305,9 +305,13 @@ export function AgenticSettingsPage({
 
   return (
     <div className="space-y-3">
-      <AdminHeader onBack={onBack} illustration={toolboxIllustration} preview={isPreviewMode}>
-        Balasan<br />WhatsApp
-      </AdminHeader>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <div className="lg:col-span-7 min-w-0">
+          <AdminHeader onBack={onBack} illustration={toolboxIllustration} preview={isPreviewMode}>
+            Balasan<br />WhatsApp
+          </AdminHeader>
+        </div>
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
         {/* Left column on desktop: Mode + Timeline + Schedule Rules */}

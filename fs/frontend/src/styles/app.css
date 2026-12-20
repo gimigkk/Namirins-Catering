@@ -595,6 +595,15 @@ html:has(.drawer[open]) { overflow: hidden; }
 .admin-heading h1 { font-size: clamp(25px, 6.9vw, 34px); line-height: 1.16; font-weight: 600; }
 .admin-heading-sub { margin: 5px 0 0; max-width: 44ch; font-size: 13px; line-height: 1.45; color: var(--ink-muted); }
 .admin-heading img { width: 33%; max-width: 124px; max-height: 105px; object-fit: contain; mix-blend-mode: multiply; }
+@media (min-width: 1024px) {
+  .admin-ui .admin-heading img {
+    width: auto;
+    max-width: 124px;
+    max-height: 105px;
+    object-position: right bottom;
+    margin-right: -3px;
+  }
+}
 .admin-ui .urgent-red-card {
   background: linear-gradient(115deg, #dc3020, #ba1c10);
   box-shadow: 0 3px 8px #b4231812;

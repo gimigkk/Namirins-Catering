@@ -316,6 +316,7 @@ test('HomePage SSR renders adaptive analytics summary card for collecting and op
       skips: null,
     },
   }));
-  assert.ok(operationalHtml.includes('Data Asli Dapur'));
+  assert.ok(operationalHtml.includes('aria-label="Buka Prediksi"'));
+  assert.ok(!operationalHtml.includes('Data Asli Dapur'));
   assert.ok(operationalHtml.includes('209 porsi'));
 });

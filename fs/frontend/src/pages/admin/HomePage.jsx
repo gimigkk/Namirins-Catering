@@ -385,41 +385,27 @@ export function HomePage({
         {/* Adaptive Analytics Summary Card (from Kiemm's analytics) */}
         <section
           aria-labelledby="home-analytics-title"
-          className="home-card surface-card p-5 space-y-3 lg:col-span-2"
+          className="home-card surface-card relative p-5 space-y-3 lg:col-span-2"
         >
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 id="home-analytics-title" className="text-[16px] font-semibold text-[#111827]">
-                  Perkiraan Belanja &amp; Pola Skip
-                </h2>
-                {analyticsSummary && (
-                  <span
-                    className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-semibold ${
-                      analyticsSummary.badge.tone === 'amber'
-                        ? 'bg-[#FEF3C7] text-[#92400E]'
-                        : 'bg-[#E6F6F4] text-[#0F766E]'
-                    }`}
-                  >
-                    {analyticsSummary.badge.label}
-                  </span>
-                )}
-              </div>
-              <p className="text-[11px] text-[#526071] font-medium mt-0.5">
-                Ringkasan cepat dari halaman Prediksi Dapur.
-              </p>
-            </div>
-            {onOpenAnalytics && (
-              <button
-                type="button"
-                onClick={onOpenAnalytics}
-                className="admin-text-action min-h-[40px] px-3 rounded-xl text-xs font-semibold text-[#125CE0] hover:bg-[#E8F0FE] transition-colors shrink-0 inline-flex items-center gap-1"
-              >
-                Buka Prediksi
-                <IconArrowUpRight className="w-3.5 h-3.5" />
-              </button>
-            )}
+          <div className="min-w-0 pr-12">
+            <h2 id="home-analytics-title" className="text-[16px] font-semibold text-[#111827]">
+              Perkiraan Belanja &amp; Pola Skip
+            </h2>
+            <p className="text-[11px] text-[#526071] font-medium mt-0.5">
+              Ringkasan cepat dari halaman Prediksi Dapur.
+            </p>
           </div>
+          {onOpenAnalytics && (
+            <button
+              type="button"
+              onClick={onOpenAnalytics}
+              aria-label="Buka Prediksi"
+              title="Buka Prediksi"
+              className="absolute right-3 top-3 grid size-11 place-items-center rounded-xl text-[#125CE0] hover:bg-[#E8F0FE] transition-colors"
+            >
+              <IconArrowUpRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+          )}
 
           {isPreviewMode && !analyticsSummary ? (
             <p className="text-xs text-[#526071]">
