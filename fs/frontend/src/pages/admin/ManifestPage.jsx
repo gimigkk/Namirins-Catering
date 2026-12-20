@@ -4,10 +4,10 @@ import { Modal } from '../../components/Modal.jsx';
 import { IconCheckCircle, IconCopy, IconWhatsApp } from '../../components/Icons.jsx';
 
 const STATUS_LABELS = {
-  SCHEDULED: { label: 'Dimasak', bg: '#E8F0FE', text: '#0F47B5' },
+  SCHEDULED: { label: 'Dimasak', bg: '#FFF4D2', text: '#C81D08' },
   SKIPPED: { label: 'Skip', bg: '#FEF3C7', text: '#92400E' },
   DELIVERED: { label: 'Terkirim', bg: '#E6F6F4', text: '#0F766E' },
-  CANCELLED: { label: 'Batal', bg: '#FDECEC', text: '#C42424' },
+  CANCELLED: { label: 'Batal', bg: '#FEF2F2', text: '#991B1B' },
 };
 
 function buildManifestShareText(date, session, grouped) {
@@ -158,6 +158,7 @@ export function ManifestPage({
     <div className="space-y-5">
       <header className="flex items-start justify-between gap-3">
         <div>
+<<<<<<< HEAD
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-[24px] sm:text-[32px] font-extrabold text-[#111827] leading-[1.1] tracking-[-0.025em]">
               Manifes Dapur
@@ -168,8 +169,21 @@ export function ManifestPage({
               </span>
             )}
           </div>
+=======
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Kembali ke Beranda"
+            className="w-11 h-11 -ml-2.5 rounded-full hover:bg-[#FFF8EB] text-[#240905] inline-flex items-center justify-center"
+          >
+            <IconArrowLeft className="w-5 h-5" />
+          </button>
+          <h1 className="mt-1 text-[28px] sm:text-[32px] font-extrabold text-[#240905] leading-[1.1] tracking-[-0.025em]">
+            Manifest Dapur
+          </h1>
+>>>>>>> origin/landing-page
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <label htmlFor="manifest-date-picker" className="text-xs font-bold text-[#526071]">
+            <label htmlFor="manifest-date-picker" className="text-xs font-bold text-[#5C3A2E]">
               Tanggal:
             </label>
             <input
@@ -177,18 +191,30 @@ export function ManifestPage({
               type="date"
               value={date}
               onChange={(e) => e.target.value && onChangeDate?.(e.target.value)}
+<<<<<<< HEAD
               className="min-h-[44px] px-3 rounded-xl bg-white border border-[#C5D1E0] text-xs font-bold text-[#111827]"
             />
             <span className="text-xs font-semibold text-[#526071]">
               Tetap aktif 100% manual meski AI offline.
+=======
+              className="min-h-[40px] px-3 rounded-xl bg-white border border-[#D6BC8E] text-xs font-bold text-[#240905]"
+            />
+            <span className="text-xs font-semibold text-[#5C3A2E]">
+              Operasi manual tetap aktif meski layanan AI berhenti.
+>>>>>>> origin/landing-page
             </span>
           </div>
         </div>
       </header>
 
       {/* Session Toggle + Summary */}
+<<<<<<< HEAD
       <section className="surface-card p-4 space-y-4" aria-label="Filter sesi manifes">
         <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#EDF2F8]" role="tablist">
+=======
+      <section className="surface-card p-4 space-y-4" aria-label="Filter sesi manifest">
+        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#FFF8EB] border border-[#E8D6B5]" role="tablist">
+>>>>>>> origin/landing-page
           {[
             { id: 'morning', label: 'Pagi (< 00:00 H-1)' },
             { id: 'afternoon', label: 'Sore (< 12:00)' },
@@ -203,7 +229,7 @@ export function ManifestPage({
                 setClusterFilter('ALL');
               }}
               className={`min-h-[44px] px-2 rounded-[10px] text-xs font-extrabold transition-colors ${
-                session === tab.id ? 'bg-white text-[#111827] shadow-xs' : 'text-[#526071]'
+                session === tab.id ? 'bg-[#C81D08] text-white shadow-xs' : 'text-[#5C3A2E] hover:text-[#240905]'
               }`}
             >
               {tab.label}
@@ -212,16 +238,16 @@ export function ManifestPage({
         </div>
 
         <div className="grid grid-cols-3 gap-2 text-center">
-          <div className="p-3 rounded-2xl bg-[#F1F5FA]">
-            <p className="text-[11px] font-bold text-[#526071]">Dimasak</p>
-            <p className="text-xl font-extrabold text-[#125CE0] tabular-nums">{scheduledCount}</p>
+          <div className="p-3 rounded-2xl bg-[#FFF8EB] border border-[#E8D6B5]">
+            <p className="text-[11px] font-bold text-[#5C3A2E]">Dimasak</p>
+            <p className="text-xl font-extrabold text-[#C81D08] tabular-nums">{scheduledCount}</p>
           </div>
-          <div className="p-3 rounded-2xl bg-[#F1F5FA]">
-            <p className="text-[11px] font-bold text-[#526071]">Skip</p>
+          <div className="p-3 rounded-2xl bg-[#FFF8EB] border border-[#E8D6B5]">
+            <p className="text-[11px] font-bold text-[#5C3A2E]">Skip</p>
             <p className="text-xl font-extrabold text-[#92400E] tabular-nums">{skippedCount}</p>
           </div>
-          <div className="p-3 rounded-2xl bg-[#F1F5FA]">
-            <p className="text-[11px] font-bold text-[#526071]">Terkirim</p>
+          <div className="p-3 rounded-2xl bg-[#FFF8EB] border border-[#E8D6B5]">
+            <p className="text-[11px] font-bold text-[#5C3A2E]">Terkirim</p>
             <p className="text-xl font-extrabold text-[#0F766E] tabular-nums">{deliveredCount}</p>
           </div>
         </div>
@@ -233,6 +259,7 @@ export function ManifestPage({
             </span>
           </div>
           <div className="flex flex-wrap gap-1.5">
+<<<<<<< HEAD
             {clusters.list.map((cluster) => {
               const count = cluster === 'ALL' ? scheduledCount : clusters.counts.get(cluster) || 0;
               return (
@@ -284,12 +311,40 @@ export function ManifestPage({
                 : `Tandai Sesi ${session === 'morning' ? 'Pagi' : 'Sore'} Terkirim`}
             </button>
           </div>
+=======
+            {clusters.map((cluster) => (
+              <button
+                key={cluster}
+                type="button"
+                aria-pressed={clusterFilter === cluster}
+                onClick={() => setClusterFilter(cluster)}
+                className={`min-h-[40px] px-3 rounded-full text-xs font-bold border transition-colors ${
+                  clusterFilter === cluster
+                    ? 'bg-[#2B0602] text-[#FCE130] border-[#2B0602]'
+                    : 'bg-white text-[#4A281E] border-[#D6BC8E] hover:bg-[#FFF8EB]'
+                }`}
+              >
+                {cluster === 'ALL' ? 'Semua Klaster' : cluster}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            disabled={finalizing || scheduledCount === 0}
+            onClick={handleFinalize}
+            className="btn-primary-brand text-xs"
+          >
+            <IconCheckCircle className="w-4 h-4" />
+            {finalizing ? 'Memfinalisasi...' : `Tandai Sesi ${session === 'lunch' ? 'Siang' : 'Malam'} Terkirim`}
+          </button>
+>>>>>>> origin/landing-page
         </div>
       </section>
 
       {/* Grouped by Dorm Cluster */}
       {grouped.length === 0 ? (
-        <div className="surface-card p-6 text-center text-sm text-[#526071]">
+        <div className="surface-card p-6 text-center text-sm text-[#5C3A2E]">
           Tidak ada jadwal pengantaran pada sesi dan klaster ini.
         </div>
       ) : (
@@ -297,15 +352,15 @@ export function ManifestPage({
           {grouped.map(([clusterName, rows]) => (
             <section key={clusterName} className="space-y-2">
               <div className="flex items-center justify-between px-1">
-                <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#526071]">
+                <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#5C3A2E]">
                   {clusterName}
                 </h2>
-                <span className="text-xs font-bold text-[#125CE0] tabular-nums">
+                <span className="text-xs font-bold text-[#C81D08] tabular-nums">
                   {rows.filter((r) => r.status === 'SCHEDULED').length} porsi dimasak
                 </span>
               </div>
 
-              <ul className="surface-card divide-y divide-[#EDF2F8] list-none m-0 p-0">
+              <ul className="surface-card divide-y divide-[#F3E6CC] list-none m-0 p-0">
                 {rows.map((row) => {
                   const badge = STATUS_LABELS[row.status] || STATUS_LABELS.SCHEDULED;
                   return (
@@ -313,22 +368,22 @@ export function ManifestPage({
                       <div className="flex items-start gap-3 min-w-0">
                         <Avatar name={row.full_name} size="md" />
                         <div className="min-w-0">
-                          <p className="text-sm font-extrabold text-[#111827] truncate">
+                          <p className="text-sm font-extrabold text-[#240905] truncate">
                             {row.full_name}
                           </p>
-                          <p className="text-xs text-[#526071]">{row.room_detail}</p>
+                          <p className="text-xs text-[#5C3A2E]">{row.room_detail}</p>
                           {(row.allergens?.length > 0 || row.dietary_notes) && (
                             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                               {row.allergens?.map((alg) => (
                                 <span
                                   key={alg}
-                                  className="px-2 py-0.5 rounded-md bg-[#FDECEC] text-[#C42424] text-[11px] font-extrabold"
+                                  className="px-2 py-0.5 rounded-md bg-[#FEF2F2] text-[#C81D08] text-[11px] font-extrabold"
                                 >
                                   Alergi: {alg}
                                 </span>
                               ))}
                               {row.dietary_notes && (
-                                <span className="text-xs text-[#374151] font-medium">
+                                <span className="text-xs text-[#4A281E] font-medium">
                                   {row.dietary_notes}
                                 </span>
                               )}
@@ -351,8 +406,13 @@ export function ManifestPage({
                           id={`status-${row.id}`}
                           disabled={updatingId === row.id}
                           value={row.status}
+<<<<<<< HEAD
                           onChange={(e) => handleStatusSelect(row.id, e.target.value)}
                           className="min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] bg-white text-xs font-bold text-[#111827]"
+=======
+                          onChange={(e) => onChangeDeliveryStatus(row.id, e.target.value)}
+                          className="min-h-[44px] px-3 rounded-xl border border-[#D6BC8E] bg-white text-xs font-bold text-[#240905]"
+>>>>>>> origin/landing-page
                         >
                           <option value="SCHEDULED">Dimasak</option>
                           <option value="SKIPPED">Skip</option>

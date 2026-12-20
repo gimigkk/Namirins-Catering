@@ -4,9 +4,15 @@
 export const LANDING_PACKAGES = [
   {
     code: 'HARIAN_HEMAT_10',
+<<<<<<< HEAD
     category: 'pagi',
     name: 'PAKET HEMAT PAGI',
     shortTag: '10 PORSI · PAGI',
+=======
+    category: 'siang',
+    name: 'Paket Hemat Siang',
+    shortTag: '10 Porsi / Siang',
+>>>>>>> origin/landing-page
     meals: 10,
     priceIdr: 130000,
     perMealIdr: 13000,
@@ -18,8 +24,13 @@ export const LANDING_PACKAGES = [
   {
     code: 'HARIAN_NIKMAT_20',
     category: 'lengkap',
+<<<<<<< HEAD
     name: 'PAKET NIKMAT PAGI & SORE',
     shortTag: '20 PORSI · PAGI & SORE',
+=======
+    name: 'Paket Nikmat Siang & Malam',
+    shortTag: '20 Porsi / Siang & Malam',
+>>>>>>> origin/landing-page
     meals: 20,
     priceIdr: 290000,
     perMealIdr: 14500,
@@ -31,8 +42,8 @@ export const LANDING_PACKAGES = [
   {
     code: 'HARIAN_KENYANG_24',
     category: 'lengkap',
-    name: 'PAKET KENYANG LENGKAP',
-    shortTag: '24 PORSI · 2 MINGGU',
+    name: 'Paket Kenyang Lengkap',
+    shortTag: '24 Porsi / 2 Minggu',
     meals: 24,
     priceIdr: 360000,
     perMealIdr: 15000,
@@ -47,8 +58,13 @@ export const MENU_SHOWCASE_ITEMS = [
   {
     id: 'menu-katsu-mentai',
     filter: ['favorit', 'bento'],
+<<<<<<< HEAD
     tag: 'BENTO FAVORIT · CUT-OFF 00:00',
     title: 'CHICKEN KATSU SAUS MENTAI',
+=======
+    tag: 'Bento Favorit / Cut-off 08:30',
+    title: 'Chicken Katsu Saus Mentai',
+>>>>>>> origin/landing-page
     meta: '1 Porsi Bento · Selada & Timun Segar · Saus Sachet',
     slotId: 'hero-1',
     pkgCode: 'HARIAN_HEMAT_10',
@@ -56,8 +72,13 @@ export const MENU_SHOWCASE_ITEMS = [
   {
     id: 'menu-ayam-kecap-mie',
     filter: ['favorit', 'ricebowl'],
+<<<<<<< HEAD
     tag: 'RICE BOWL · PAGI & SORE',
     title: 'RICE BOWL AYAM KECAP & MIE POKCOY',
+=======
+    tag: 'Rice Bowl / Siang & Malam',
+    title: 'Rice Bowl Ayam Kecap & Mie Pokcoy',
+>>>>>>> origin/landing-page
     meta: '1 Porsi Bowl Hangat · Ayam Glaze · Mie & Sayur Pokcoy',
     slotId: 'hero-2',
     pkgCode: 'HARIAN_NIKMAT_20',
@@ -65,8 +86,8 @@ export const MENU_SHOWCASE_ITEMS = [
   {
     id: 'menu-teriyaki-bowl',
     filter: ['ricebowl'],
-    tag: 'RICE BOWL · RAMAH ALERGI',
-    title: 'RICE BOWL AYAM TERIYAKI MIX SAYUR',
+    tag: 'Rice Bowl / Ramah Alergi',
+    title: 'Rice Bowl Ayam Teriyaki Mix Sayur',
     meta: 'Jagung, Wortel & Bakso · Taburan Bawang Goreng Renyah',
     slotId: 'hero-3',
     pkgCode: 'HARIAN_NIKMAT_20',
@@ -74,8 +95,8 @@ export const MENU_SHOWCASE_ITEMS = [
   {
     id: 'menu-bento-asam-manis',
     filter: ['bento'],
-    tag: 'BENTO 4 SEKAT · LENGKAP',
-    title: 'BENTO AYAM SAUS ASAM MANIS & BUNCIS',
+    tag: 'Bento 4 Sekat / Lengkap',
+    title: 'Bento Ayam Saus Asam Manis & Buncis',
     meta: 'Nasi Bawang Goreng · Ayam Crispy · Saus Terpisah',
     slotId: 'hero-4',
     pkgCode: 'HARIAN_KENYANG_24',
@@ -83,8 +104,8 @@ export const MENU_SHOWCASE_ITEMS = [
   {
     id: 'menu-ceker-mayo',
     filter: ['favorit', 'bento'],
-    tag: 'BENTO SPESIAL · SALAD SEGAR',
-    title: 'BENTO CEKER KECAP & SALAD MAYO',
+    tag: 'Bento Spesial / Salad Segar',
+    title: 'Bento Ceker Kecap & Salad Mayo',
     meta: 'Ceker Empuk Bumbu Kecap · Selada & Salad Wortel Mayo',
     slotId: 'menu-5',
     pkgCode: 'HARIAN_HEMAT_10',
@@ -92,8 +113,8 @@ export const MENU_SHOWCASE_ITEMS = [
   {
     id: 'menu-kuah-tahu',
     filter: ['ricebowl', 'bento'],
-    tag: 'PAKET KUAH TERPISAH · HANGAT',
-    title: 'NASI KUAH KARI & TAHU GORENG TEPUNG',
+    tag: 'Paket Kuah Terpisah / Hangat',
+    title: 'Nasi Kuah Kari & Tahu Goreng Tepung',
     meta: 'Kuah Dikemas Terpisah Anti Tumpah · Tahu Goreng Crispy',
     slotId: 'menu-6',
     pkgCode: 'HARIAN_KENYANG_24',
@@ -172,31 +193,31 @@ export const LANDING_ALLERGENS = [
 export const LANDING_FAQS = [
   {
     id: 'faq-cutoff',
-    question: 'KAPAN BATAS JAM CUT-OFF KALAU MAU SKIP MAKAN?',
+    question: 'Kapan batas jam cut-off kalau mau skip makan?',
     answer:
       'Skip Makan Pagi wajib diajukan sebelum 00:00 WIB (H-1), dan Skip Makan Sore sebelum 12:00 WIB di hari yang sama. Lewat dari jam tersebut dapur sudah memasak sehingga porsi tetap dihitung terkirim.',
   },
   {
     id: 'faq-rollover',
-    question: 'APAKAH KUOTA HANGUS KALAU SAYA SKIP SEBELUM CUT-OFF?',
+    question: 'Apakah kuota hangus kalau saya skip sebelum cut-off?',
     answer:
       'Tidak hangus. Setiap 1 sesi skip sebelum cut-off otomatis digeser (+1 rollover) ke jadwal kosong berikutnya pada hari pengantaran Senin sampai Sabtu.',
   },
   {
     id: 'faq-cancel-skip',
-    question: 'BAGAIMANA CARA BATAL SKIP KALAU JADWAL KULIAH BERUBAH?',
+    question: 'Bagaimana cara batal skip kalau jadwal kuliah berubah?',
     answer:
       'Selama belum lewat cut-off sesi yang sama, klik Batalkan Skip di halaman /order atau kirim chat ke WhatsApp Namirims. Jadwal makanmu langsung dikembalikan tanpa mengubah total kuota.',
   },
   {
     id: 'faq-sunday',
-    question: 'APAKAH HARI MINGGU ADA PENGANTARAN KATERING?',
+    question: 'Apakah hari Minggu ada pengantaran katering?',
     answer:
       'Tidak. Pengantaran rutin berlangsung Senin sampai Sabtu. Hari Minggu dapur libur dan tidak memotong kuota langgananmu.',
   },
   {
     id: 'faq-payment',
-    question: 'BAGAIMANA CARA BAYAR DAN AKTIVASI PAKET LANGGANAN?',
+    question: 'Bagaimana cara bayar dan aktivasi paket langganan?',
     answer:
       'Pilih paket di halaman /order memakai nomor WhatsApp aktif, lalu konfirmasi transfer ke Admin Dapur. Setelah diverifikasi Admin, seluruh jadwal makanmu aktif otomatis.',
   },

@@ -2,11 +2,11 @@ import React from 'react';
 
 // Honest initial-based avatars (R-23 / R-18: no fabricated stock portraits)
 const PALETTES = [
-  { bg: '#E1ECFE', text: '#0F47B5' },
-  { bg: '#E6F5EC', text: '#166534' },
+  { bg: '#FFF4D2', text: '#8A3B00' },
+  { bg: '#FDECEC', text: '#A91605' },
   { bg: '#FEF0E6', text: '#9A3412' },
-  { bg: '#F3E8FF', text: '#6B21A8' },
-  { bg: '#FCE7F3', text: '#9D174D' },
+  { bg: '#E6F5EC', text: '#166534' },
+  { bg: '#FDE8D7', text: '#5C3A2E' },
   { bg: '#E6F4F1', text: '#115E59' },
 ];
 
@@ -36,7 +36,7 @@ export function Avatar({ name, size = 'md', dark = false, className = '' }) {
   if (dark) {
     return (
       <span
-        className={`inline-flex items-center justify-center rounded-full bg-[#141A24] text-white font-bold shrink-0 select-none ${sizes[size]} ${className}`}
+        className={`inline-flex items-center justify-center rounded-full bg-[#2B0602] text-[#FCE130] font-bold shrink-0 select-none ${sizes[size]} ${className}`}
         aria-hidden="true"
       >
         {getInitials(name)}

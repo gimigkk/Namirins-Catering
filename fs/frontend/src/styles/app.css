@@ -1,32 +1,33 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #f1f5fa;
+  --bg-canvas: #fffdf8;
   --surface: #ffffff;
-  --surface-subtle: #edf2f8;
-  --border: #dfe6ef;
-  --border-strong: #c5d1e0;
-  --ink: #111827;
-  --ink-secondary: #374151;
-  --ink-muted: #526071;
-  --blue: #125ce0;
-  --blue-hover: #0e4cc0;
-  --blue-soft: #e8f0fe;
-  --red: #c42424;
-  --red-hover: #a51c1c;
-  --red-soft: #fdecec;
-  --lime: #ccf45b;
-  --lime-hover: #bef03f;
-  --dark: #141a24;
-  --dark-hover: #212a38;
+  --surface-subtle: #fff8eb;
+  --surface-warm: #fff4d2;
+  --border: #e8d6b5;
+  --border-strong: #d6bc8e;
+  --ink: #240905;
+  --ink-secondary: #4a281e;
+  --ink-muted: #5c3a2e;
+  --brand: #c81d08;
+  --brand-hover: #a91605;
+  --brand-soft: #fff4d2;
+  --urgent: #991b1b;
+  --urgent-hover: #7f1d1d;
+  --urgent-soft: #fef2f2;
+  --yellow: #fce130;
+  --yellow-hover: #efd214;
+  --dark: #2b0602;
+  --dark-hover: #3f0e08;
   --emerald: #0f766e;
   --emerald-soft: #e6f6f4;
   --radius-card: 22px;
   --radius-inner: 16px;
   --radius-control: 12px;
   --radius-pill: 9999px;
-  --shadow-card: 0 2px 10px rgba(17, 24, 39, 0.04);
-  --shadow-float: 0 12px 32px rgba(17, 24, 39, 0.22);
+  --shadow-card: 0 2px 12px rgba(36, 9, 5, 0.05);
+  --shadow-float: 0 12px 32px rgba(36, 9, 5, 0.26);
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
@@ -61,7 +62,7 @@
     color: inherit;
   }
 
-  /* R-39: Base-layer pointer affordance on every enabled interactive control */
+  /* Base-layer pointer affordance on every enabled interactive control */
   a[href],
   button:not(:disabled),
   summary,
@@ -84,9 +85,9 @@
     opacity: 0.55;
   }
 
-  /* R-32: High-contrast focus ring on every focusable element */
+  /* High-contrast focus ring matching Landing Page brand red */
   :focus-visible {
-    outline: 3px solid var(--blue);
+    outline: 3px solid var(--brand);
     outline-offset: 2px;
   }
 }
@@ -131,25 +132,25 @@
   }
 }
 
-/* Wireframe Surfaces */
+/* Warm Editorial App Surfaces (aligned with Namirims Light Red & Yellow) */
 .surface-card {
   background: var(--surface);
   border-radius: var(--radius-card);
-  border: 1px solid rgba(223, 230, 239, 0.9);
+  border: 1px solid var(--border);
   box-shadow: var(--shadow-card);
 }
 
-.hero-blue-card {
+.hero-brand-card {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(155deg, #1968f5 0%, #125ce0 58%, #0d4bc4 100%);
+  background: linear-gradient(155deg, #d9230c 0%, #c81d08 58%, #9f1404 100%);
   color: #ffffff;
   border-radius: var(--radius-card);
-  box-shadow: 0 10px 26px rgba(18, 92, 224, 0.22);
+  box-shadow: 0 10px 26px rgba(200, 29, 8, 0.24);
 }
 
-/* Subtle architectural ring motif matching wireframe Screen 1 top-right corner */
-.hero-blue-card::after {
+/* Subtle architectural ring motif in warm yellow tint */
+.hero-brand-card::after {
   content: "";
   position: absolute;
   top: -78px;
@@ -157,29 +158,29 @@
   width: 230px;
   height: 230px;
   border-radius: 9999px;
-  border: 34px solid rgba(255, 255, 255, 0.08);
+  border: 34px solid rgba(252, 225, 48, 0.14);
   pointer-events: none;
 }
 
 .urgent-red-card {
-  background: var(--red);
+  background: var(--urgent);
   color: #ffffff;
   border-radius: var(--radius-card);
 }
 
-.chat-blue-card {
-  background: var(--blue);
+.chat-brand-card {
+  background: var(--dark);
   color: #ffffff;
   border-radius: var(--radius-card);
 }
 
-.chat-red-card {
-  background: var(--red);
+.chat-urgent-card {
+  background: var(--urgent);
   color: #ffffff;
   border-radius: var(--radius-card);
 }
 
-/* Speech bubbles matching wireframe Screens 3 & 4 */
+/* Speech bubbles inside HITL review transcript */
 .bubble-customer {
   background: #ffffff;
   color: var(--ink);
@@ -189,12 +190,16 @@
 }
 
 .bubble-staff {
-  background: var(--dark);
+  background: var(--brand);
   color: #ffffff;
   border-radius: 14px 14px 4px 14px;
   max-width: 86%;
   width: fit-content;
   margin-left: auto;
+}
+
+.chat-urgent-card .bubble-staff {
+  background: var(--dark);
 }
 
 /* Floating Bottom Navigation Capsule (Mobile & Tablet) */
@@ -222,6 +227,7 @@
   padding: 6px;
   border-radius: 22px;
   box-shadow: var(--shadow-float);
+  border: 1px solid rgba(252, 225, 48, 0.16);
 }
 
 .admin-highlight {
@@ -253,25 +259,25 @@
   border: 0;
   border-radius: 16px;
   background: transparent;
-  color: #d7e0ec;
+  color: #ffe896;
   font-weight: 700;
   font-size: 10px;
   line-height: 1.1;
 }
 
 .floating-nav-btn:hover {
-  background: rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.1);
   color: #ffffff;
 }
 
 .floating-nav-btn[aria-current="page"] {
-  background: var(--lime);
+  background: var(--yellow);
   color: var(--ink);
   font-weight: 800;
 }
 
 .floating-nav-btn[aria-current="page"]:hover {
-  background: var(--lime-hover);
+  background: var(--yellow-hover);
   color: var(--ink);
 }
 
@@ -281,6 +287,7 @@
   }
 }
 
+<<<<<<< HEAD
 /* Sticky Approve/Reject bar for DraftDetailPage on mobile (<1024px) */
 .sticky-draft-bar {
   position: fixed;
@@ -305,6 +312,9 @@
 }
 
 /* Desktop Sidebar Rail */
+=======
+/* Desktop Sidebar Rail (Deep Espresso + Logo Yellow Active Pill) */
+>>>>>>> origin/landing-page
 .desktop-rail {
   display: none;
 }
@@ -317,12 +327,17 @@
     top: 0;
     height: 100dvh;
     background: var(--dark);
-    color: #e5ecf4;
+    color: #fff8eb;
     padding: 20px 14px;
     flex-shrink: 0;
-    border-right: 1px solid rgba(255, 255, 255, 0.06);
+    border-right: 1px solid rgba(252, 225, 48, 0.12);
     transition: width 160ms ease;
   }
+}
+
+.desktop-rail :focus-visible,
+.floating-nav :focus-visible {
+  outline-color: var(--yellow);
 }
 
 .rail-nav-btn {
@@ -336,23 +351,24 @@
   border: 0;
   border-radius: 14px;
   background: transparent;
-  color: #d7e0ec;
+  color: #ffe896;
   font-weight: 600;
   font-size: 0.94rem;
   text-align: left;
 }
 
 .rail-nav-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.09);
   color: #ffffff;
 }
 
 .rail-nav-btn[aria-current="page"] {
-  background: var(--lime);
+  background: var(--yellow);
   color: var(--ink);
   font-weight: 700;
 }
 
+<<<<<<< HEAD
 @media (prefers-reduced-motion: no-preference) {
   .desktop-rail button,
   .floating-nav-btn {
@@ -376,12 +392,16 @@
 
 /* Custom Toggle Switch (Wireframe Screen 5 Lime Toggle) */
 .lime-switch {
+=======
+/* Brand Toggle Switch (Namirims Red Active Track) */
+.brand-switch {
+>>>>>>> origin/landing-page
   position: relative;
   width: 52px;
   height: 30px;
   border-radius: 9999px;
-  border: 1px solid #cbd5e1;
-  background: #dfe5ee;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-subtle);
   padding: 3px;
   display: inline-flex;
   align-items: center;
@@ -389,22 +409,22 @@
   transition: background-color 150ms ease, border-color 150ms ease;
 }
 
-.lime-switch[aria-checked="true"] {
-  background: var(--lime);
-  border-color: #9dc82c;
+.brand-switch[aria-checked="true"] {
+  background: var(--brand);
+  border-color: var(--brand-hover);
 }
 
-.lime-switch-thumb {
+.brand-switch-thumb {
   width: 22px;
   height: 22px;
   border-radius: 9999px;
   background: #ffffff;
-  box-shadow: 0 1px 3px rgba(17, 24, 39, 0.2);
+  box-shadow: 0 1px 3px rgba(36, 9, 5, 0.24);
   transform: translateX(0);
   transition: transform 150ms ease;
 }
 
-.lime-switch[aria-checked="true"] .lime-switch-thumb {
+.brand-switch[aria-checked="true"] .brand-switch-thumb {
   transform: translateX(22px);
 }
 
@@ -412,7 +432,7 @@
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(17, 24, 39, 0.52);
+  background: rgba(36, 9, 5, 0.56);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -433,17 +453,18 @@
   max-height: min(88dvh, 760px);
   overflow-y: auto;
   background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 24px;
   padding: 20px;
-  box-shadow: 0 24px 60px rgba(17, 24, 39, 0.28);
+  box-shadow: 0 24px 60px rgba(36, 9, 5, 0.3);
 }
 
 /* Interactive Button Micro-feedback */
-.btn-primary-blue {
+.btn-primary-brand {
   min-height: 48px;
-  background: var(--blue);
+  background: var(--brand);
   color: #ffffff;
-  border: 1px solid var(--blue);
+  border: 1px solid var(--brand);
   border-radius: var(--radius-pill);
   font-weight: 700;
   padding: 0 20px;
@@ -454,19 +475,43 @@
   transition: background-color 140ms ease, transform 120ms ease;
 }
 
-.btn-primary-blue:hover:not(:disabled) {
-  background: var(--blue-hover);
+.btn-primary-brand:hover:not(:disabled) {
+  background: var(--brand-hover);
+  border-color: var(--brand-hover);
 }
 
-.btn-primary-blue:active:not(:disabled) {
+.btn-primary-brand:active:not(:disabled) {
   transform: scale(0.98);
 }
 
-.btn-primary-red {
+.btn-primary-yellow {
   min-height: 48px;
-  background: var(--red);
+  background: var(--yellow);
+  color: var(--ink);
+  border: 1px solid #e2c30d;
+  border-radius: var(--radius-pill);
+  font-weight: 800;
+  padding: 0 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: background-color 140ms ease, transform 120ms ease;
+}
+
+.btn-primary-yellow:hover:not(:disabled) {
+  background: var(--yellow-hover);
+}
+
+.btn-primary-yellow:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.btn-primary-urgent {
+  min-height: 48px;
+  background: var(--urgent);
   color: #ffffff;
-  border: 1px solid var(--red);
+  border: 1px solid var(--urgent);
   border-radius: var(--radius-pill);
   font-weight: 700;
   padding: 0 20px;
@@ -477,11 +522,11 @@
   transition: background-color 140ms ease, transform 120ms ease;
 }
 
-.btn-primary-red:hover:not(:disabled) {
-  background: var(--red-hover);
+.btn-primary-urgent:hover:not(:disabled) {
+  background: var(--urgent-hover);
 }
 
-.btn-primary-red:active:not(:disabled) {
+.btn-primary-urgent:active:not(:disabled) {
   transform: scale(0.98);
 }
 
@@ -520,12 +565,13 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
 .btn-ghost:hover:not(:disabled) {
   background: var(--surface-subtle);
-  border-color: #94a3b8;
+  border-color: var(--brand);
+  color: var(--brand);
 }
 
 @media (prefers-reduced-motion: reduce) {

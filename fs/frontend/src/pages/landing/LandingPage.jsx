@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Lenis from 'lenis';
+import 'lenis/dist/lenis.css';
 import namirimsLogo from '../../assets/namirims-logo.png';
 import {
   ALL_FOOD_BY_ID,
@@ -14,11 +16,15 @@ import {
   SKIP_FEATURE_TABS,
 } from '../../data/landingData.js';
 import { IconClose, IconWhatsApp } from '../../components/Icons.jsx';
+import { DottedOffsetButton } from '../../components/DottedOffsetButton.jsx';
+import { LabelSlideButton } from '../../components/LabelSlideButton.jsx';
+import { LiquidCursor } from '../../components/LiquidCursor.jsx';
 import '../../styles/landing.css';
 
-// Re-triggers coordinated child choreography (.lp-in-view) every time a section enters the viewport,
-// and resets cleanly only after the section leaves the viewport completely (zero edge flicker).
-function useSectionInView(enterThreshold = 0.14) {
+// Per-block reveal observer: observes a stationary outer wrapper so each heading, card grid, photo row,
+// dark stage, FAQ list, and locator card animates RIGHT as it enters the viewport (never off-screen early),
+// and resets cleanly once completely outside the viewport so scrolling both down and up replays smoothly.
+function RevealBlock({ children, className = '', threshold = 0.12 }) {
   const ref = useRef(null);
   const [inView, setInView] = useState(false);
 
@@ -31,23 +37,30 @@ function useSectionInView(enterThreshold = 0.14) {
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting && entry.intersectionRatio >= enterThreshold) {
+          if (
+            entry.isIntersecting &&
+            (entry.intersectionRatio >= threshold || entry.intersectionRect.height >= 90)
+          ) {
             setInView(true);
           } else if (!entry.isIntersecting && entry.intersectionRatio === 0) {
             setInView(false);
           }
         }
       },
-      { threshold: [0, enterThreshold] },
+      { threshold: [0, threshold, 0.25] },
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [enterThreshold]);
+  }, [threshold]);
 
-  return [ref, inView];
+  return (
+    <div ref={ref} className={`lp-reveal ${inView ? 'lp-in-view' : ''} ${className}`.trim()}>
+      {children}
+    </div>
+  );
 }
 
-// Floating Hero food cutout (supports transparent PNG cutouts without boxy clipping)
+// Floating Hero food cutout (supports transparent PNG cutouts with crisp warm shadow on white canvas)
 function DieCutSticker({ slot }) {
   if (slot.isTransparentCutout && slot.src) {
     return (
@@ -58,7 +71,7 @@ function DieCutSticker({ slot }) {
           width={210}
           height={230}
           fetchPriority="high"
-          className="w-full max-h-[225px] object-contain block drop-shadow-[0_14px_22px_rgba(0,0,0,0.45)]"
+          className="w-full max-h-[225px] object-contain block drop-shadow-[0_18px_22px_rgba(36,9,5,0.22)] drop-shadow-[0_4px_8px_rgba(36,9,5,0.12)]"
         />
       </figure>
     );
@@ -67,7 +80,7 @@ function DieCutSticker({ slot }) {
   return (
     <figure className="m-0">
       <div
-        className={`${slot.cutClass || 'lp-cut-notched'} relative w-full aspect-[4/4.3] overflow-hidden bg-[#470C05]`}
+        className={`${slot.cutClass || 'lp-cut-notched'} relative w-full aspect-[4/4.3] overflow-hidden bg-[#FFF4D2]`}
       >
         {slot.src ? (
           <img
@@ -79,8 +92,8 @@ function DieCutSticker({ slot }) {
             className="w-full h-full object-cover block"
           />
         ) : (
-          <div className="p-3.5 text-center space-y-1 border-2 border-dashed border-[#FFE896]/40 w-full h-full flex flex-col items-center justify-center">
-            <span className="lp-ui-caps text-sm text-[#FCE130]">{slot.dishTitle}</span>
+          <div className="p-3.5 text-center space-y-1 border-2 border-dashed border-[#E8D6B5] w-full h-full flex flex-col items-center justify-center">
+            <span className="lp-ui-caps text-xs text-[#240905]">{slot.dishTitle}</span>
           </div>
         )}
       </div>
@@ -88,11 +101,12 @@ function DieCutSticker({ slot }) {
   );
 }
 
-// Morphing Red & Yellow Geometric Stamp matching Refero 00:10-00:11 Mission Graphic
+// Morphing Deep Espresso & Yellow Geometric Stamp popping sharply on the Red Skip Stage
 function FeatureStampGraphic({ type }) {
   return (
-    <div className="w-full max-w-[240px] mx-auto bg-[#C81D08] rounded-[22px] p-5 text-[#FCE130] lp-cut-notched">
+    <div className="w-full max-w-[248px] mx-auto bg-[#2B0602] border-2 border-[#FCE130] rounded-[22px] p-5 text-[#FCE130]">
       {type === 'clock' && (
+<<<<<<< HEAD
         <div className="space-y-3 text-center py-2">
           <p className="lp-ui-caps text-xs tracking-widest text-white">BATAS WAKTU WIB</p>
           <div className="rounded-xl bg-[#2B0602] p-3">
@@ -102,6 +116,17 @@ function FeatureStampGraphic({ type }) {
           <div className="rounded-xl bg-[#2B0602] p-3">
             <p className="text-[11px] font-bold text-[#FFE896] uppercase">Makan Sore</p>
             <p className="lp-display text-4xl text-[#FCE130] mt-1 tabular-nums">12:00</p>
+=======
+        <div className="space-y-3 text-center py-1">
+          <p className="lp-ui-caps text-[11px] tracking-widest text-white">BATAS WAKTU WIB</p>
+          <div className="rounded-xl bg-[#1C0301] p-3">
+            <p className="text-[11px] font-semibold text-[#FFE896] uppercase tracking-wide">Makan Siang</p>
+            <p className="lp-display text-4xl text-[#FCE130] mt-1 tabular-nums">08:30</p>
+          </div>
+          <div className="rounded-xl bg-[#1C0301] p-3">
+            <p className="text-[11px] font-semibold text-[#FFE896] uppercase tracking-wide">Makan Malam</p>
+            <p className="lp-display text-4xl text-[#FCE130] mt-1 tabular-nums">15:00</p>
+>>>>>>> origin/landing-page
           </div>
         </div>
       )}
@@ -111,10 +136,10 @@ function FeatureStampGraphic({ type }) {
           {['SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB', 'SKIP', '→', '+1'].map((cell, idx) => (
             <div
               key={cell}
-              className={`aspect-square rounded-lg flex items-center justify-center lp-ui-caps text-sm ${
+              className={`aspect-square rounded-lg flex items-center justify-center lp-ui-caps text-xs ${
                 idx >= 6
-                  ? 'bg-[#FCE130] text-[#2B0602] font-black'
-                  : 'bg-[#2B0602] text-[#FCE130]'
+                  ? 'bg-[#FCE130] text-[#240905] font-bold'
+                  : 'bg-[#1C0301] text-[#FCE130]'
               }`}
             >
               {cell}
@@ -125,14 +150,21 @@ function FeatureStampGraphic({ type }) {
 
       {type === 'channels' && (
         <div className="space-y-2.5 py-2 text-center">
-          <div className="rounded-xl bg-[#2B0602] p-3 text-left">
-            <p className="text-[10px] font-extrabold uppercase text-[#FFE896]">Pintu 1 · Web</p>
-            <p className="lp-ui-caps text-xl text-[#FCE130] mt-0.5">/ORDER KALENDER</p>
+          <div className="rounded-xl bg-[#1C0301] p-3 text-left">
+            <p className="text-[10px] font-semibold uppercase text-[#FFE896]">Pintu 1 / Web</p>
+            <p className="lp-ui-caps text-sm text-[#FCE130] mt-1">/ORDER KALENDER</p>
           </div>
+<<<<<<< HEAD
           <p className="lp-ui-caps text-xs text-white">SINKRON REAL-TIME</p>
           <div className="rounded-xl bg-[#FCE130] text-[#2B0602] p-3 text-left">
             <p className="text-[10px] font-extrabold uppercase">Pintu 2 · WhatsApp</p>
             <p className="text-xs font-extrabold mt-0.5">&ldquo;Min besok pagi skip ya&rdquo;</p>
+=======
+          <p className="lp-ui-caps text-[11px] text-white">SINKRON REAL-TIME</p>
+          <div className="rounded-xl bg-[#FCE130] text-[#240905] p-3 text-left">
+            <p className="text-[10px] font-bold uppercase">Pintu 2 / WhatsApp</p>
+            <p className="text-xs font-bold mt-0.5">&ldquo;Min besok siang skip ya&rdquo;</p>
+>>>>>>> origin/landing-page
           </div>
         </div>
       )}
@@ -142,7 +174,7 @@ function FeatureStampGraphic({ type }) {
           {LANDING_ALLERGENS.map((alg) => (
             <span
               key={alg}
-              className="rounded-lg bg-[#2B0602] text-[#FCE130] text-[10px] font-extrabold uppercase py-2.5 px-1 text-center leading-tight"
+              className="rounded-lg bg-[#1C0301] text-[#FCE130] text-[10px] font-bold uppercase py-2.5 px-1 text-center leading-tight"
             >
               {alg}
             </span>
@@ -153,7 +185,7 @@ function FeatureStampGraphic({ type }) {
   );
 }
 
-// Stylized Dramaga IPB Campus Cluster Map SVG inside the Arched Locator Card (00:17)
+// Stylized Dramaga IPB Campus Cluster Map SVG anchored cleanly under the Yellow Locator Card
 function DramagaClusterMapSvg() {
   return (
     <svg
@@ -164,7 +196,7 @@ function DramagaClusterMapSvg() {
       role="img"
       aria-label="Peta skematik tiga klaster pengantaran Namirims di Dramaga: Asrama IPB, Asrama Cifor, dan Kost Dramaga"
     >
-      <rect width="800" height="230" fill="#3D0B04" />
+      <rect width="800" height="230" fill="#2B0602" />
       <g stroke="#6C1D11" strokeWidth="3" fill="none">
         <path d="M0 155 Q 220 120, 420 140 T 800 95" strokeWidth="6" stroke="#802315" />
         <path d="M120 0 L 185 230" />
@@ -176,8 +208,8 @@ function DramagaClusterMapSvg() {
         <g transform="translate(175, 115)">
           <circle r="18" fill="#FCE130" />
           <circle r="7" fill="#2B0602" />
-          <rect x="-54" y="24" width="108" height="26" rx="13" fill="#2B0602" />
-          <text x="0" y="41" textAnchor="middle" fill="#FCE130" fontSize="12" fontWeight="800">
+          <rect x="-54" y="24" width="108" height="26" rx="13" fill="#1C0301" />
+          <text x="0" y="41" textAnchor="middle" fill="#FCE130" fontSize="12" fontWeight="700">
             ASRAMA IPB
           </text>
         </g>
@@ -186,8 +218,8 @@ function DramagaClusterMapSvg() {
         <g transform="translate(405, 132)">
           <circle r="18" fill="#C81D08" stroke="#FCE130" strokeWidth="3" />
           <circle r="6" fill="#FFFFFF" />
-          <rect x="-64" y="24" width="128" height="26" rx="13" fill="#2B0602" />
-          <text x="0" y="41" textAnchor="middle" fill="#FFFFFF" fontSize="12" fontWeight="800">
+          <rect x="-64" y="24" width="128" height="26" rx="13" fill="#1C0301" />
+          <text x="0" y="41" textAnchor="middle" fill="#FFFFFF" fontSize="12" fontWeight="700">
             KOST DRAMAGA
           </text>
         </g>
@@ -196,8 +228,8 @@ function DramagaClusterMapSvg() {
         <g transform="translate(625, 102)">
           <circle r="18" fill="#FCE130" />
           <circle r="7" fill="#2B0602" />
-          <rect x="-62" y="24" width="124" height="26" rx="13" fill="#2B0602" />
-          <text x="0" y="41" textAnchor="middle" fill="#FCE130" fontSize="12" fontWeight="800">
+          <rect x="-62" y="24" width="124" height="26" rx="13" fill="#1C0301" />
+          <text x="0" y="41" textAnchor="middle" fill="#FCE130" fontSize="12" fontWeight="700">
             ASRAMA CIFOR
           </text>
         </g>
@@ -213,21 +245,17 @@ export function LandingPage({ onNavigate }) {
   const [menuFilter, setMenuFilter] = useState('favorit'); // 'favorit' | 'bento' | 'ricebowl'
   const [activeSkipTab, setActiveSkipTab] = useState(SKIP_FEATURE_TABS[0].id);
   const [openFaqs, setOpenFaqs] = useState(() => new Set([LANDING_FAQS[0].id]));
-  const [heroProgress, setHeroProgress] = useState(0);
-  const [pointer, setPointer] = useState({ x: 0, y: 0 });
   const [reducedMotion, setReducedMotion] = useState(false);
 
+  const rootRef = useRef(null);
   const heroTrackRef = useRef(null);
+  const lenisRef = useRef(null);
+  const targetMouseRef = useRef({ x: 0, y: 0 });
+  const currentMouseRef = useRef({ x: 0, y: 0 });
+  const parallaxItemsRef = useRef([]);
   const menuTriggerRef = useRef(null);
   const drawerPanelRef = useRef(null);
   const carouselRef = useRef(null);
-
-  // Per-section choreography observers matching 00:02 -> 00:17 in the Refero video
-  const [paketRef, paketInView] = useSectionInView(0.15);
-  const [menuRef, menuInView] = useSectionInView(0.12);
-  const [missionRef, missionInView] = useSectionInView(0.15);
-  const [faqRef, faqInView] = useSectionInView(0.15);
-  const [areaRef, areaInView] = useSectionInView(0.16);
 
   const visiblePackages = useMemo(() => {
     if (pkgCategory === 'all') return LANDING_PACKAGES;
@@ -244,48 +272,152 @@ export function LandingPage({ onNavigate }) {
     [activeSkipTab],
   );
 
-  // Scroll-scrubbed Hero exit progress (0 -> 1 while scrolling through sticky hero track)
+  // Sync OS prefers-reduced-motion preference
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     const sync = () => setReducedMotion(mq.matches);
     sync();
     mq.addEventListener?.('change', sync);
-
-    let rafId = null;
-    function measureProgress() {
-      rafId = null;
-      if (mq.matches || window.innerWidth < 1024) {
-        setHeroProgress(0);
-        return;
-      }
-      const track = heroTrackRef.current;
-      if (!track) return;
-      const rect = track.getBoundingClientRect();
-      const scrollable = Math.max(1, rect.height - window.innerHeight);
-      const raw = (-rect.top) / scrollable;
-      const clamped = Math.max(0, Math.min(1, raw));
-      setHeroProgress(clamped);
-    }
-
-    function onScrollOrResize() {
-      if (rafId !== null) return;
-      rafId = window.requestAnimationFrame(measureProgress);
-    }
-
-    measureProgress();
-    window.addEventListener('scroll', onScrollOrResize, { passive: true });
-    window.addEventListener('resize', onScrollOrResize, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', onScrollOrResize);
-      window.removeEventListener('resize', onScrollOrResize);
-      mq.removeEventListener?.('change', sync);
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
-    };
+    return () => mq.removeEventListener?.('change', sync);
   }, []);
 
-  // Mobile Drawer Escape & focus management
+  // Collect [data-parallax-speed] nodes whenever the filtered menu gallery remounts
   useEffect(() => {
-    if (!menuOpen) return undefined;
+    const root = rootRef.current;
+    if (!root) return;
+    parallaxItemsRef.current = Array.from(root.querySelectorAll('[data-parallax-speed]')).map(
+      (el) => ({
+        el,
+        speed: Number.parseFloat(el.dataset.parallaxSpeed || '0') || 0,
+        lastPy: null,
+      }),
+    );
+  }, [menuFilter]);
+
+  // Scoped Lenis smooth scroll + single GPU rAF loop updating CSS custom properties (0 React re-renders)
+  useEffect(() => {
+    const track = heroTrackRef.current;
+    if (reducedMotion) {
+      if (track) {
+        track.style.setProperty('--hero-p', '0');
+        track.style.setProperty('--mx', '0');
+        track.style.setProperty('--my', '0');
+        track.dataset.heroExited = 'false';
+      }
+      for (const item of parallaxItemsRef.current) {
+        item.el.style.setProperty('--py', '0px');
+        item.lastPy = 0;
+      }
+      return undefined;
+    }
+
+    const lenis = new Lenis({
+      lerp: 0.09,
+      wheelMultiplier: 0.95,
+      smoothWheel: true,
+      syncTouch: false,
+    });
+    lenisRef.current = lenis;
+
+    let rafId = 0;
+    let lastHeroP = -1;
+    let lastMx = 999;
+    let lastMy = 999;
+    let lastExited = '';
+
+    function tick(time) {
+      lenis.raf(time);
+
+      const isDesktop = window.innerWidth >= 1024;
+      const trackEl = heroTrackRef.current;
+
+      if (trackEl) {
+        if (!isDesktop) {
+          if (lastHeroP !== 0) {
+            trackEl.style.setProperty('--hero-p', '0');
+            lastHeroP = 0;
+          }
+          if (lastMx !== 0 || lastMy !== 0) {
+            trackEl.style.setProperty('--mx', '0');
+            trackEl.style.setProperty('--my', '0');
+            lastMx = 0;
+            lastMy = 0;
+          }
+          if (lastExited !== 'false') {
+            trackEl.dataset.heroExited = 'false';
+            lastExited = 'false';
+          }
+        } else {
+          const rect = trackEl.getBoundingClientRect();
+          const scrollable = Math.max(1, rect.height - window.innerHeight);
+          const raw = Math.max(0, Math.min(1, -rect.top / scrollable));
+          const easedP = raw * raw * (3 - 2 * raw);
+
+          if (Math.abs(easedP - lastHeroP) > 0.0004) {
+            trackEl.style.setProperty('--hero-p', easedP.toFixed(4));
+            lastHeroP = easedP;
+          }
+
+          const exited = easedP > 0.85 ? 'true' : 'false';
+          if (exited !== lastExited) {
+            trackEl.dataset.heroExited = exited;
+            lastExited = exited;
+          }
+
+          const tgt = targetMouseRef.current;
+          const cur = currentMouseRef.current;
+          cur.x += (tgt.x - cur.x) * 0.12;
+          cur.y += (tgt.y - cur.y) * 0.12;
+          if (Math.abs(cur.x - lastMx) > 0.0004) {
+            trackEl.style.setProperty('--mx', cur.x.toFixed(4));
+            lastMx = cur.x;
+          }
+          if (Math.abs(cur.y - lastMy) > 0.0004) {
+            trackEl.style.setProperty('--my', cur.y.toFixed(4));
+            lastMy = cur.y;
+          }
+        }
+      }
+
+      const vh = window.innerHeight;
+      for (const item of parallaxItemsRef.current) {
+        if (!isDesktop) {
+          if (item.lastPy !== 0) {
+            item.el.style.setProperty('--py', '0px');
+            item.lastPy = 0;
+          }
+          continue;
+        }
+        const rect = item.el.getBoundingClientRect();
+        if (rect.bottom < -120 || rect.top > vh + 120) continue;
+        const centerOffset = rect.top + rect.height * 0.5 - vh * 0.5;
+        const norm = Math.max(-1, Math.min(1, centerOffset / (vh * 0.65)));
+        const py = norm * item.speed;
+        if (item.lastPy === null || Math.abs(py - item.lastPy) > 0.1) {
+          item.el.style.setProperty('--py', `${py.toFixed(2)}px`);
+          item.lastPy = py;
+        }
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    }
+
+    rafId = window.requestAnimationFrame(tick);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      lenis.destroy();
+      lenisRef.current = null;
+    };
+  }, [reducedMotion]);
+
+  // Mobile Drawer Escape, focus management & Lenis scroll lock
+  useEffect(() => {
+    if (!menuOpen) {
+      lenisRef.current?.start();
+      return undefined;
+    }
+    lenisRef.current?.stop();
     drawerPanelRef.current?.focus();
     const triggerEl = menuTriggerRef.current;
     function onKey(e) {
@@ -294,13 +426,41 @@ export function LandingPage({ onNavigate }) {
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
+      lenisRef.current?.start();
       triggerEl?.focus();
     };
   }, [menuOpen]);
 
+  function handleAnchorClick(e, selector) {
+    if (!selector || !selector.startsWith('#')) return;
+    const target = document.querySelector(selector);
+    if (!target) return;
+    e.preventDefault();
+    setMenuOpen(false);
+    if (lenisRef.current && !reducedMotion) {
+      lenisRef.current.start();
+      lenisRef.current.scrollTo(target, { offset: -78, duration: 1.15 });
+    } else {
+      target.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
+    }
+    window.history.replaceState(null, '', selector);
+  }
+
   function handleRouteClick(e, targetUrl) {
     e.preventDefault();
     setMenuOpen(false);
+    if (targetUrl === '/' && window.location.pathname === '/') {
+      if (lenisRef.current && !reducedMotion) {
+        lenisRef.current.start();
+        lenisRef.current.scrollTo(0, { duration: 1.05 });
+      } else {
+        window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+      }
+      if (window.location.hash) {
+        window.history.replaceState(null, '', '/');
+      }
+      return;
+    }
     onNavigate(targetUrl);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
@@ -332,7 +492,8 @@ export function LandingPage({ onNavigate }) {
     : null;
 
   return (
-    <div className="lp-root">
+    <div ref={rootRef} className="lp-root">
+      <LiquidCursor reducedMotion={reducedMotion} />
       <a
         href="#landing-main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-[#FCE130] focus:text-[#2B0602] focus:font-extrabold"
@@ -340,8 +501,8 @@ export function LandingPage({ onNavigate }) {
         Langsung ke konten utama
       </a>
 
-      {/* STICKY RED FLOATING NAVBAR (00:00-00:19) */}
-      <header className="lp-nav-wrap">
+      {/* STICKY RED FLOATING NAVBAR */}
+      <header className="lp-nav-wrap lp-dark-focus">
         <nav className="lp-nav-bar" aria-label="Navigasi utama Namirims">
           <a
             href="/"
@@ -356,39 +517,41 @@ export function LandingPage({ onNavigate }) {
               fetchPriority="high"
               className="w-[34px] h-[34px] object-contain shrink-0 select-none"
             />
-            <span className="lp-display text-2xl tracking-tight text-white">NAMIRIMS</span>
+            <span className="lp-display text-[1.65rem] tracking-tight text-white">Namirims</span>
           </a>
 
           <div className="hidden lg:flex items-center gap-1">
-            <a href="#paket" className="lp-nav-link">
+            <a href="#paket" onClick={(e) => handleAnchorClick(e, '#paket')} className="lp-nav-link">
               Paket <span aria-hidden="true" className="text-xs opacity-80">▾</span>
             </a>
-            <a href="#menu" className="lp-nav-link">
+            <a href="#menu" onClick={(e) => handleAnchorClick(e, '#menu')} className="lp-nav-link">
               Menu <span aria-hidden="true" className="text-xs opacity-80">▾</span>
             </a>
-            <a href="#cara-skip" className="lp-nav-link">
+            <a href="#cara-skip" onClick={(e) => handleAnchorClick(e, '#cara-skip')} className="lp-nav-link">
               Aturan Skip <span aria-hidden="true" className="text-xs opacity-80">▾</span>
             </a>
-            <a href="#area" className="lp-nav-link">
+            <a href="#area" onClick={(e) => handleAnchorClick(e, '#area')} className="lp-nav-link">
               Area Antar
             </a>
-            <a href="#faq" className="lp-nav-link">
+            <a href="#faq" onClick={(e) => handleAnchorClick(e, '#faq')} className="lp-nav-link">
               FAQ
             </a>
           </div>
 
           <div className="flex items-center gap-1.5">
-            <a
+            <LabelSlideButton
+              variant="dark-nav"
+              size="sm"
               href="/admin"
               onClick={(e) => handleRouteClick(e, '/admin')}
-              className="hidden sm:inline-flex items-center justify-center min-h-[40px] px-3.5 rounded-[12px] bg-[#2B0602] hover:bg-[#1C0301] text-white lp-ui-caps text-sm no-underline transition-colors"
+              className="hidden sm:inline-flex"
             >
               Portal Dapur
-            </a>
+            </LabelSlideButton>
             <a
               href="/order"
               onClick={(e) => handleRouteClick(e, '/order')}
-              className="inline-flex items-center justify-center min-h-[40px] px-4 rounded-[12px] bg-[#FCE130] hover:bg-[#EFD214] text-[#2B0602] lp-ui-caps font-black text-sm no-underline transition-colors"
+              className="inline-flex items-center justify-center min-h-[40px] px-4 rounded-[12px] bg-[#FCE130] hover:bg-[#EFD214] text-[#240905] lp-ui-caps font-bold text-xs no-underline transition-colors"
             >
               Pesan
             </a>
@@ -398,7 +561,7 @@ export function LandingPage({ onNavigate }) {
               onClick={() => setMenuOpen(true)}
               aria-expanded={menuOpen}
               aria-controls="mobile-landing-menu"
-              className="lg:hidden inline-flex items-center justify-center min-h-[40px] px-3 rounded-[12px] bg-[#2B0602] text-white lp-ui-caps text-sm"
+              className="lg:hidden inline-flex items-center justify-center min-h-[40px] px-3 rounded-[12px] bg-[#240905] text-white lp-ui-caps text-xs"
             >
               Menu
             </button>
@@ -408,43 +571,37 @@ export function LandingPage({ onNavigate }) {
 
       <main id="landing-main">
         {/* SECTION 1: PINNED SCROLL-SCRUBBED HERO (00:00-00:02 Refero Exit Choreography) */}
-        <div ref={heroTrackRef} className="lp-hero-track">
+        <div ref={heroTrackRef} className="lp-hero-track" data-hero-exited="false">
           <section
             className="lp-hero"
             aria-labelledby="hero-heading"
             onMouseMove={(e) => {
-              if (reducedMotion) return;
+              if (reducedMotion || window.innerWidth < 1024) return;
               const rect = e.currentTarget.getBoundingClientRect();
-              const nx = (e.clientX - rect.left) / rect.width - 0.5;
-              const ny = (e.clientY - rect.top) / rect.height - 0.5;
-              setPointer({ x: nx, y: ny });
+              targetMouseRef.current.x = (e.clientX - rect.left) / rect.width - 0.5;
+              targetMouseRef.current.y = (e.clientY - rect.top) / rect.height - 0.5;
             }}
-            onMouseLeave={() => setPointer({ x: 0, y: 0 })}
+            onMouseLeave={() => {
+              targetMouseRef.current.x = 0;
+              targetMouseRef.current.y = 0;
+            }}
           >
             {/* Desktop 4 Food Cutouts: fly OUTWARD sideways (left pair -> left, right pair -> right) & fade on scroll */}
             <div className="lp-desktop-stickers">
               {HERO_FOOD_SLOTS.map((slot, index) => {
                 const isLeft = index === 0 || index === 2;
                 const dirX = isLeft ? -1 : 1;
+                const dirY = index < 2 ? -1 : 1;
                 const depth = index % 2 === 0 ? 22 : -18;
-                const p = reducedMotion ? 0 : heroProgress;
-                const easedP = p * p * (3 - 2 * p); // smoothstep
-                const flyX = dirX * easedP * 380;
-                const flyY = (index < 2 ? -1 : 1) * easedP * 42;
-                const flyRot = dirX * easedP * 16;
-                const flyScale = 1 - easedP * 0.12;
-                const mouseX = reducedMotion ? 0 : pointer.x * depth * (1 - easedP);
-                const mouseY = reducedMotion ? 0 : pointer.y * depth * (1 - easedP);
-                const stickerOpacity = Math.max(0, 1 - easedP * 1.12);
 
                 return (
                   <div
                     key={slot.id}
                     className={`lp-sticker-item ${slot.positionClass} group`}
                     style={{
-                      transform: `translate3d(${(flyX + mouseX).toFixed(1)}px, ${(flyY + mouseY).toFixed(1)}px, 0) rotate(${flyRot.toFixed(1)}deg) scale(${flyScale.toFixed(3)})`,
-                      opacity: stickerOpacity,
-                      pointerEvents: stickerOpacity < 0.15 ? 'none' : 'auto',
+                      '--dir-x': dirX,
+                      '--dir-y': dirY,
+                      '--depth': depth,
                     }}
                   >
                     <div
@@ -454,7 +611,7 @@ export function LandingPage({ onNavigate }) {
                       <div className={`lp-sticker-float lp-float-${index}`}>
                         <DieCutSticker slot={slot} />
                         <span className="pointer-events-none absolute inset-x-2 bottom-2.5 flex justify-center opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200">
-                          <span className="px-2.5 py-1 rounded-[10px] bg-[#FCE130] text-[#2B0602] lp-ui-caps text-[11px] font-black leading-tight text-center shadow-md">
+                          <span className="px-2.5 py-1 rounded-[10px] bg-[#240905] text-[#FCE130] lp-ui-caps text-[10px] font-bold leading-tight text-center shadow-md">
                             {slot.dishTitle}
                           </span>
                         </span>
@@ -465,155 +622,123 @@ export function LandingPage({ onNavigate }) {
               })}
             </div>
 
-            {(() => {
-              const p = reducedMotion ? 0 : heroProgress;
-              const easedP = p * p * (3 - 2 * p);
-              // Text rises UP & fades out gradually
-              const textUpY = -easedP * 230;
-              const textOpacity = Math.max(0, 1 - easedP * 1.15);
-              // Center logo drops DOWN & fades out gradually
-              const logoDownY = easedP * 265;
-              const logoScale = 1 - easedP * 0.3;
-              const logoRot = easedP * 10;
-              const logoOpacity = Math.max(0, 1 - easedP * 1.08);
+            <div className="relative z-10 w-full max-w-[820px] mx-auto text-center">
+              {/* Top eyebrow + Makan Beres rise UP */}
+              <div className="lp-hero-exit-up" style={{ '--up-mult': 1 }}>
+                <p className="lp-ui-caps text-xs sm:text-sm text-[#5C3A2E] tracking-widest">
+                  Namirims Catering · IPB Dramaga
+                </p>
 
-              return (
-                <div className="relative z-10 w-full max-w-[820px] mx-auto text-center">
-                  {/* Top eyebrow + MAKAN BERES rise UP */}
-                  <div
-                    style={{
-                      transform: `translate3d(0, ${textUpY.toFixed(1)}px, 0)`,
-                      opacity: textOpacity,
-                      willChange: 'transform, opacity',
-                    }}
-                  >
-                    <p className="lp-ui-caps text-sm sm:text-base text-white/95 tracking-wider">
-                      Namirims Catering · IPB Dramaga
-                    </p>
-
-                    <div className="mt-2.5">
-                      <span className="lp-bracket">Katering Harian Mahasiswa</span>
-                    </div>
-                  </div>
-
-                  <h1 id="hero-heading" className="mt-2 relative">
-                    <span
-                      className="lp-mask-wrap"
-                      style={{
-                        transform: `translate3d(0, ${textUpY.toFixed(1)}px, 0)`,
-                        opacity: textOpacity,
-                        willChange: 'transform, opacity',
-                      }}
-                    >
-                      <span className="lp-hero-title lp-hero-line-1 inline-block">MAKAN BERES</span>
-                    </span>
-
-                    {/* Center Namirims Logo drops DOWN & fades out */}
-                    <span
-                      className="relative z-20 -my-4 sm:-my-5 inline-flex items-center justify-center"
-                      style={{
-                        transform: `translate3d(0, ${logoDownY.toFixed(1)}px, 0) scale(${logoScale.toFixed(3)}) rotate(${logoRot.toFixed(1)}deg)`,
-                        opacity: logoOpacity,
-                        willChange: 'transform, opacity',
-                      }}
-                    >
-                      <span className="lp-hero-center-pop inline-flex">
-                        {HERO_CENTER_FOOD ? (
-                          <img
-                            src={HERO_CENTER_FOOD}
-                            alt="Hidangan katering harian Namirims"
-                            width={136}
-                            height={136}
-                            fetchPriority="high"
-                            className="w-[90px] sm:w-[126px] h-auto object-contain"
-                          />
-                        ) : (
-                          <img
-                            src={namirimsLogo}
-                            alt=""
-                            width={96}
-                            height={96}
-                            fetchPriority="high"
-                            className="w-[74px] sm:w-[96px] h-[74px] sm:h-[96px] object-contain"
-                          />
-                        )}
-                      </span>
-                    </span>
-
-                    <span
-                      className="lp-mask-wrap"
-                      style={{
-                        transform: `translate3d(0, ${(textUpY * 1.15).toFixed(1)}px, 0)`,
-                        opacity: textOpacity,
-                        willChange: 'transform, opacity',
-                      }}
-                    >
-                      <span className="lp-hero-subline lp-hero-line-2 inline-block">(ANTI RIBET)</span>
-                    </span>
-                  </h1>
-
-                  <div
-                    className="mt-5 flex flex-wrap items-center justify-center gap-2.5 lp-hero-cta-pop"
-                    style={{
-                      transform: `translate3d(0, ${(textUpY * 1.25).toFixed(1)}px, 0)`,
-                      opacity: textOpacity,
-                      pointerEvents: textOpacity < 0.15 ? 'none' : 'auto',
-                      willChange: 'transform, opacity',
-                    }}
-                  >
-                    <a href="#paket" className="lp-btn-yellow">
-                      ◂ Lihat Paket ▸
-                    </a>
-                    <a
-                      href="/order"
-                      onClick={(e) => handleRouteClick(e, '/order')}
-                      className="lp-btn-filled"
-                    >
-                      ◂ Kelola Skip ▸
-                    </a>
-                  </div>
-
-                  {/* Mobile Horizontal Snap Strip (< 1024px) */}
-                  <div className="mt-9 text-left lg:hidden">
-                    <p className="lp-ui-caps text-xs text-[#FFE896] tracking-widest mb-2 px-1">
-                      Menu Asli Dapur Namirims (Geser)
-                    </p>
-                    <div className="lp-mobile-strip">
-                      {HERO_FOOD_SLOTS.map((slot) => (
-                        <DieCutSticker key={slot.id} slot={slot} />
-                      ))}
-                    </div>
-                  </div>
+                <div className="mt-2.5">
+                  <span className="lp-eyebrow px-3.5 py-1.5 rounded-full bg-[#FFF4D2] border border-[#E8D6B5]">
+                    Katering Harian Mahasiswa
+                  </span>
                 </div>
-              );
-            })()}
+              </div>
+
+              <h1 id="hero-heading" className="mt-3 relative">
+                <span className="lp-mask-wrap lp-hero-exit-up" style={{ '--up-mult': 1 }}>
+                  <span className="lp-hero-title lp-hero-line-1 inline-block">Makan Beres</span>
+                </span>
+
+                {/* Center Namirims Logo drops DOWN & fades out */}
+                <span className="relative z-20 -my-2 sm:-my-3 inline-flex items-center justify-center lp-hero-exit-logo">
+                  <span className="lp-hero-center-pop inline-flex">
+                    {HERO_CENTER_FOOD ? (
+                      <img
+                        src={HERO_CENTER_FOOD}
+                        alt="Hidangan katering harian Namirims"
+                        width={136}
+                        height={136}
+                        fetchPriority="high"
+                        className="w-[84px] sm:w-[116px] h-auto object-contain drop-shadow-[0_8px_16px_rgba(36,9,5,0.14)]"
+                      />
+                    ) : (
+                      <img
+                        src={namirimsLogo}
+                        alt=""
+                        width={96}
+                        height={96}
+                        fetchPriority="high"
+                        className="w-[74px] sm:w-[96px] h-[74px] sm:h-[96px] object-contain drop-shadow-[0_8px_16px_rgba(36,9,5,0.14)]"
+                      />
+                    )}
+                  </span>
+                </span>
+
+                <span className="lp-mask-wrap lp-hero-exit-up" style={{ '--up-mult': 1.12 }}>
+                  <span className="lp-hero-subline lp-hero-line-2 inline-block">Anti Ribet</span>
+                </span>
+              </h1>
+
+              <div
+                className="mt-6 lp-hero-exit-up lp-hero-interactive"
+                style={{ '--up-mult': 1.22 }}
+              >
+                <div className="flex flex-wrap items-center justify-center gap-3 lp-hero-cta-pop">
+                  <DottedOffsetButton
+                    variant="yellow"
+                    offset={6}
+                    href="#paket"
+                    onClick={(e) => handleAnchorClick(e, '#paket')}
+                    faceClassName="!px-6"
+                  >
+                    Lihat Paket
+                  </DottedOffsetButton>
+                  <LabelSlideButton
+                    variant="red"
+                    href="/order"
+                    onClick={(e) => handleRouteClick(e, '/order')}
+                  >
+                    Kelola Skip
+                  </LabelSlideButton>
+                </div>
+              </div>
+
+              {/* Mobile Horizontal Snap Strip (< 1024px) */}
+              <div className="mt-9 text-left lg:hidden">
+                <p className="lp-ui-caps text-[11px] text-[#5C3A2E] tracking-widest mb-2 px-1">
+                  Menu Asli Dapur Namirims (Geser)
+                </p>
+                <div className="lp-mobile-strip">
+                  {HERO_FOOD_SLOTS.map((slot) => (
+                    <DieCutSticker key={slot.id} slot={slot} />
+                  ))}
+                </div>
+              </div>
+            </div>
           </section>
         </div>
 
         {/* SECTION 2: CATEGORY TABS + STAGGERED WAVY-BACKDROP CAROUSEL (00:02-00:05) */}
         <section
           id="paket"
-          ref={paketRef}
-          className={`py-16 sm:py-24 px-4 sm:px-6 ${paketInView ? 'lp-in-view' : ''}`}
+          className="relative z-20 lg:-mt-28 pt-14 lg:pt-16 pb-16 sm:pb-24 px-4 sm:px-6"
           aria-labelledby="paket-heading"
         >
           <div className="max-w-[1240px] mx-auto">
-            <div className="text-center space-y-5">
-              <p className="text-sm sm:text-base text-[#FFE896] font-medium lp-stagger" style={{ transitionDelay: '0ms' }}>
+            <RevealBlock className="text-center space-y-5">
+              <p className="text-sm sm:text-base text-[#5C3A2E] font-medium lp-stagger" style={{ transitionDelay: '0ms' }}>
                 Pilihan Paket Harian Untuk Kuliahmu...
               </p>
 
               <div
                 id="paket-heading"
-                className="flex flex-wrap items-center justify-center gap-6 sm:gap-10 lp-stagger"
+                className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-8 md:gap-10 lp-stagger"
                 style={{ transitionDelay: '110ms' }}
                 role="tablist"
                 aria-label="Filter kategori paket katering"
               >
                 {[
+<<<<<<< HEAD
                   { id: 'all', label: 'SEMUA PAKET', count: LANDING_PACKAGES.length },
                   { id: 'pagi', label: 'PAGI SAJA', count: 1 },
                   { id: 'lengkap', label: 'PAGI & SORE', count: 2 },
+=======
+                  { id: 'all', label: 'SEMUA PAKET' },
+                  { id: 'siang', label: 'SIANG SAJA' },
+                  { id: 'lengkap', label: 'SIANG & MALAM' },
+>>>>>>> origin/landing-page
                 ].map((tab) => {
                   const active = pkgCategory === tab.id;
                   return (
@@ -626,24 +751,21 @@ export function LandingPage({ onNavigate }) {
                         setPkgCategory(tab.id);
                         setActiveCarouselIdx(0);
                       }}
-                      className={`min-h-[44px] pb-2 inline-flex items-center gap-2 lp-ui-caps text-xl sm:text-2xl border-b-2 transition-colors ${
+                      className={`min-h-[40px] sm:min-h-[44px] pb-1.5 sm:pb-2 inline-flex items-center lp-ui-caps text-xs sm:text-sm md:text-base border-b-2 transition-colors ${
                         active
-                          ? 'text-[#FCE130] border-[#FCE130]'
-                          : 'text-[#FFE896]/75 border-transparent hover:text-white'
+                          ? 'text-[#C81D08] border-[#C81D08] font-bold'
+                          : 'text-[#5C3A2E] border-transparent hover:text-[#240905]'
                       }`}
                     >
                       <span>{tab.label}</span>
-                      <span className="w-6 h-6 rounded-full bg-[#470C05] text-white text-xs font-extrabold inline-flex items-center justify-center tabular-nums">
-                        {tab.count}
-                      </span>
                     </button>
                   );
                 })}
               </div>
-            </div>
+            </RevealBlock>
 
-            {/* Staggered Cascade Product Cards with Irregular Dark Backing (Exact 00:03-00:04) */}
-            <div className="mt-10 relative flex items-center">
+            {/* Staggered Cascade Product Cards: compact 2-column grid on mobile, 3-column on desktop */}
+            <RevealBlock className="mt-7 sm:mt-10 relative flex items-center" threshold={0.14}>
               {visiblePackages.length > 1 && (
                 <button
                   type="button"
@@ -658,20 +780,24 @@ export function LandingPage({ onNavigate }) {
               <div
                 ref={carouselRef}
                 key={pkgCategory}
-                className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-6 overflow-visible"
+                className="flex-1 grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-5 md:gap-6 overflow-visible lp-fade-swap"
               >
                 {visiblePackages.map((pkg, idx) => {
                   const slot = ALL_FOOD_BY_ID[pkg.slotId];
+                  const isOddLastOnMobile =
+                    visiblePackages.length % 2 === 1 && idx === visiblePackages.length - 1;
                   return (
                     <article
                       key={pkg.code}
                       onMouseEnter={() => setActiveCarouselIdx(idx)}
-                      style={{ transitionDelay: `${200 + idx * 120}ms` }}
-                      className="lp-stagger lp-product-card snap-start flex flex-col justify-between text-center"
+                      style={{ transitionDelay: `${60 + idx * 120}ms` }}
+                      className={`lp-stagger lp-product-card snap-start flex flex-col justify-between text-center ${
+                        isOddLastOnMobile ? 'col-span-2 max-w-[260px] mx-auto w-full md:col-span-1 md:max-w-none' : ''
+                      }`}
                     >
-                      {/* Irregular Wavy Dark Inset Backing + Real Kitchen Photo */}
-                      <div className="lp-product-frame p-5 sm:p-6 relative">
-                        <div className="overflow-hidden rounded-[14px] aspect-[4/3.6] bg-[#2B0602]">
+                      {/* Irregular Wavy Warm Butter-Cream Backing + Real Kitchen Photo */}
+                      <div className="lp-product-frame p-2.5 sm:p-5 md:p-6 relative">
+                        <div className="overflow-hidden rounded-[10px] sm:rounded-[14px] aspect-[4/3.4] sm:aspect-[4/3.6] bg-[#FFF8EB]">
                           {slot?.src ? (
                             <img
                               src={slot.src}
@@ -686,41 +812,47 @@ export function LandingPage({ onNavigate }) {
                               alt={pkg.name}
                               width={120}
                               height={120}
-                              className="w-28 h-28 mx-auto my-8 object-contain"
+                              className="w-20 h-20 sm:w-28 sm:h-28 mx-auto my-5 sm:my-8 object-contain"
                             />
                           )}
                         </div>
-                        <span className="inline-block mt-3 px-3 py-1 rounded-[10px] bg-[#C81D08] text-white lp-ui-caps text-[11px] tabular-nums">
+                        <span className="inline-block mt-2 sm:mt-3 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-[8px] sm:rounded-[10px] bg-[#C81D08] text-white lp-ui-caps text-[10px] sm:text-[11px] tabular-nums">
                           {pkg.shortTag}
                         </span>
                       </div>
 
-                      {/* Flat Unboxed Title & Dual CTAs directly on Dark Maroon Canvas */}
-                      <div className="pt-4 px-2 flex-1 flex flex-col justify-between gap-4">
+                      {/* Clean Title, Red Price & Dual CTAs directly on White Canvas */}
+                      <div className="pt-2.5 sm:pt-4 px-1 sm:px-2 flex-1 flex flex-col justify-between gap-2.5 sm:gap-4">
                         <div>
-                          <h3 className="lp-ui-caps text-2xl sm:text-[1.65rem] text-[#FFE896] leading-tight">
+                          <h3 className="lp-display text-lg sm:text-[1.6rem] text-[#240905] leading-tight">
                             {pkg.name}
                           </h3>
-                          <p className="mt-1 text-xl font-extrabold text-[#FCE130] tabular-nums">
+                          <p className="mt-1 text-sm sm:text-xl font-bold text-[#C81D08] tabular-nums leading-tight">
                             Rp{pkg.priceIdr.toLocaleString('id-ID')}{' '}
-                            <span className="text-xs font-semibold text-white/80">
+                            <span className="block sm:inline text-[10px] sm:text-xs font-medium text-[#5C3A2E]">
                               (Rp{pkg.perMealIdr.toLocaleString('id-ID')}/porsi)
                             </span>
                           </p>
-                          <p className="mt-1.5 text-xs text-white/85 leading-relaxed">
+                          <p className="mt-1 sm:mt-1.5 text-[11px] sm:text-xs text-[#5C3A2E] leading-snug sm:leading-relaxed line-clamp-3">
                             {pkg.summary}
                           </p>
                         </div>
 
-                        <div className="flex items-center justify-center gap-2 pt-1">
-                          <a
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-1.5 sm:gap-2 pt-0.5 sm:pt-1">
+                          <LabelSlideButton
+                            variant="red"
+                            size="compact"
                             href={`/order?pkg=${pkg.code}`}
                             onClick={(e) => handleRouteClick(e, `/order?pkg=${pkg.code}`)}
-                            className="lp-btn-filled text-sm flex-1"
+                            className="flex-1"
                           >
                             Pilih Paket
-                          </a>
-                          <a href="#cara-skip" className="lp-btn-ghost text-sm flex-1">
+                          </LabelSlideButton>
+                          <a
+                            href="#cara-skip"
+                            onClick={(e) => handleAnchorClick(e, '#cara-skip')}
+                            className="lp-btn-ghost !min-h-[36px] sm:!min-h-[44px] !py-1.5 !px-2.5 sm:!px-4 !text-[11px] sm:!text-xs flex-1"
+                          >
                             Aturan Skip
                           </a>
                         </div>
@@ -740,7 +872,7 @@ export function LandingPage({ onNavigate }) {
                   ▸
                 </button>
               )}
-            </div>
+            </RevealBlock>
 
             {visiblePackages.length > 1 && (
               <div className="mt-6 flex items-center justify-center gap-2" aria-label="Indikator paket">
@@ -753,8 +885,8 @@ export function LandingPage({ onNavigate }) {
                     onClick={() => setActiveCarouselIdx(idx)}
                     className={`h-2.5 rounded-full transition-all ${
                       activeCarouselIdx === idx
-                        ? 'w-7 bg-[#FCE130]'
-                        : 'w-2.5 bg-white/35 hover:bg-white/65'
+                        ? 'w-7 bg-[#C81D08]'
+                        : 'w-2.5 bg-[#E8D6B5] hover:bg-[#C81D08]/60'
                     }`}
                   />
                 ))}
@@ -766,17 +898,16 @@ export function LandingPage({ onNavigate }) {
         {/* SECTION 3: FILTER PILLS + MASKED GIANT DISPLAY + 40/60 ASYMMETRIC FOOD PHOTOS (00:05-00:08) */}
         <section
           id="menu"
-          ref={menuRef}
-          className={`py-16 sm:py-24 px-4 sm:px-6 ${menuInView ? 'lp-in-view' : ''}`}
+          className="py-16 sm:py-24 px-4 sm:px-6"
           aria-labelledby="menu-heading"
         >
           <div className="max-w-[1200px] mx-auto space-y-12">
-            <div className="text-center space-y-5">
-              <p className="text-sm sm:text-base text-[#FFE896] font-medium lp-stagger" style={{ transitionDelay: '0ms' }}>
+            <RevealBlock className="text-center space-y-5">
+              <p className="text-sm sm:text-base text-[#5C3A2E] font-medium lp-stagger" style={{ transitionDelay: '0ms' }}>
                 Penasaran Lauk Aslinya? Semua Dimasak Pagi dari Dapur Namirims.
               </p>
 
-              {/* 3 Centered 15px Filter Pills (00:05) */}
+              {/* 3 Centered 15px Filter Pills */}
               <div
                 className="inline-flex flex-wrap items-center justify-center gap-2 lp-stagger"
                 style={{ transitionDelay: '90ms' }}
@@ -796,10 +927,10 @@ export function LandingPage({ onNavigate }) {
                       role="tab"
                       aria-selected={active}
                       onClick={() => setMenuFilter(pill.id)}
-                      className={`min-h-[44px] px-5 rounded-[15px] lp-ui-caps text-sm transition-colors ${
+                      className={`min-h-[42px] px-4 sm:px-5 rounded-[14px] lp-ui-caps text-xs sm:text-[13px] border transition-colors ${
                         active
-                          ? 'bg-[#FCE130] text-[#2B0602] font-black'
-                          : 'bg-[#470C05] text-[#FFE896] hover:text-white'
+                          ? 'bg-[#FCE130] text-[#240905] border-[#240905]/15 font-bold'
+                          : 'bg-[#FFF8EB] text-[#5C3A2E] border-[#E8D6B5] hover:border-[#C81D08] hover:text-[#C81D08]'
                       }`}
                     >
                       {pill.label}
@@ -808,33 +939,34 @@ export function LandingPage({ onNavigate }) {
                 })}
               </div>
 
-              {/* Masked Slide-Up Opener matching 00:06 THE POTLUCK */}
-              <div className="pt-3">
+              {/* Masked Slide-Up Editorial Display Opener */}
+              <div className="pt-2">
                 <span className="lp-mask-wrap">
-                  <span className="lp-mask-line lp-bracket" style={{ transitionDelay: '160ms' }}>
+                  <span className="lp-mask-line lp-eyebrow" style={{ transitionDelay: '160ms' }}>
                     Masak Segar Setiap Hari
                   </span>
                 </span>
                 <h2 id="menu-heading" className="lp-mask-wrap mt-1">
                   <span
-                    className="lp-mask-line lp-display text-[3.8rem] sm:text-[7.2rem] text-[#FCE130]"
+                    className="lp-mask-line lp-display text-[3.4rem] sm:text-[5.5rem] text-[#C81D08]"
                     style={{ transitionDelay: '240ms' }}
                   >
-                    MENU HARIAN
+                    Menu Harian
                   </span>
                 </h2>
               </div>
-            </div>
+            </RevealBlock>
 
-            {/* Dramatic 40/60 Asymmetric Editorial Food Grid matching 00:07-00:08 */}
-            <div key={menuFilter} className="lp-fade-swap space-y-12">
+            {/* Asymmetric Editorial Food Grid: compact 2-column on mobile, 40/60 asymmetric on desktop */}
+            <div key={menuFilter} className="lp-fade-swap max-w-[920px] mx-auto space-y-6 md:space-y-10">
               {visibleDishes.reduce((rows, dish, idx) => {
                 if (idx % 2 === 0) rows.push(visibleDishes.slice(idx, idx + 2));
                 return rows;
               }, []).map((pair, rowIdx) => (
-                <div
+                <RevealBlock
                   key={pair[0].id}
-                  className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start"
+                  threshold={0.12}
+                  className="grid grid-cols-2 md:grid-cols-12 gap-3.5 sm:gap-6 lg:gap-9 items-start md:items-center"
                 >
                   {pair.map((dish, colIdx) => {
                     const slot = ALL_FOOD_BY_ID[dish.slotId];
@@ -842,220 +974,237 @@ export function LandingPage({ onNavigate }) {
                     return (
                       <article
                         key={dish.id}
-                        style={{ transitionDelay: `${180 + colIdx * 150}ms` }}
-                        className={`lp-photo-rise text-center space-y-4 ${
-                          isLarge ? 'lg:col-span-7 lg:mt-6' : 'lg:col-span-5'
+                        style={{ transitionDelay: `${colIdx * 140}ms` }}
+                        className={`lp-photo-rise text-center space-y-2 sm:space-y-3.5 flex flex-col justify-between h-full ${
+                          isLarge ? 'md:col-span-7 md:mt-4' : 'md:col-span-5'
                         }`}
                       >
                         <div
-                          className={`overflow-hidden bg-[#470C05] ${
+                          className={`mx-auto w-full overflow-hidden bg-[#FFF4D2] border border-[#E8D6B5] ${
                             isLarge
-                              ? 'lp-cut-notched aspect-[4/4.2]'
-                              : 'lp-cut-ticket aspect-[4/3.2]'
+                              ? 'lp-cut-notched aspect-[4/3.3] md:max-w-[440px]'
+                              : 'lp-cut-ticket aspect-[4/3.3] md:aspect-[4/3] md:max-w-[330px]'
                           }`}
                         >
                           {slot?.src && (
-                            <img
-                              src={slot.src}
-                              alt={dish.title}
-                              width={isLarge ? 640 : 460}
-                              height={isLarge ? 670 : 370}
-                              className="w-full h-full object-cover block transition-transform duration-500 hover:scale-105"
-                            />
+                            <div
+                              data-parallax-speed={isLarge ? '16' : '-12'}
+                              className="lp-parallax-img w-full h-full"
+                            >
+                              <img
+                                src={slot.src}
+                                alt={dish.title}
+                                width={isLarge ? 440 : 330}
+                                height={isLarge ? 363 : 248}
+                                className="w-full h-full object-cover block transition-transform duration-500 hover:scale-[1.04]"
+                              />
+                            </div>
                           )}
                         </div>
 
-                        <div className="space-y-2 px-2">
-                          <span className="inline-block px-3 py-1 rounded-[10px] bg-[#1C0301] text-[#FFE896] lp-ui-caps text-[11px]">
-                            {dish.tag}
-                          </span>
-                          <h3 className="lp-display text-3xl sm:text-[2.6rem] text-white leading-[0.9]">
-                            {dish.title}
-                          </h3>
-                          <p className="text-xs sm:text-sm text-[#FFE896] font-medium">{dish.meta}</p>
-                          <div className="pt-2">
-                            <a
+                        <div className="space-y-1 sm:space-y-1.5 px-1 sm:px-2 flex-1 flex flex-col justify-between">
+                          <div className="space-y-1">
+                            <span className="inline-block px-2 sm:px-3 py-0.5 sm:py-1 rounded-[8px] sm:rounded-[10px] bg-[#FFF4D2] text-[#240905] lp-ui-caps text-[10px] sm:text-[11px]">
+                              {dish.tag}
+                            </span>
+                            <h3 className="lp-display text-lg sm:text-2xl md:text-[1.9rem] text-[#240905] leading-[1.02]">
+                              {dish.title}
+                            </h3>
+                            <p className="text-[11px] sm:text-sm text-[#5C3A2E] font-medium leading-snug line-clamp-2">
+                              {dish.meta}
+                            </p>
+                          </div>
+                          <div className="pt-1.5">
+                            <LabelSlideButton
+                              variant="red"
+                              size="compact"
                               href={`/order?pkg=${dish.pkgCode}`}
                               onClick={(e) => handleRouteClick(e, `/order?pkg=${dish.pkgCode}`)}
-                              className="lp-btn-filled text-sm"
+                              className="w-full md:w-auto"
                             >
-                              Pesan Paket Ini
-                            </a>
+                              Pesan Paket
+                            </LabelSlideButton>
                           </div>
                         </div>
                       </article>
                     );
                   })}
-                </div>
+                </RevealBlock>
               ))}
             </div>
 
             <div className="text-center pt-2">
-              <a
+              <LabelSlideButton
+                variant="light-outline"
                 href="/order"
                 onClick={(e) => handleRouteClick(e, '/order')}
-                className="lp-btn-ghost"
               >
-                ◂ Lihat Semua Paket Di /Order ▸
-              </a>
+                Lihat Semua Paket Di /Order
+              </LabelSlideButton>
             </div>
           </div>
         </section>
 
-        {/* SECTION 4: MISSION + ANGLED DARK STAGE WITH STAGGERED 4 TABS & STAMP (00:09-00:12) */}
+        {/* SECTION 4: MISSION + BOLD RED BRAND STAGE WITH STAGGERED 4 TABS & DEEP ESPRESSO STAMP */}
         <section
           id="cara-skip"
-          ref={missionRef}
-          className={`py-16 sm:py-24 px-4 sm:px-6 ${missionInView ? 'lp-in-view' : ''}`}
+          className="py-16 sm:py-24 px-4 sm:px-6"
           aria-labelledby="mission-heading"
         >
           <div className="max-w-[1100px] mx-auto space-y-10">
-            <div className="text-center max-w-[700px] mx-auto space-y-4">
+            <RevealBlock className="text-center max-w-[700px] mx-auto space-y-4">
               <span className="lp-mask-wrap">
-                <span className="lp-mask-line lp-bracket" style={{ transitionDelay: '0ms' }}>
+                <span className="lp-mask-line lp-eyebrow" style={{ transitionDelay: '0ms' }}>
                   Cara Kerja Namirims
                 </span>
               </span>
               <h2 id="mission-heading" className="lp-mask-wrap">
                 <span
-                  className="lp-mask-line lp-display text-[3.8rem] sm:text-[6.8rem] text-[#FCE130]"
+                  className="lp-mask-line lp-display text-[3.4rem] sm:text-[5.5rem] text-[#C81D08]"
                   style={{ transitionDelay: '110ms' }}
                 >
-                  SKIP FLEKSIBEL
+                  Skip Fleksibel
                 </span>
               </h2>
               <p
-                className="lp-stagger text-sm sm:text-base text-white/95 leading-relaxed"
+                className="lp-stagger text-sm sm:text-base text-[#240905] leading-relaxed"
                 style={{ transitionDelay: '210ms' }}
               >
                 &ldquo;Kami merancang sistem katering mahasiswa yang jelas dari dapur sampai ke loker asrama.
                 Jadwal skip tercatat rapi sebelum cut-off, kuota bergeser otomatis tanpa takut lupa atau hangus.&rdquo;
               </p>
               <p
-                className="lp-stagger lp-ui-caps text-xs tracking-widest text-[#FFE896]"
+                className="lp-stagger lp-ui-caps text-xs tracking-widest text-[#5C3A2E]"
                 style={{ transitionDelay: '280ms' }}
               >
                 DAPUR PUSAT NAMIRIMS · DRAMAGA BOGOR
               </p>
-            </div>
+            </RevealBlock>
 
-            {/* Dark Inset Angled Panel (00:10-00:11 Staggered Left Tabs + Right Stamp Pop) */}
-            <div className="lp-mission-stage rounded-t-[26px]">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-                {/* Left: 4 Vertical Pill Tabs cascading in 1-by-1 like 00:10 -> 00:11 */}
-                <div
-                  className="lg:col-span-3 flex lg:flex-col gap-2 overflow-x-auto lp-no-scrollbar pb-1 lg:pb-0"
-                  role="tablist"
-                  aria-label="Keunggulan aturan operasional Namirims"
-                >
-                  {SKIP_FEATURE_TABS.map((tab, idx) => {
-                    const active = activeSkipTab === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        style={{ transitionDelay: `${160 + idx * 95}ms` }}
-                        onClick={() => setActiveSkipTab(tab.id)}
-                        className={`lp-stagger-left min-h-[44px] px-4 rounded-[12px] lp-ui-caps text-sm text-left shrink-0 flex items-center justify-between gap-2 transition-colors ${
-                          active
-                            ? 'bg-[#FCE130] text-[#2B0602] font-black'
-                            : 'bg-transparent text-[#FFE896] hover:bg-[#470C05] hover:text-white'
-                        }`}
-                      >
-                        <span>{tab.label}</span>
-                        {active && <span aria-hidden="true">▸</span>}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Center: Smooth Cross-Fading Explanation Copy */}
-                <div
-                  key={currentSkipFeature.id}
-                  className="lg:col-span-5 space-y-4 lp-fade-swap"
-                >
-                  <h3 className="text-xl sm:text-2xl font-extrabold text-white leading-snug">
-                    {currentSkipFeature.headline}
-                  </h3>
-                  <p className="text-sm text-[#FFE896]/95 leading-relaxed">
-                    {currentSkipFeature.body}
-                  </p>
-                  <div className="pt-1">
-                    {currentSkipFeature.ctaHref.startsWith('#') ? (
-                      <a href={currentSkipFeature.ctaHref} className="lp-btn-filled text-sm">
-                        {currentSkipFeature.ctaLabel}
-                      </a>
-                    ) : (
-                      <a
-                        href={currentSkipFeature.ctaHref}
-                        onClick={(e) => handleRouteClick(e, currentSkipFeature.ctaHref)}
-                        className="lp-btn-filled text-sm"
-                      >
-                        {currentSkipFeature.ctaLabel}
-                      </a>
-                    )}
+            {/* Bold Namirims Red Angled Panel */}
+            <RevealBlock threshold={0.14}>
+              <div className="lp-mission-stage lp-dark-focus rounded-t-[26px]">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                  {/* Left: 4 Vertical Pill Tabs */}
+                  <div
+                    className="lg:col-span-3 flex lg:flex-col gap-2 overflow-x-auto lp-no-scrollbar pb-1 lg:pb-0"
+                    role="tablist"
+                    aria-label="Keunggulan aturan operasional Namirims"
+                  >
+                    {SKIP_FEATURE_TABS.map((tab, idx) => {
+                      const active = activeSkipTab === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          style={{ transitionDelay: `${60 + idx * 95}ms` }}
+                          onClick={() => setActiveSkipTab(tab.id)}
+                          className={`lp-stagger-left min-h-[44px] px-4 rounded-[12px] lp-ui-caps text-xs text-left shrink-0 flex items-center justify-between gap-2 transition-colors ${
+                            active
+                              ? 'bg-[#FCE130] text-[#240905] font-bold'
+                              : 'bg-white/10 text-white hover:bg-[#A91605]'
+                          }`}
+                        >
+                          <span>{tab.label}</span>
+                        </button>
+                      );
+                    })}
                   </div>
-                </div>
 
-                {/* Right: Springy Morphing Stamp Graphic */}
-                <div
-                  className="lg:col-span-4 lp-stamp-pop"
-                  style={{ transitionDelay: '320ms' }}
-                >
-                  <div key={`${currentSkipFeature.id}-stamp`} className="lp-fade-swap">
-                    <FeatureStampGraphic type={currentSkipFeature.stampType} />
+                  {/* Center: Smooth Cross-Fading Explanation Copy */}
+                  <div
+                    key={currentSkipFeature.id}
+                    className="lg:col-span-5 space-y-4 lp-fade-swap"
+                  >
+                    <h3 className="text-xl sm:text-2xl font-bold text-white leading-snug">
+                      {currentSkipFeature.headline}
+                    </h3>
+                    <p className="text-sm text-white/95 leading-relaxed">
+                      {currentSkipFeature.body}
+                    </p>
+                    <div className="pt-1">
+                      {currentSkipFeature.ctaHref.startsWith('#') ? (
+                        <DottedOffsetButton
+                          variant="yellow"
+                          shadowColor="#2B0602"
+                          offset={6}
+                          href={currentSkipFeature.ctaHref}
+                          onClick={(e) => handleAnchorClick(e, currentSkipFeature.ctaHref)}
+                          faceClassName="!text-xs"
+                        >
+                          {currentSkipFeature.ctaLabel}
+                        </DottedOffsetButton>
+                      ) : (
+                        <LabelSlideButton
+                          variant="yellow-on-red"
+                          href={currentSkipFeature.ctaHref}
+                          onClick={(e) => handleRouteClick(e, currentSkipFeature.ctaHref)}
+                        >
+                          {currentSkipFeature.ctaLabel}
+                        </LabelSlideButton>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Right: Springy Morphing Deep Espresso Stamp Graphic */}
+                  <div
+                    className="lg:col-span-4 lp-stamp-pop"
+                    style={{ transitionDelay: '220ms' }}
+                  >
+                    <div key={`${currentSkipFeature.id}-stamp`} className="lp-fade-swap">
+                      <FeatureStampGraphic type={currentSkipFeature.stampType} />
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
+            </RevealBlock>
           </div>
         </section>
 
-        {/* SECTION 5: GIANT MASKED FAQ + STAGGERED DARK PILL ACCORDION (00:12-00:15) */}
+        {/* SECTION 5: EDITORIAL FAQ + WARM CREAM PILL ACCORDION */}
         <section
           id="faq"
-          ref={faqRef}
-          className={`py-16 sm:py-24 px-4 sm:px-6 ${faqInView ? 'lp-in-view' : ''}`}
+          className="py-16 sm:py-24 px-4 sm:px-6"
           aria-labelledby="faq-heading"
         >
           <div className="max-w-[740px] mx-auto space-y-8">
-            <div className="text-center space-y-3">
+            <RevealBlock className="text-center space-y-3">
               <h2 id="faq-heading">
                 <span className="lp-mask-wrap">
                   <span
-                    className="lp-mask-line lp-display text-[3.5rem] sm:text-[6rem] text-[#FCE130]"
+                    className="lp-mask-line lp-display text-[3.2rem] sm:text-[5rem] text-[#C81D08]"
                     style={{ transitionDelay: '0ms' }}
                   >
-                    TANYA JAWAB
+                    Tanya Jawab
                   </span>
                 </span>
                 <span className="lp-mask-wrap">
                   <span
-                    className="lp-mask-line lp-display text-[3.5rem] sm:text-[6rem] text-[#C81D08]"
+                    className="lp-mask-line lp-display text-[3.2rem] sm:text-[5rem] text-[#240905]"
                     style={{ transitionDelay: '120ms' }}
                   >
-                    NAMIRIMS
+                    Namirims
                   </span>
                 </span>
               </h2>
               <p
-                className="lp-stagger text-sm sm:text-base text-[#FFE896]"
+                className="lp-stagger text-sm sm:text-base text-[#5C3A2E]"
                 style={{ transitionDelay: '220ms' }}
               >
                 Jawaban singkat seputar cut-off skip, rollover kuota, jadwal libur, dan aktivasi paket.
               </p>
-            </div>
+            </RevealBlock>
 
-            <div className="space-y-3">
+            <RevealBlock className="space-y-3" threshold={0.1}>
               {LANDING_FAQS.map((item, idx) => {
                 const isOpen = openFaqs.has(item.id);
                 return (
                   <div
                     key={item.id}
-                    style={{ transitionDelay: `${240 + idx * 85}ms` }}
-                    className="lp-stagger rounded-[16px] bg-[#1C0301] border border-black overflow-hidden"
+                    style={{ transitionDelay: `${40 + idx * 90}ms` }}
+                    className="lp-stagger rounded-[16px] bg-[#FFF8EB] border border-[#E8D6B5] overflow-hidden"
                   >
                     <h3 className="m-0">
                       <button
@@ -1063,14 +1212,14 @@ export function LandingPage({ onNavigate }) {
                         aria-expanded={isOpen}
                         aria-controls={`${item.id}-panel`}
                         onClick={() => toggleFaq(item.id)}
-                        className="w-full min-h-[60px] px-5 py-4 text-left flex items-center justify-between gap-4 hover:bg-[#470C05]/50 transition-colors"
+                        className="w-full min-h-[60px] px-5 py-4 text-left flex items-center justify-between gap-4 hover:bg-[#FFF2D1] transition-colors"
                       >
-                        <span className="lp-ui-caps text-lg sm:text-xl text-white leading-snug">
+                        <span className="lp-display text-xl sm:text-[1.4rem] text-[#240905] leading-snug">
                           {item.question}
                         </span>
                         <span
                           aria-hidden="true"
-                          className={`text-[#FCE130] text-xl font-black shrink-0 transition-transform duration-200 ${
+                          className={`text-[#C81D08] text-xl font-bold shrink-0 transition-transform duration-200 ${
                             isOpen ? 'rotate-180' : ''
                           }`}
                         >
@@ -1085,7 +1234,7 @@ export function LandingPage({ onNavigate }) {
                       className="lp-accordion-body"
                     >
                       <div className="lp-accordion-inner">
-                        <p className="px-5 pb-5 pt-1 text-sm text-[#FFE896] leading-relaxed">
+                        <p className="px-5 pb-5 pt-1 text-sm text-[#5C3A2E] leading-relaxed">
                           {item.answer}
                         </p>
                       </div>
@@ -1093,158 +1242,162 @@ export function LandingPage({ onNavigate }) {
                   </div>
                 );
               })}
-            </div>
+            </RevealBlock>
           </div>
         </section>
 
-        {/* SECTION 6: "ADA PERTANYAAN?" + TWO-STAGE ARCHED LOCATOR REVEAL (00:15-00:17) */}
+        {/* SECTION 6: "ADA PERTANYAAN?" + TWO-STAGE GOLDEN YELLOW LOCATOR REVEAL */}
         <section
           id="area"
-          ref={areaRef}
-          className={`py-12 sm:py-20 px-4 sm:px-6 ${areaInView ? 'lp-in-view' : ''}`}
+          className="py-12 sm:py-20 px-4 sm:px-6"
           aria-labelledby="area-heading"
         >
           <div className="max-w-[920px] mx-auto space-y-12">
-            <div className="text-center space-y-4">
+            <RevealBlock className="text-center space-y-4">
               <span className="lp-mask-wrap">
-                <span className="lp-mask-line lp-bracket" style={{ transitionDelay: '0ms' }}>
+                <span className="lp-mask-line lp-eyebrow" style={{ transitionDelay: '0ms' }}>
                   Masih Bingung?
                 </span>
               </span>
               <h2>
                 <span className="lp-mask-wrap">
                   <span
-                    className="lp-mask-line lp-display text-[3.5rem] sm:text-[6.4rem] text-[#FFE896]"
+                    className="lp-mask-line lp-display text-[3.2rem] sm:text-[5rem] text-[#240905]"
                     style={{ transitionDelay: '90ms' }}
                   >
-                    ADA
-                  </span>
-                </span>
-                <span className="lp-mask-wrap">
-                  <span
-                    className="lp-mask-line lp-display text-[3.5rem] sm:text-[6.4rem] text-[#FFE896]"
-                    style={{ transitionDelay: '180ms' }}
-                  >
-                    PERTANYAAN?
+                    Ada Pertanyaan?
                   </span>
                 </span>
               </h2>
               <p
-                className="lp-stagger text-sm text-white/90"
-                style={{ transitionDelay: '240ms' }}
+                className="lp-stagger text-sm text-[#5C3A2E]"
+                style={{ transitionDelay: '200ms' }}
               >
                 Hubungi dapur atau langsung cek jadwal &amp; paket aktifmu di Portal Mahasiswa.
               </p>
               <div
                 className="lp-stagger pt-1 flex flex-wrap justify-center gap-2.5"
-                style={{ transitionDelay: '300ms' }}
+                style={{ transitionDelay: '260ms' }}
               >
                 {waHref ? (
-                  <a href={waHref} target="_blank" rel="noreferrer" className="lp-btn-filled">
+                  <LabelSlideButton
+                    variant="red"
+                    href={waHref}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
                     <IconWhatsApp className="w-4 h-4" />
-                    ◂ Hubungi Admin WA ▸
-                  </a>
+                    Hubungi Admin WA
+                  </LabelSlideButton>
                 ) : (
-                  <a
+                  <LabelSlideButton
+                    variant="red"
                     href="/order"
                     onClick={(e) => handleRouteClick(e, '/order')}
-                    className="lp-btn-filled"
                   >
-                    ◂ Buka Portal /Order ▸
-                  </a>
+                    Buka Portal /Order
+                  </LabelSlideButton>
                 )}
               </div>
-            </div>
+            </RevealBlock>
 
-            {/* Two-Stage Signature Reveal: Card slides up first (00:16), then inner headline + pins reveal (00:17) */}
-            <div className="lp-locator-shell lp-light-focus">
-              <div className="px-6 pt-12 pb-8 text-center space-y-4">
-                <span className="lp-mask-wrap">
-                  <span
-                    className="lp-mask-line lp-ui-caps text-xs tracking-[0.14em] text-[#C81D08]"
-                    style={{ transitionDelay: '240ms' }}
-                  >
-                    ◂ Rute Pengantaran Senin - Sabtu ▸
-                  </span>
-                </span>
+            {/* Two-Stage Signature Reveal: Bold Golden Yellow Card + Deep Espresso Map */}
+            <RevealBlock threshold={0.12}>
+              <div data-parallax-speed="14" className="lp-parallax-shift">
+                <div className="lp-locator-shell">
+                  <div className="px-6 pt-12 pb-8 text-center space-y-4">
+                    <span className="lp-mask-wrap">
+                      <span
+                        className="lp-mask-line lp-eyebrow tracking-[0.12em]"
+                        style={{ transitionDelay: '240ms' }}
+                      >
+                        Rute Pengantaran Senin - Sabtu
+                      </span>
+                    </span>
 
-                <h3 id="area-heading" className="lp-mask-wrap">
-                  <span
-                    className="lp-mask-line lp-display text-[3.4rem] sm:text-[5.8rem] text-[#2B0602]"
-                    style={{ transitionDelay: '320ms' }}
-                  >
-                    AREA ANTAR
-                  </span>
-                </h3>
+                    <h3 id="area-heading" className="lp-mask-wrap">
+                      <span
+                        className="lp-mask-line lp-display text-[3.1rem] sm:text-[4.8rem] text-[#240905]"
+                        style={{ transitionDelay: '320ms' }}
+                      >
+                        Area Antar
+                      </span>
+                    </h3>
 
-                <p
-                  className="lp-stagger text-sm sm:text-base font-semibold text-[#2B0602]/90 max-w-[48ch] mx-auto"
-                  style={{ transitionDelay: '400ms' }}
-                >
-                  Pengantaran rutin ke 3 klaster utama sekitar kampus IPB Dramaga, lengkap dengan label nama, gedung, loker, dan catatan alergi.
-                </p>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-[740px] mx-auto text-left pt-2">
-                  {DELIVERY_CLUSTERS.map((c, idx) => (
-                    <div
-                      key={c.code}
-                      style={{ transitionDelay: `${450 + idx * 90}ms` }}
-                      className="lp-stagger rounded-xl bg-[#2B0602] text-white p-3.5 space-y-1"
+                    <p
+                      className="lp-stagger text-sm sm:text-base font-medium text-[#240905] max-w-[48ch] mx-auto"
+                      style={{ transitionDelay: '400ms' }}
                     >
-                      <p className="lp-ui-caps text-sm text-[#FCE130]">
-                        {c.code} · {c.name}
-                      </p>
-                      <p className="text-xs text-white/90 leading-snug">{c.detail}</p>
-                    </div>
-                  ))}
-                </div>
+                      Pengantaran rutin ke 3 klaster utama sekitar kampus IPB Dramaga, lengkap dengan label nama, gedung, loker, dan catatan alergi.
+                    </p>
 
-                <div className="lp-stagger pt-3" style={{ transitionDelay: '640ms' }}>
-                  <a
-                    href="/order"
-                    onClick={(e) => handleRouteClick(e, '/order')}
-                    className="lp-btn-dark"
-                  >
-                    ◂ Mulai Pesan Di /Order ▸
-                  </a>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-[740px] mx-auto text-left pt-2">
+                      {DELIVERY_CLUSTERS.map((c, idx) => (
+                        <div
+                          key={c.code}
+                          style={{ transitionDelay: `${450 + idx * 90}ms` }}
+                          className="lp-stagger rounded-xl bg-[#2B0602] text-white p-3.5 space-y-1"
+                        >
+                          <p className="lp-ui-caps text-xs text-[#FCE130]">
+                            {c.name}
+                          </p>
+                          <p className="text-xs text-white/90 leading-snug">{c.detail}</p>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="lp-stagger pt-3" style={{ transitionDelay: '640ms' }}>
+                      <LabelSlideButton
+                        variant="dark"
+                        href="/order"
+                        onClick={(e) => handleRouteClick(e, '/order')}
+                      >
+                        Mulai Pesan Di /Order
+                      </LabelSlideButton>
+                    </div>
+                  </div>
+
+                  <div className="overflow-hidden">
+                    <div data-parallax-speed="-10" className="lp-parallax-img">
+                      <DramagaClusterMapSvg />
+                    </div>
+                  </div>
                 </div>
               </div>
-
-              <DramagaClusterMapSvg />
-            </div>
+            </RevealBlock>
           </div>
         </section>
       </main>
 
-      {/* SECTION 7: ACTION STRIP + COMPACT FOOTER (00:18-00:19) */}
-      <footer className="border-t border-white/15 bg-[#1C0301] text-white py-12 px-4 sm:px-6">
+      {/* SECTION 7: ACTION STRIP + DEEP ESPRESSO FOOTER */}
+      <footer className="lp-dark-focus border-t border-white/15 bg-[#2B0602] text-white py-12 px-4 sm:px-6">
         <div className="max-w-[1160px] mx-auto space-y-10">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 pb-8 border-b border-white/15">
-            <div>
+          <RevealBlock className="flex flex-col md:flex-row md:items-center justify-between gap-5 pb-8 border-b border-white/15">
+            <div className="lp-stagger" style={{ transitionDelay: '0ms' }}>
               <p className="lp-display text-3xl sm:text-4xl text-[#FCE130]">
-                SIAP LANGGANAN KATERING MINGGU INI?
+                Siap Langganan Katering Minggu Ini?
               </p>
               <p className="text-xs sm:text-sm text-[#FFE896] mt-1">
                 Daftar pakai nomor WhatsApp aktif. Batas skip WIB: Pagi &lt; 00:00 (H-1), Sore &lt; 12:00.
               </p>
             </div>
-            <div className="flex flex-wrap gap-2.5 shrink-0">
-              <a
+            <div className="lp-stagger flex flex-wrap gap-3 shrink-0" style={{ transitionDelay: '120ms' }}>
+              <LabelSlideButton
+                variant="yellow"
                 href="/order"
                 onClick={(e) => handleRouteClick(e, '/order')}
-                className="lp-btn-yellow"
               >
                 Mulai Pesan (/Order)
-              </a>
-              <a
+              </LabelSlideButton>
+              <LabelSlideButton
+                variant="dark-outline"
                 href="/admin"
                 onClick={(e) => handleRouteClick(e, '/admin')}
-                className="lp-btn-ghost"
               >
                 Portal Dapur
-              </a>
+              </LabelSlideButton>
             </div>
-          </div>
+          </RevealBlock>
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
             <div className="md:col-span-6 space-y-3">
@@ -1257,11 +1410,11 @@ export function LandingPage({ onNavigate }) {
                   className="w-[42px] h-[42px] object-contain shrink-0"
                 />
                 <div>
-                  <p className="lp-display text-2xl text-[#FCE130]">NAMIRIMS CATERING</p>
+                  <p className="lp-display text-2xl text-[#FCE130]">Namirims Catering</p>
                   <p className="text-xs text-[#FFE896]">Dramaga, Bogor · Senin - Sabtu</p>
                 </div>
               </div>
-              <p className="text-xs text-white/80 max-w-[44ch] leading-relaxed">
+              <p className="text-xs text-white/85 max-w-[44ch] leading-relaxed">
                 Sistem katering harian mahasiswa IPB dengan Web Portal mandiri dan integrasi antrean WhatsApp.
               </p>
             </div>
@@ -1271,22 +1424,38 @@ export function LandingPage({ onNavigate }) {
                 <p className="lp-ui-caps text-xs tracking-widest text-[#FFE896]">Eksplorasi</p>
                 <ul className="space-y-1.5 list-none p-0 m-0">
                   <li>
-                    <a href="#paket" className="lp-ui-caps text-white hover:text-[#FCE130] no-underline inline-flex items-center min-h-[34px]">
+                    <a
+                      href="#paket"
+                      onClick={(e) => handleAnchorClick(e, '#paket')}
+                      className="lp-ui-caps text-xs text-white hover:text-[#FCE130] no-underline inline-flex items-center min-h-[34px]"
+                    >
                       Paket &amp; Harga ▸
                     </a>
                   </li>
                   <li>
-                    <a href="#menu" className="lp-ui-caps text-white hover:text-[#FCE130] no-underline inline-flex items-center min-h-[34px]">
+                    <a
+                      href="#menu"
+                      onClick={(e) => handleAnchorClick(e, '#menu')}
+                      className="lp-ui-caps text-xs text-white hover:text-[#FCE130] no-underline inline-flex items-center min-h-[34px]"
+                    >
                       Menu Harian ▸
                     </a>
                   </li>
                   <li>
-                    <a href="#cara-skip" className="lp-ui-caps text-white hover:text-[#FCE130] no-underline inline-flex items-center min-h-[34px]">
+                    <a
+                      href="#cara-skip"
+                      onClick={(e) => handleAnchorClick(e, '#cara-skip')}
+                      className="lp-ui-caps text-xs text-white hover:text-[#FCE130] no-underline inline-flex items-center min-h-[34px]"
+                    >
                       Aturan Skip &amp; Alergi ▸
                     </a>
                   </li>
                   <li>
-                    <a href="#area" className="lp-ui-caps text-white hover:text-[#FCE130] no-underline inline-flex items-center min-h-[34px]">
+                    <a
+                      href="#area"
+                      onClick={(e) => handleAnchorClick(e, '#area')}
+                      className="lp-ui-caps text-xs text-white hover:text-[#FCE130] no-underline inline-flex items-center min-h-[34px]"
+                    >
                       Area Antar ▸
                     </a>
                   </li>
@@ -1300,7 +1469,7 @@ export function LandingPage({ onNavigate }) {
                     <a
                       href="/order"
                       onClick={(e) => handleRouteClick(e, '/order')}
-                      className="lp-ui-caps text-[#FCE130] hover:underline no-underline inline-flex items-center min-h-[34px]"
+                      className="lp-ui-caps text-xs text-[#FCE130] hover:underline no-underline inline-flex items-center min-h-[34px]"
                     >
                       Portal Mahasiswa (/Order) ▸
                     </a>
@@ -1309,13 +1478,17 @@ export function LandingPage({ onNavigate }) {
                     <a
                       href="/admin"
                       onClick={(e) => handleRouteClick(e, '/admin')}
-                      className="lp-ui-caps text-white hover:text-[#FCE130] no-underline inline-flex items-center min-h-[34px]"
+                      className="lp-ui-caps text-xs text-white hover:text-[#FCE130] no-underline inline-flex items-center min-h-[34px]"
                     >
                       Portal Dapur (/Admin) ▸
                     </a>
                   </li>
                   <li>
-                    <a href="#faq" className="lp-ui-caps text-white hover:text-[#FCE130] no-underline inline-flex items-center min-h-[34px]">
+                    <a
+                      href="#faq"
+                      onClick={(e) => handleAnchorClick(e, '#faq')}
+                      className="lp-ui-caps text-xs text-white hover:text-[#FCE130] no-underline inline-flex items-center min-h-[34px]"
+                    >
                       Tanya Jawab (FAQ) ▸
                     </a>
                   </li>
@@ -1326,7 +1499,7 @@ export function LandingPage({ onNavigate }) {
         </div>
       </footer>
 
-      {/* Mobile Navigation Drawer */}
+      {/* Light Editorial Mobile Navigation Drawer */}
       {menuOpen && (
         <div
           id="mobile-landing-menu"
@@ -1338,9 +1511,9 @@ export function LandingPage({ onNavigate }) {
             if (e.target === e.currentTarget) setMenuOpen(false);
           }}
         >
-          <div ref={drawerPanelRef} tabIndex={-1} className="lp-drawer-panel">
+          <div ref={drawerPanelRef} tabIndex={-1} data-lenis-prevent className="lp-drawer-panel">
             <div className="space-y-6">
-              <div className="flex items-center justify-between gap-2 pb-4 border-b border-white/15">
+              <div className="flex items-center justify-between gap-2 pb-4 border-b border-[#E8D6B5]">
                 <div className="flex items-center gap-2.5">
                   <img
                     src={namirimsLogo}
@@ -1349,13 +1522,13 @@ export function LandingPage({ onNavigate }) {
                     height={36}
                     className="w-9 h-9 object-contain"
                   />
-                  <span className="lp-display text-2xl text-[#FCE130]">NAMIRIMS</span>
+                  <span className="lp-display text-2xl text-[#C81D08]">Namirims</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setMenuOpen(false)}
                   aria-label="Tutup menu navigasi"
-                  className="w-11 h-11 rounded-full bg-[#470C05] text-white inline-flex items-center justify-center"
+                  className="w-11 h-11 rounded-full bg-[#FFF8EB] border border-[#E8D6B5] text-[#240905] inline-flex items-center justify-center"
                 >
                   <IconClose className="w-5 h-5" />
                 </button>
@@ -1372,8 +1545,8 @@ export function LandingPage({ onNavigate }) {
                   <a
                     key={link.href}
                     href={link.href}
-                    onClick={() => setMenuOpen(false)}
-                    className="lp-display text-3xl text-white hover:text-[#FCE130] py-2.5 px-2 rounded-xl no-underline"
+                    onClick={(e) => handleAnchorClick(e, link.href)}
+                    className="lp-display text-3xl text-[#240905] hover:text-[#C81D08] py-2.5 px-2 rounded-xl no-underline"
                   >
                     {link.label}
                   </a>
@@ -1381,21 +1554,23 @@ export function LandingPage({ onNavigate }) {
               </nav>
             </div>
 
-            <div className="space-y-2.5 pt-4 border-t border-white/15">
-              <a
+            <div className="space-y-2.5 pt-4 border-t border-[#E8D6B5]">
+              <LabelSlideButton
+                variant="yellow"
                 href="/order"
                 onClick={(e) => handleRouteClick(e, '/order')}
-                className="lp-btn-yellow w-full"
+                className="w-full"
               >
                 Pesan / Portal Mahasiswa
-              </a>
-              <a
+              </LabelSlideButton>
+              <LabelSlideButton
+                variant="light-outline"
                 href="/admin"
                 onClick={(e) => handleRouteClick(e, '/admin')}
-                className="lp-btn-ghost w-full"
+                className="w-full"
               >
                 Portal Dapur (Admin)
-              </a>
+              </LabelSlideButton>
             </div>
           </div>
         </div>
