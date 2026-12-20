@@ -131,7 +131,7 @@ export const SKIP_FEATURE_TABS = [
   {
     id: 'allergens',
     label: '9 PANTANGAN ALERGI',
-    headline: 'Catatan alergi muncul jelas di manifest dapur setiap sesi masak.',
+    headline: 'Catatan alergi muncul jelas di daftar masak setiap sesi masak.',
     body: 'Mendukung 9 pantangan alergi utama: udang, telur, kacang, susu, ikan, cumi, kepiting, gluten, dan kedelai, plus catatan bebas seperti wadah terpisah atau tidak pedas.',
     ctaLabel: 'ATUR PROFIL ALERGI',
     ctaHref: '/order',

@@ -1,0 +1,775 @@
+/* Daftar Masak — strict reuse of Beranda / Antrean / Tinjau Pesan design system */
+
+.manifest-page {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Level 0 + 1: Header & Unified Shift Controls */
+.manifest-top {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.manifest-top .admin-heading-sub {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: #526071;
+}
+
+.manifest-controls {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.manifest-date-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  padding: 3px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.manifest-date-step {
+  width: 32px;
+  height: 36px;
+  border-radius: 10px;
+  border: 0;
+  background: transparent;
+  color: #374151;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.manifest-date-step:hover {
+  background: #f1f5fa;
+  color: #111827;
+}
+
+.manifest-date-trigger {
+  flex: 1;
+  justify-content: center;
+  min-width: 0;
+  min-height: 36px;
+  padding-inline: 4px;
+  gap: 4px;
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: none;
+}
+
+.manifest-date-trigger:hover {
+  background: #f1f5fa;
+}
+
+.manifest-today-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--blue);
+  font-size: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.manifest-today-link:hover {
+  text-decoration: underline;
+}
+
+/* Binary Segmented Switch — exact match to Bot & ReviewAction */
+.manifest-session-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  padding: 4px;
+  border-radius: 14px;
+  background: #e8ecf2;
+  width: auto;
+  flex-shrink: 0;
+}
+
+.manifest-session-tab {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #526071;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.manifest-session-tab:hover {
+  color: #111827;
+}
+
+.manifest-session-tab[aria-selected="true"] {
+  background: #ffffff;
+  color: #111827;
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(17, 24, 39, 0.08);
+}
+
+/* Workspace Grid */
+.manifest-workspace {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.manifest-summary-col {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.manifest-list-col {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+/* Level 2A: Signature Blue Hero Card (exact HomePage .hero-blue-card DNA) */
+.manifest-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #2268f5, #064dcc);
+  color: #ffffff;
+  box-shadow: 0 6px 16px #124dc024, inset 0 0 0 1px #ffffff1a;
+}
+
+.manifest-hero::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: 20px;
+  border: 2px solid #ffffff;
+  pointer-events: none;
+  mask: linear-gradient(145deg, #0009, #000 14%, #0007 40%, #0004 75%, #0008);
+}
+
+.manifest-hero-overview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 22px 24px;
+}
+
+.manifest-hero-overview h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.manifest-hero-total {
+  margin: 4px 0 0;
+  font-size: clamp(34px, 10vw, 46px);
+  line-height: 1.08;
+  font-weight: 500;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+}
+
+.manifest-hero-breakdown {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 5px 20px;
+  margin: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.manifest-hero-breakdown dt {
+  color: rgba(255, 255, 255, 0.84);
+}
+
+.manifest-hero-breakdown dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 600;
+}
+
+/* Desktop embedded building filter rows */
+.manifest-hero-buildings {
+  display: none;
+}
+
+/* Level 2B: Allergen Safety Card (exact QueuePage crimson DNA) */
+.manifest-safety-card {
+  padding: 15px 18px;
+  border-radius: 22px;
+  background: linear-gradient(115deg, #dc3020, #ba1c10);
+  color: #ffffff;
+  box-shadow: 0 3px 10px #b423181a;
+}
+
+.manifest-safety-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.manifest-safety-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 9999px;
+  background: #ffffff;
+  color: #ba1c10;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.manifest-safety-count {
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.9);
+  font-variant-numeric: tabular-nums;
+}
+
+.manifest-safety-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.manifest-safety-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.16);
+  color: #ffffff;
+  text-align: left;
+  font-size: 13px;
+  transition: background-color 140ms ease;
+}
+
+.manifest-safety-item:hover {
+  background: rgba(0, 0, 0, 0.24);
+}
+
+.manifest-safety-card button:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* Mobile Gedung Filter Strip (< 1024px) */
+.manifest-cluster-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding-right: 18px;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+}
+
+.manifest-cluster-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.manifest-cluster-pill {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  color: #374151;
+  font-size: 12.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.manifest-cluster-pill[aria-pressed="true"] {
+  background: var(--dark);
+  border-color: var(--dark);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* Canvas-level Section Headers */
+.manifest-section {
+  display: grid;
+  gap: 10px;
+}
+
+.manifest-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-inline: 4px;
+}
+
+.manifest-section-label {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #526071;
+}
+
+.manifest-section-meta {
+  font-size: 12px;
+  font-weight: 500;
+  color: #526071;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.manifest-reset-link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.manifest-reset-link:hover {
+  text-decoration: underline;
+}
+
+.manifest-collapse-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 36px;
+  padding: 4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #526071;
+  text-align: left;
+  transition: color 140ms ease;
+}
+
+.manifest-collapse-trigger:hover {
+  color: #111827;
+}
+
+/* Auto Search (>= 12 rows only) */
+.manifest-search {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  font-size: 13.5px;
+  color: #111827;
+  box-shadow: var(--shadow-card);
+}
+
+.manifest-search::placeholder {
+  color: #6b778c;
+}
+
+/* ONE Unified List Card (flat list, no location subheaders) */
+.manifest-list-card {
+  overflow: hidden;
+}
+
+.manifest-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.manifest-row-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 18px;
+  border: 0;
+  border-bottom: 1px solid #f0f3f7;
+  background: transparent;
+  text-align: left;
+  transition: background-color 120ms ease;
+}
+
+.manifest-rows li:last-child .manifest-row-btn {
+  border-bottom: 0;
+}
+
+.manifest-row-btn:hover {
+  background: #f7fafe;
+}
+
+.manifest-row-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.manifest-row-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.manifest-row-name {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #1c1c1f;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.manifest-row-btn[data-muted="true"] .manifest-row-name {
+  color: #526071;
+}
+
+.manifest-row-sub {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: #526071;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.manifest-row-diet {
+  font-weight: 600;
+  color: #ba1c10;
+}
+
+.manifest-row-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.manifest-row-tag {
+  font-size: 12px;
+  font-weight: 500;
+  color: #526071;
+}
+
+.manifest-row-tag[data-tone="delivered"] {
+  color: #0f766e;
+}
+
+.manifest-row-tag[data-tone="skipped"] {
+  color: #92400e;
+}
+
+.manifest-row-tag[data-tone="cancelled"] {
+  color: #b91c1c;
+}
+
+/* Status Override Bottom Sheet */
+.manifest-sheet-profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: #f5f7fa;
+}
+
+.manifest-sheet-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.manifest-status-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1.5px solid #e5e7ec;
+  background: #ffffff;
+  text-align: left;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.manifest-status-option:hover:not(:disabled) {
+  background: #f7f9fc;
+}
+
+.manifest-status-option[aria-pressed="true"] {
+  border-color: var(--blue);
+  background: #f0f6ff;
+}
+
+.manifest-status-option strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.manifest-status-option[aria-pressed="true"] strong {
+  color: #0f47b5;
+}
+
+.manifest-status-option span {
+  font-size: 11.5px;
+  color: #526071;
+  line-height: 1.3;
+}
+
+/* Empty & Completed States */
+.manifest-state-card {
+  padding: 28px 20px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.manifest-state-card h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #1c1c1f;
+}
+
+.manifest-state-card p {
+  margin: 0;
+  font-size: 13px;
+  color: #526071;
+  max-width: 340px;
+}
+
+/* Level 4: Hand-off & Closeout Action Pair (mirrors DraftDetailPage .draft-actions) */
+.manifest-actions {
+  display: grid;
+  gap: 4px;
+  padding-top: 2px;
+}
+
+.manifest-actions-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.manifest-copy-link {
+  min-height: 44px;
+  padding: 0 12px;
+  margin-inline: auto;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #526071;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: color 140ms ease;
+}
+
+.manifest-copy-link:hover:not(:disabled) {
+  color: #111827;
+  text-decoration: underline;
+}
+
+.manifest-actions :is(a, button)[aria-disabled="true"] {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* Tablet & Desktop */
+@media (min-width: 640px) {
+  .manifest-controls {
+    gap: 10px;
+  }
+
+  .manifest-date-bar {
+    flex: 0 0 auto;
+    width: auto;
+    gap: 2px;
+  }
+
+  .manifest-date-step {
+    width: 36px;
+  }
+
+  .manifest-date-trigger {
+    flex: 0 0 auto;
+    padding-inline: 12px;
+    gap: 8px;
+  }
+
+  .manifest-session-tabs {
+    width: auto;
+    min-width: 184px;
+  }
+
+  .manifest-session-tab {
+    padding: 0 18px;
+    font-size: 13px;
+  }
+
+  .manifest-row-btn {
+    padding: 14px 20px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .manifest-page {
+    gap: 24px;
+  }
+
+  .manifest-top {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+  }
+
+  .manifest-controls {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    padding-bottom: 2px;
+  }
+
+  .manifest-workspace {
+    grid-template-columns: minmax(290px, 2fr) minmax(0, 3fr);
+    gap: clamp(20px, 2.2vw, 32px);
+  }
+
+  .manifest-summary-col {
+    position: sticky;
+    top: 24px;
+    gap: 16px;
+  }
+
+  .manifest-hero-overview {
+    padding: 24px 24px 18px;
+  }
+
+  .manifest-hero-buildings {
+    display: block;
+    margin-inline: 24px;
+    padding: 10px 0 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.25);
+  }
+
+  .manifest-hero-buildings-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 52px;
+    padding: 2px 8px 6px;
+    font-size: 12px;
+    color: #e2efff;
+    text-align: right;
+  }
+
+  .manifest-hero-buildings-head span:first-child {
+    text-align: left;
+  }
+
+  .manifest-hero-building-btn {
+    width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 52px;
+    align-items: center;
+    padding: 5px 8px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #ffffff;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    transition: background-color 120ms ease;
+  }
+
+  .manifest-hero-building-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+  }
+
+  .manifest-hero-building-btn[aria-pressed="true"] {
+    background: rgba(255, 255, 255, 0.22);
+    font-weight: 600;
+  }
+
+  .manifest-hero-building-btn span:first-child {
+    text-align: left;
+  }
+
+  .manifest-hero-buildings button:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 1px;
+  }
+
+  .manifest-cluster-strip {
+    display: none;
+  }
+}
+
+@media (max-width: 399px) {
+  .manifest-actions-pair :is(a, button) {
+    font-size: 13px;
+    padding-inline: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .manifest-page .manifest-enter {
+    animation: manifest-in 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .manifest-page .manifest-list-col {
+    animation-delay: 40ms;
+  }
+}
+
+@keyframes manifest-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}

@@ -10,7 +10,7 @@ const analyticsTables = [
   'ds_forecast_editions', 'ds_forecast_evaluations', 'ds_forecast_jobs',
 ].sort();
 
-const migrations = ['001_init.sql', '002_analytics.sql', '003_google.sql'];
+const migrations = ['001_init.sql', '002_analytics.sql', '003_google.sql', '004_hitl_actions.sql'];
 
 async function schemaVersion(client) {
   const { rows } = await client.query("SELECT tablename FROM pg_tables WHERE schemaname = 'public'");
@@ -43,7 +43,15 @@ async function schemaVersion(client) {
     )`);
   if (auth.columns === 3 && auth.nullable === 0 && constraints.rowCount === 1
     && constraints.rows[0].conname === 'phone_otps_purpose_check') return hasAnalytics ? 2 : 1;
-  if (hasAnalytics && auth.columns === 6 && auth.nullable === 6 && constraints.rowCount === 7) return 3;
+  if (hasAnalytics && auth.columns === 6 && auth.nullable === 6 && constraints.rowCount === 7) {
+    const { rows: [hitl] } = await client.query(`
+      SELECT count(*)::int AS columns, to_regclass('public.uq_owner_takeover') AS hold_index
+      FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'hitl_drafts'
+        AND column_name IN ('approved_actions','owner_takeover')`);
+    if (hitl.columns === 0 && !hitl.hold_index) return 3;
+    if (hitl.columns === 2 && hitl.hold_index) return 4;
+    throw new Error('Incomplete HITL schema.');
+  }
   throw new Error('Unexpected schema state. Incomplete authentication schema.');
 }
 

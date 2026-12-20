@@ -1,3 +1,4 @@
+import { computeStatsFromDeliveries } from '../src/lib/manifestStats.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createElement } from 'react';
@@ -28,4 +29,20 @@ test('the weekly calendar keeps Excel portions when the live manifest is empty',
   assert.ok(calendar.includes('aria-label="Hari ini: 16 porsi"'));
   assert.ok(calendar.includes('>16</span> porsi'));
   assert.ok(calendar.includes('Pagi 8') && calendar.includes('Sore 8'));
+});
+
+test('building totals include only scheduled meals for the selected day', () => {
+  const row = { dorm_cluster: 'A2', status: 'SCHEDULED', session: 'morning', delivery_date: '2026-12-19' };
+  const stats = computeStatsFromDeliveries([
+    row, { ...row, session: 'afternoon' }, { ...row, dorm_cluster: 'A10' },
+    { ...row, status: 'DELIVERED' }, { ...row, status: 'SKIPPED' },
+    { ...row, status: 'CANCELLED' }, { ...row, delivery_date: '2026-12-20' },
+  ], row.delivery_date);
+  assert.deepEqual(stats, {
+    morning: 2, afternoon: 1, skipsApproved: 1,
+    buildings: [
+      { name: 'A2', morning: 1, afternoon: 1 },
+      { name: 'A10', morning: 1, afternoon: 0 },
+    ],
+  });
 });

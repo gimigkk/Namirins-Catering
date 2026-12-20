@@ -1,3 +1,5 @@
+import { applyMockReview } from './data/mockAdminData.js';
+import { actionLabels, resolutions } from './lib/hitlActions.js';
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppShell } from './components/AppShell.jsx';
 import { LandingPage } from './pages/landing/LandingPage.jsx';
@@ -24,6 +26,7 @@ const CustomersAnalyticsPage = lazy(() =>
 );
 import { api, extractApiError, normalizePhone, subscribeAdminStream } from './lib/api.js';
 import {
+  MOCK_MODE,
   INITIAL_AUDIT_LOGS,
   INITIAL_CONFIG,
   INITIAL_CUSTOMERS,
@@ -38,20 +41,7 @@ import {
   INITIAL_WEEKLY_LOAD,
 } from './data/previewData.js';
 
-function computeStatsFromDeliveries(rows) {
-  let morning = 0;
-  let afternoon = 0;
-  let skipsApproved = 0;
-  (rows || []).forEach((row) => {
-    if (row.status === 'SCHEDULED') {
-      if (row.session === 'morning') morning += 1;
-      else if (row.session === 'afternoon') afternoon += 1;
-    } else if (row.status === 'SKIPPED') {
-      skipsApproved += 1;
-    }
-  });
-  return { morning, afternoon, skipsApproved };
-}
+import { computeStatsFromDeliveries } from './lib/manifestStats.js';
 
 function cleanConfigPayload(cfg) {
   const payload = {};
@@ -74,23 +64,6 @@ function cleanConfigPayload(cfg) {
   }
   if (typeof cfg.sop_faq === 'string') payload.sop_faq = cfg.sop_faq;
   return payload;
-}
-
-function cleanOverridePayload(op) {
-  const out = {};
-  if (op.action) out.action = op.action;
-  if (op.urgent_resolution) out.urgent_resolution = op.urgent_resolution;
-  if (Array.isArray(op.target_slots) && op.target_slots.length > 0) {
-    out.target_slots = op.target_slots.filter((s) => s.date && s.session);
-  }
-  if (typeof op.compensation_quota === 'number' && op.compensation_quota >= 0) {
-    out.compensation_quota = op.compensation_quota;
-  }
-  if (op.dietary_notes !== undefined) out.dietary_notes = op.dietary_notes;
-  if (Array.isArray(op.allergens)) out.allergens = op.allergens.filter(Boolean);
-  if (op.package_id) out.package_id = op.package_id;
-  if (op.note !== undefined) out.note = op.note;
-  return out;
 }
 
 function nextDeliverySlot(deliveries) {
@@ -149,9 +122,12 @@ function Portal({ path, pkgCode, navigate }) {
   const [packages, setPackages] = useState(INITIAL_PACKAGES);
   const [customers, setCustomers] = useState(INITIAL_CUSTOMERS);
   const [drafts, setDrafts] = useState(INITIAL_HITL_DRAFTS);
-  const [weeklyLoad] = useState(INITIAL_WEEKLY_LOAD);
+  const [weeklyLoad, setWeeklyLoad] = useState(INITIAL_WEEKLY_LOAD);
   const [todayStats, setTodayStats] = useState(INITIAL_TODAY_STATS);
   const [manifestDeliveries, setManifestDeliveries] = useState(INITIAL_MANIFEST_DELIVERIES);
+  const previewStats = useMemo(() => isPreviewMode
+    ? computeStatsFromDeliveries(manifestDeliveries, PREVIEW_TODAY_ISO)
+    : null, [isPreviewMode, manifestDeliveries]);
   const [pendingSubs, setPendingSubs] = useState(INITIAL_PENDING_SUBS);
   const [config, setConfig] = useState(INITIAL_CONFIG);
   const [waQrData, setWaQrData] = useState(null);
@@ -182,6 +158,11 @@ function Portal({ path, pkgCode, navigate }) {
   }, []);
 
   const hydrateFromBackend = useCallback(async () => {
+    if (MOCK_MODE) {
+      setIsPreviewMode(true);
+      setUiState('ready');
+      return;
+    }
     let online = false;
     try {
       await api.getHealth();
@@ -262,7 +243,7 @@ function Portal({ path, pkgCode, navigate }) {
         Array.isArray(todayManifestRes.value.data?.deliveries)
       ) {
         const todayRows = todayManifestRes.value.data.deliveries;
-        setTodayStats(computeStatsFromDeliveries(todayRows));
+        setTodayStats(computeStatsFromDeliveries(todayRows, todayIso));
         if (activeManifestDate === todayIso) {
           setManifestDeliveries(todayRows);
         }
@@ -356,6 +337,19 @@ function Portal({ path, pkgCode, navigate }) {
     [drafts, selectedDraftId],
   );
 
+  useEffect(() => {
+    if (activeTab === 'queue') window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [activeTab, selectedDraftId]);
+
+  const previousReview = useRef(null);
+  useEffect(() => {
+    const prior = previousReview.current;
+    if (selectedDraft && prior?.id === selectedDraft.id && prior.version !== selectedDraft.version) {
+      showToast('Draf berubah. Tinjau ulang pesan dan tindakan sebelum menyetujui.', 'info');
+    }
+    previousReview.current = selectedDraft;
+  }, [selectedDraft, showToast]);
+
   const selectedCustomer = useMemo(() => {
     if (!selectedDraft?.customer_id) return null;
     return customers.find((c) => c.id === selectedDraft.customer_id) || null;
@@ -392,61 +386,49 @@ function Portal({ path, pkgCode, navigate }) {
 
     if (!isPreviewMode) {
       try {
-        await api.approveHitlDraft(draftId, {
-          expected_version: payload.expected_version,
-          override_payload: cleanOverridePayload(payload.override_payload || {}),
-          send_receipt: payload.send_receipt,
-        });
+        await api.approveHitlDraft(draftId, payload);
         await hydrateFromBackend();
         setSelectedDraftId(null);
         showToast(`Draf ${custName} disetujui dan tersimpan.`, 'success');
         return;
       } catch (err) {
-        if (err?.response?.status === 409) {
+        if (err?.response?.data?.error?.code === 'DIETARY_CHANGED') {
           await hydrateFromBackend();
-          throw new Error(
-            'Pesan WA baru masuk saat meninjau draf. Versi terbaru sudah dimuat—tinjau ulang sebelum menyetujui.',
-          );
+          setSelectedDraftId(null);
+          showToast('Pantangan berubah. Buka draf untuk meninjau profil terbaru.', 'error');
+          return;
+        }
+        if (err?.response?.data?.error?.code === 'STALE_DRAFT' || err?.response?.data?.error?.code === 'DRAFT_NOT_OPEN') {
+          await hydrateFromBackend();
+          showToast('Draf berubah. Tinjau ulang pesan terbaru.', 'error');
+          throw new Error('Draf berubah. Tinjau ulang pesan terbaru.');
         }
         throw new Error(extractApiError(err, 'Gagal menyetujui draf.'));
       }
     }
 
-    // Preview mode deterministic state mutation (ADR-09: skip/cancel-skip preserves remaining_quota)
-    const { override_payload: op, impact } = payload;
-    if (impact?.morningDelta || impact?.afternoonDelta || op.action === 'APPLY_SKIP' || op.action === 'CANCEL_SKIP') {
-      setTodayStats((prev) => ({
-        ...prev,
-        morning: Math.max(0, prev.morning + (impact?.morningDelta || 0)),
-        afternoon: Math.max(0, prev.afternoon + (impact?.afternoonDelta || 0)),
-        skipsApproved:
-          op.action === 'APPLY_SKIP'
-            ? prev.skipsApproved + 1
-            : op.action === 'CANCEL_SKIP'
-              ? Math.max(0, prev.skipsApproved - 1)
-              : prev.skipsApproved,
-      }));
-    }
-
+    const { actions } = payload.override_payload;
+    if (targetDraft.version !== payload.expected_version) throw new Error('Draf berubah. Tinjau ulang pesan terbaru.');
     if (cust) {
-      setCustomers((prev) =>
-        prev.map((c) => {
-          if (c.id !== cust.id) return c;
-          return {
-            ...c,
-            remaining_quota: Math.max(0, c.remaining_quota + (impact?.quotaDelta || 0)),
-            allergens: op.allergens ?? c.allergens,
-            dietary_notes: op.dietary_notes ?? c.dietary_notes,
-          };
+      const { rows, profile } = applyMockReview(actions, cust, manifestDeliveries, packages);
+      setManifestDeliveries(rows);
+      setTodayStats(computeStatsFromDeliveries(rows, PREVIEW_TODAY_ISO));
+      setWeeklyLoad(weeks => weeks.map(week => ({
+        ...week, days: week.days.map(day => {
+          const before = computeStatsFromDeliveries(manifestDeliveries, day.date);
+          const after = computeStatsFromDeliveries(rows, day.date);
+          const morning = day.morning + after.morning - before.morning;
+          const afternoon = day.afternoon + after.afternoon - before.afternoon;
+          return { ...day, morning, afternoon, total: morning + afternoon };
         }),
-      );
+      })));
+      setCustomers(prev => prev.map(c => c.id === cust.id ? profile : c));
     }
-
-    setDrafts((prev) => prev.filter((d) => d.id !== draftId));
+    setDrafts(prev => prev.filter(d => d.id !== draftId));
     pushAudit(
       targetDraft.ai_action === 'ESCALATE_OWNER' ? 'ESCALATE_RESOLVED' : 'HITL_APPROVE',
-      `${targetDraft.action_title || targetDraft.title} · ${custName}`,
-      op.note || 'Disetujui oleh Admin Dapur',
+      `Tinjauan · ${custName}`,
+      actions.map(item => [resolutions[item.urgent_resolution] || actionLabels[item.action], item.note].filter(Boolean).join(' · ')).join(', '),
     );
     setSelectedDraftId(null);
     showToast(`Keputusan untuk ${custName} berhasil disimpan.`, 'success');
@@ -468,10 +450,10 @@ function Portal({ path, pkgCode, navigate }) {
       }
     } else {
       setDrafts((prev) => prev.filter((d) => d.id !== draftId));
-      pushAudit('HITL_REJECT', `Draf Ditolak · ${custName}`, 'Chat diarsipkan tanpa mutasi manifes.');
+      pushAudit('HITL_REJECT', `Draf Ditolak · ${custName}`, 'Chat diarsipkan tanpa perubahan daftar masak.');
     }
     setSelectedDraftId(null);
-    showToast(`Draf ${custName} diarsipkan tanpa mengubah manifes.`, 'info');
+    showToast(`Draf ${custName} diarsipkan tanpa mengubah daftar masak.`, 'info');
   }
 
   async function handleLinkCustomer(draftId, { full_name, phone }) {
@@ -502,7 +484,7 @@ function Portal({ path, pkgCode, navigate }) {
         },
         ...prev,
       ]);
-      setDrafts((prev) => prev.map((d) => (d.id === draftId ? { ...d, customer_id: newId } : d)));
+      setDrafts((prev) => prev.map((d) => (d.id === draftId ? { ...d, customer_id: newId, version: d.version + 1 } : d)));
     }
     showToast(`Pelanggan ${full_name} berhasil ditautkan.`, 'success');
   }
@@ -603,10 +585,11 @@ function Portal({ path, pkgCode, navigate }) {
             : prevRow.status === 'SCHEDULED' && status !== 'SCHEDULED'
               ? -1
               : 0;
-        if (delta !== 0) {
+        if (!prevRow.delivery_date || prevRow.delivery_date === PREVIEW_TODAY_ISO) {
           setTodayStats((prev) => ({
             ...prev,
             [prevRow.session]: Math.max(0, prev[prevRow.session] + delta),
+            skipsApproved: Math.max(0, prev.skipsApproved + Number(status === 'SKIPPED') - Number(prevRow.status === 'SKIPPED')),
           }));
         }
         pushAudit(
@@ -639,6 +622,9 @@ function Portal({ path, pkgCode, navigate }) {
             : row,
         ),
       );
+      if (date === PREVIEW_TODAY_ISO) {
+        setTodayStats((prev) => ({ ...prev, [session]: 0 }));
+      }
       pushAudit(
         'SESSION_FINALIZE',
         `Finalisasi Sesi ${session === 'morning' ? 'Pagi' : 'Sore'}`,
@@ -899,7 +885,6 @@ function Portal({ path, pkgCode, navigate }) {
         portalMode={portalMode}
         onTogglePortalMode={() => navigate(path === '/order' ? '/admin' : '/order')}
         isPreviewMode={isPreviewMode}
-        hideMobileNav={Boolean(selectedDraft)}
       >
         {portalMode === 'student' ? (
           <StudentPortalPage
@@ -918,11 +903,13 @@ function Portal({ path, pkgCode, navigate }) {
           />
         ) : selectedDraft ? (
           <DraftDetailPage
-            key={selectedDraft.id}
+            key={selectedDraft.id + ':' + selectedDraft.version}
             draft={selectedDraft}
+            deliveries={isPreviewMode ? manifestDeliveries.filter(row => row.customer_id === selectedDraft.customer_id)
+              .map(row => ({ date: row.delivery_date, session: row.session, status: row.status })) : selectedDraft.delivery_options}
             customer={selectedCustomer}
-            packages={packages}
             todayStats={todayStats}
+            packages={packages}
             isPreviewMode={isPreviewMode}
             onBack={() => setSelectedDraftId(null)}
             onApprove={handleApproveDraft}
@@ -934,6 +921,7 @@ function Portal({ path, pkgCode, navigate }) {
             drafts={drafts}
             customers={customers}
             weeklyLoad={weeklyLoad}
+            buildings={(previewStats ?? todayStats).buildings}
             todayStats={todayStats}
             auditLogs={auditLogs}
             isPreviewMode={isPreviewMode}
@@ -962,6 +950,7 @@ function Portal({ path, pkgCode, navigate }) {
           />
         ) : activeTab === 'queue' ? (
           <QueuePage
+            onBack={() => handleSelectTab('home')}
             drafts={drafts}
             customers={customers}
             auditLogs={auditLogs}
@@ -973,6 +962,7 @@ function Portal({ path, pkgCode, navigate }) {
           />
         ) : activeTab === 'manifest' ? (
           <ManifestPage
+            onBack={() => handleSelectTab('home')}
             date={manifestDate || (isPreviewMode ? PREVIEW_TODAY_ISO : todayWibIso())}
             deliveries={manifestDeliveries}
             isPreviewMode={isPreviewMode}
@@ -1008,6 +998,7 @@ function Portal({ path, pkgCode, navigate }) {
           </Suspense>
         ) : (
           <AgenticSettingsPage
+            onBack={() => handleSelectTab('home')}
             config={config}
             waQrData={waQrData}
             isPreviewMode={isPreviewMode}

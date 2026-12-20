@@ -70,6 +70,7 @@ function createFakeDb() {
     state.queryCalls += 1;
 
     if (text === 'BEGIN' || text === 'COMMIT' || text === 'ROLLBACK') return empty;
+    if (text.startsWith('SELECT pg_try_advisory_xact_lock')) return { rows: [{ acquired: true }] };
     if (text.startsWith('SELECT pg_advisory_xact_lock')) {
       state.locks.push(params[0]);
       return empty;
@@ -150,6 +151,9 @@ function createFakeDb() {
     if (text === 'SELECT id FROM users WHERE phone = $1') {
       const user = state.users.get(params[0]);
       return user ? { rows: [{ id: user.id }], rowCount: 1 } : empty;
+    }
+    if (text.startsWith('SELECT id FROM hitl_drafts WHERE chat_key')) {
+      return { rows: state.drafts.filter(row => row.chat_key === params[0] && row.owner_takeover) };
     }
     if (text.startsWith('SELECT id, status, version, target_slots, ai_action, retraction_hint, validation_warnings FROM hitl_drafts')) {
       const draft = state.drafts.find(
@@ -631,6 +635,16 @@ function outboxRow(overrides = {}) {
     ...overrides,
   };
 }
+
+test('a hold at dispatch suppresses a previously queued receipt and bot reply', async () => {
+  const { state, db } = createFakeDb();
+  state.drafts.push({ chat_key: CHAT_KEY, owner_takeover: true, status: 'APPROVED' });
+  state.outbox.push(outboxRow({ id: 1 }), outboxRow({ id: 2, kind: 'APPROVE_RECEIPT' }));
+  const sent = [];
+  const worker = createOutboxWorker({ db, ae: { sendWaMessage: async msg => sent.push(msg) } });
+  assert.equal(await worker.runOnce(), 0);
+  assert.deepEqual(sent, []);
+});
 
 test('outbox runOnce marks sent messages and records bot turns only when flagged', async () => {
   const { state, db } = createFakeDb();

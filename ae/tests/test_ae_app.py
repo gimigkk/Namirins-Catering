@@ -462,3 +462,25 @@ def test_fastapi_endpoints_webhook_and_swagger() -> None:
         assert mock_persist.call_args[0][0]["chat_key"] == "628123"
         assert mock_persist.call_args[0][0]["sender_role"] == "user"
         assert mock_buf.call_count == 1
+
+
+def test_dietary_evidence_independent_of_primary_action():
+    async def run():
+        for action in ("APPLY_SKIP", "ESCALATE_OWNER", "QUERY_ONLY", "DEGRADED_MANUAL"):
+            model, fs = AsyncMock(), AsyncMock()
+            model.decide.return_value = {"action": action, "arguments": {
+                "slots": [{"date": "2026-11-29", "session": "morning"}] if action == "APPLY_SKIP" else [],
+            }}
+            buf = LivingBuffer(model, fs, AsyncMock(), debounce_seconds=0.001)
+            turns = [{"role": "admin", "content": "Saya alergi susu"},
+                     {"role": "user", "content": "Senin skip ya"},
+                     {"role": "user", "content": "Tolong tanpa bawang. Tambahkan telur ke daftar alergi saya juga."}]
+            await buf.on_turn_persisted("628123", "628123@c.us", _sample_turn_resp(3, turns=turns))
+            await buf.drain()
+            decision = fs.ingest_hitl.call_args[0][0]["decision"]
+            assert decision["action"] == ("UPDATE_DIETARY" if action == "QUERY_ONLY" else action)
+            assert decision["allergens"] == ["telur"]
+            assert "bawang" in decision["dietary_notes"] and "skip" not in decision["dietary_notes"]
+            if action == "APPLY_SKIP":
+                assert decision["target_slots"] == model.decide.return_value["arguments"]["slots"]
+    asyncio.run(run())

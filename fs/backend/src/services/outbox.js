@@ -37,12 +37,26 @@ export function createOutboxWorker({ db, ae, logger } = {}) {
           `SELECT id, chat_key, wa_chat_id, body, kind, record_as_bot_turn, attempts
            FROM outbox_messages
            WHERE status = 'PENDING' AND next_retry_at <= NOW()
+             AND (kind = 'ADMIN_MANUAL' OR NOT EXISTS (
+               SELECT 1 FROM hitl_drafts WHERE chat_key = outbox_messages.chat_key AND owner_takeover
+             ))
            ORDER BY id ASC
            LIMIT $1
            FOR UPDATE SKIP LOCKED`,
           [BATCH_SIZE],
         );
         for (const row of rows) {
+          // A takeover may have committed after this batch was selected.
+          if (row.kind !== 'ADMIN_MANUAL') {
+            const { rows: [lock] } = await client.query(
+              'SELECT pg_try_advisory_xact_lock(hashtext($1)) AS acquired', [row.chat_key],
+            );
+            if (!lock.acquired) continue;
+            const hold = await client.query(
+              'SELECT id FROM hitl_drafts WHERE chat_key = $1 AND owner_takeover', [row.chat_key],
+            );
+            if (hold.rows.length) continue;
+          }
           processed += 1;
           try {
             const result = await ae.sendWaMessage({

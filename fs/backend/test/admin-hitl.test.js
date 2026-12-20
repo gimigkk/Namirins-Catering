@@ -85,9 +85,10 @@ const hitlEvent = { type: 'hitl.updated', id: draft.id, committed: true };
 test('approve applies the override, replaces the skipped meal, archives and queues a receipt', async () => {
   const date = '2099-01-05';
   const slots = [{ date, session: 'morning' }];
-  const approved = { ...draft, status: 'APPROVED', resolved_by: 'admin-1', target_slots: slots };
+  const actions = [{ action: 'APPLY_SKIP', target_slots: slots }];
+  const approved = { ...draft, status: 'APPROVED', resolved_by: 'admin-1', approved_actions: actions };
   const { status, result, events } = await post('approve', {
-    expected_version: draft.version, override_payload: { target_slots: slots },
+    expected_version: draft.version, override_payload: { actions },
   }, [
     watermark(draft.last_turn_id),
     [/pg_advisory_xact_lock\(hashtext\('cust:' \|\| \$1::text\)\)/, [draft.customer_id]],
@@ -102,7 +103,7 @@ test('approve applies the override, replaces the skipped meal, archives and queu
       [{ id: 'meal-2' }]],
     archive,
     [/UPDATE hitl_drafts SET status = 'APPROVED', resolved_by = \$1, resolved_at = NOW\(\)/,
-      ['admin-1', JSON.stringify(slots), '', [], draft.id], [approved]],
+      ['admin-1', JSON.stringify(actions), draft.id], [approved]],
     [/INSERT INTO outbox_messages .*'APPROVE_RECEIPT'.*'PENDING'/, ([key, chatId, message]) => {
       assert.equal(key, draft.chat_key);
       assert.equal(chatId, draft.wa_chat_id);
@@ -119,7 +120,7 @@ for (const [reason, version, steps] of [
   ['newer unconsumed turn than last_turn_id', draft.version, [watermark('100')]],
 ]) {
   test(`approve rolls back without writes on ${reason}`, async () => {
-    const { status, result, events } = await post('approve', { expected_version: version }, steps,
+    const { status, result, events } = await post('approve', { expected_version: version, override_payload: { actions: [{ action: 'QUERY_ONLY' }] } }, steps,
       { rollback: true });
     assert.equal(status, 409);
     assert.equal(result.error.code, 'STALE_DRAFT');

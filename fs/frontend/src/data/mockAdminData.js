@@ -1,0 +1,134 @@
+import { expandedSlots } from '../lib/hitlActions.js';
+// Fictional data for the local mock preview.
+export const mockDate = '2026-12-19';
+const names = ['Alya Putri', 'Raka Pratama', 'Nadia Sari', 'Dimas Saputra', 'Intan Maharani', 'Fajar Wijaya'];
+const clusters = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+const dateAt = (offset) => new Date(Date.UTC(2026, 11, 19 + offset)).toISOString().slice(0, 10);
+
+const packages = [{ id: 'pkg-1', name: 'Paket Reguler', meals_included: 20, price_idr: 300000 }];
+const customers = names.map((name, i) => ({
+  id: 'cust-' + i, full_name: name, phone: '62000000000' + i,
+  dorm_cluster: clusters[i], room_detail: clusters[i] + ' / ' + (101 + i),
+  package_name: 'Paket Reguler', remaining_quota: 12 - i,
+  allergens: i === 2 ? ['udang'] : [], dietary_notes: '',
+}));
+const deliveries = customers.flatMap((c, i) => ['morning', 'afternoon'].map(session => ({
+  ...c, id: 'delivery-' + i + session, customer_id: c.id,
+  delivery_date: mockDate, session, status: i === 4 && session === 'morning' ? 'SKIPPED' : 'SCHEDULED',
+})));
+for (const [i, customer] of customers.entries()) {
+  let count = deliveries.filter(d => d.customer_id === customer.id && d.status === 'SCHEDULED').length;
+  for (let offset = 2; count < customer.remaining_quota; offset++) {
+    for (const session of ['morning', 'afternoon']) {
+      if (count === customer.remaining_quota) break;
+      deliveries.push({ ...customer, customer_id: customer.id, id: 'future-' + i + '-' + count++,
+        delivery_date: dateAt(offset), session, status: 'SCHEDULED' });
+    }
+  }
+}
+// A reversible skip with a scheduled replacement at the end of Alya's plan.
+deliveries.find(row => row.customer_id === customers[0].id &&
+  row.delivery_date === dateAt(4) && row.session === 'morning').status = 'SKIPPED';
+deliveries.push({ ...customers[0], customer_id: customers[0].id, id: 'alya-replacement',
+  delivery_date: dateAt(7), session: 'morning', status: 'SCHEDULED' });
+
+const drafts = [0, 2, 3].map((i, index) => ({
+  id: 'draft-' + i, customer_id: customers[i].id, chat_key: customers[i].phone,
+  ai_action: index === 1 ? 'ESCALATE_OWNER' : 'APPLY_SKIP',
+  group: index === 1 ? 'urgent' : 'decision', status: 'DRAFT_PENDING', owner_takeover: index === 1, approved_actions: [], version: 1, last_turn_id: index === 2 ? 3 : 4,
+  action_title: index === 1 ? 'Laporan pelanggan' : 'Skip makan sore',
+  summary_line: 'Senin, 21 Desember · 1 porsi',
+  title: 'Dugaan alergen pada makanan',
+  subtitle: 'Nadia melaporkan ada udang dalam makanannya. Periksa pesanan dan hubungi Nadia.', received_time: index === 2 ? '09:15' : '09:16',
+  date_label: '19 Des 2026', tags: [], package_id: 'pkg-1',
+  dietary_notes: index === 0 ? 'Tolong tanpa bawang. Tambahkan telur ke daftar alergi saya juga.'
+    : index === 1 ? 'Saya alergi udang. Tolong pisahkan wadah saya.' : null,
+  allergens: index === 0 ? ['telur'] : index === 1 ? ['udang'] : [],
+  target_slots: index === 1 ? [] : [{ date: dateAt(2), session: 'afternoon' }],
+  messages: [
+    { id: 1, sender_role: 'user', body: 'Pagi, Kak.', time: '09:12' },
+    { id: 2, sender_role: 'admin', body: 'Pagi! Ada yang bisa dibantu?', time: '09:13' },
+    { id: 3, sender_role: 'user', time: '09:15', body: index === 1
+      ? 'Ada udang di makanan pagi ini, Kak. Saya alergi udang. Tolong pisahkan wadah saya. Bisa diganti porsinya?'
+      : 'Senin sore saya izin skip makan ya, Kak.' },
+    ...(index === 2 ? [] : [{ id: 4, sender_role: 'user', time: '09:16', body: index === 1
+      ? 'Senin pagi saya juga mau skip, ada kelas di luar kampus.'
+      : 'Tolong tanpa bawang. Tambahkan telur ke daftar alergi saya juga.' }]),
+  ],
+}));
+export const mockAdminData = {
+  today_iso: mockDate, packages, customers, deliveries,
+  today_stats: { morning: 5, afternoon: 6, skipsApproved: 1 },
+  schedule: [
+    { id: 'night', label: 'Shift malam', start: '21:00', end: '08:00', enabled: true,
+      days: ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] },
+    { id: 'lunch', label: 'Istirahat siang', start: '12:00', end: '14:00', enabled: true,
+      days: ['MON', 'TUE', 'WED', 'THU', 'FRI'] },
+  ],
+  weekly_load: [7, 14, 21].map((start) => ({
+    weekLabel: start + ' Des',
+    days: Array.from({ length: 7 }, (_, d) => {
+      const date = dateAt(start + d - 19);
+      const total = date === mockDate ? 11 : d === 6 ? 0 : 18 + ((d * 13 + start) % 65);
+      const morning = Math.floor(total / 2);
+      return { date, label: (start + d) + ' Desember', total, morning, afternoon: total - morning };
+    }),
+  })),
+};
+export { drafts as mockDrafts };
+
+// Stage all changes on copies. A failed review leaves the preview untouched.
+export function applyMockReview(actions, customer, deliveries, packages) {
+  const rows = deliveries.map(row => ({ ...row }));
+  const profile = { ...customer };
+  const mine = () => rows.filter(row => row.customer_id === profile.id && row.status !== 'CANCELLED');
+  const slotKey = row => row.delivery_date + (row.session === 'morning' ? '0' : '1');
+  const ordered = ['ESCALATE_OWNER', 'CANCEL_SKIP', 'APPLY_SKIP', 'UPDATE_DIETARY', 'RENEW_PACKAGE'];
+  const batch = [...actions].sort((a, b) => ordered.indexOf(a.action) - ordered.indexOf(b.action));
+  const targets = new Map();
+  for (const item of batch) {
+    for (const slot of expandedSlots(item)) {
+      const row = mine().find(d => d.delivery_date === slot.date && d.session === slot.session);
+      if (row?.status !== (item.action === 'CANCEL_SKIP' ? 'SKIPPED' : 'SCHEDULED') || targets.has(row)) {
+        throw new Error('Porsi tidak tersedia. Periksa kembali tanggal dan sesi.');
+      }
+      targets.set(row, item);
+    }
+  }
+  function append(count) {
+    while (count-- > 0) {
+      const last = rows.filter(row => row.customer_id === profile.id && (row.status !== 'CANCELLED' || targets.has(row))).sort((a, b) => slotKey(a).localeCompare(slotKey(b))).at(-1);
+      const date = new Date(last?.delivery_date ?? mockDate);
+      const sameDay = last?.session === 'morning';
+      if (!sameDay) date.setUTCDate(date.getUTCDate() + 1);
+      while (date.getUTCDay() === 0) date.setUTCDate(date.getUTCDate() + 1);
+      rows.push({ ...profile, id: crypto.randomUUID(), customer_id: profile.id,
+        delivery_date: date.toISOString().slice(0, 10), session: sameDay ? 'afternoon' : 'morning', status: 'SCHEDULED' });
+    }
+  }
+  for (const [row, item] of targets) {
+    if (item.action === 'CANCEL_SKIP') {
+      const tail = mine().filter(d => d.status === 'SCHEDULED').sort((a, b) => slotKey(a).localeCompare(slotKey(b))).at(-1);
+      if (!tail || targets.has(tail) || slotKey(tail) <= slotKey(row)) throw new Error('Porsi pengganti tidak tersedia.');
+      rows.splice(rows.indexOf(tail), 1);
+      row.status = 'SCHEDULED';
+    } else {
+      row.status = item.action === 'APPLY_SKIP' ? 'SKIPPED' : 'CANCELLED';
+      append(item.action === 'APPLY_SKIP' ? 1 : item.compensation_quota ?? 0);
+    }
+  }
+  for (const item of batch) {
+    if (item.action === 'UPDATE_DIETARY') {
+      profile.allergens = item.allergens;
+      profile.dietary_notes = item.dietary_notes;
+    }
+    if (item.action === 'RENEW_PACKAGE') {
+      const pack = packages.find(p => p.id === item.package_id);
+      profile.package_name = pack.name;
+      append(pack.meals_included);
+    }
+  }
+  profile.remaining_quota = mine().filter(d => d.status === 'SCHEDULED').length;
+  for (const row of mine()) Object.assign(row, { ...profile, id: row.id });
+  return { profile, rows };
+}

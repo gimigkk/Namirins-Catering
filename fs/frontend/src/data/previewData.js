@@ -1,8 +1,9 @@
-// Local Excel Source of Truth (loaded from gitignored excelSource.local.json).
-// Zero hardcoded dummy/placeholder customers or fake HITL queues.
+import { mockAdminData, mockDrafts } from './mockAdminData.js';
+
+export const MOCK_MODE = import.meta.env.DEV && import.meta.env.MODE === 'mock';
 
 const localModules = import.meta.glob('./excelSource.local.json', { eager: true });
-const excel = localModules['./excelSource.local.json']?.default || null;
+const excel = MOCK_MODE ? mockAdminData : localModules['./excelSource.local.json']?.default || null;
 
 export const CANONICAL_ALLERGENS = [
   'udang',
@@ -12,6 +13,7 @@ export const CANONICAL_ALLERGENS = [
   'ikan',
   'cumi',
   'kepiting',
+  'seafood',
   'gluten',
   'kedelai',
 ];
@@ -30,7 +32,7 @@ export const INITIAL_CUSTOMERS = excel?.customers || [];
 
 export const INITIAL_WEEKLY_LOAD = excel?.weekly_load || [];
 
-export const INITIAL_HITL_DRAFTS = [];
+export const INITIAL_HITL_DRAFTS = MOCK_MODE ? mockDrafts : [];
 
 export const INITIAL_MANIFEST_DELIVERIES = excel?.deliveries || [];
 
@@ -38,7 +40,7 @@ export const INITIAL_PENDING_SUBS = [];
 
 export const INITIAL_CONFIG = {
   bot_mode_override: 'PASSIVE',
-  bot_schedule: [],
+  bot_schedule: MOCK_MODE ? mockAdminData.schedule : [],
   today_menu: {
     morning: '',
     afternoon: '',

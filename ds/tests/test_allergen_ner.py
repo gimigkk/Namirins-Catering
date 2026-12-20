@@ -60,3 +60,19 @@ from ds.allergens.allergen_ner import extract_dietary_allergens
 )
 def test_extract_dietary_allergens(turns, allergens):
     assert extract_dietary_allergens(turns) == {"dietary_notes": turns, "allergens": allergens}
+
+
+@pytest.mark.parametrize("text, notes, labels", [
+    ("Senin skip ya, saya alergi telur", "saya alergi telur", ["telur"]),
+    ("Senin skip\nTolong tanpa bawang", "Tolong tanpa bawang", []),
+    ("Oh iya, tolong tambahkan telur ke daftar alergi saya juga.", "tolong tambahkan telur ke daftar alergi saya juga", ["telur"]),
+    ("Saya alergi kepiting", "Saya alergi kepiting", ["kepiting"]),
+    ("Saya alergi udang\nSaya sudah tidak alergi udang", "Saya alergi udang\nSaya sudah tidak alergi udang", []),
+    ("Aku gabisa makan udang", "Aku gabisa makan udang", []),
+    ("Teman saya alergi ikan", "Teman saya alergi ikan", []),
+    ("Menu hari ini ada udang?", None, []),
+    ("Saya alergi telur?", None, []),
+])
+def test_review_dietary(text, notes, labels):
+    from ds.allergens.allergen_ner import review_dietary
+    assert review_dietary(text) == {"dietary_notes": notes, "allergens": labels}

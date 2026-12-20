@@ -10,37 +10,7 @@ import {
 } from '../services/hitl.js';
 
 const OPEN_STATUSES = new Set(['DRAFT_PENDING', 'PROCESSING_DEGRADED']);
-const ACTIONS = [
-  'APPLY_SKIP',
-  'CANCEL_SKIP',
-  'UPDATE_DIETARY',
-  'RENEW_PACKAGE',
-  'QUERY_ONLY',
-  'ESCALATE_OWNER',
-  'CUTOFF_REJECTED',
-  'DEGRADED_MANUAL',
-  'CLARIFY',
-  'NEEDS_REVIEW_CLARIFY',
-  'COMPENSATE_QUOTA',
-  'CANCEL_PORTION_ONLY',
-  'LOG_ESCALATION_ONLY',
-];
-const URGENT_RESOLUTIONS = ['COMPENSATE_QUOTA', 'CANCEL_PORTION_ONLY', 'LOG_ESCALATION_ONLY'];
-const CUSTOMER_ACTIONS = new Set([
-  'APPLY_SKIP',
-  'CANCEL_SKIP',
-  'UPDATE_DIETARY',
-  'RENEW_PACKAGE',
-  'COMPENSATE_QUOTA',
-  'CANCEL_PORTION_ONLY',
-]);
-const SLOT_MUTATION_ACTIONS = new Set([
-  'APPLY_SKIP',
-  'CANCEL_SKIP',
-  'RENEW_PACKAGE',
-  'COMPENSATE_QUOTA',
-  'CANCEL_PORTION_ONLY',
-]);
+const executionOrder = ['ESCALATE_OWNER', 'CANCEL_SKIP', 'APPLY_SKIP', 'UPDATE_DIETARY', 'RENEW_PACKAGE', 'QUERY_ONLY'];
 const FOLLOWUP_ACTIONS = new Set([
   'CUTOFF_REJECTED',
   'DEGRADED_MANUAL',
@@ -59,9 +29,6 @@ const ACTION_LABELS = {
   DEGRADED_MANUAL: 'Tinjau Manual',
   CLARIFY: 'Klarifikasi Tanggal & Sesi',
   NEEDS_REVIEW_CLARIFY: 'Klarifikasi Tanggal & Sesi',
-  COMPENSATE_QUOTA: 'Kompensasi Kuota',
-  CANCEL_PORTION_ONLY: 'Batalkan Porsi Tanpa Kompensasi',
-  LOG_ESCALATION_ONLY: 'Catat Eskalasi Saja',
 };
 
 const DATE_LABEL_FORMATTER = new Intl.DateTimeFormat('id-ID', {
@@ -85,20 +52,65 @@ const slotSchema = Joi.object({
   session: Joi.string().valid('morning', 'afternoon', 'both').required(),
 });
 
-const overrideSchema = Joi.object({
-  action: Joi.string().valid(...ACTIONS),
-  target_slots: Joi.array().items(slotSchema).max(100),
-  package_id: Joi.string().trim().min(1).max(64),
-  dietary_notes: Joi.string().allow('', null).max(4000),
-  allergens: Joi.array().items(Joi.string().trim().min(1).max(80)).max(50),
-  compensation_quota: Joi.number().integer().min(0).max(100),
-  urgent_resolution: Joi.string().valid(...URGENT_RESOLUTIONS),
-  note: Joi.string().allow('', null).max(2000),
+const actionSchema = (action, fields = {}) => Joi.object({
+  action: Joi.string().valid(action).required(),
+  note: Joi.string().allow('').max(2000),
+  ...fields,
 });
+const targets = Joi.array().items(slotSchema).min(1).max(100).required();
+const escalation = (resolution, fields = {}) => actionSchema('ESCALATE_OWNER', {
+  urgent_resolution: Joi.string().valid(resolution).required(), ...fields,
+});
+const oneSlot = targets.length(1);
+const reviewedAction = Joi.alternatives().try(
+  actionSchema('APPLY_SKIP', { target_slots: targets }),
+  actionSchema('CANCEL_SKIP', { target_slots: targets }),
+  actionSchema('UPDATE_DIETARY', {
+    expected_dietary: Joi.object({
+      dietary_notes: Joi.string().allow('').required(),
+      allergens: Joi.array().items(Joi.string()).required(),
+    }).required(),
+    dietary_notes: Joi.string().allow('').max(2000).required(),
+    allergens: Joi.array().items(Joi.string().trim().min(1).max(64)).max(50).required(),
+  }),
+  actionSchema('RENEW_PACKAGE', { package_id: Joi.string().trim().min(1).max(64).required() }),
+  actionSchema('QUERY_ONLY'),
+  escalation('LOG_ESCALATION_ONLY'),
+  escalation('CANCEL_PORTION_ONLY', { target_slots: oneSlot }),
+  escalation('COMPENSATE_QUOTA', {
+    target_slots: oneSlot, compensation_quota: Joi.number().integer().min(1).max(10).required(),
+  }),
+);
+
+function reviewedActions(items, draft) {
+  const urgent = draft.ai_action === 'ESCALATE_OWNER';
+  if (items.some(item => item.action === 'ESCALATE_OWNER') !== urgent ||
+      (urgent && items[0].action !== 'ESCALATE_OWNER') ||
+      (items.length > 1 && items.some(item => item.action === 'QUERY_ONLY'))) {
+    throw httpError(400, 'INVALID_ACTIONS', 'Tindakan tidak sesuai dengan jenis draf.');
+  }
+  const seen = new Set();
+  for (const item of items) {
+    if (!item.target_slots) continue;
+    const slots = item.target_slots.flatMap(slot => normalizeTargetSlots([slot]));
+    if (item.action === 'ESCALATE_OWNER' && slots.length !== 1) {
+      throw httpError(400, 'INVALID_PORTION', 'Pilih satu porsi terdampak.');
+    }
+    for (const slot of slots) {
+      const key = slot.date + slot.session;
+      if (seen.has(key)) throw httpError(400, 'DUPLICATE_SLOT', 'Satu porsi hanya boleh diubah sekali.');
+      seen.add(key);
+    }
+    item.target_slots = slots;
+  }
+  return items.sort((a, b) => executionOrder.indexOf(a.action) - executionOrder.indexOf(b.action));
+}
 
 const approveSchema = Joi.object({
   expected_version: Joi.number().integer().min(1).required(),
-  override_payload: overrideSchema.default({}),
+  override_payload: Joi.object({
+    actions: Joi.array().items(reviewedAction).min(1).max(5).unique('action').required(),
+  }).required(),
   send_receipt: Joi.boolean().default(true),
 });
 
@@ -199,8 +211,8 @@ function decorateDraft(row) {
     messages: [],
   };
   if (row.ai_action === 'ESCALATE_OWNER') {
-    draft.title = 'Dugaan bahaya makanan';
-    draft.subtitle = 'Bot dibungkam untuk chat ini sampai Admin menangani langsung.';
+    draft.title = 'Laporan perlu ditinjau';
+    draft.subtitle = 'Balasan otomatis dijeda. Periksa percakapan dan hubungi pelanggan.';
     draft.highlight_red = true;
   }
   return draft;
@@ -283,23 +295,8 @@ async function getSubscriptionPackage(client, subscriptionId) {
             p.delivery_days, p.sessions_allowed
        FROM subscriptions s
        JOIN packages p ON p.id = s.package_id
-      WHERE s.id = $1`,
+      WHERE s.id = $1 AND s.status = 'ACTIVE'`,
     [subscriptionId],
-  );
-  return row || null;
-}
-
-async function getActiveSubscription(client, customerId) {
-  const { rows: [row] } = await client.query(
-    `SELECT s.id, s.customer_id, s.package_id,
-            p.delivery_days, p.sessions_allowed
-       FROM subscriptions s
-       JOIN packages p ON p.id = s.package_id
-      WHERE s.customer_id = $1 AND s.status = 'ACTIVE'
-      ORDER BY s.created_at DESC
-      LIMIT 1
-      FOR UPDATE OF s`,
-    [customerId],
   );
   return row || null;
 }
@@ -310,6 +307,7 @@ async function insertFreeDeliveries(client, {
   packageRow,
   count,
   source,
+  excludedSlot,
 }) {
   if (count <= 0) return [];
   const allowedDays = new Set(
@@ -332,6 +330,7 @@ async function insertFreeDeliveries(client, {
     [customerId],
   );
   const occupied = new Set();
+  if (excludedSlot) occupied.add(excludedSlot.date + '|' + excludedSlot.session);
   let maxSlot = null;
   for (const row of active) {
     const date = toIsoDate(row.delivery_date);
@@ -355,7 +354,7 @@ async function insertFreeDeliveries(client, {
         if (comparison <= 0) continue;
       }
       const key = `${date}|${session}`;
-      if (occupied.has(key)) continue;
+      if (occupied.has(key) || !isSlotBeforeCutoff(date, session)) continue;
       const { rows: [row] } = await client.query(
         `INSERT INTO catering_deliveries
            (subscription_id, customer_id, delivery_date, session, status, source)
@@ -374,106 +373,80 @@ async function insertFreeDeliveries(client, {
   return inserted;
 }
 
-async function applySkipSlots(client, customerId, slots) {
-  let mutated = false;
-  for (const slot of slots) {
-    const delivery = await findDeliveryForUpdate(client, customerId, slot);
-    if (!delivery || delivery.status !== 'SCHEDULED') continue;
-    await client.query(
-      `UPDATE catering_deliveries
-          SET status = 'SKIPPED', source = 'HITL_WA', updated_at = NOW()
-        WHERE id = $1`,
-      [delivery.id],
-    );
-    const subscription = await getSubscriptionPackage(client, delivery.subscription_id);
-    if (!subscription) {
-      throw httpError(404, 'SUBSCRIPTION_NOT_FOUND', 'Langganan untuk slot ini tidak ditemukan.');
-    }
-    await insertFreeDeliveries(client, {
-      subscriptionId: subscription.id,
-      customerId,
-      packageRow: subscription,
-      count: 1,
-      source: 'HITL_WA',
-    });
-    mutated = true;
-  }
-  return mutated;
-}
-
-async function cancelSkipSlots(client, customerId, slots) {
-  let mutated = false;
-  for (const slot of slots) {
-    if (!isSlotBeforeCutoff(slot.date, slot.session)) {
-      throw httpError(409, 'CUTOFF_EXCEEDED', 'Batas waktu pembatalan skip sudah terlewat.');
-    }
-    const delivery = await findDeliveryForUpdate(client, customerId, slot);
-    if (!delivery || delivery.status !== 'SKIPPED') continue;
-    const { rows: [tail] } = await client.query(
-      `SELECT id, delivery_date::text AS delivery_date, session
-         FROM catering_deliveries
-        WHERE subscription_id = $1 AND status = 'SCHEDULED' AND id <> $2
-        ORDER BY delivery_date DESC,
-                 CASE session WHEN 'afternoon' THEN 2 ELSE 1 END DESC,
-                 id DESC
-        LIMIT 1
-        FOR UPDATE`,
-      [delivery.subscription_id, delivery.id],
-    );
-    if (!tail) {
-      throw httpError(409, 'TAIL_NOT_FOUND', 'Slot pengganti untuk pembatalan skip tidak ditemukan.');
-    }
-    const tailSlot = { date: toIsoDate(tail.delivery_date), session: tail.session };
-    const targetSlot = { date: delivery.delivery_date, session: delivery.session };
-    if (!tailSlot.date || compareSlots(tailSlot, targetSlot) <= 0) {
-      throw httpError(409, 'TAIL_NOT_FOUND', 'Slot pengganti untuk pembatalan skip tidak ditemukan.');
-    }
-    await client.query(
-      `UPDATE catering_deliveries
-          SET status = 'SCHEDULED', source = 'HITL_WA', updated_at = NOW()
-        WHERE id = $1`,
-      [delivery.id],
-    );
-    await client.query('DELETE FROM catering_deliveries WHERE id = $1', [tail.id]);
-    mutated = true;
-  }
-  return mutated;
-}
-
-async function cancelPortionSlots(client, customerId, slots) {
-  let mutated = false;
-  for (const slot of slots) {
-    const delivery = await findDeliveryForUpdate(client, customerId, slot);
-    if (!delivery || delivery.status !== 'SCHEDULED') continue;
-    await client.query(
-      `UPDATE catering_deliveries
-          SET status = 'CANCELLED', source = 'HITL_WA', updated_at = NOW()
-        WHERE id = $1`,
-      [delivery.id],
-    );
-    mutated = true;
-  }
-  return mutated;
-}
-
-async function updateDietary(client, customerId, override, draft) {
-  const notes = override.dietary_notes !== undefined ? override.dietary_notes : draft.dietary_notes;
-  const allergens = Array.isArray(override.allergens)
-    ? override.allergens
-    : (Array.isArray(draft.allergens) ? draft.allergens : []);
+async function applySkip(client, customerId, delivery, excludedSlot) {
   await client.query(
+    `UPDATE catering_deliveries
+        SET status = 'SKIPPED', source = 'HITL_WA', updated_at = NOW()
+      WHERE id = $1`,
+    [delivery.id],
+  );
+  const subscription = await getSubscriptionPackage(client, delivery.subscription_id);
+  if (!subscription) {
+    throw httpError(404, 'SUBSCRIPTION_NOT_FOUND', 'Langganan untuk slot ini tidak ditemukan.');
+  }
+  await insertFreeDeliveries(client, {
+    subscriptionId: subscription.id,
+    customerId,
+    packageRow: subscription,
+    count: 1, excludedSlot,
+    source: 'HITL_WA',
+  });
+}
+
+async function cancelSkip(client, delivery, protectedIds) {
+  const { rows: [tail] } = await client.query(
+    `SELECT id, delivery_date::text AS delivery_date, session
+       FROM catering_deliveries
+      WHERE subscription_id = $1 AND status = 'SCHEDULED' AND id <> $2
+      ORDER BY delivery_date DESC,
+               CASE session WHEN 'afternoon' THEN 2 ELSE 1 END DESC,
+               id DESC
+      LIMIT 1
+      FOR UPDATE`,
+    [delivery.subscription_id, delivery.id],
+  );
+  if (!tail || protectedIds.has(tail.id)) {
+    throw httpError(409, 'TAIL_NOT_FOUND', 'Slot pengganti untuk pembatalan skip tidak ditemukan.');
+  }
+  const tailSlot = { date: toIsoDate(tail.delivery_date), session: tail.session };
+  const targetSlot = { date: delivery.delivery_date, session: delivery.session };
+  if (!tailSlot.date || compareSlots(tailSlot, targetSlot) <= 0) {
+    throw httpError(409, 'TAIL_NOT_FOUND', 'Slot pengganti untuk pembatalan skip tidak ditemukan.');
+  }
+  await client.query(
+    `UPDATE catering_deliveries
+        SET status = 'SCHEDULED', source = 'HITL_WA', updated_at = NOW()
+      WHERE id = $1`,
+    [delivery.id],
+  );
+  await client.query('DELETE FROM catering_deliveries WHERE id = $1', [tail.id]);
+}
+
+async function cancelPortion(client, delivery) {
+  await client.query(
+    `UPDATE catering_deliveries
+        SET status = 'CANCELLED', source = 'HITL_WA', updated_at = NOW()
+      WHERE id = $1`,
+    [delivery.id],
+  );
+}
+
+async function updateDietary(client, customerId, item) {
+  const prior = item.expected_dietary;
+  const { rowCount } = await client.query(
     `UPDATE users
         SET dietary_notes = $1, allergens = $2, updated_at = NOW()
-      WHERE id = $3`,
-    [notes ?? '', allergens, customerId],
+      WHERE id = $3 AND dietary_notes = $4 AND allergens = $5::text[]`,
+    [item.dietary_notes, item.allergens, customerId, prior.dietary_notes, prior.allergens],
   );
+  if (!rowCount) throw httpError(409, 'DIETARY_CHANGED', 'Profil pantangan berubah. Tinjau ulang data pelanggan.');
 }
 
 async function renewPackage(client, {
   customerId,
   adminId,
-  override,
   packageId,
+  excludedSlot,
 }) {
   if (!packageId) {
     throw httpError(400, 'PACKAGE_REQUIRED', 'Paket perpanjangan wajib dipilih.');
@@ -496,29 +469,68 @@ async function renewPackage(client, {
     subscriptionId: subscription.id,
     customerId,
     packageRow: pack,
-    count: Number(pack.meals_included),
+    count: Number(pack.meals_included), excludedSlot,
     source: 'HITL_WA',
   });
-  void override;
 }
 
-function receiptBody(action) {
-  if (action === 'APPLY_SKIP') {
-    return 'Halo kak, permintaan skip makan sudah dikonfirmasi Admin. Terima kasih.';
+async function applyBatch(client, draft, actions, adminId) {
+  const customerId = draft.customer_id;
+  if (actions.some(item => item.target_slots || ['UPDATE_DIETARY', 'RENEW_PACKAGE'].includes(item.action))) {
+    if (!customerId) throw httpError(409, 'CUSTOMER_REQUIRED', 'Draf belum terhubung ke pelanggan.');
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('cust:' || $1::text))", [customerId]);
   }
-  if (action === 'CANCEL_SKIP') {
-    return 'Halo kak, pembatalan skip sudah dikonfirmasi Admin. Terima kasih.';
+
+  // Resolve every original delivery before a replacement can become another target.
+  // Do not immediately re-create a cancelled portion as a replacement or renewal.
+  const excludedSlot = actions[0].action === 'ESCALATE_OWNER' ? actions[0].target_slots?.[0] : null;
+  const targetsBySlot = new Map();
+  const protectedIds = new Set();
+  for (const item of actions) {
+    for (const slot of item.target_slots ?? []) {
+      if (item.action !== 'ESCALATE_OWNER' && !isSlotBeforeCutoff(slot.date, slot.session)) {
+        throw httpError(409, 'CUTOFF_EXCEEDED', 'Batas waktu perubahan sudah terlewat.');
+      }
+      const row = await findDeliveryForUpdate(client, customerId, slot);
+      if (row?.status !== (item.action === 'CANCEL_SKIP' ? 'SKIPPED' : 'SCHEDULED')) {
+        throw httpError(409, 'SLOT_UNAVAILABLE', 'Status porsi tidak sesuai. Periksa kembali jadwal pelanggan.');
+      }
+      targetsBySlot.set(slot, row);
+      protectedIds.add(row.id);
+    }
   }
-  if (action === 'UPDATE_DIETARY') {
-    return 'Halo kak, catatan alergi dan pantangan sudah diperbarui Admin. Terima kasih.';
+
+  for (const item of actions) {
+    for (const slot of item.target_slots ?? []) {
+      const row = targetsBySlot.get(slot);
+      if (item.action === 'APPLY_SKIP') await applySkip(client, customerId, row, excludedSlot);
+      else if (item.action === 'CANCEL_SKIP') await cancelSkip(client, row, protectedIds);
+      else {
+        await cancelPortion(client, row);
+        if (item.urgent_resolution === 'COMPENSATE_QUOTA') {
+          const subscription = await getSubscriptionPackage(client, row.subscription_id);
+          if (!subscription) throw httpError(409, 'NO_ACTIVE_SUBSCRIPTION', 'Langganan tidak aktif.');
+          await insertFreeDeliveries(client, {
+            subscriptionId: subscription.id, customerId, packageRow: subscription,
+            count: item.compensation_quota, excludedSlot, source: 'HITL_WA',
+          });
+        }
+      }
+    }
+    if (item.action === 'UPDATE_DIETARY') await updateDietary(client, customerId, item);
+    if (item.action === 'RENEW_PACKAGE') {
+      await renewPackage(client, { customerId, adminId, packageId: item.package_id, excludedSlot });
+    }
   }
-  if (action === 'RENEW_PACKAGE') {
-    return 'Halo kak, perpanjangan paket sudah diaktifkan Admin. Terima kasih.';
-  }
-  if (action === 'COMPENSATE_QUOTA' || action === 'CANCEL_PORTION_ONLY') {
-    return 'Halo kak, laporan porsi makan kakak sudah ditangani Admin. Terima kasih.';
-  }
-  return 'Halo kak, permintaan kakak sudah dikonfirmasi Admin. Terima kasih.';
+  return protectedIds.size > 0 || actions.some(item => item.action === 'RENEW_PACKAGE');
+}
+
+function receiptBody(actions) {
+  const labels = {
+    APPLY_SKIP: 'skip makan', CANCEL_SKIP: 'pembatalan skip', UPDATE_DIETARY: 'perubahan pantangan',
+    RENEW_PACKAGE: 'perpanjangan paket', QUERY_ONLY: 'pesan kakak',
+  };
+  return 'Halo kak, Admin sudah meninjau ' + actions.map(item => labels[item.action]).join(' dan ') + '. Terima kasih.';
 }
 
 export function createAdminHitlRouter({ db, guards, sse } = {}) {
@@ -530,7 +542,15 @@ export function createAdminHitlRouter({ db, guards, sse } = {}) {
   router.get('/', async (_req, res) => {
     try {
       const { rows } = await db.query(
-        `SELECT d.*, u.full_name AS customer_name, u.phone AS customer_phone
+        `SELECT d.*, EXISTS (SELECT 1 FROM hitl_drafts h WHERE h.chat_key = d.chat_key AND h.owner_takeover) AS chat_held,
+                u.full_name AS customer_name, u.phone AS customer_phone,
+                COALESCE((
+                  SELECT jsonb_agg(jsonb_build_object('date', meal.delivery_date, 'session', meal.session,
+                           'status', meal.status) ORDER BY meal.delivery_date, meal.session DESC)
+                    FROM catering_deliveries meal
+                   WHERE d.status IN ('DRAFT_PENDING','PROCESSING_DEGRADED')
+                     AND meal.customer_id = d.customer_id AND meal.status IN ('SCHEDULED','SKIPPED')
+                ), '[]'::jsonb) AS delivery_options
            FROM hitl_drafts d
            LEFT JOIN users u ON u.id = d.customer_id
           WHERE d.status IN ('DRAFT_PENDING', 'PROCESSING_DEGRADED', 'APPROVED', 'REJECTED')
@@ -602,64 +622,12 @@ export function createAdminHitlRouter({ db, guards, sse } = {}) {
               AND sender_role <> 'bot'`,
           [draft.chat_key],
         );
-        if (Number(draft.last_turn_id) < Number(watermark?.max_id ?? 0)) {
+        if (BigInt(draft.last_turn_id) < BigInt(watermark?.max_id ?? 0)) {
           throw staleError(draft);
         }
 
-        const rawAction = override.action || draft.ai_action;
-        let action = rawAction;
-        if (action === 'ESCALATE_OWNER' && override.urgent_resolution) {
-          action = override.urgent_resolution;
-        }
-        const targetSlots = normalizeTargetSlots(
-          override.target_slots !== undefined ? override.target_slots : draft.target_slots,
-        );
-        if (CUSTOMER_ACTIONS.has(action) && !draft.customer_id) {
-          throw httpError(409, 'CUSTOMER_REQUIRED', 'Draf belum terhubung ke pelanggan.');
-        }
-        if (SLOT_MUTATION_ACTIONS.has(action) && draft.customer_id) {
-          await client.query(
-            "SELECT pg_advisory_xact_lock(hashtext('cust:' || $1::text))",
-            [draft.customer_id],
-          );
-        }
-
-        let manifestMutated = false;
-        if (action === 'APPLY_SKIP') {
-          manifestMutated = await applySkipSlots(client, draft.customer_id, targetSlots);
-        } else if (action === 'CANCEL_SKIP') {
-          manifestMutated = await cancelSkipSlots(client, draft.customer_id, targetSlots);
-        } else if (action === 'UPDATE_DIETARY') {
-          await updateDietary(client, draft.customer_id, override, draft);
-        } else if (action === 'RENEW_PACKAGE') {
-          await renewPackage(client, {
-            customerId: draft.customer_id,
-            adminId,
-            override,
-            packageId: override.package_id,
-          });
-          manifestMutated = true;
-        } else if (action === 'COMPENSATE_QUOTA' || action === 'CANCEL_PORTION_ONLY') {
-          const cancelled = await cancelPortionSlots(client, draft.customer_id, targetSlots);
-          manifestMutated = cancelled;
-          if (action === 'COMPENSATE_QUOTA') {
-            const count = override.compensation_quota ?? 1;
-            if (count > 0) {
-              const subscription = await getActiveSubscription(client, draft.customer_id);
-              if (!subscription) {
-                throw httpError(409, 'NO_ACTIVE_SUBSCRIPTION', 'Pelanggan tidak memiliki langganan aktif.');
-              }
-              await insertFreeDeliveries(client, {
-                subscriptionId: subscription.id,
-                customerId: draft.customer_id,
-                packageRow: subscription,
-                count,
-                source: 'HITL_WA',
-              });
-              manifestMutated = true;
-            }
-          }
-        }
+        const actions = reviewedActions(override.actions, draft);
+        const manifestMutated = await applyBatch(client, draft, actions, adminId);
 
         await client.query(
           `UPDATE chat_messages
@@ -668,32 +636,21 @@ export function createAdminHitlRouter({ db, guards, sse } = {}) {
           [draft.id, draft.chat_key],
         );
 
-        const dietaryNotes = override.dietary_notes !== undefined
-          ? (override.dietary_notes ?? '')
-          : draft.dietary_notes;
-        const allergens = Array.isArray(override.allergens)
-          ? override.allergens
-          : (Array.isArray(draft.allergens) ? draft.allergens : []);
         const { rows: [updated] } = await client.query(
           `UPDATE hitl_drafts
-              SET status = 'APPROVED',
-                  resolved_by = $1,
-                  resolved_at = NOW(),
-                  updated_at = NOW(),
-                  target_slots = $2::jsonb,
-                  dietary_notes = $3,
-                  allergens = $4::text[]
-            WHERE id = $5
-            RETURNING *`,
-          [adminId, JSON.stringify(targetSlots), dietaryNotes, allergens, draft.id],
+              SET status = 'APPROVED', resolved_by = $1, resolved_at = NOW(),
+                  updated_at = NOW(), approved_actions = $2::jsonb
+            WHERE id = $3 RETURNING *`,
+          [adminId, JSON.stringify(actions), draft.id],
         );
 
-        if (sendReceipt !== false) {
+        if (sendReceipt && draft.ai_action !== 'ESCALATE_OWNER' && !draft.owner_takeover) {
           await client.query(
             `INSERT INTO outbox_messages
                (chat_key, wa_chat_id, body, kind, record_as_bot_turn, status, next_retry_at)
-             VALUES ($1, $2, $3, 'APPROVE_RECEIPT', TRUE, 'PENDING', NOW())`,
-            [draft.chat_key, draft.wa_chat_id, receiptBody(action)],
+             SELECT $1::varchar, $2, $3, 'APPROVE_RECEIPT', TRUE, 'PENDING', NOW()
+              WHERE NOT EXISTS (SELECT 1 FROM hitl_drafts WHERE chat_key = $1 AND owner_takeover)`,
+            [draft.chat_key, draft.wa_chat_id, receiptBody(actions)],
           );
         }
 
@@ -758,6 +715,7 @@ export function createAdminHitlRouter({ db, guards, sse } = {}) {
 
       const updated = await withTransaction(db, async (client) => {
         const draft = await lockDraft(client, id);
+        if (!OPEN_STATUSES.has(draft.status)) throw httpError(409, 'DRAFT_NOT_OPEN', 'Draf sudah diselesaikan.');
         const { rows: [existing] } = await client.query(
           'SELECT id, role, phone, full_name FROM users WHERE phone = $1',
           [normalizedPhone],
@@ -791,7 +749,7 @@ export function createAdminHitlRouter({ db, guards, sse } = {}) {
         }
         const { rows: [row] } = await client.query(
           `UPDATE hitl_drafts
-              SET customer_id = $1, updated_at = NOW()
+              SET customer_id = $1, version = version + 1, updated_at = NOW()
             WHERE id = $2
             RETURNING *`,
           [customer.id, draft.id],

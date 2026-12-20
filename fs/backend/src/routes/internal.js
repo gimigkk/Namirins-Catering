@@ -155,6 +155,13 @@ function normalizeMenu(value) {
   };
 }
 
+async function ownerHold(client, chatKey) {
+  const { rows } = await client.query(
+    'SELECT id FROM hitl_drafts WHERE chat_key = $1 AND owner_takeover', [chatKey],
+  );
+  return rows.length > 0;
+}
+
 async function loadRuntime(client, at) {
   const { rows } = await client.query(
     "SELECT key, value FROM app_config WHERE key IN ('bot_mode_override', 'bot_schedule', 'today_menu', 'sop_faq')",
@@ -312,13 +319,34 @@ export function createInternalRouter({ db, config, sse } = {}) {
     let turnId;
     let turnAt = sentAt;
 
-    const inserted = await db.query(
-      `INSERT INTO chat_messages (chat_key, wa_chat_id, wamid, sender_role, body, media_mime, sent_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       ON CONFLICT (wamid) DO NOTHING
-       RETURNING id`,
-      [value.chat_key, value.wa_chat_id, value.wamid, value.sender_role, value.body, value.media_mime, sentAt],
-    );
+    const { inserted, held, reviewId } = await withTransaction(db, async (client) => {
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [value.chat_key]);
+      const inserted = await client.query(
+        `INSERT INTO chat_messages (chat_key, wa_chat_id, wamid, sender_role, body, media_mime, sent_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (wamid) DO NOTHING
+         RETURNING id`,
+        [value.chat_key, value.wa_chat_id, value.wamid, value.sender_role, value.body, value.media_mime, sentAt],
+      );
+      const held = await ownerHold(client, value.chat_key);
+      if (!held || !inserted.rows.length) return { inserted, held };
+
+      // Held chats bypass inference. Advance the review here, preserving the escalation.
+      const { rows: [open] } = await client.query(
+        `UPDATE hitl_drafts SET last_turn_id = $2, version = version + 1, updated_at = NOW()
+         WHERE chat_key = $1 AND status IN ('DRAFT_PENDING','PROCESSING_DEGRADED') RETURNING id`,
+        [value.chat_key, inserted.rows[0].id],
+      );
+      if (open || value.sender_role !== 'user') return { inserted, held, reviewId: open?.id };
+      const { rows: [manual] } = await client.query(
+        `INSERT INTO hitl_drafts (chat_key, wa_chat_id, customer_id, status, last_turn_id, ai_action)
+         SELECT chat_key, $2, customer_id, 'DRAFT_PENDING', $3, 'DEGRADED_MANUAL'
+         FROM hitl_drafts WHERE chat_key = $1 AND owner_takeover RETURNING id`,
+        [value.chat_key, value.wa_chat_id, inserted.rows[0].id],
+      );
+      return { inserted, held, reviewId: manual.id };
+    });
+    if (reviewId) sse?.publish?.('hitl.updated', { id: reviewId, ts: new Date().toISOString() });
     if (inserted.rows.length > 0) {
       turnId = Number(inserted.rows[0].id);
     } else {
@@ -335,6 +363,7 @@ export function createInternalRouter({ db, config, sse } = {}) {
 
     res.json({
       duplicate,
+      owner_takeover: held,
       turn_id: turnId,
       active_mode: runtime.active_mode,
       bot_schedule: runtime.bot_schedule,
@@ -371,7 +400,7 @@ export function createInternalRouter({ db, config, sse } = {}) {
         [chatKey],
       );
       const maxTurnId = watermark?.max_id == null ? 0 : Number(watermark.max_id);
-      if (lastTurnId < maxTurnId) return { ignored_stale: true };
+      if (lastTurnId !== maxTurnId) return { ignored_stale: true };
 
       const { rows: [customer] } = await client.query('SELECT id FROM users WHERE phone = $1', [chatKey]);
       const customerId = customer?.id ?? null;
@@ -384,7 +413,9 @@ export function createInternalRouter({ db, config, sse } = {}) {
         [chatKey],
       );
 
+      if (await ownerHold(client, chatKey)) return { ignored_stale: true };
       const action = decision.action;
+      const takeOver = action === 'ESCALATE_OWNER';
       let draft = null;
       let warnings = [];
       let publish = false;
@@ -429,12 +460,12 @@ export function createInternalRouter({ db, config, sse } = {}) {
                  last_turn_id = $4, ai_action = $5, target_slots = $6::jsonb, rejected_slots = $7::jsonb,
                  target_session = $8, package_tier = $9, dietary_notes = $10, allergens = $11::text[],
                  risk_flag = $12, confidence = $13, retraction_hint = FALSE,
-                 validation_warnings = $14::jsonb, updated_at = NOW()
+                 validation_warnings = $14::jsonb, owner_takeover = owner_takeover OR $16, updated_at = NOW()
              WHERE id = $15
              RETURNING id, status, version`,
             [
               waChatId, customerId, status, lastTurnId, action, targetSlots, rejectedSlots,
-              session, tier, dietaryNotes, allergens, riskFlag, confidence, warningsJson, openDraft.id,
+              session, tier, dietaryNotes, allergens, riskFlag, confidence, warningsJson, openDraft.id, takeOver,
             ],
           );
           draft = updated;
@@ -443,12 +474,12 @@ export function createInternalRouter({ db, config, sse } = {}) {
             `INSERT INTO hitl_drafts
                (chat_key, wa_chat_id, customer_id, status, version, last_turn_id, ai_action,
                 target_slots, rejected_slots, target_session, package_tier, dietary_notes,
-                allergens, risk_flag, confidence, retraction_hint, validation_warnings)
-             VALUES ($1, $2, $3, $4, 1, $5, $6, $7::jsonb, $8::jsonb, $9, $10, $11, $12::text[], $13, $14, FALSE, $15::jsonb)
+                allergens, risk_flag, confidence, retraction_hint, validation_warnings, owner_takeover)
+             VALUES ($1, $2, $3, $4, 1, $5, $6, $7::jsonb, $8::jsonb, $9, $10, $11, $12::text[], $13, $14, FALSE, $15::jsonb, $16)
              RETURNING id, status, version`,
             [
               chatKey, waChatId, customerId, status, lastTurnId, action, targetSlots, rejectedSlots,
-              session, tier, dietaryNotes, allergens, riskFlag, confidence, warningsJson,
+              session, tier, dietaryNotes, allergens, riskFlag, confidence, warningsJson, takeOver,
             ],
           );
           draft = inserted;
@@ -476,7 +507,7 @@ export function createInternalRouter({ db, config, sse } = {}) {
         ],
       );
 
-      if (typeof agentReplyText === 'string' && agentReplyText.length > 0) {
+      if (!takeOver && typeof agentReplyText === 'string' && agentReplyText.length > 0) {
         await client.query(
           `INSERT INTO outbox_messages (chat_key, wa_chat_id, body, kind, record_as_bot_turn)
            VALUES ($1, $2, $3, 'AGENT_BOT_REPLY', TRUE)`,
@@ -555,6 +586,7 @@ export function createInternalRouter({ db, config, sse } = {}) {
         chat_key: row.chat_key,
         wa_chat_id: row.wa_chat_id,
         turn_id: Number(row.turn_id),
+        owner_takeover: await ownerHold(db, row.chat_key),
         active_mode: runtime.active_mode,
         clock_wib: formatWib(lastTurnAt),
         turns,

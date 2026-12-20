@@ -281,29 +281,6 @@
   }
 }
 
-/* Sticky Approve/Reject bar for DraftDetailPage on mobile (<1024px) */
-.sticky-draft-bar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 45;
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(10px);
-  border-top: 1px solid var(--border);
-  padding: 12px 16px max(12px, env(safe-area-inset-bottom, 12px));
-}
-
-@media (min-width: 1024px) {
-  .sticky-draft-bar {
-    position: static;
-    background: transparent;
-    backdrop-filter: none;
-    border-top: 0;
-    padding: 0;
-  }
-}
-
 /* Desktop Sidebar Rail */
 .desktop-rail {
   display: none;
@@ -537,4 +514,176 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Kitchen portal */
+.admin-ui {
+  --dark: #1c1c1f;
+  --lime: #dafa79;
+  --border: #e5e7ec;
+  --shadow-card: 0 2px 6px #192e4a06;
+  --shadow-float: 0 5px 16px #192e4a24;
+  font-family: -apple-system, BlinkMacSystemFont, "Plus Jakarta Sans", system-ui, sans-serif;
+  position: relative;
+  background-color: #f5f7fa;
+  isolation: isolate;
+}
+.admin-ui::before {
+  content: "";
+  position: fixed;
+  inset: -40px -12% auto -12%;
+  height: 400px;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse 62% 260px at 18% 8%, rgba(30, 64, 175, 0.42) 0%, rgba(37, 99, 235, 0.28) 34%, rgba(96, 165, 250, 0.12) 66%, transparent 100%),
+    radial-gradient(ellipse 64% 250px at 80% 6%, rgba(2, 132, 199, 0.36) 0%, rgba(56, 189, 248, 0.22) 38%, rgba(186, 230, 253, 0.1) 70%, transparent 100%),
+    linear-gradient(180deg, rgba(186, 214, 245, 0.55) 0%, rgba(219, 232, 246, 0.32) 120px, transparent 320px);
+  filter: blur(18px);
+  transform-origin: top center;
+  animation: admin-aurora-drift 18s ease-in-out infinite alternate;
+}
+.admin-ui:has(.chat-red-card) {
+  background-color: #f7f7f9;
+}
+.admin-ui:has(.chat-red-card)::before {
+  background:
+    radial-gradient(ellipse 62% 260px at 18% 8%, rgba(153, 27, 27, 0.44) 0%, rgba(220, 38, 38, 0.28) 34%, rgba(248, 113, 113, 0.12) 66%, transparent 100%),
+    radial-gradient(ellipse 64% 250px at 80% 6%, rgba(194, 65, 12, 0.36) 0%, rgba(251, 146, 60, 0.2) 38%, rgba(254, 215, 170, 0.1) 70%, transparent 100%),
+    linear-gradient(180deg, rgba(245, 194, 192, 0.55) 0%, rgba(250, 224, 222, 0.32) 120px, transparent 320px);
+}
+@keyframes admin-aurora-drift {
+  0% {
+    transform: translate3d(-2%, 0, 0) scale(1);
+    opacity: 0.92;
+  }
+  50% {
+    transform: translate3d(2%, 10px, 0) scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-1%, -6px, 0) scale(1.02);
+    opacity: 0.88;
+  }
+}
+.admin-ui :is(.font-extrabold, .font-bold) { font-weight: 600; }
+.admin-ui h1 { letter-spacing: -.035em; color: #202124; overflow-wrap: anywhere; }
+.admin-ui #home-greeting { font-size: clamp(31px, 8.2vw, 42px); font-weight: 500; line-height: 1.14; letter-spacing: -.047em; }
+.admin-heading { display: flex; align-items: end; justify-content: space-between; gap: 8px; }
+.admin-heading h1 { font-size: clamp(25px, 6.9vw, 34px); line-height: 1.16; font-weight: 600; }
+.admin-heading-sub { margin: 5px 0 0; max-width: 44ch; font-size: 13px; line-height: 1.45; color: var(--ink-muted); }
+.admin-heading img { width: 33%; max-width: 124px; max-height: 105px; object-fit: contain; mix-blend-mode: multiply; }
+.admin-ui .chat-blue-card {
+  background: linear-gradient(115deg, #246aff, #0054d1);
+  box-shadow: 0 3px 8px #005bea12;
+}
+.admin-ui :is(.chat-red-card, .urgent-red-card) {
+  background: linear-gradient(115deg, #dc3020, #ba1c10);
+  box-shadow: 0 3px 8px #b4231812;
+}
+.admin-ui .floating-nav { max-width: 336px; border-radius: 40px; padding: 6px 8px; }
+.admin-ui .floating-nav-btn { flex-direction: row; min-height: 44px; border-radius: 32px; gap: 8px; font-size: 13px; font-weight: 600; }
+.admin-ui .floating-nav-btn[aria-current] { flex: 0 0 36%; gap: 11px; }
+.admin-ui .floating-nav-btn:not([aria-current]) > .truncate { display: none; }
+.admin-ui .draft-actions :is(button, a) { padding-inline: 8px; font-size: 13px; gap: 5px; }
+.admin-ui :is(button, a):focus-visible { outline: 3px solid #337aff; outline-offset: 3px; }
+@media (max-width: 639px) {
+  .admin-ui .app-main { padding-inline: clamp(16px, 5.4vw, 24px); padding-top: 22px; }
+  .admin-ui .app-main > .space-y-5 > :not(:last-child) { margin-bottom: 16px; }
+  .admin-ui .surface-card { border-radius: 22px; }
+  .admin-ui .urgent-red-card > div:first-child { font-size: 11px; }
+}
+
+.admin-ui .app-main { min-width: 0; }
+.admin-ui h2 { letter-spacing: -.02em; }
+.admin-ui .app-main :is(input, select, textarea) { font-variant-numeric: tabular-nums; }
+@media (min-width: 1024px) {
+  .admin-ui .app-main {
+    max-width: 1216px;
+    margin-inline: auto;
+    padding: clamp(30px, 3.3vw, 54px) clamp(24px, 3.5vw, 56px);
+  }
+  .admin-ui .desktop-rail { padding-top: 32px; }
+  .admin-ui .rail-nav-btn { min-height: 48px; font-size: 14px; font-weight: 500; }
+  .admin-ui .rail-nav-btn[aria-current] { font-weight: 600; }
+}
+
+/* WhatsApp decision form */
+.hitl-review { overflow-wrap: anywhere; }
+.hitl-profile > div:first-child > span:first-child {
+  background: #e9eef5 !important;
+  color: #37485e !important;
+  font-weight: 500;
+  font-size: 14px;
+}
+.hitl-review :is(.chat-blue-card, .chat-red-card) { padding-inline: 20px; }
+.hitl-messages { font-size: 14px; line-height: 1.38; }
+.hitl-messages > div {
+  position: relative;
+  border-radius: 14px;
+  padding: 9px 12px;
+  white-space: pre-wrap;
+  display: flow-root;
+  max-width: 90%;
+}
+.hitl-messages > div + div { margin-top: 4px; }
+.hitl-messages > div + [data-first="true"] { margin-top: 12px; }
+.hitl-messages [data-first="true"]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 14px;
+  height: 15px;
+  background: inherit;
+  clip-path: polygon(0 0,100% 0,100% 100%);
+}
+.hitl-messages .bubble-customer[data-first="true"] { border-top-left-radius: 3px; }
+.hitl-messages .bubble-staff[data-first="true"] { border-top-right-radius: 3px; }
+.hitl-messages .bubble-customer::before { left: -7px; }
+.hitl-messages .bubble-staff::before { right: -7px; transform: scaleX(-1); }
+.message-time {
+  float: right;
+  margin: 5px 0 0 12px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: #657184;
+}
+.bubble-staff .message-time { color: #c4ccda; }
+.hitl-select, .hitl-date {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  min-width: 0;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: #f1f3f6;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+.hitl-select { max-width: 70%; text-overflow: ellipsis; }
+.hitl-date { position: relative; background: white; border: 1px solid var(--border); }
+.hitl-date input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.hitl-date input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.hitl-date:focus-within { outline: 2px solid var(--blue); }
+.hitl-date:has(input:focus-visible) span { visibility: hidden; }
+.hitl-date input:focus-visible { opacity: 1; background: white; padding-inline: 6px; }
+.hitl-date input:focus-visible::-webkit-calendar-picker-indicator { position: static; width: auto; height: auto; }
+.hitl-review :is(select, textarea):focus-visible { outline: 2px solid var(--blue); }
+.hitl-impact > div { padding-block: 12px; font-size: 13px; }
+.hitl-impact > div > span:first-child { font-weight: 400; }
+.hitl-impact > div > span:last-child { text-align: right; }
+.hitl-review .draft-actions { scroll-margin-bottom: 110px; }
+@media (max-width: 359px) {
+  .hitl-review .draft-actions :is(a, button) { font-size: 12px; padding-inline: 5px; }
+  .hitl-review .draft-actions svg { width: 16px; }
+  .hitl-review .hitl-select { max-width: 65%; }
+  .hitl-review .hitl-impact > div { flex-wrap: wrap; gap: 4px; }
+  .hitl-review .hitl-impact > div > span:last-child { margin-left: auto; }
+}
+.hitl-review :is(button, input, select, textarea) { scroll-margin-block: 16px 110px; }
+@media (min-width: 1024px) {
+  .hitl-review .hitl-messages { max-height: 50dvh; overflow: auto; margin-inline: -10px; padding-inline: 10px; }
+  .hitl-review .hitl-impact > div { font-size: 14px; }
 }

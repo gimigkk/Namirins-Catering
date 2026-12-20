@@ -3,7 +3,7 @@ import { AnalyticsDashboard } from './AnalyticsDashboard.jsx';
 import { Avatar } from '../../components/Avatar.jsx';
 import { Modal } from '../../components/Modal.jsx';
 import { IconCheckCircle, IconPencil, IconPlus } from '../../components/Icons.jsx';
-import { CANONICAL_ALLERGENS } from '../../data/previewData.js';
+import { DietaryEditor } from '../../components/DietaryEditor.jsx';
 import { DORM_BUILDINGS, formatWibDateTime } from '../../lib/wib.js';
 
 export function CustomersAnalyticsPage({
@@ -69,12 +69,6 @@ export function CustomersAnalyticsPage({
     setAllergens(Array.isArray(cust.allergens) ? cust.allergens : []);
     setCustomerFormError('');
     setFormModalOpen(true);
-  }
-
-  function toggleAllergen(item) {
-    setAllergens((prev) =>
-      prev.includes(item) ? prev.filter((x) => x !== item) : [...prev, item],
-    );
   }
 
   async function handleSaveCustomer(e) {
@@ -214,14 +208,14 @@ export function CustomersAnalyticsPage({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Cari nama pelanggan, asrama, atau nomor WA..."
+              placeholder="Cari nama, asrama, atau WA"
               className="w-full min-h-[48px] px-4 rounded-2xl bg-white border border-[#DFE6EF] text-sm"
             />
           </div>
 
           {filteredCustomers.length === 0 ? (
             <div className="surface-card p-6 text-center text-sm text-[#526071]">
-              Tidak ada pelanggan yang cocok dengan pencarian &ldquo;{query}&rdquo;.
+              {query.trim() ? `Tidak ada hasil untuk “${query.trim()}”.` : 'Belum ada pelanggan.'}
             </div>
           ) : (
             <ul className="grid grid-cols-1 md:grid-cols-2 gap-3 list-none m-0 p-0">
@@ -424,45 +418,8 @@ export function CustomersAnalyticsPage({
             </div>
           </div>
 
-          <div>
-            <span className="block text-xs font-bold text-[#374151] mb-1.5">
-              Pantangan Alergi (Opsional)
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {CANONICAL_ALLERGENS.map((alg) => {
-                const active = allergens.includes(alg);
-                return (
-                  <button
-                    key={alg}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => toggleAllergen(alg)}
-                    className={`min-h-[44px] px-3 rounded-full text-xs font-bold border transition-colors ${
-                      active
-                        ? 'bg-[#C42424] text-white border-[#C42424]'
-                        : 'bg-white text-[#374151] border-[#C5D1E0] hover:bg-[#EDF2F8]'
-                    }`}
-                  >
-                    {alg}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="new-cust-diet" className="block text-xs font-bold text-[#374151] mb-1">
-              Request Dapur / Pantangan (Opsional)
-            </label>
-            <input
-              id="new-cust-diet"
-              type="text"
-              placeholder="Contoh: Ga pedes, nasi setengah, tanpa udang"
-              value={dietaryNotes}
-              onChange={(e) => setDietaryNotes(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] text-sm"
-            />
-          </div>
+          <DietaryEditor notes={dietaryNotes} allergens={allergens}
+            onNotes={setDietaryNotes} onAllergens={setAllergens} />
 
           {customerFormError && (
             <div className="p-3 rounded-xl bg-[#FDECEC] border border-[#F5C2C2] text-xs font-bold text-[#C42424]" role="alert">

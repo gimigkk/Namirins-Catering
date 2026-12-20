@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import namirimsLogo from '../../assets/namirims-logo.png';
 import { isBeforeSkipCutoff } from '../../student/skip-cutoff.mjs';
 import { IconArrowLeft, IconCheckCircle } from '../../components/Icons.jsx';
-import { CANONICAL_ALLERGENS } from '../../data/previewData.js';
+import { DietaryEditor } from '../../components/DietaryEditor.jsx';
 
 export function StudentPortalPage({
   studentData,
@@ -69,10 +69,6 @@ export function StudentPortalPage({
     } catch (err) {
       showNotice(err instanceof Error ? err.message : 'Gagal membatalkan skip.');
     }
-  }
-
-  function toggleAllergen(alg) {
-    setAllergens((prev) => (prev.includes(alg) ? prev.filter((x) => x !== alg) : [...prev, alg]));
   }
 
   async function handleSaveProfile(e) {
@@ -335,42 +331,8 @@ export function StudentPortalPage({
             </div>
           </div>
 
-          <div>
-            <span className="block text-xs font-bold text-[#374151] mb-2">Pantangan Alergi</span>
-            <div className="flex flex-wrap gap-2">
-              {CANONICAL_ALLERGENS.map((alg) => {
-                const active = allergens.includes(alg);
-                return (
-                  <button
-                    key={alg}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => toggleAllergen(alg)}
-                    className={`min-h-[40px] px-3.5 rounded-full text-xs font-bold border ${
-                      active
-                        ? 'bg-[#C42424] text-white border-[#C42424]'
-                        : 'bg-white text-[#374151] border-[#C5D1E0]'
-                    }`}
-                  >
-                    {alg}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="stu-diet" className="block text-xs font-bold text-[#374151] mb-1">
-              Catatan Dapur
-            </label>
-            <textarea
-              id="stu-diet"
-              rows={2}
-              value={dietaryNotes}
-              onChange={(e) => setDietaryNotes(e.target.value)}
-              className="w-full p-3 rounded-xl border border-[#C5D1E0] text-sm"
-            />
-          </div>
+          <DietaryEditor notes={dietaryNotes} allergens={allergens}
+            onNotes={setDietaryNotes} onAllergens={setAllergens} />
 
           <button type="submit" className="btn-primary-blue text-sm">
             Simpan Perubahan Profil

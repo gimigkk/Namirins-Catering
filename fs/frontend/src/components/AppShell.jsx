@@ -13,7 +13,7 @@ import {
 const NAV_ITEMS = [
   { id: 'home', label: 'Beranda', icon: IconHome },
   { id: 'queue', label: 'Antrean', icon: IconInbox },
-  { id: 'manifest', label: 'Manifes', icon: IconClipboardList },
+  { id: 'manifest', label: 'Daftar Masak', mobileLabel: 'Masak', icon: IconClipboardList },
   { id: 'customers', label: 'Pelanggan', icon: IconUser },
   { id: 'settings', label: 'Bot', icon: IconSliders },
 ];
@@ -25,7 +25,6 @@ export function AppShell({
   portalMode,
   onTogglePortalMode,
   isPreviewMode,
-  hideMobileNav = false,
   children,
 }) {
   const [collapsed, setCollapsed] = useState(false);
@@ -33,12 +32,12 @@ export function AppShell({
   const mobileHighlight = useAdminHighlight();
 
   return (
-    <div className="app-layout">
+    <div className={portalMode === 'admin' ? 'app-layout admin-ui' : 'app-layout'}>
       {/* Desktop persistent left rail (R-24, R-39, antislop-ui Scaffold Sidebar rules) */}
       {portalMode === 'admin' && (
         <aside
           className="desktop-rail"
-          style={{ width: collapsed ? 84 : 248 }}
+          style={{ width: collapsed ? 84 : 240 }}
           aria-label="Navigasi utama desktop"
         >
           <div
@@ -55,10 +54,10 @@ export function AppShell({
               {!collapsed && (
                 <div className="min-w-0">
                   <p className="text-sm font-extrabold text-white tracking-tight truncate">
-                    Namirims Catering
+                    Namirims
                   </p>
                   <p className="text-xs text-[#A5B4C7] truncate">
-                    {isPreviewMode ? 'Portal Dapur · Pratinjau' : 'Portal Dapur · Online'}
+                    {isPreviewMode ? 'Pratinjau' : 'Portal Dapur'}
                   </p>
                 </div>
               )}
@@ -96,13 +95,16 @@ export function AppShell({
                   {isActive && <span ref={railHighlight} className="admin-highlight" aria-hidden="true" />}
                   <span className="relative inline-flex items-center justify-center shrink-0">
                     <Icon className="w-5 h-5" />
-                    {item.id === 'queue' && pendingCount > 0 && (
+                    {item.id === 'queue' && pendingCount > 0 && collapsed && (
                       <span className="absolute -top-1.5 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-[#C42424] text-white text-[10px] font-extrabold inline-flex items-center justify-center">
                         {pendingCount}
                       </span>
                     )}
                   </span>
                   {!collapsed && <span className="truncate">{item.label}</span>}
+                  {!collapsed && item.id === 'queue' && pendingCount > 0 && (
+                    <span className="ml-auto text-xs font-semibold tabular-nums">{pendingCount}</span>
+                  )}
                 </button>
               );
             })}
@@ -127,7 +129,7 @@ export function AppShell({
       </main>
 
       {/* Mobile & Tablet Floating Dark Capsule Bottom Nav (5 primary tabs) */}
-      {portalMode === 'admin' && !hideMobileNav && (
+      {portalMode === 'admin' && (
         <div className="floating-nav-wrap">
           <nav className="floating-nav" aria-label="Navigasi utama">
             {NAV_ITEMS.map((item) => {
@@ -147,14 +149,14 @@ export function AppShell({
                     <Icon className="w-5 h-5" />
                     {item.id === 'queue' && pendingCount > 0 && (
                       <span
-                        className="absolute -top-1 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#C42424] text-white text-[9px] font-extrabold inline-flex items-center justify-center"
+                        className="absolute -top-2 -right-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#C42424] text-white text-[9px] font-extrabold inline-flex items-center justify-center"
                         aria-label={`${pendingCount} antrean menunggu`}
                       >
                         {pendingCount}
                       </span>
                     )}
                   </span>
-                  <span className="truncate max-w-full">{item.label}</span>
+                  <span className="truncate max-w-full">{item.mobileLabel || item.label}</span>
                 </button>
               );
             })}

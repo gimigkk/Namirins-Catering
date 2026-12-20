@@ -15,7 +15,7 @@ if (isEntrypoint) {
   try {
     const outcome = await ensureSchema(pool);
     if (outcome === 'migrated') console.log('migrate complete (0 -> 17 tables).');
-    else if (outcome === 'upgraded') console.log('schema upgraded to migration 003.');
+    else if (outcome === 'upgraded') console.log('schema upgraded to migration 004.');
     else console.log('schema up to date (17 tables); skipping migrate.');
   } finally {
     await pool.end();

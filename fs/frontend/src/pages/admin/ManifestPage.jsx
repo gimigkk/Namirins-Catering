@@ -1,42 +1,117 @@
 import React, { useMemo, useState } from 'react';
+import './ManifestPage.css';
+import { AdminHeader } from './AdminHeader.jsx';
 import { Avatar } from '../../components/Avatar.jsx';
 import { Modal } from '../../components/Modal.jsx';
-import { IconCheckCircle, IconCopy, IconWhatsApp } from '../../components/Icons.jsx';
+import {
+  IconCheckCircle,
+  IconChevronRight,
+  IconCopy,
+  IconWhatsApp,
+} from '../../components/Icons.jsx';
+import { PREVIEW_TODAY_ISO, nowWibMinutes, todayWibIso } from '../../lib/wib.js';
+
+const STATUS_OPTIONS = [
+  { value: 'SCHEDULED', label: 'Dimasak', hint: 'Masuk daftar masak & antar' },
+  { value: 'DELIVERED', label: 'Terkirim', hint: 'Sudah diterima pelanggan' },
+  { value: 'SKIPPED', label: 'Skip', hint: 'Dilewati pada sesi ini' },
+  { value: 'CANCELLED', label: 'Batal', hint: 'Dibatalkan manual oleh admin' },
+];
 
 const STATUS_LABELS = {
-  SCHEDULED: { label: 'Dimasak', bg: '#E8F0FE', text: '#0F47B5' },
-  SKIPPED: { label: 'Skip', bg: '#FEF3C7', text: '#92400E' },
-  DELIVERED: { label: 'Terkirim', bg: '#E6F6F4', text: '#0F766E' },
-  CANCELLED: { label: 'Batal', bg: '#FDECEC', text: '#C42424' },
+  SCHEDULED: 'Dimasak',
+  DELIVERED: 'Terkirim',
+  SKIPPED: 'Skip',
+  CANCELLED: 'Batal',
 };
 
-function buildManifestShareText(date, session, grouped) {
+const SOURCE_LABELS = {
+  WEB_PORTAL: 'Portal Mahasiswa',
+  HITL_APPROVED: 'Antrean WhatsApp',
+  ADMIN_MANUAL: 'Ubah manual Admin',
+  SYSTEM_CRON: 'Otomatis sistem',
+};
+
+function defaultSessionForNow() {
+  return nowWibMinutes() < 10 * 60 ? 'morning' : 'afternoon';
+}
+
+function formatCompactDate(dateIso) {
+  if (!dateIso) return 'Tgl';
+  const parsed = new Date(`${dateIso}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return dateIso;
+  return new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'Asia/Jakarta',
+  }).format(parsed);
+}
+
+function formatShortDate(dateIso) {
+  if (!dateIso) return 'Pilih tanggal';
+  const parsed = new Date(`${dateIso}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return dateIso;
+  return new Intl.DateTimeFormat('id-ID', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Jakarta',
+  }).format(parsed);
+}
+
+function shiftIsoDate(dateIso, deltaDays) {
+  const base = dateIso || todayWibIso();
+  const parsed = new Date(`${base}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return base;
+  parsed.setUTCDate(parsed.getUTCDate() + deltaDays);
+  return parsed.toISOString().slice(0, 10);
+}
+
+function hasSpecialNote(row) {
+  return (row.allergens?.length || 0) > 0 || Boolean(row.dietary_notes?.trim());
+}
+
+function formatDietarySummary(row) {
+  const parts = [];
+  if (row.allergens?.length) parts.push(`Alergi: ${row.allergens.join(', ')}`);
+  if (row.dietary_notes?.trim()) parts.push(row.dietary_notes.trim());
+  return parts.join(' · ');
+}
+
+function buildShareText(date, session, rows) {
   const sessionLabel = session === 'morning' ? 'PAGI' : 'SORE';
-  const totalScheduled = grouped.reduce(
-    (sum, [, rows]) => sum + rows.filter((r) => r.status === 'SCHEDULED').length,
-    0,
-  );
   const lines = [
-    `*MANIFES DAPUR NAMIRIMS (${date})*`,
-    `Sesi: ${sessionLabel} · Total Dimasak: ${totalScheduled} porsi`,
+    `*DAFTAR MASAK NAMIRIMS (${date})*`,
+    `Sesi: ${sessionLabel} · Total Dimasak: ${rows.length} porsi`,
     '',
   ];
-  grouped.forEach(([cluster, rows]) => {
-    const activeRows = rows.filter((r) => r.status === 'SCHEDULED');
-    if (activeRows.length === 0) return;
-    lines.push(`*${cluster} (${activeRows.length} porsi)*`);
-    activeRows.forEach((r, idx) => {
-      const notes = [
-        r.allergens?.length ? `ALERGI: ${r.allergens.join(', ')}` : '',
-        r.dietary_notes || '',
-      ]
-        .filter(Boolean)
-        .join(' · ');
-      lines.push(`${idx + 1}. ${r.full_name} (${r.room_detail})${notes ? ` — [${notes}]` : ''}`);
-    });
-    lines.push('');
+  rows.forEach((r, idx) => {
+    const notes = [
+      r.allergens?.length ? `ALERGI: ${r.allergens.join(', ')}` : '',
+      r.dietary_notes?.trim() || '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    lines.push(`${idx + 1}. ${r.full_name} (${r.room_detail})${notes ? ` — [${notes}]` : ''}`);
   });
   return lines.join('\n').trim();
+}
+
+function IconChevronLeft({ className = 'w-4 h-4' }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M15 6l-6 6 6 6" />
+    </svg>
+  );
+}
+
+function IconChevronDown({ className = 'w-4 h-4' }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M6 9l6 6 6-6" />
+    </svg>
+  );
 }
 
 export function ManifestPage({
@@ -44,17 +119,26 @@ export function ManifestPage({
   deliveries,
   isPreviewMode,
   uiState = 'ready',
+  onBack,
   onRetryLoad,
   onChangeDate,
   onChangeDeliveryStatus,
   onFinalizeSession,
 }) {
-  const [session, setSession] = useState('morning');
+  const [session, setSession] = useState(defaultSessionForNow);
   const [clusterFilter, setClusterFilter] = useState('ALL');
-  const [finalizing, setFinalizing] = useState(false);
+  const [query, setQuery] = useState('');
+  const [selectedRowId, setSelectedRowId] = useState(null);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [statusError, setStatusError] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [updatingId, setUpdatingId] = useState(null);
+  const [finalizing, setFinalizing] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [showDelivered, setShowDelivered] = useState(false);
+  const [showNotCooked, setShowNotCooked] = useState(false);
+
+  const todayRef = isPreviewMode ? PREVIEW_TODAY_ISO : todayWibIso();
+  const sessionLabel = session === 'morning' ? 'Pagi' : 'Sore';
 
   const sessionDeliveries = useMemo(
     () =>
@@ -64,35 +148,136 @@ export function ManifestPage({
     [deliveries, session, date],
   );
 
-  const clusters = useMemo(() => {
-    const counts = new Map();
-    sessionDeliveries.forEach((d) => {
-      const prev = counts.get(d.dorm_cluster) || 0;
-      counts.set(d.dorm_cluster, prev + (d.status === 'SCHEDULED' ? 1 : 0));
-    });
-    return {
-      list: ['ALL', ...Array.from(counts.keys())],
-      counts,
-    };
-  }, [sessionDeliveries]);
+  const selectedRow = useMemo(
+    () => sessionDeliveries.find((r) => r.id === selectedRowId) || null,
+    [sessionDeliveries, selectedRowId],
+  );
 
-  const filtered = useMemo(() => {
-    if (clusterFilter === 'ALL') return sessionDeliveries;
-    return sessionDeliveries.filter((d) => d.dorm_cluster === clusterFilter);
-  }, [sessionDeliveries, clusterFilter]);
+  const scheduledRows = useMemo(
+    () => sessionDeliveries.filter((d) => d.status === 'SCHEDULED'),
+    [sessionDeliveries],
+  );
+  const deliveredRows = useMemo(
+    () => sessionDeliveries.filter((d) => d.status === 'DELIVERED'),
+    [sessionDeliveries],
+  );
+  const skippedRows = useMemo(
+    () => sessionDeliveries.filter((d) => d.status === 'SKIPPED'),
+    [sessionDeliveries],
+  );
+  const cancelledRows = useMemo(
+    () => sessionDeliveries.filter((d) => d.status === 'CANCELLED'),
+    [sessionDeliveries],
+  );
+  const notCookedRows = useMemo(
+    () => [...skippedRows, ...cancelledRows],
+    [skippedRows, cancelledRows],
+  );
+  const activeSafetyRows = useMemo(
+    () => scheduledRows.filter(hasSpecialNote),
+    [scheduledRows],
+  );
 
-  const grouped = useMemo(() => {
+  const buildingStats = useMemo(() => {
     const map = new Map();
-    filtered.forEach((row) => {
-      if (!map.has(row.dorm_cluster)) map.set(row.dorm_cluster, []);
-      map.get(row.dorm_cluster).push(row);
+    scheduledRows.forEach((d) => {
+      const name = d.dorm_cluster?.trim() || 'Tanpa gedung';
+      map.set(name, (map.get(name) || 0) + 1);
     });
-    return Array.from(map.entries());
-  }, [filtered]);
+    return [...map.entries()]
+      .sort(([a], [b]) => a.localeCompare(b, 'id', { numeric: true }))
+      .map(([name, count]) => ({ name, count }));
+  }, [scheduledRows]);
 
-  const scheduledCount = sessionDeliveries.filter((d) => d.status === 'SCHEDULED').length;
-  const skippedCount = sessionDeliveries.filter((d) => d.status === 'SKIPPED').length;
-  const deliveredCount = sessionDeliveries.filter((d) => d.status === 'DELIVERED').length;
+  const showSearch = sessionDeliveries.length >= 12;
+
+  const visibleScheduled = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return scheduledRows
+      .filter((row) => {
+        if (clusterFilter !== 'ALL' && (row.dorm_cluster?.trim() || 'Tanpa gedung') !== clusterFilter) {
+          return false;
+        }
+        if (!q) return true;
+        const hay = [
+          row.full_name,
+          row.room_detail,
+          row.dorm_cluster,
+          row.dietary_notes,
+          ...(row.allergens || []),
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        return hay.includes(q);
+      })
+      .sort((a, b) => {
+        const clusterCmp = String(a.dorm_cluster || '').localeCompare(
+          String(b.dorm_cluster || ''),
+          'id',
+          { numeric: true },
+        );
+        if (clusterCmp !== 0) return clusterCmp;
+        const roomCmp = String(a.room_detail || '').localeCompare(
+          String(b.room_detail || ''),
+          'id',
+          { numeric: true },
+        );
+        if (roomCmp !== 0) return roomCmp;
+        return String(a.full_name || '').localeCompare(String(b.full_name || ''), 'id');
+      });
+  }, [scheduledRows, clusterFilter, query]);
+
+  const shareText = useMemo(
+    () => buildShareText(date, session, visibleScheduled),
+    [date, session, visibleScheduled],
+  );
+  const shareWaHref = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+  const sessionCompleted = scheduledRows.length === 0 && deliveredRows.length > 0;
+
+  function openRowSheet(rowId) {
+    setStatusError('');
+    setSelectedRowId(rowId);
+  }
+
+  function closeRowSheet() {
+    if (updatingStatus) return;
+    setSelectedRowId(null);
+    setStatusError('');
+  }
+
+  function handleSwitchSession(next) {
+    setSession(next);
+    setClusterFilter('ALL');
+    setQuery('');
+    setSelectedRowId(null);
+  }
+
+  function handleDateChange(nextDate) {
+    if (!nextDate) return;
+    onChangeDate?.(nextDate);
+    setClusterFilter('ALL');
+    setQuery('');
+    setSelectedRowId(null);
+  }
+
+  async function handleSelectStatus(nextStatus) {
+    if (!selectedRow || updatingStatus) return;
+    if (nextStatus === selectedRow.status) {
+      closeRowSheet();
+      return;
+    }
+    setUpdatingStatus(true);
+    setStatusError('');
+    try {
+      await onChangeDeliveryStatus(selectedRow.id, nextStatus);
+      setSelectedRowId(null);
+    } catch (err) {
+      setStatusError(err instanceof Error ? err.message : 'Gagal mengubah status porsi.');
+    } finally {
+      setUpdatingStatus(false);
+    }
+  }
 
   async function handleFinalize() {
     setFinalizing(true);
@@ -104,19 +289,10 @@ export function ManifestPage({
     }
   }
 
-  async function handleStatusSelect(deliveryId, nextStatus) {
-    setUpdatingId(deliveryId);
-    try {
-      await onChangeDeliveryStatus(deliveryId, nextStatus);
-    } finally {
-      setUpdatingId(null);
-    }
-  }
-
   async function handleCopyManifest() {
-    const text = buildManifestShareText(date, session, grouped);
+    if (visibleScheduled.length === 0) return;
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(shareText);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -124,16 +300,16 @@ export function ManifestPage({
     }
   }
 
-  const shareWaHref = `https://wa.me/?text=${encodeURIComponent(
-    buildManifestShareText(date, session, grouped),
-  )}`;
-
   if (uiState === 'loading') {
     return (
-      <div className="surface-card p-5 space-y-3" aria-busy="true" role="status">
-        <div className="h-6 w-48 bg-[#E2E9F3] rounded animate-pulse" />
-        <div className="h-24 bg-[#EDF2F8] rounded-xl animate-pulse" />
-        <p className="text-xs text-[#526071]">Memuat manifes dapur...</p>
+      <div className="space-y-4" aria-busy="true" role="status">
+        <div className="h-12 w-48 bg-[#E2E9F3] rounded-2xl animate-pulse" />
+        <div className="h-12 w-full bg-[#E2E9F3] rounded-2xl animate-pulse" />
+        <div className="grid grid-cols-1 lg:grid-cols-[2fr_3fr] gap-5">
+          <div className="h-56 bg-[#D8E5F8] rounded-[22px] animate-pulse" />
+          <div className="h-72 bg-white border border-[#E5E7EC] rounded-[22px] animate-pulse" />
+        </div>
+        <p className="text-xs text-[#526071]">Memuat daftar masak...</p>
       </div>
     );
   }
@@ -141,243 +317,542 @@ export function ManifestPage({
   if (uiState === 'error') {
     return (
       <div className="surface-card p-6 space-y-3" role="alert">
-        <h1 className="text-lg font-extrabold text-[#111827]">Manifes gagal dimuat</h1>
+        <h1 className="text-lg font-semibold text-[#111827]">Daftar masak gagal dimuat</h1>
         <p className="text-sm text-[#526071]">
           Gagal mengambil daftar porsi dari server. Periksa koneksi lalu coba muat ulang.
         </p>
         {onRetryLoad && (
           <button type="button" onClick={onRetryLoad} className="btn-primary-blue">
-            Muat Ulang Manifes
+            Muat Ulang
           </button>
         )}
       </div>
     );
   }
 
+  const notCookedMeta = [
+    skippedRows.length > 0 ? `${skippedRows.length} skip` : '',
+    cancelledRows.length > 0 ? `${cancelledRows.length} batal` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  const activeMeta =
+    clusterFilter !== 'ALL'
+      ? `${visibleScheduled.length} porsi`
+      : `${scheduledRows.length} porsi · ${buildingStats.length} gedung`;
+
   return (
-    <div className="space-y-5">
-      <header className="flex items-start justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-[24px] sm:text-[32px] font-extrabold text-[#111827] leading-[1.1] tracking-[-0.025em]">
-              Manifes Dapur
-            </h1>
-            {isPreviewMode && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#E6EDF6] text-[#334155] text-[11px] font-bold">
-                Data Pratinjau
-              </span>
-            )}
-          </div>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <label htmlFor="manifest-date-picker" className="text-xs font-bold text-[#526071]">
-              Tanggal:
+    <div className="manifest-page">
+      <div className="manifest-top">
+        <AdminHeader
+          onBack={onBack}
+          preview={isPreviewMode}
+          subtitle={
+            <>
+              {session === 'morning'
+                ? 'Batas skip sesi Pagi · 00.00 WIB (H-1)'
+                : 'Batas skip sesi Sore · 12.00 WIB'}
+              {date !== todayRef && (
+                <>
+                  {' · '}
+                  <button
+                    type="button"
+                    onClick={() => handleDateChange(todayRef)}
+                    className="manifest-today-link"
+                  >
+                    Hari ini
+                  </button>
+                </>
+              )}
+            </>
+          }
+        >
+          Daftar Masak
+        </AdminHeader>
+
+        {/* Level 1: Shift Context Controls (unified date pill + binary session toggle) */}
+        <div className="manifest-controls" role="region" aria-label="Tanggal dan sesi masak">
+          <div className="manifest-date-bar">
+            <button
+              type="button"
+              onClick={() => handleDateChange(shiftIsoDate(date, -1))}
+              aria-label="Tanggal sebelumnya"
+              className="manifest-date-step"
+            >
+              <IconChevronLeft />
+            </button>
+            <label className="hitl-date manifest-date-trigger">
+              <span className="sm:hidden">{formatCompactDate(date)}</span>
+              <span className="hidden sm:inline">{formatShortDate(date)}</span>
+              <IconChevronDown className="w-3.5 h-3.5 text-[#526071] shrink-0" />
+              <input
+                id="manifest-date-picker"
+                type="date"
+                aria-label="Pilih tanggal daftar masak"
+                value={date}
+                onChange={(e) => handleDateChange(e.target.value)}
+              />
             </label>
-            <input
-              id="manifest-date-picker"
-              type="date"
-              value={date}
-              onChange={(e) => e.target.value && onChangeDate?.(e.target.value)}
-              className="min-h-[44px] px-3 rounded-xl bg-white border border-[#C5D1E0] text-xs font-bold text-[#111827]"
-            />
-            <span className="text-xs font-semibold text-[#526071]">
-              Tetap aktif 100% manual meski AI offline.
-            </span>
-          </div>
-        </div>
-      </header>
-
-      {/* Session Toggle + Summary */}
-      <section className="surface-card p-4 space-y-4" aria-label="Filter sesi manifes">
-        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#EDF2F8]" role="tablist">
-          {[
-            { id: 'morning', label: 'Pagi (< 00:00 H-1)' },
-            { id: 'afternoon', label: 'Sore (< 12:00)' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={session === tab.id}
-              onClick={() => {
-                setSession(tab.id);
-                setClusterFilter('ALL');
-              }}
-              className={`min-h-[44px] px-2 rounded-[10px] text-xs font-extrabold transition-colors ${
-                session === tab.id ? 'bg-white text-[#111827] shadow-xs' : 'text-[#526071]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="grid grid-cols-3 gap-2 text-center">
-          <div className="p-3 rounded-2xl bg-[#F1F5FA]">
-            <p className="text-[11px] font-bold text-[#526071]">Dimasak</p>
-            <p className="text-xl font-extrabold text-[#125CE0] tabular-nums">{scheduledCount}</p>
-          </div>
-          <div className="p-3 rounded-2xl bg-[#F1F5FA]">
-            <p className="text-[11px] font-bold text-[#526071]">Skip</p>
-            <p className="text-xl font-extrabold text-[#92400E] tabular-nums">{skippedCount}</p>
-          </div>
-          <div className="p-3 rounded-2xl bg-[#F1F5FA]">
-            <p className="text-[11px] font-bold text-[#526071]">Terkirim</p>
-            <p className="text-xl font-extrabold text-[#0F766E] tabular-nums">{deliveredCount}</p>
-          </div>
-        </div>
-
-        <div className="space-y-2 pt-1">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#526071]">
-              Rekap per Gedung ({scheduledCount} dimasak)
-            </span>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {clusters.list.map((cluster) => {
-              const count = cluster === 'ALL' ? scheduledCount : clusters.counts.get(cluster) || 0;
-              return (
-                <button
-                  key={cluster}
-                  type="button"
-                  aria-pressed={clusterFilter === cluster}
-                  onClick={() => setClusterFilter(cluster)}
-                  className={`min-h-[44px] px-3 rounded-full text-xs font-bold border transition-colors tabular-nums ${
-                    clusterFilter === cluster
-                      ? 'bg-[#141A24] text-white border-[#141A24]'
-                      : 'bg-white text-[#374151] border-[#C5D1E0]'
-                  }`}
-                >
-                  {cluster === 'ALL' ? `Semua Gedung (${count})` : `${cluster} · ${count}`}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 pt-1">
             <button
               type="button"
-              disabled={scheduledCount === 0}
-              onClick={handleCopyManifest}
-              className="btn-ghost text-xs"
+              onClick={() => handleDateChange(shiftIsoDate(date, 1))}
+              aria-label="Tanggal berikutnya"
+              className="manifest-date-step"
             >
-              <IconCopy className="w-4 h-4" />
-              {copied ? 'Tersalin!' : 'Salin Manifes'}
-            </button>
-            <a
-              href={shareWaHref}
-              target="_blank"
-              rel="noreferrer"
-              className="btn-ghost text-xs no-underline"
-            >
-              <IconWhatsApp className="w-4 h-4 text-[#0F766E]" />
-              Kirim ke WA
-            </a>
-            <button
-              type="button"
-              disabled={finalizing || scheduledCount === 0}
-              onClick={() => setConfirmOpen(true)}
-              className="btn-primary-blue text-xs"
-            >
-              <IconCheckCircle className="w-4 h-4" />
-              {finalizing
-                ? 'Memfinalisasi...'
-                : `Tandai Sesi ${session === 'morning' ? 'Pagi' : 'Sore'} Terkirim`}
+              <IconChevronRight />
             </button>
           </div>
-        </div>
-      </section>
 
-      {/* Grouped by Dorm Cluster */}
-      {grouped.length === 0 ? (
-        <div className="surface-card p-6 text-center text-sm text-[#526071]">
-          Tidak ada jadwal pengantaran pada sesi dan klaster ini.
+          <div className="manifest-session-tabs" role="tablist" aria-label="Pilih sesi makan">
+            {[
+              { id: 'morning', label: 'Pagi' },
+              { id: 'afternoon', label: 'Sore' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={session === tab.id}
+                onClick={() => handleSwitchSession(tab.id)}
+                className="manifest-session-tab"
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
-      ) : (
-        <div className="space-y-4">
-          {grouped.map(([clusterName, rows]) => (
-            <section key={clusterName} className="space-y-2">
-              <div className="flex items-center justify-between px-1">
-                <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#526071]">
-                  {clusterName}
+      </div>
+
+      <div className="manifest-workspace">
+        {/* Level 2: Prep Summary & Allergen Safety */}
+        <div className="manifest-summary-col">
+          <section
+            className="manifest-hero manifest-enter"
+            aria-label={`Ringkasan sesi ${sessionLabel}`}
+          >
+            <div className="manifest-hero-overview">
+              <div>
+                <h2>
+                  {sessionCompleted
+                    ? `Selesai diantar · ${sessionLabel}`
+                    : `Perlu dimasak · ${sessionLabel}`}
                 </h2>
-                <span className="text-xs font-bold text-[#125CE0] tabular-nums">
-                  {rows.filter((r) => r.status === 'SCHEDULED').length} porsi dimasak
-                </span>
+                <p className="manifest-hero-total">
+                  {sessionCompleted ? deliveredRows.length : scheduledRows.length} porsi
+                </p>
               </div>
+              <dl className="manifest-hero-breakdown">
+                <dt>Skip</dt>
+                <dd>{skippedRows.length}</dd>
+                <dt>{sessionCompleted ? 'Dimasak' : 'Terkirim'}</dt>
+                <dd>{sessionCompleted ? 0 : deliveredRows.length}</dd>
+                {cancelledRows.length > 0 && (
+                  <>
+                    <dt>Batal</dt>
+                    <dd>{cancelledRows.length}</dd>
+                  </>
+                )}
+              </dl>
+            </div>
 
-              <ul className="surface-card divide-y divide-[#EDF2F8] list-none m-0 p-0">
-                {rows.map((row) => {
-                  const badge = STATUS_LABELS[row.status] || STATUS_LABELS.SCHEDULED;
+            {buildingStats.length > 0 && (
+              <div className="manifest-hero-buildings" aria-label="Porsi per gedung">
+                <div className="manifest-hero-buildings-head" aria-hidden="true">
+                  <span>Gedung</span>
+                  <span>Porsi</span>
+                </div>
+                {buildingStats.map(({ name, count }) => {
+                  const active = clusterFilter === name;
                   return (
-                    <li key={row.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="flex items-start gap-3 min-w-0">
-                        <Avatar name={row.full_name} size="md" />
-                        <div className="min-w-0">
-                          <p className="text-sm font-extrabold text-[#111827] truncate">
-                            {row.full_name}
-                          </p>
-                          <p className="text-xs text-[#526071]">{row.room_detail}</p>
-                          {(row.allergens?.length > 0 || row.dietary_notes) && (
-                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                              {row.allergens?.map((alg) => (
-                                <span
-                                  key={alg}
-                                  className="px-2 py-0.5 rounded-md bg-[#FDECEC] text-[#C42424] text-[11px] font-extrabold"
-                                >
-                                  Alergi: {alg}
-                                </span>
-                              ))}
-                              {row.dietary_notes && (
-                                <span className="text-xs text-[#374151] font-medium">
-                                  {row.dietary_notes}
-                                </span>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </div>
+                    <button
+                      key={name}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setClusterFilter(active ? 'ALL' : name)}
+                      className="manifest-hero-building-btn"
+                    >
+                      <span>{name}</span>
+                      <span>{count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
 
-                      <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                        <span
-                          className="px-2.5 py-1 rounded-full text-xs font-extrabold"
-                          style={{ backgroundColor: badge.bg, color: badge.text }}
-                        >
-                          {badge.label}
+          {activeSafetyRows.length > 0 && (
+            <section
+              className="manifest-safety-card manifest-enter"
+              aria-label="Perhatian alergi dan pantangan"
+            >
+              <div className="manifest-safety-head">
+                <span className="manifest-safety-pill">Perhatian alergi</span>
+                <span className="manifest-safety-count">{activeSafetyRows.length} porsi</span>
+              </div>
+              <ul className="manifest-safety-list">
+                {activeSafetyRows.map((row) => (
+                  <li key={row.id}>
+                    <button
+                      type="button"
+                      onClick={() => openRowSheet(row.id)}
+                      className="manifest-safety-item"
+                    >
+                      <span className="min-w-0">
+                        <strong className="font-semibold">{formatDietarySummary(row)}</strong>
+                        <span className="block text-xs text-white/85 mt-0.5 truncate">
+                          {row.full_name} · {row.room_detail}
                         </span>
-                        <label className="sr-only" htmlFor={`status-${row.id}`}>
-                          Ubah status pengantaran {row.full_name}
-                        </label>
-                        <select
-                          id={`status-${row.id}`}
-                          disabled={updatingId === row.id}
-                          value={row.status}
-                          onChange={(e) => handleStatusSelect(row.id, e.target.value)}
-                          className="min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] bg-white text-xs font-bold text-[#111827]"
-                        >
-                          <option value="SCHEDULED">Dimasak</option>
-                          <option value="SKIPPED">Skip</option>
-                          <option value="DELIVERED">Terkirim</option>
-                          <option value="CANCELLED">Batal</option>
-                        </select>
-                      </div>
+                      </span>
+                      <IconChevronRight className="w-4 h-4 shrink-0 text-white/85" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+
+        {/* Level 3 & Level 4: Unified Packing List + Action Pair */}
+        <div className="manifest-list-col manifest-enter">
+          {buildingStats.length > 1 && (
+            <div className="manifest-cluster-strip" role="group" aria-label="Filter gedung">
+              <button
+                type="button"
+                aria-pressed={clusterFilter === 'ALL'}
+                onClick={() => setClusterFilter('ALL')}
+                className="manifest-cluster-pill"
+              >
+                Semua · {scheduledRows.length}
+              </button>
+              {buildingStats.map(({ name, count }) => (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={clusterFilter === name}
+                  onClick={() => setClusterFilter(clusterFilter === name ? 'ALL' : name)}
+                  className="manifest-cluster-pill"
+                >
+                  {name} · {count}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <section className="manifest-section" aria-label="Daftar pengantaran">
+            <div className="manifest-section-head">
+              <h2 className="manifest-section-label">
+                {clusterFilter === 'ALL' ? 'DAFTAR PENGANTARAN' : `GEDUNG ${clusterFilter}`}
+              </h2>
+              <span className="manifest-section-meta">
+                {!sessionCompleted && scheduledRows.length > 0 && <span>{activeMeta}</span>}
+                {clusterFilter !== 'ALL' && (
+                  <button
+                    type="button"
+                    onClick={() => setClusterFilter('ALL')}
+                    className="manifest-reset-link"
+                  >
+                    Tampilkan semua
+                  </button>
+                )}
+              </span>
+            </div>
+
+            {showSearch && (
+              <div>
+                <label htmlFor="manifest-search" className="sr-only">
+                  Cari nama, kamar, atau alergi
+                </label>
+                <input
+                  id="manifest-search"
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Cari nama, kamar, atau alergi"
+                  className="manifest-search"
+                />
+              </div>
+            )}
+
+            {sessionCompleted ? (
+              <div className="surface-card manifest-state-card">
+                <h3>Sesi {sessionLabel} selesai</h3>
+                <p>
+                  Semua {deliveredRows.length} porsi telah ditandai terkirim. Buka daftar di bawah
+                  jika perlu koreksi.
+                </p>
+              </div>
+            ) : visibleScheduled.length === 0 ? (
+              <div className="surface-card manifest-state-card">
+                <h3>
+                  {scheduledRows.length === 0
+                    ? `Belum ada porsi sesi ${sessionLabel}`
+                    : 'Tidak ada hasil sesuai filter'}
+                </h3>
+                <p>
+                  {scheduledRows.length === 0
+                    ? 'Pilih sesi atau tanggal lain untuk melihat jadwal pengantaran.'
+                    : 'Hapus kata kunci atau pilih gedung lain.'}
+                </p>
+                {(clusterFilter !== 'ALL' || query.trim()) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setClusterFilter('ALL');
+                      setQuery('');
+                    }}
+                    className="manifest-reset-link mt-1"
+                  >
+                    Reset filter
+                  </button>
+                )}
+              </div>
+            ) : (
+              <ul className="surface-card manifest-list-card manifest-rows">
+                {visibleScheduled.map((row) => {
+                  const dietText = formatDietarySummary(row);
+                  return (
+                    <li key={row.id}>
+                      <button
+                        type="button"
+                        onClick={() => openRowSheet(row.id)}
+                        className="manifest-row-btn"
+                      >
+                        <span className="manifest-row-main">
+                          <Avatar name={row.full_name} size="sm" />
+                          <span className="manifest-row-text">
+                            <span className="block manifest-row-name">{row.full_name}</span>
+                            <span className="block manifest-row-sub">
+                              {row.room_detail}
+                              {dietText && (
+                                <>
+                                  {' · '}
+                                  <span className="manifest-row-diet">{dietText}</span>
+                                </>
+                              )}
+                            </span>
+                          </span>
+                        </span>
+                        <span className="manifest-row-right">
+                          <IconChevronRight className="w-4 h-4 text-[#8392A5]" />
+                        </span>
+                      </button>
                     </li>
                   );
                 })}
               </ul>
-            </section>
-          ))}
-        </div>
-      )}
+            )}
+          </section>
 
+          {deliveredRows.length > 0 && (
+            <section className="manifest-section" aria-label="Porsi selesai diantar">
+              <button
+                type="button"
+                aria-expanded={showDelivered}
+                onClick={() => setShowDelivered((v) => !v)}
+                className="manifest-collapse-trigger"
+              >
+                <span className="manifest-section-label">SELESAI DIANTAR</span>
+                <span className="manifest-section-meta">
+                  <span>{deliveredRows.length} terkirim</span>
+                  <IconChevronDown
+                    className={`w-4 h-4 transition-transform ${showDelivered ? 'rotate-180' : ''}`}
+                  />
+                </span>
+              </button>
+
+              {showDelivered && (
+                <ul className="surface-card manifest-list-card manifest-rows">
+                  {deliveredRows.map((row) => (
+                    <li key={row.id}>
+                      <button
+                        type="button"
+                        onClick={() => openRowSheet(row.id)}
+                        className="manifest-row-btn"
+                      >
+                        <span className="manifest-row-main">
+                          <Avatar name={row.full_name} size="sm" />
+                          <span className="manifest-row-text">
+                            <span className="block manifest-row-name">{row.full_name}</span>
+                            <span className="block manifest-row-sub">{row.room_detail}</span>
+                          </span>
+                        </span>
+                        <span className="manifest-row-right">
+                          <span className="manifest-row-tag" data-tone="delivered">
+                            Terkirim
+                          </span>
+                          <IconChevronRight className="w-4 h-4 text-[#8392A5]" />
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
+          {notCookedRows.length > 0 && (
+            <section className="manifest-section" aria-label="Porsi tidak dimasak">
+              <button
+                type="button"
+                aria-expanded={showNotCooked}
+                onClick={() => setShowNotCooked((v) => !v)}
+                className="manifest-collapse-trigger"
+              >
+                <span className="manifest-section-label">TIDAK DIMASAK</span>
+                <span className="manifest-section-meta">
+                  <span>{notCookedMeta}</span>
+                  <IconChevronDown
+                    className={`w-4 h-4 transition-transform ${showNotCooked ? 'rotate-180' : ''}`}
+                  />
+                </span>
+              </button>
+
+              {showNotCooked && (
+                <ul className="surface-card manifest-list-card manifest-rows">
+                  {notCookedRows.map((row) => (
+                    <li key={row.id}>
+                      <button
+                        type="button"
+                        data-muted="true"
+                        onClick={() => openRowSheet(row.id)}
+                        className="manifest-row-btn"
+                      >
+                        <span className="manifest-row-main">
+                          <Avatar name={row.full_name} size="sm" className="opacity-60" />
+                          <span className="manifest-row-text">
+                            <span className="block manifest-row-name">{row.full_name}</span>
+                            <span className="block manifest-row-sub">{row.room_detail}</span>
+                          </span>
+                        </span>
+                        <span className="manifest-row-right">
+                          <span
+                            className="manifest-row-tag"
+                            data-tone={row.status === 'SKIPPED' ? 'skipped' : 'cancelled'}
+                          >
+                            {STATUS_LABELS[row.status]}
+                          </span>
+                          <IconChevronRight className="w-4 h-4 text-[#8392A5]" />
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
+          {/* Level 4: Hand-off & Closeout Action Pair */}
+          <div className="manifest-actions">
+            <div className="manifest-actions-pair">
+              <a
+                href={visibleScheduled.length === 0 ? undefined : shareWaHref}
+                target={visibleScheduled.length === 0 ? undefined : '_blank'}
+                rel={visibleScheduled.length === 0 ? undefined : 'noreferrer'}
+                aria-disabled={visibleScheduled.length === 0 ? 'true' : undefined}
+                onClick={(e) => {
+                  if (visibleScheduled.length === 0) e.preventDefault();
+                }}
+                className="btn-dark-pill no-underline text-sm"
+              >
+                <IconWhatsApp className="w-5 h-5 shrink-0" />
+                <span className="truncate">Kirim ke WA</span>
+              </a>
+
+              <button
+                type="button"
+                disabled={finalizing || scheduledRows.length === 0}
+                onClick={() => setConfirmOpen(true)}
+                className="btn-primary-blue text-sm"
+              >
+                <IconCheckCircle className="w-5 h-5 shrink-0" />
+                <span className="truncate">
+                  {finalizing
+                    ? 'Memproses...'
+                    : sessionCompleted
+                      ? 'Sesi Selesai'
+                      : 'Tandai Terkirim'}
+                </span>
+              </button>
+            </div>
+
+            {visibleScheduled.length > 0 && (
+              <button type="button" onClick={handleCopyManifest} className="manifest-copy-link">
+                <IconCopy className="w-4 h-4 shrink-0" />
+                <span>{copied ? 'Teks daftar masak tersalin' : 'Salin daftar masak'}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Row Status Override Modal */}
+      <Modal
+        open={Boolean(selectedRow)}
+        onClose={closeRowSheet}
+        title="Ubah status porsi"
+        subtitle={selectedRow ? `${formatShortDate(date)} · Sesi ${sessionLabel}` : ''}
+      >
+        {selectedRow && (
+          <div className="space-y-4">
+            <div className="manifest-sheet-profile">
+              <Avatar name={selectedRow.full_name} size="md" />
+              <div className="min-w-0">
+                <p className="text-[15px] font-semibold text-[#111827] truncate">
+                  {selectedRow.full_name}
+                </p>
+                <p className="text-xs text-[#526071] truncate">{selectedRow.room_detail}</p>
+                {hasSpecialNote(selectedRow) && (
+                  <p className="text-xs font-semibold text-[#ba1c10] mt-1">
+                    {formatDietarySummary(selectedRow)}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="manifest-sheet-options" role="group" aria-label="Pilih status pengantaran">
+              {STATUS_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  disabled={updatingStatus}
+                  aria-pressed={selectedRow.status === opt.value}
+                  onClick={() => handleSelectStatus(opt.value)}
+                  className="manifest-status-option"
+                >
+                  <strong>{opt.label}</strong>
+                  <span>{opt.hint}</span>
+                </button>
+              ))}
+            </div>
+
+            {selectedRow.source && (
+              <p className="text-xs text-[#526071] m-0">
+                Sumber terakhir: {SOURCE_LABELS[selectedRow.source] || selectedRow.source}
+              </p>
+            )}
+
+            {statusError && (
+              <p className="text-xs font-semibold text-[#C42424] m-0" role="alert">
+                {statusError}
+              </p>
+            )}
+          </div>
+        )}
+      </Modal>
+
+      {/* Session Finalize Confirmation Modal */}
       <Modal
         open={confirmOpen}
         onClose={() => !finalizing && setConfirmOpen(false)}
-        title={`Tandai Sesi ${session === 'morning' ? 'Pagi' : 'Sore'} Terkirim?`}
-        subtitle={`Tanggal ${date} · ${scheduledCount} porsi berstatus Dimasak`}
+        title={`Tandai Sesi ${sessionLabel} Terkirim?`}
+        subtitle={`${formatShortDate(date)} · ${scheduledRows.length} porsi berstatus Dimasak`}
       >
         <div className="space-y-4">
           <p className="text-sm text-[#374151]">
-            Semua {scheduledCount} porsi pada sesi ini akan diubah menjadi <strong>Terkirim</strong> dan langganan yang kuotanya habis otomatis ditandai selesai. Aksi ini tidak bisa dibatalkan sekaligus.
+            Semua {scheduledRows.length} porsi pada sesi ini akan diubah menjadi{' '}
+            <strong>Terkirim</strong> dan langganan yang kuotanya habis otomatis ditandai selesai.
+            Aksi ini tidak bisa dibatalkan sekaligus.
           </p>
           <div className="flex justify-end gap-2">
             <button

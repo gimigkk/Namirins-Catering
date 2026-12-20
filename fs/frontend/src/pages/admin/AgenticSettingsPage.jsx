@@ -1,8 +1,15 @@
+import { AdminHeader } from './AdminHeader.jsx';
 import React, { useEffect, useMemo, useState } from 'react';
 import toolboxIllustration from '../../assets/illustrations/ops-toolbox.png';
 import { Modal } from '../../components/Modal.jsx';
 import { IconPlus } from '../../components/Icons.jsx';
 import { nowWibDayKey } from '../../lib/wib.js';
+
+const BOT_MODES = [
+  { id: 'AGENTIC', title: 'Selalu', description: 'Bot membalas pesan sepanjang hari.' },
+  { id: 'PASSIVE', title: 'Manual', description: 'Bot hanya mencatat pesan. Admin yang membalas.' },
+  { id: 'AUTO', title: 'Terjadwal', description: 'Bot membalas sesuai jadwal mingguan.' },
+];
 
 const DAYS = [
   { key: 'MON', label: 'Sen' },
@@ -124,6 +131,7 @@ function PreviewQrSvg() {
 }
 
 export function AgenticSettingsPage({
+  onBack,
   config,
   waQrData,
   isPreviewMode,
@@ -166,8 +174,8 @@ export function AgenticSettingsPage({
     [config.bot_schedule],
   );
 
-  // Highlight Wednesday ("Rab") in preview to match wireframe, or actual WIB weekday live
-  const todayKey = isPreviewMode ? 'WED' : nowWibDayKey();
+  // The preview calendar starts on Saturday, 19 December 2026.
+  const todayKey = isPreviewMode ? 'SAT' : nowWibDayKey();
 
   function handleModeChange(mode) {
     onUpdateConfig({ bot_mode_override: mode }).catch(() => {});
@@ -267,45 +275,19 @@ export function AgenticSettingsPage({
 
   return (
     <div className="space-y-5">
-      {/* Compact Operate Header on mobile (<768px) */}
-      <header className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-[24px] sm:text-[32px] font-extrabold text-[#111827] leading-[1.1] tracking-[-0.025em]">
-              Pengaturan Bot WA
-            </h1>
-            {isPreviewMode && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#E6EDF6] text-[#334155] text-[11px] font-bold">
-                Data Pratinjau
-              </span>
-            )}
-          </div>
-          <p className="mt-1 text-xs font-medium text-[#526071]">
-            Atur jadwal balasan otomatis, tautan WhatsApp dapur, dan menu harian.
-          </p>
-        </div>
-        <img
-          src={toolboxIllustration}
-          alt=""
-          width={110}
-          height={94}
-          fetchPriority="high"
-          className="hidden md:block w-[110px] h-auto shrink-0 select-none pointer-events-none"
-        />
-      </header>
+      <AdminHeader onBack={onBack} illustration={toolboxIllustration} preview={isPreviewMode}>
+        Balasan<br />WhatsApp
+      </AdminHeader>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left column on desktop: Mode + Timeline + Schedule Rules */}
         <div className="lg:col-span-7 space-y-5">
-          {/* Card 1: Mode Operasional Bot */}
+          {/* Card 1: Mode balasan */}
           <section aria-labelledby="bot-mode-heading" className="surface-card p-5 space-y-3.5">
             <div>
               <h2 id="bot-mode-heading" className="text-[16px] font-extrabold text-[#111827]">
-                Mode Operasional Bot
+                Mode balasan
               </h2>
-              <p className="text-xs text-[#526071] mt-0.5">
-                Pilih kendali eksekusi balasan otomatis &amp; manifes:
-              </p>
             </div>
 
             <div
@@ -313,11 +295,7 @@ export function AgenticSettingsPage({
               role="radiogroup"
               aria-label="Mode operasional bot"
             >
-              {[
-                { id: 'AGENTIC', title: 'Aktif', sub: 'Balas Otomatis' },
-                { id: 'PASSIVE', title: 'Pasif', sub: 'Hanya Catat' },
-                { id: 'AUTO', title: 'Otomatis', sub: 'Ikut Jadwal' },
-              ].map((opt) => {
+              {BOT_MODES.map((opt) => {
                 const active = config.bot_mode_override === opt.id;
                 return (
                   <button
@@ -326,23 +304,20 @@ export function AgenticSettingsPage({
                     role="radio"
                     aria-checked={active}
                     onClick={() => handleModeChange(opt.id)}
-                    className={`min-h-[54px] rounded-[12px] px-2 py-2 text-center transition-all ${
+                    className={`min-h-11 rounded-[10px] px-1 py-2 text-center transition-all ${
                       active
                         ? 'bg-white text-[#111827] shadow-[0_2px_8px_rgba(17,24,39,0.08)]'
                         : 'text-[#526071] hover:text-[#111827]'
                     }`}
                   >
                     <span className="block text-sm font-extrabold leading-tight">{opt.title}</span>
-                    <span className="block text-[11px] font-medium text-[#526071] mt-0.5">
-                      {opt.sub}
-                    </span>
                   </button>
                 );
               })}
             </div>
 
             <p className="text-xs text-[#526071] leading-relaxed">
-              Perhatian: Master switch mengabaikan jadwal operasional secara instan tanpa konfirmasi ulang.
+              {BOT_MODES.find((mode) => mode.id === config.bot_mode_override)?.description} Perubahan langsung berlaku.
             </p>
           </section>
 
@@ -353,12 +328,12 @@ export function AgenticSettingsPage({
                 Jadwal mingguan bot
               </h2>
               <p className="text-xs text-[#526071] mt-0.5">
-                Visualisasi jam aktif balas otomatis 7 hari (WIB)
+                Jam balas otomatis dalam WIB
               </p>
             </div>
 
             <div className="overflow-x-auto">
-              <div className="min-w-[300px]">
+              <div className="min-w-0 py-2">
                 {/* Day labels */}
                 <div className="grid grid-cols-[44px_repeat(7,minmax(0,1fr))] mb-2 text-center">
                   <div />

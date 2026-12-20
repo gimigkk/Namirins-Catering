@@ -7,7 +7,10 @@ const AUDIT_LOGS_SQL = `
       CASE WHEN d.status = 'APPROVED' THEN 'HITL_APPROVE' ELSE 'HITL_REJECT' END AS source,
       CASE WHEN d.status = 'APPROVED' THEN 'Draf HITL Disetujui' ELSE 'Draf HITL Ditolak' END
         || COALESCE(' · ' || customer.full_name, '') AS title,
-      'Aksi ' || d.ai_action || ' (' || d.status || ')' AS detail,
+      'Aksi ' || COALESCE((
+        SELECT string_agg(COALESCE(item->>'urgent_resolution', item->>'action'), ', ' ORDER BY n)
+        FROM jsonb_array_elements(d.approved_actions) WITH ORDINALITY AS actions(item, n)
+      ), d.ai_action) || ' (' || d.status || ')' AS detail,
       COALESCE(actor.full_name, 'Sistem') AS actor,
       d.resolved_at AS timestamp
     FROM hitl_drafts d

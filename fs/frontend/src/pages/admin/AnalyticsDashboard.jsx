@@ -134,7 +134,7 @@ function ForecastPanel() {
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <p className="text-xs text-[#526071]">Slot tanpa prediksi ditampilkan kosong; porsi dapur hari ini mengikuti manifest.</p>
+          <p className="text-xs text-[#526071]">Slot tanpa prediksi ditampilkan kosong; porsi dapur hari ini mengikuti daftar masak.</p>
           {edition.comparison?.holdout?.models && (
             <details className="text-xs text-[#334155]">
               <summary className="cursor-pointer font-semibold">Evaluasi historis model (holdout)</summary>

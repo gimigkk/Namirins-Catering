@@ -4,7 +4,7 @@ import re
 
 
 _ALLERGENS = frozenset({
-    "cumi", "gluten", "ikan", "kacang", "kedelai", "seafood", "susu", "telur", "udang",
+    "cumi", "gluten", "ikan", "kacang", "kedelai", "kepiting", "seafood", "susu", "telur", "udang",
 })
 _ALLERGEN_ALIASES = {"cumi-cumi": "cumi"}
 _SUBJECT = r"(?:(?:saya|aku|gue|gua)\s+)?"
@@ -81,3 +81,38 @@ def extract_dietary_allergens(turns_text: str) -> dict:
         for clause in _CONTRAST.split(sentence):
             _apply_declaration(clause, allergens)
     return {"dietary_notes": turns_text, "allergens": list(allergens)}
+
+
+_DIET = re.compile(
+    r"\b(?:alergi|pantangan|tanpa|jangan (?:pakai|pake|pedas|pedes|kasih)|"
+    r"(?:tidak|gak|ga|nggak) *(?:bisa makan|pedas|pedes)|"
+    r"nasi (?:sedikit|setengah)|dipisah|pisahkan|vegetarian|vegan|intoleransi)\b", re.I
+)
+_ADD = re.compile(
+    r"^(?:tolong |mohon )?tambah(?:kan)? (?:alergi (?P<food>.+?)|"
+    r"(?P<list>.+?) ke (?:daftar )?alergi(?: saya)?)(?: juga)?$", re.I
+)
+
+
+def review_dietary(turns_text: str) -> dict:
+    """WhatsApp evidence only. Never use the message as saved kitchen instructions."""
+    evidence, declarations = [], []
+    for sentence, punctuation in _SENTENCE.findall(turns_text):
+        if punctuation == "?":
+            continue
+        sentence = " ".join(sentence.split())
+        if re.match(r"^(?:apa(?:kah)?|ada(?:kah)?|menu|boleh(?:kah)?)\b", sentence, re.I):
+            continue
+        # Separate unrelated requests without splitting comma-separated foods.
+        for chunk in re.split(r",\s*(?=(?:saya |aku |tolong |jangan |tanpa |senin |skip |besok ))", sentence, flags=re.I):
+            if not _DIET.search(chunk) and not (evidence and _CORRECTION_PREFIX.match(chunk.casefold())):
+                continue
+            evidence.append(chunk)
+            normalized = re.sub(r"^(?:oh iya,?\s+|kak,?\s+)", "", chunk.casefold())
+            normalized = re.sub(r"\bsudah tidak alergi\b", "tidak alergi", normalized)
+            added = _ADD.fullmatch(normalized)
+            if added:
+                normalized = "alergi " + (added["food"] or added["list"])
+            declarations.append(normalized)
+    result = extract_dietary_allergens("\n".join(declarations))
+    return {"dietary_notes": "\n".join(evidence) or None, "allergens": result["allergens"]}

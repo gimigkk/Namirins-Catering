@@ -1,3 +1,7 @@
+import express from 'express';
+import { createAdminHitlRouter } from '../src/routes/admin-hitl.js';
+import { createInternalRouter } from '../src/routes/internal.js';
+import { listAuditLogs } from '../src/services/audit.js';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -218,7 +222,7 @@ test('PostgreSQL 16 foundation', async (t) => {
     }finally{await old.end();await control.query(`DROP DATABASE "${oldName}"`);}
   });
 
-  await t.test('ensureSchema upgrades the 12- and 17-table schemas, skips 003 and rejects partial schemas', async () => {
+  await t.test('ensureSchema upgrades the 12- and 17-table schemas, skips 004 and rejects partial schemas', async () => {
     const withTempDb = async (fn) => {
       const tempName = `fs01_ensure_${randomUUID().replaceAll('-', '')}`;
       await control.query(`CREATE DATABASE "${tempName}"`);
@@ -273,11 +277,139 @@ test('PostgreSQL 16 foundation', async (t) => {
       await assert.rejects(migrate(tempPool), /Incomplete authentication schema/);
     });
 
+    await withTempDb(async (pool) => {
+      for (const file of ['001_init.sql', '002_analytics.sql', '003_google.sql']) {
+        await pool.query(await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8'));
+      }
+      await pool.query(`INSERT INTO hitl_drafts (chat_key, wa_chat_id, status, last_turn_id, ai_action)
+        VALUES ('old', 'old@lid', 'DRAFT_PENDING', 4, 'ESCALATE_OWNER')`);
+      assert.equal(await ensureSchema(pool), 'upgraded');
+      assert.equal(await ensureSchema(pool), 'skipped');
+      const { rows } = await pool.query('SELECT version, owner_takeover, approved_actions FROM hitl_drafts');
+      assert.deepEqual(rows, [{ version: 2, owner_takeover: true, approved_actions: [] }]);
+      await pool.query('DROP INDEX uq_owner_takeover');
+      await assert.rejects(ensureSchema(pool), /Incomplete HITL/);
+    });
+
     // 4. Partial / unknown schema -> fail closed
     await withTempDb(async (tempPool) => {
       await tempPool.query('CREATE TABLE stray_partial (id INT PRIMARY KEY)');
       await assert.rejects(() => ensureSchema(tempPool), /Unexpected schema state/);
     });
+  });
+
+  await t.test('multi-action HITL from a single suggestion through atomic review and audit', async (t) => {
+    const key = '628000000998';
+    const chat = { chat_key: key, wa_chat_id: key + '@c.us' };
+    const one = async (sql, params) => (await database.query(sql, params)).rows[0];
+    const admin = await one("SELECT id FROM users WHERE role = 'ADMIN' LIMIT 1");
+    const student = await one(`INSERT INTO users (role, phone, password_hash, full_name)
+      VALUES ('STUDENT', $1, 'test', 'Test Review') RETURNING id`, [key]);
+    const pack = await one("SELECT id FROM packages WHERE is_active LIMIT 1");
+    const sub = await one(`INSERT INTO subscriptions(customer_id, package_id, status, total_meals, start_date)
+      VALUES ($1, $2, 'ACTIVE', 3, '2099-01-05') RETURNING id`, [student.id, pack.id]);
+    await database.query(`INSERT INTO catering_deliveries(subscription_id, customer_id, delivery_date, session, status)
+      VALUES ($1,$2,'2099-01-05','morning','SCHEDULED'), ($1,$2,'2099-01-05','afternoon','SCHEDULED'),
+             ($1,$2,'2099-01-06','morning','SCHEDULED')`, [sub.id, student.id]);
+    const events = [];
+    const app = express();
+    app.use(express.json());
+    app.use('/internal', createInternalRouter({ db: database, config: { internalApiKey: 'test' } }));
+    app.use('/review', createAdminHitlRouter({
+      db: database, guards: { requireAdmin(req, res, next) { req.user = admin; next(); } },
+      sse: { publish: type => events.push(type) },
+    }));
+    const server = app.listen(0, '127.0.0.1');
+    await new Promise(resolve => server.once('listening', resolve));
+    t.after(() => new Promise(resolve => server.close(resolve)));
+    const post = async (path, body) => fetch('http://127.0.0.1:' + server.address().port + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Internal-Api-Key': 'test' },
+      body: JSON.stringify(body),
+    });
+    const ingest = async decision => {
+      const turn = await (await post('/internal/chat/turns', { ...chat, wamid: randomUUID(), sender_role: 'user',
+        body: 'Test', sent_at: new Date().toISOString() })).json();
+      if (turn.owner_takeover) {
+        const response = await fetch('http://127.0.0.1:' + server.address().port + '/review');
+        const review = (await response.json()).drafts.find(d => d.chat_key === key && d.status === 'DRAFT_PENDING');
+        assert.equal(review.chat_held, true);
+        assert.ok(review.delivery_options.some(slot => slot.date === '2099-01-05' &&
+          slot.session === 'morning' && slot.status === 'SKIPPED'));
+        assert.ok(review.delivery_options.some(slot => slot.status === 'SCHEDULED'));
+        assert.ok(review.delivery_options.every(slot => slot.status !== 'CANCELLED'));
+        assert.equal(Number(review.last_turn_id), turn.turn_id);
+        assert.equal(review.messages.length, decision.action === 'CANCEL_SKIP' ? 1 : 2);
+        return { draft_id: review.id, draft_version: review.version };
+      }
+      const result = await post('/internal/hitl/ingest', { ...chat, decision, last_turn_id: turn.turn_id,
+        mode: 'PASSIVE', model_name: 'test', latency_ms: 1 });
+      assert.equal(result.status, 200);
+      return result.json();
+    };
+    const approve = (draft, actions) => post('/review/' + draft.draft_id + '/approve', {
+      expected_version: draft.draft_version, override_payload: { actions },
+    });
+    const meals = async () => (await one(`SELECT COUNT(*)::int AS n FROM catering_deliveries
+      WHERE customer_id = $1 AND status = 'SCHEDULED'`, [student.id])).n;
+    const receipts = () => database.query('SELECT body FROM outbox_messages WHERE chat_key = $1', [key]);
+    const morning = { date: '2099-01-05', session: 'morning' };
+    const skip = { action: 'APPLY_SKIP', target_slots: [morning] };
+    const diet = { action: 'UPDATE_DIETARY', allergens: ['telur'], dietary_notes: 'Tanpa bawang', note: 'private',
+      expected_dietary: { allergens: [], dietary_notes: '' } };
+    const draft = await ingest({ ...skip, dietary_notes: 'Saya alergi telur', allergens: ['telur'] });
+    const stale = await approve(draft, [skip, { ...diet, expected_dietary: { allergens: ['ikan'], dietary_notes: '' } }]);
+    assert.equal(stale.status, 409);
+    assert.equal((await stale.json()).error.code, 'DIETARY_CHANGED');
+    for (const batch of [[], [skip, skip], [diet, { action: 'QUERY_ONLY' }], [{ ...skip, package_id: pack.id }],
+      [skip, { action: 'CANCEL_SKIP', target_slots: [{ ...morning, session: 'both' }] }]]) {
+      assert.equal((await approve(draft, batch)).status, 400);
+    }
+    assert.equal((await approve(draft, [{ ...skip, target_slots: [{ ...morning, date: '2000-01-01' }] }])).status, 409);
+    assert.equal((await approve(draft, [skip, diet, { action: 'RENEW_PACKAGE', package_id: randomUUID() }])).status, 404);
+    assert.deepEqual(events, []);
+    assert.deepEqual((await one('SELECT allergens FROM users WHERE id=$1', [student.id])).allergens, []);
+    assert.equal((await one('SELECT COUNT(*)::int AS n FROM catering_deliveries WHERE customer_id=$1', [student.id])).n, 3);
+    assert.equal((await one('SELECT consumed_by_draft_id FROM chat_messages WHERE chat_key=$1', [key])).consumed_by_draft_id, null);
+    assert.equal((await receipts()).rowCount, 0);
+    const race = await Promise.all([approve(draft, [diet, skip]), approve(draft, [diet, skip])]);
+    assert.deepEqual(race.map(r => r.status).sort(), [200, 409]);
+    const saved = (await race.find(r => r.ok).json()).draft;
+    assert.deepEqual(saved.approved_actions, [skip, diet]);
+    assert.equal(saved.ai_action, skip.action);
+    assert.equal(saved.dietary_notes, 'Saya alergi telur');
+    assert.equal((await one('SELECT dietary_notes FROM users WHERE id=$1', [student.id])).dietary_notes, 'Tanpa bawang');
+    assert.deepEqual(events, ['hitl.updated', 'manifest.updated']);
+    assert.equal(await meals(), 3);
+    assert.deepEqual((await one('SELECT allergens FROM users WHERE id=$1', [student.id])).allergens, ['telur']);
+    const outbox = await receipts();
+    assert.equal(outbox.rowCount, 1);
+    assert.match(outbox.rows[0].body, /skip.*pantangan/);
+    assert.doesNotMatch(outbox.rows[0].body, /private|telur/);
+    assert.match((await listAuditLogs(database)).find(log => log.id === 'hitl:' + saved.id).detail, /APPLY_SKIP, UPDATE_DIETARY/);
+
+    const urgent = await ingest({ action: 'ESCALATE_OWNER' });
+    const followup = { ...skip, target_slots: [{ date: '2099-01-06', session: 'morning' }] };
+    const latest = await ingest(followup);
+    assert.equal(urgent.draft_id, latest.draft_id);
+    const resolution = { action: 'ESCALATE_OWNER', urgent_resolution: 'COMPENSATE_QUOTA',
+      compensation_quota: 2, target_slots: [{ ...morning, session: 'afternoon' }] };
+    assert.equal((await approve(urgent, [resolution])).status, 409);
+    for (const batch of [[followup], [followup, resolution], [{ ...resolution, target_slots: [] }],
+      [{ ...resolution, compensation_quota: 0 }], [{ ...resolution, compensation_quota: 11 }]]) {
+      assert.equal((await approve(latest, batch)).status, 400);
+    }
+    const response = await approve(latest, [resolution, followup]);
+    assert.equal(response.status, 200);
+    const resolved = (await response.json()).draft;
+    assert.equal(resolved.owner_takeover, true);
+    assert.deepEqual(resolved.approved_actions, [resolution, followup]);
+    assert.equal(await meals(), 4);
+    assert.equal((await receipts()).rowCount, 1);
+    const held = await ingest({ action: 'CANCEL_SKIP', target_slots: [morning] });
+    assert.equal((await approve(held, [{ action: 'CANCEL_SKIP', target_slots: [morning] },
+      { action: 'RENEW_PACKAGE', package_id: pack.id }])).status, 200);
+    assert.equal((await receipts()).rowCount, 1);
+    assert.ok(await meals() > 4);
   });
 
   await t.test('health checks the real database and reports its later failure', async () => {

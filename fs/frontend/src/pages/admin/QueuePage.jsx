@@ -1,3 +1,4 @@
+import { AdminHeader } from './AdminHeader.jsx';
 import React, { useMemo, useState } from 'react';
 import queueIllustration from '../../assets/illustrations/queue-inbox.png';
 import { Avatar } from '../../components/Avatar.jsx';
@@ -5,6 +6,7 @@ import { Modal } from '../../components/Modal.jsx';
 import { IconArchive, IconChevronRight } from '../../components/Icons.jsx';
 
 export function QueuePage({
+  onBack,
   drafts,
   customers,
   auditLogs,
@@ -48,32 +50,9 @@ export function QueuePage({
 
   return (
     <div className="space-y-5">
-      {/* Compact Operate Header on mobile (<768px), subtle illustration on desktop */}
-      <header className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-[24px] sm:text-[32px] font-extrabold text-[#111827] leading-[1.1] tracking-[-0.025em]">
-              Antrean Chat
-            </h1>
-            {isPreviewMode && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#E6EDF6] text-[#334155] text-[11px] font-bold">
-                Data Pratinjau
-              </span>
-            )}
-          </div>
-          <p className="mt-1 text-xs font-medium text-[#526071]">
-            Tinjau permintaan WhatsApp sebelum disetujui ke manifes dapur.
-          </p>
-        </div>
-        <img
-          src={queueIllustration}
-          alt=""
-          width={110}
-          height={88}
-          fetchPriority="high"
-          className="hidden md:block w-[110px] h-auto shrink-0 select-none pointer-events-none"
-        />
-      </header>
+      <AdminHeader onBack={onBack} illustration={queueIllustration} preview={isPreviewMode}>
+        Antrean<br />WhatsApp
+      </AdminHeader>
 
       {uiState === 'loading' && (
         <div className="surface-card p-5 space-y-3" aria-busy="true" role="status">
@@ -88,7 +67,7 @@ export function QueuePage({
         <div className="surface-card p-6 space-y-3" role="alert">
           <h2 className="text-base font-extrabold text-[#111827]">Antrean gagal dimuat</h2>
           <p className="text-sm text-[#526071]">
-            Tidak dapat mengambil daftar draf Tinjau Chat dari server. Operasi dapur manual tetap berjalan di halaman Manifes.
+            Tidak dapat mengambil daftar draf Tinjau Chat dari server. Operasi dapur manual tetap berjalan di halaman Daftar Masak.
           </p>
           <button type="button" onClick={onRetryLoad} className="btn-primary-blue">
             Coba Muat Ulang
@@ -122,7 +101,7 @@ export function QueuePage({
                   <span className="px-2.5 py-0.5 rounded-full bg-white text-[#C42424] font-extrabold text-[11px]">
                     Darurat
                   </span>
-                  <span className="font-bold text-white/95">Bahaya makanan terdeteksi</span>
+                  <span className="font-bold text-white/95">Perlu penanganan</span>
                 </div>
                 <span className="text-white/90 font-semibold tabular-nums shrink-0">
                   {draft.received_time} WIB
@@ -158,27 +137,23 @@ export function QueuePage({
         })}
 
       {/* Two-column layout on desktop for Decision vs Follow-up queues */}
-      {uiState === 'ready' && drafts.length > 0 && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+      {uiState === 'ready' && (decisionDrafts.length > 0 || followupDrafts.length > 0) && (
+        <div className="grid grid-cols-1 lg:has-[section+section]:grid-cols-2 gap-5 items-start">
           {/* Group 1: DRAF MENUNGGU KEPUTUSAN */}
-          <section aria-labelledby="decision-heading" className="space-y-2.5">
-            <div className="flex items-center justify-between px-1">
-              <h2
-                id="decision-heading"
-                className="text-[11px] font-bold tracking-[0.06em] uppercase text-[#526071]"
-              >
-                DRAF MENUNGGU KEPUTUSAN
-              </h2>
-              <span className="text-xs font-semibold text-[#526071] tabular-nums">
-                {decisionDrafts.length} draf
-              </span>
-            </div>
-
-            {decisionDrafts.length === 0 ? (
-              <div className="surface-card p-5 text-sm text-[#526071]">
-                Tidak ada draf mutasi manifes yang menunggu keputusan.
+          {decisionDrafts.length > 0 && (
+            <section aria-labelledby="decision-heading" className="space-y-2.5">
+              <div className="flex items-center justify-between px-1">
+                <h2
+                  id="decision-heading"
+                  className="text-[11px] font-bold tracking-[0.06em] uppercase text-[#526071]"
+                >
+                  DRAF MENUNGGU KEPUTUSAN
+                </h2>
+                <span className="text-xs font-semibold text-[#526071] tabular-nums">
+                  {decisionDrafts.length} draf
+                </span>
               </div>
-            ) : (
+
               <ul className="surface-card divide-y divide-[#EDF2F8] overflow-hidden list-none m-0 p-0">
                 {decisionDrafts.map((draft) => {
                   const customer = customerMap.get(draft.customer_id);
@@ -219,28 +194,24 @@ export function QueuePage({
                   );
                 })}
               </ul>
-            )}
-          </section>
+            </section>
+          )}
 
           {/* Group 2: PERLU KONTEKS & TINDAK LANJUT */}
-          <section aria-labelledby="followup-heading" className="space-y-2.5">
-            <div className="flex items-center justify-between px-1">
-              <h2
-                id="followup-heading"
-                className="text-[11px] font-bold tracking-[0.06em] uppercase text-[#526071]"
-              >
-                PERLU KONTEKS &amp; TINDAK LANJUT
-              </h2>
-              <span className="text-xs font-semibold text-[#526071] tabular-nums">
-                {followupDrafts.length} kasus
-              </span>
-            </div>
-
-            {followupDrafts.length === 0 ? (
-              <div className="surface-card p-5 text-sm text-[#526071]">
-                Tidak ada kasus tindak lanjut saat ini.
+          {followupDrafts.length > 0 && (
+            <section aria-labelledby="followup-heading" className="space-y-2.5">
+              <div className="flex items-center justify-between px-1">
+                <h2
+                  id="followup-heading"
+                  className="text-[11px] font-bold tracking-[0.06em] uppercase text-[#526071]"
+                >
+                  PERLU TINDAK LANJUT
+                </h2>
+                <span className="text-xs font-semibold text-[#526071] tabular-nums">
+                  {followupDrafts.length} kasus
+                </span>
               </div>
-            ) : (
+
               <ul className="surface-card divide-y divide-[#EDF2F8] overflow-hidden list-none m-0 p-0">
                 {followupDrafts.map((draft) => {
                   const customer = customerMap.get(draft.customer_id);
@@ -291,26 +262,16 @@ export function QueuePage({
                   );
                 })}
               </ul>
-            )}
-          </section>
+            </section>
+          )}
         </div>
       )}
 
-      {/* Archive History Button + Audit Guarantee Footer */}
-      <div className="space-y-3 pt-1">
-        <button
-          type="button"
-          onClick={() => setArchiveOpen(true)}
-          className="w-full min-h-[52px] surface-card hover:bg-[#F7FAFE] text-sm font-extrabold text-[#111827] inline-flex items-center justify-center gap-2.5 transition-colors"
-        >
-          <IconArchive className="w-5 h-5 text-[#111827]" />
-          Lihat Arsip Riwayat
-        </button>
-
-        <p className="text-center text-xs text-[#526071] leading-relaxed px-2">
-          Semua pengajuan melalui WhatsApp otomatis ditinjau dan disimpan ke dossier audit. Tidak ada data yang dihapus.
-        </p>
-      </div>
+      <button type="button" onClick={() => setArchiveOpen(true)}
+        className="flex min-h-11 items-center justify-center gap-2 mx-auto text-sm font-medium text-slate-700 hover:underline">
+        <IconArchive className="size-5" />
+        Riwayat keputusan
+      </button>
 
       {/* Audit Log Archive Modal (Contract 4: GET /admin/audit-logs) */}
       <Modal

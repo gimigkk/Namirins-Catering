@@ -218,7 +218,7 @@ Owner files:
 
 Endpoints:
 - `GET /admin/hitl`. Return `{ drafts }` with open drafts and recent resolved drafts. Include `latest_draft` shape needed by frontend: `{ id, version, ai_action, target_slots, ... }`.
-- `POST /admin/hitl/:id/approve` body `{ expected_version, override_payload?, send_receipt? }`. In a transaction, lock `pg_advisory_xact_lock(hashtext(chat_key))`. Require draft status open. Check `version === expected_version` and `last_turn_id >= MAX(unconsumed non-bot chat_messages.id)`. If stale, return 409 with `{ error: { code: 'STALE_DRAFT', message }, latest_draft }`. Apply `override_payload` (`target_slots[]` or `package_id` for `RENEW_PACKAGE`). If applying skip, mutate deliveries and append tail rows as needed. Soft-archive chat messages by setting `consumed_by_draft_id`. Set draft `APPROVED`, `resolved_by`, `resolved_at`. Insert `outbox_messages` row `APPROVE_RECEIPT` when `send_receipt !== false`. Publish SSE `hitl.updated`.
+- `POST /admin/hitl/:id/approve` requires `{ expected_version, override_payload: { actions: [...] }, send_receipt? }`. Follow Technical Blueprint Contract 4. Under chat and customer locks verify open status, version and non-bot watermark (stale → 409 with latest draft). Validate all slots before changes. Apply the full reviewed list atomically, retaining the single original suggestion. Save `approved_actions`, soft-archive once, enqueue at most one permitted receipt, then publish SSE after commit.
 - `POST /admin/hitl/:id/reject`. Lock chat. Set `REJECTED`, soft-archive messages, publish SSE.
 - `POST /admin/hitl/:id/link-customer` body `{ full_name, phone }`. Normalize phone. Create or reuse STUDENT user, set draft `customer_id`, return updated draft.
 

@@ -4,11 +4,17 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from pathlib import Path
+import sys
 import time
 from typing import Any, Dict, List, Optional
 
 import httpx
 
+# Local uvicorn starts in ae/. Docker already includes the repository root.
+if str(Path(__file__).resolve().parents[2]) not in sys.path:
+    sys.path.append(str(Path(__file__).resolve().parents[2]))
+from ds.allergens.allergen_ner import review_dietary
 from palipi.common import parse_clock
 from palipi.pipeline import PaLiPiEngine
 
@@ -241,6 +247,15 @@ class LivingBuffer:
                                 dietary_notes=None, allergens=[])
         if self._epochs.get(chat_key) != epoch:
             return None
+
+        # Keep evidence separate from the primary decision, even on takeover.
+        evidence = review_dietary("\n".join(
+            str(turn.get("content") or "") for turn in ctx["turns"] if turn.get("role") == "user"
+        ))
+        decision.update(evidence)
+        if evidence["dietary_notes"] and decision["action"] == "QUERY_ONLY":
+            decision["action"] = "UPDATE_DIETARY"
+            agent_reply_text = None
 
         ingest_payload = {
             "chat_key": chat_key,
