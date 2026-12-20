@@ -113,13 +113,15 @@ test('approve locks customer, activates subscription, schedules deliveries, and 
   assert.equal(calls.released, 1);
   assert.deepEqual(
     calls.clientQueries.map((call) => call.text.trim().split(/\s+/)[0]),
-    ['BEGIN', 'SELECT', 'SELECT', 'SELECT', 'SELECT', 'UPDATE', 'SELECT', 'COMMIT'],
+    ['BEGIN', 'SELECT', 'SELECT', 'SELECT', 'SELECT', 'UPDATE', 'UPDATE', 'SELECT', 'COMMIT'],
   );
   assert.match(calls.clientQueries[2].text, /pg_advisory_xact_lock/);
   assert.deepEqual(calls.clientQueries[2].params, [CUSTOMER_ID]);
   assert.match(calls.clientQueries[3].text, /FROM users WHERE id = \$1 FOR UPDATE/);
   assert.deepEqual(calls.clientQueries[5].params, [SUB_ID, ADMIN_ID]);
   assert.match(calls.clientQueries[5].text, /status = 'ACTIVE'/);
+  assert.match(calls.clientQueries[6].text, /UPDATE subscription_payments/);
+  assert.deepEqual(calls.clientQueries[6].params, [SUB_ID, ADMIN_ID]);
   assert.equal(scheduled.length, 1);
   assert.equal(typeof scheduledClient[0].query, 'function');
   assert.deepEqual(scheduled[0].payload, {

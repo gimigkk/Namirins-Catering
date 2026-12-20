@@ -1,9 +1,14 @@
 import express from 'express';
 import { randomUUID } from 'node:crypto';
+import Joi from 'joi';
 import { scheduleSubscriptionDeliveries } from '../services/deliveries.js';
 import { todayWib } from '../services/wib.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const rejectSchema = Joi.object({
+  reason: Joi.string().trim().max(300).allow('', null),
+  allow_reupload: Joi.boolean().default(false),
+}).default({ reason: null, allow_reupload: false });
 
 function httpError(status, code, message, details = {}) {
   return Object.assign(new Error(message), { status, code, details });
@@ -26,15 +31,46 @@ export function createAdminSubsRouter({
         s.start_date::text AS start_date, s.approved_by, s.approved_at, s.created_at,
         u.full_name AS customer_name, u.phone, u.dorm_cluster,
         p.name AS package_name, p.price_idr,
+        sp.reference_code,
+        COALESCE(sp.amount_idr, p.price_idr) AS amount_idr,
+        COALESCE(sp.payment_method, 'QRIS') AS payment_method,
+        COALESCE(sp.payment_status, 'UNPAID') AS payment_status,
+        (sp.proof_bytes IS NOT NULL) AS has_proof,
+        sp.proof_mime, sp.proof_size, sp.proof_uploaded_at,
+        COALESCE(sp.customer_note, '') AS customer_note,
+        sp.reject_reason,
         (SELECT COUNT(*)::int FROM catering_deliveries d
           WHERE d.subscription_id = s.id AND d.status = 'SCHEDULED') AS remaining_quota
       FROM subscriptions s
       JOIN users u ON u.id = s.customer_id
       JOIN packages p ON p.id = s.package_id
+      LEFT JOIN subscription_payments sp ON sp.subscription_id = s.id
       WHERE s.status = 'PENDING_PAYMENT'
       ORDER BY s.created_at ASC
     `);
     res.json({ subscriptions: rows });
+  });
+
+  router.get('/subscriptions/:id/proof', async (req, res) => {
+    const id = req.params.id;
+    if (!UUID_RE.test(id)) {
+      throw httpError(404, 'SUBSCRIPTION_NOT_FOUND', 'Langganan tidak ditemukan.', {});
+    }
+    const { rows: [row] } = await db.query(
+      'SELECT proof_mime, proof_bytes FROM subscription_payments WHERE subscription_id = $1',
+      [id],
+    );
+    if (!row?.proof_bytes || !row.proof_mime) {
+      throw httpError(404, 'PROOF_NOT_FOUND', 'Bukti pembayaran belum diunggah.', {});
+    }
+    res
+      .status(200)
+      .set('Content-Type', row.proof_mime)
+      .set('Content-Disposition', 'inline')
+      .set('X-Content-Type-Options', 'nosniff')
+      .set('Cache-Control', 'private, no-store')
+      .set('Content-Length', String(row.proof_bytes.length))
+      .send(row.proof_bytes);
   });
 
   router.post('/subscriptions/:id/approve', async (req, res) => {
@@ -82,6 +118,14 @@ export function createAdminSubsRouter({
         throw httpError(409, 'SUBSCRIPTION_NOT_PENDING', 'Langganan sudah diproses.', {});
       }
 
+      await client.query(
+        `UPDATE subscription_payments
+         SET payment_status = 'VERIFIED', verified_by = $2, verified_at = NOW(),
+             reject_reason = NULL, updated_at = NOW()
+         WHERE subscription_id = $1`,
+        [id, adminId],
+      );
+
       const startResult = await client.query(
         `SELECT MAX(delivery_date)::text AS start_date
          FROM catering_deliveries
@@ -115,6 +159,16 @@ export function createAdminSubsRouter({
     if (!UUID_RE.test(id)) {
       throw httpError(404, 'SUBSCRIPTION_NOT_FOUND', 'Langganan tidak ditemukan.', {});
     }
+    const { value: body, error } = rejectSchema.validate(req.body ?? {}, { abortEarly: false });
+    if (error) {
+      throw httpError(400, 'VALIDATION_ERROR', 'Data penolakan tidak valid.', {
+        fields: error.details.map((item) => item.path.join('.')),
+      });
+    }
+    const reason = body.reason && body.reason.length ? body.reason : null;
+    const allowReupload = Boolean(body.allow_reupload);
+    const adminId = req.user?.id ?? req.user?.sub ?? null;
+
     const client = await db.connect();
     let subscription;
     try {
@@ -132,16 +186,28 @@ export function createAdminSubsRouter({
           status: sub.status,
         });
       }
-      const updatedResult = await client.query(
-        `UPDATE subscriptions SET status = 'CANCELLED'
-         WHERE id = $1 AND status = 'PENDING_PAYMENT'
-         RETURNING *`,
-        [id],
-      );
-      subscription = updatedResult.rows[0];
-      if (!subscription) {
-        throw httpError(409, 'SUBSCRIPTION_NOT_PENDING', 'Langganan sudah diproses.', {});
+      if (allowReupload) {
+        const currentResult = await client.query('SELECT * FROM subscriptions WHERE id = $1', [id]);
+        subscription = currentResult.rows[0];
+      } else {
+        const updatedResult = await client.query(
+          `UPDATE subscriptions SET status = 'CANCELLED'
+           WHERE id = $1 AND status = 'PENDING_PAYMENT'
+           RETURNING *`,
+          [id],
+        );
+        subscription = updatedResult.rows[0];
+        if (!subscription) {
+          throw httpError(409, 'SUBSCRIPTION_NOT_PENDING', 'Langganan sudah diproses.', {});
+        }
       }
+      await client.query(
+        `UPDATE subscription_payments
+         SET payment_status = 'REJECTED', reject_reason = $2,
+             verified_by = $3, verified_at = NOW(), updated_at = NOW()
+         WHERE subscription_id = $1`,
+        [id, reason, adminId],
+      );
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK').catch(() => {});
@@ -149,7 +215,8 @@ export function createAdminSubsRouter({
     } finally {
       client.release();
     }
-    res.json({ subscription });
+    sse?.publish?.('manifest.updated', { id: randomUUID(), ts: new Date().toISOString() });
+    res.json({ subscription, allow_reupload: allowReupload });
   });
 
   return router;

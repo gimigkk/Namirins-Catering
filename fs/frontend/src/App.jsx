@@ -9,6 +9,7 @@ import { DraftDetailPage } from './pages/admin/DraftDetailPage.jsx';
 import { AgenticSettingsPage } from './pages/admin/AgenticSettingsPage.jsx';
 import { ManifestPage } from './pages/admin/ManifestPage.jsx';
 import { StudentPortalPage } from './pages/student/StudentPortalPage.jsx';
+import { CheckoutPage } from './pages/student/CheckoutPage.jsx';
 import { SignInPage } from './pages/auth/SignInPage.jsx';
 import { useRoute } from './lib/router.js';
 import {
@@ -80,24 +81,26 @@ function nextDeliverySlot(deliveries) {
 }
 
 export default function App() {
-  const { path, pkgCode, navigate } = useRoute();
+  const { path, pkgCode, checkoutId, navigate } = useRoute();
 
   useEffect(() => {
     if (path === '/') {
       document.title = 'Namirims Catering – Katering Harian Mahasiswa IPB Dramaga';
     } else if (path === '/order') {
-      document.title = 'Portal Pesan & Skip – Namirims Catering';
+      document.title = checkoutId
+        ? 'Checkout Pembayaran – Namirims Catering'
+        : 'Portal Pesan & Skip – Namirims Catering';
     } else {
       document.title = 'Portal Dapur – Namirims Catering';
     }
-  }, [path]);
+  }, [path, checkoutId]);
 
   // Leaving the portal discards all private data and any pending sign-in requests.
   if (path === '/') return <LandingPage onNavigate={navigate} />;
-  return <Portal path={path} pkgCode={pkgCode} navigate={navigate} />;
+  return <Portal path={path} pkgCode={pkgCode} checkoutId={checkoutId} navigate={navigate} />;
 }
 
-function Portal({ path, pkgCode, navigate }) {
+function Portal({ path, pkgCode, checkoutId, navigate }) {
   const portalMode = path === '/order' ? 'student' : 'admin';
 
   const [activeTab, setActiveTab] = useState('home'); // 'home' | 'queue' | 'manifest' | 'customers' | 'settings'
@@ -133,7 +136,13 @@ function Portal({ path, pkgCode, navigate }) {
   const [waQrData, setWaQrData] = useState(null);
   const [auditLogs, setAuditLogs] = useState(INITIAL_AUDIT_LOGS);
   const [analyticsOverview, setAnalyticsOverview] = useState(null);
-  const [studentData, setStudentData] = useState(INITIAL_STUDENT_DASHBOARD);
+  const [studentData, setStudentData] = useState({
+    ...INITIAL_STUDENT_DASHBOARD,
+    pending_subscriptions: [],
+    payment_info: null,
+  });
+  const [studentInitialTab, setStudentInitialTab] = useState(null);
+  const [studentNotice, setStudentNotice] = useState(null);
 
   const showToast = useCallback((message, tone = 'info') => {
     setToast({ message, tone });
@@ -152,6 +161,8 @@ function Portal({ path, pkgCode, navigate }) {
         profile: res.data.profile,
         subscription: res.data.subscription ?? null,
         deliveries: res.data.deliveries ?? [],
+        pending_subscriptions: Array.isArray(res.data.pending_subscriptions) ? res.data.pending_subscriptions : [],
+        payment_info: res.data.payment_info ?? null,
       });
     }
   }, []);
@@ -825,32 +836,72 @@ function Portal({ path, pkgCode, navigate }) {
     });
   }
 
-  async function handleStudentRequestSub(pkg) {
+  async function handleStudentStartCheckout(pkg) {
     if (!isPreviewMode) {
       try {
-        // Pending requests do not affect the active schedule.
-        await api.createStudentSubscription({ package_id: pkg.id });
+        const res = await api.createStudentSubscription({ package_id: pkg.id });
+        const sub = res.data?.subscription;
+        if (!sub?.id) throw new Error('Respons server tidak lengkap.');
+        await hydrateStudentDashboard();
+        navigate(`/order?checkout=${encodeURIComponent(sub.id)}`);
         return;
       } catch (err) {
-        throw new Error(extractApiError(err, 'Gagal mengajukan langganan.'));
+        throw new Error(extractApiError(err, 'Gagal membuka halaman checkout.'));
       }
     }
-    setPendingSubs((prev) => [
-      {
-        id: `sub-req-${Date.now()}`,
-        customer_id: studentData.profile.id,
-        customer_name: studentData.profile.full_name,
-        dorm_cluster: studentData.profile.dorm_cluster,
-        package_id: pkg.id,
-        package_name: pkg.name,
-        total_meals: pkg.meals_included,
-        price_idr: pkg.price_idr,
-        status: 'PENDING_PAYMENT',
-        start_date: '2026-12-23',
-        created_at: `Hari ini ${nowWibTime()} WIB`,
-      },
+    const existing = (studentData.pending_subscriptions || []).find(
+      (item) => item.package_id === pkg.id && (!item.payment_status || item.payment_status === 'UNPAID'),
+    );
+    if (existing) {
+      navigate(`/order?checkout=${encodeURIComponent(existing.id)}`);
+      return;
+    }
+    const id = `sub-req-${Date.now()}`;
+    const refCode = `NMR-${todayWibIso().replaceAll('-', '')}-PRV${String(Date.now()).slice(-1)}`;
+    const nextPending = {
+      id,
+      customer_id: studentData.profile.id,
+      customer_name: studentData.profile.full_name,
+      dorm_cluster: studentData.profile.dorm_cluster,
+      package_id: pkg.id,
+      package_code: pkg.code,
+      package_name: pkg.name,
+      total_meals: pkg.meals_included,
+      amount_idr: pkg.price_idr,
+      price_idr: pkg.price_idr,
+      reference_code: refCode,
+      payment_method: 'QRIS',
+      payment_status: 'UNPAID',
+      has_proof: false,
+      customer_note: '',
+      status: 'PENDING_PAYMENT',
+      start_date: todayWibIso(),
+      created_at: `Hari ini ${nowWibTime()} WIB`,
+    };
+    setStudentData((prev) => ({
       ...prev,
-    ]);
+      pending_subscriptions: [nextPending, ...(prev.pending_subscriptions || [])],
+    }));
+    setPendingSubs((prev) => [nextPending, ...prev]);
+    navigate(`/order?checkout=${encodeURIComponent(id)}`);
+  }
+
+  function handlePreviewCheckoutUpdate(updated) {
+    setStudentData((prev) => ({
+      ...prev,
+      pending_subscriptions: (prev.pending_subscriptions || []).map((row) =>
+        row.id === updated.id ? { ...row, ...updated } : row,
+      ),
+    }));
+    setPendingSubs((prev) => prev.map((row) => (row.id === updated.id ? { ...row, ...updated } : row)));
+  }
+
+  function handlePreviewCheckoutCancel(subId) {
+    setStudentData((prev) => ({
+      ...prev,
+      pending_subscriptions: (prev.pending_subscriptions || []).filter((row) => row.id !== subId),
+    }));
+    setPendingSubs((prev) => prev.filter((row) => row.id !== subId));
   }
 
   async function handleStudentProfileUpdate(patch) {
@@ -928,22 +979,57 @@ function Portal({ path, pkgCode, navigate }) {
         isPreviewMode={isPreviewMode}
       >
         {portalMode === 'student' ? (
-          <StudentPortalPage
-            key={pkgCode || 'order'}
-            studentData={studentData}
-            packages={packages}
-            initialPackageCode={pkgCode}
-            catalogError={catalogError}
-            onRetryCatalog={hydrateFromBackend}
-            isPreviewMode={isPreviewMode}
-            onLogout={handleLogout}
-            onBackToLanding={() => navigate('/')}
-            onBackToAdmin={() => navigate('/admin')}
-            onSkipDelivery={handleStudentSkip}
-            onCancelSkip={handleStudentCancelSkip}
-            onRequestSubscription={handleStudentRequestSub}
-            onUpdateProfile={handleStudentProfileUpdate}
-          />
+          checkoutId ? (
+            <CheckoutPage
+              key={checkoutId}
+              checkoutId={checkoutId}
+              packages={packages}
+              studentData={studentData}
+              isPreviewMode={isPreviewMode}
+              onBack={(notice) => {
+                setStudentInitialTab('packages');
+                setStudentNotice(notice || null);
+                navigate('/order');
+              }}
+              onGoProfile={() => {
+                setStudentInitialTab('profile');
+                setStudentNotice(null);
+                navigate('/order');
+              }}
+              onGoSchedule={() => {
+                setStudentInitialTab('calendar');
+                setStudentNotice(null);
+                navigate('/order');
+              }}
+              onPreviewUpdate={handlePreviewCheckoutUpdate}
+              onPreviewCancel={handlePreviewCheckoutCancel}
+              onRefreshDashboard={hydrateStudentDashboard}
+            />
+          ) : (
+            <StudentPortalPage
+              key={`${pkgCode || 'order'}:${studentInitialTab || 'default'}:${studentNotice || ''}`}
+              studentData={studentData}
+              packages={packages}
+              initialPackageCode={pkgCode}
+              initialTab={studentInitialTab}
+              initialNotice={studentNotice}
+              pendingSubscriptions={studentData.pending_subscriptions || []}
+              catalogError={catalogError}
+              onRetryCatalog={hydrateFromBackend}
+              isPreviewMode={isPreviewMode}
+              onLogout={handleLogout}
+              onBackToLanding={() => navigate('/')}
+              onBackToAdmin={() => navigate('/admin')}
+              onSkipDelivery={handleStudentSkip}
+              onCancelSkip={handleStudentCancelSkip}
+              onStartCheckout={handleStudentStartCheckout}
+              onOpenCheckout={(id) => {
+                setStudentNotice(null);
+                navigate(`/order?checkout=${encodeURIComponent(id)}`);
+              }}
+              onUpdateProfile={handleStudentProfileUpdate}
+            />
+          )
         ) : selectedDraft ? (
           <DraftDetailPage
             key={selectedDraft.id + ':' + selectedDraft.version}

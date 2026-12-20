@@ -76,6 +76,12 @@ test('dashboard scopes profile, subscription, quota, upcoming meals and skip his
     assert.equal(params[0], customer);
     assert.doesNotMatch(sql, /password_hash|SELECT \*/);
     if (sql.includes('FROM users')) return [{ full_name: 'Test' }];
+    if (sql.includes("status = 'PENDING_PAYMENT'")) {
+      assert.match(sql, /LEFT JOIN subscription_payments/);
+      assert.match(sql, /\(sp\.proof_bytes IS NOT NULL\) AS has_proof/);
+      assert.doesNotMatch(sql, /,\s*sp\.proof_bytes\s*(,|FROM)/i);
+      return [];
+    }
     if (sql.includes('FROM subscriptions')) {
       assert.match(sql, /status = 'ACTIVE'/);
       return [{ id: 'sub' }];
@@ -88,27 +94,62 @@ test('dashboard scopes profile, subscription, quota, upcoming meals and skip his
       assert.equal(params[1], saturday);
       return [target];
     }
+    if (sql.includes("FROM app_config WHERE key = 'payment_info'")) {
+      return [];
+    }
     assert.match(sql, /status = 'SKIPPED'/);
     return [{ id: '2' }];
   });
   assert.equal(await getRemainingQuota(db, customer), 2);
-  assert.deepEqual((await send('GET', '/dashboard')).data, {
+  const res = (await send('GET', '/dashboard')).data;
+  assert.deepEqual({
+    profile: res.profile,
+    subscription: res.subscription,
+    remaining_quota: res.remaining_quota,
+    deliveries: res.deliveries,
+    skip_history: res.skip_history,
+    pending_subscriptions: res.pending_subscriptions,
+  }, {
     profile: { full_name: 'Test' }, subscription: { id: 'sub' }, remaining_quota: 2,
-    deliveries: [target], skip_history: [{ id: '2' }],
+    deliveries: [target], skip_history: [{ id: '2' }], pending_subscriptions: [],
   });
+  assert.equal(res.payment_info.is_placeholder, false);
+  assert.equal(res.payment_info.merchant_name, 'Namirims');
+  assert.equal(res.payment_info.nmid, 'ID1025382308589');
+  assert.equal(res.payment_info.qris_image_url, '/qris-namirims.jpg');
 });
 
-test('subscription uses active package meal count, defaults to WIB today and creates no slots', async () => {
+test('subscription uses active package meal count, defaults to WIB today and creates payment snapshot without slots', async () => {
   const { send, calls } = fixture((sql, params) => {
-    assert.match(sql, /INSERT INTO subscriptions .*'PENDING_PAYMENT', meals_included, \$3 FROM packages WHERE id = \$2 AND is_active/);
-    assert.deepEqual(params, [customer, packageId, saturday]);
-    return [{ status: 'PENDING_PAYMENT' }];
+    if (sql.includes('FROM subscriptions s JOIN packages p')) return [];
+    if (sql.includes('FROM packages WHERE id = $1 AND is_active')) {
+      assert.deepEqual(params, [packageId]);
+      return [{ id: packageId, meals_included: 5, price_idr: 80000 }];
+    }
+    if (sql.startsWith('INSERT INTO subscriptions')) {
+      assert.deepEqual(params, [customer, packageId, 5, saturday]);
+      return [{ id: 'sub-1', package_id: packageId, status: 'PENDING_PAYMENT', total_meals: 5, start_date: saturday }];
+    }
+    if (sql.startsWith('INSERT INTO subscription_payments')) {
+      assert.equal(params[0], 'sub-1');
+      assert.equal(params[1], customer);
+      assert.match(params[2], /^NMR-20261219-[A-Z0-9]{4}$/);
+      assert.equal(params[3], 80000);
+      return [{
+        id: 'pay-1', reference_code: params[2], amount_idr: 80000,
+        payment_method: 'QRIS', payment_status: 'UNPAID', has_proof: false,
+      }];
+    }
+    if (/^(SAVEPOINT|RELEASE SAVEPOINT|ROLLBACK TO SAVEPOINT)/.test(sql)) return [];
+    return [];
   });
   const result = await send('POST', '/subscriptions', { package_id: packageId });
   assert.equal(result.status, 201);
+  assert.equal(result.data.reused, false);
   assert.equal(result.data.subscription.status, 'PENDING_PAYMENT');
+  assert.equal(result.data.subscription.amount_idr, 80000);
   await assert.rejects(send('POST', '/subscriptions', { package_id: packageId, start_date: '2026-02-30' }), { status: 400 });
-  assert.equal(calls.length, 1);
+  assert.equal(calls.filter((c) => c.sql.startsWith('INSERT INTO subscriptions')).length, 1);
 });
 
 test('profile updates only permitted fields, validates lengths and supports clearing allergens', async () => {

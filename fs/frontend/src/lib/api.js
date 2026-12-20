@@ -51,6 +51,16 @@ export const api = {
   // Student Portal
   getStudentDashboard: () => apiClient.get('/student/dashboard'),
   createStudentSubscription: (payload) => apiClient.post('/student/subscriptions', payload),
+  getStudentCheckout: (id, signal) => apiClient.get(`/student/subscriptions/${id}/checkout`, { signal }),
+  updateStudentCheckout: (id, payload) => apiClient.patch(`/student/subscriptions/${id}/checkout`, payload),
+  uploadPaymentProof: (id, blob, contentType, signal) =>
+    apiClient.put(`/student/subscriptions/${id}/proof`, blob, {
+      timeout: 25000,
+      signal,
+      headers: { 'Content-Type': contentType },
+      transformRequest: [(data) => data],
+    }),
+  cancelStudentSubscription: (id) => apiClient.delete(`/student/subscriptions/${id}`),
   createStudentSkip: (payload) => apiClient.post('/student/skips', payload),
   cancelStudentSkip: (deliveryId) => apiClient.delete(`/student/skips/${deliveryId}`),
   updateStudentProfile: (payload) => apiClient.patch('/student/profile', payload),

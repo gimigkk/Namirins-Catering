@@ -6,7 +6,6 @@ import namirimsLogo from '../../generated/namirims-logo-216.avif';
 import { isBeforeSkipCutoff } from '../../student/skip-cutoff.mjs';
 import { IconArrowLeft, IconCheckCircle } from '../../components/Icons.jsx';
 import { DietaryEditor } from '../../components/DietaryEditor.jsx';
-import { Modal } from '../../components/Modal.jsx';
 
 export function StudentPortalPage({
   studentData,
@@ -14,20 +13,22 @@ export function StudentPortalPage({
   catalogError,
   onRetryCatalog,
   initialPackageCode = null,
+  initialTab = null,
+  initialNotice = null,
+  pendingSubscriptions = [],
   isPreviewMode,
   onLogout,
   onBackToLanding,
   onBackToAdmin,
   onSkipDelivery,
   onCancelSkip,
-  onRequestSubscription,
+  onStartCheckout,
+  onOpenCheckout,
   onUpdateProfile,
 }) {
-  const [tab, setTab] = useState(() => (initialPackageCode ? 'packages' : 'calendar')); // 'calendar' | 'packages' | 'profile'
-  const [feedback, setFeedback] = useState(null);
+  const [tab, setTab] = useState(() => initialTab || (initialPackageCode ? 'packages' : 'calendar')); // 'calendar' | 'packages' | 'profile'
+  const [feedback, setFeedback] = useState(() => (initialNotice ? { text: initialNotice, error: false } : null));
   const [pending, setPending] = useState('');
-  const [requested, setRequested] = useState([]);
-  const [confirmPkg, setConfirmPkg] = useState(null);
   const locked = useRef(false);
 
   async function runAction(key, action) {
@@ -247,6 +248,36 @@ export function StudentPortalPage({
         <h2 className="student-title">
           {{ calendar: 'Jadwal Makan', packages: 'Paket Katering', profile: 'Profil & Alergi' }[tab]}
         </h2>
+
+        {tab !== 'profile' && pendingSubscriptions.length > 0 && (() => {
+          const latest = pendingSubscriptions[0];
+          const statusLabel = latest.payment_status === 'SUBMITTED'
+            ? 'Menunggu verifikasi admin'
+            : latest.payment_status === 'REJECTED'
+              ? 'Perlu unggah ulang bukti'
+              : 'Menunggu pembayaran';
+          return (
+            <div className="surface-card px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0 text-xs sm:text-sm text-[#351513]">
+                <p className="font-bold">
+                  {pendingSubscriptions.length} pesanan belum selesai —{' '}
+                  <span className="font-mono text-[#741422]">{latest.reference_code || latest.package_name}</span>
+                </p>
+                <p className="text-xs text-[#6a483c]">
+                  {latest.package_name}, {statusLabel}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onOpenCheckout?.(latest.id)}
+                className="btn-ghost text-xs shrink-0"
+              >
+                Lanjutkan checkout
+              </button>
+            </div>
+          );
+        })()}
+
         {/* TAB 1: Interactive Skip Calendar */}
         {tab === 'calendar' && (
           <section className="space-y-3" aria-label="Kalender makan mahasiswa">
@@ -390,13 +421,31 @@ export function StudentPortalPage({
                   </div>
                   <button
                     type="button"
-                    disabled={Boolean(pending) || requested.includes(pkg.id)}
-                    onClick={() => setConfirmPkg(pkg)}
+                    disabled={Boolean(pending)}
+                    onClick={() => {
+                      const existingUnpaid = pendingSubscriptions.find(
+                        (item) => item.package_id === pkg.id && (!item.payment_status || item.payment_status === 'UNPAID'),
+                      );
+                      if (existingUnpaid) {
+                        onOpenCheckout?.(existingUnpaid.id);
+                        return;
+                      }
+                      runAction('package-' + pkg.id, async () => {
+                        try {
+                          await onStartCheckout(pkg);
+                        } catch (err) {
+                          showNotice(err instanceof Error ? err.message : 'Gagal membuka halaman checkout.', true);
+                        }
+                      });
+                    }}
                     className="btn-primary-blue text-xs w-full"
                   >
                     <IconCheckCircle className="w-4 h-4" />
-                    {pending === 'package-' + pkg.id ? 'Mengirim…' : requested.includes(pkg.id)
-                      ? 'Diajukan, Menunggu pembayaran' : 'Ajukan Langganan'}
+                    {pending === 'package-' + pkg.id
+                      ? 'Membuka…'
+                      : pendingSubscriptions.some((item) => item.package_id === pkg.id && (!item.payment_status || item.payment_status === 'UNPAID'))
+                        ? 'Lanjutkan Checkout'
+                        : 'Pilih Paket'}
                   </button>
                 </div>
               );
@@ -467,74 +516,6 @@ export function StudentPortalPage({
           </form>
         )}
       </div>
-
-      <Modal
-        open={Boolean(confirmPkg)}
-        onClose={() => { if (!pending) setConfirmPkg(null); }}
-        title="Apakah kamu ingin mengajukan paket ini?"
-        subtitle="Periksa kembali detail paket sebelum dikirim ke admin dapur."
-      >
-        {confirmPkg && (
-          <div className="student-confirm space-y-4">
-            <div className="border-y border-[#e7d9ca] py-4 flex items-center gap-4">
-              <img
-                className="w-20 h-20 object-contain shrink-0 rounded-xl bg-[#490c14] p-1.5"
-                {...photo(packagePhoto(confirmPkg), '120px')}
-                alt=""
-              />
-              <div className="min-w-0">
-                <p className="text-base font-extrabold text-[#351513] leading-snug">{confirmPkg.name}</p>
-                <p className="flex flex-wrap items-baseline gap-x-1.5 text-lg font-extrabold text-[#741422] tabular-nums mt-0.5">
-                  <span>Rp{confirmPkg.price_idr.toLocaleString('id-ID')}</span>
-                  <span className="text-xs font-semibold text-[#6a483c] whitespace-nowrap">
-                    (Rp{Math.round(confirmPkg.price_idr / confirmPkg.meals_included).toLocaleString('id-ID')}/porsi)
-                  </span>
-                </p>
-                <p className="text-xs text-[#6a483c] mt-0.5">
-                  {confirmPkg.meals_included} porsi,{' '}
-                  {confirmPkg.sessions_allowed.map((s) => (s === 'morning' ? 'Pagi' : 'Sore')).join(' & ')},{' '}
-                  {deliveryDays(confirmPkg.delivery_days ?? (isPreviewMode ? [1, 2, 3, 4, 5, 6] : []))}
-                </p>
-              </div>
-            </div>
-            <p className="text-xs text-[#56332a] leading-relaxed">
-              Setelah diajukan, konfirmasikan pembayaran transfer ke admin dapur. Jadwal makan aktif otomatis setelah diverifikasi.
-            </p>
-            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
-              <button
-                type="button"
-                className="btn-ghost text-sm"
-                disabled={Boolean(pending)}
-                onClick={() => setConfirmPkg(null)}
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                className="btn-primary-blue text-sm"
-                disabled={Boolean(pending)}
-                onClick={() => {
-                  const chosen = confirmPkg;
-                  runAction('package-' + chosen.id, async () => {
-                    try {
-                      await onRequestSubscription(chosen);
-                      setRequested((ids) => [...ids, chosen.id]);
-                      setConfirmPkg(null);
-                      showNotice(`Pengajuan ${chosen.name} dikirim ke Admin (Menunggu Pembayaran).`);
-                    } catch (err) {
-                      setConfirmPkg(null);
-                      showNotice(err instanceof Error ? err.message : 'Gagal mengajukan langganan.', true);
-                    }
-                  });
-                }}
-              >
-                <IconCheckCircle className="w-4 h-4" />
-                {pending === 'package-' + confirmPkg.id ? 'Mengirim…' : 'Ya, Ajukan Langganan'}
-              </button>
-            </div>
-          </div>
-        )}
-      </Modal>
     </div>
   );
 }

@@ -19,7 +19,7 @@ import { inTransaction, finalizeSession } from '../src/services/deliveries.js';
 import { reconcileAnalytics, enqueueFinalization, refreshNextSnapshot, enqueueSnapshotRevision } from '../src/services/analytics-snapshots.js';
 import { operationalHistoryDays, scheduleForecast, runNextForecast, enqueueManualForecast } from '../src/services/analytics-forecast.js';
 
-const tables = ['ai_decision_logs', 'app_config', 'catering_deliveries', 'chat_messages', 'ds_actual_snapshots', 'ds_analytics_refresh_jobs', 'ds_demand_forecasts', 'ds_forecast_editions', 'ds_forecast_evaluations', 'ds_forecast_jobs', 'ds_skip_metrics', 'hitl_drafts', 'outbox_messages', 'packages', 'phone_otps', 'subscriptions', 'users'];
+const tables = ['ai_decision_logs', 'app_config', 'catering_deliveries', 'chat_messages', 'ds_actual_snapshots', 'ds_analytics_refresh_jobs', 'ds_demand_forecasts', 'ds_forecast_editions', 'ds_forecast_evaluations', 'ds_forecast_jobs', 'ds_skip_metrics', 'hitl_drafts', 'outbox_messages', 'packages', 'phone_otps', 'subscription_payments', 'subscriptions', 'users'];
 const input = {
   admin: { phone: '00000000000', full_name: 'Synthetic Admin', password: randomBytes(24).toString('hex') },
   packages: [{ code: 'TEST_HEMAT_10', name: 'Synthetic Hemat', tier: 'hemat', meals_included: 10, price_idr: 120000 }],
@@ -41,7 +41,7 @@ test('PostgreSQL 16 foundation', async (t) => {
   await control.query(`CREATE DATABASE "${databaseName}"`);
   database = createPool(url.toString());
 
-  await t.test('migrates exactly the frozen 17 tables and rejects replay without destroying data', async () => {
+  await t.test('migrates exactly the 18 tables and rejects replay without destroying data', async () => {
     await migrate(database);
     const { rows } = await database.query("SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename");
     assert.deepEqual(rows.map((row) => row.tablename), tables);
@@ -351,7 +351,7 @@ test('PostgreSQL 16 foundation', async (t) => {
       await old.query(await readFile(new URL('../migrations/001_init.sql',import.meta.url),'utf8'));
       await old.query("INSERT INTO ds_demand_forecasts(forecast_date,session,dorm_cluster,predicted_portions,model_name) VALUES('2026-12-07','morning','Kost',6,'LightGBM')");
       await old.query("INSERT INTO ds_skip_metrics(metric_date,dorm_cluster,session,scheduled_count,skipped_count,skip_rate,is_synthetic) VALUES('2026-12-06','Kost','morning',0,0,0,true)");
-      await migrate(old);assert.equal((await old.query("SELECT count(*)::int n FROM pg_tables WHERE schemaname='public'")).rows[0].n,17);
+      await migrate(old);assert.equal((await old.query("SELECT count(*)::int n FROM pg_tables WHERE schemaname='public'")).rows[0].n,18);
       assert.equal((await old.query('SELECT predicted_portions FROM ds_demand_forecasts')).rows[0].predicted_portions,6);
       assert.equal((await old.query('SELECT source FROM ds_forecast_editions')).rows[0].source,'synthetic');assert.equal((await old.query('SELECT skip_rate FROM ds_skip_metrics')).rows[0].skip_rate,null);
     }finally{await old.end();await control.query(`DROP DATABASE "${oldName}"`);}
@@ -372,10 +372,10 @@ test('PostgreSQL 16 foundation', async (t) => {
       }
     };
 
-    // 1. Empty 0 -> 17, then 17 -> skipped
+    // 1. Empty 0 -> 18, then 18 -> skipped
     await withTempDb(async (tempPool) => {
       assert.equal(await ensureSchema(tempPool), 'migrated');
-      assert.equal((await tempPool.query("SELECT count(*)::int n FROM pg_tables WHERE schemaname='public'")).rows[0].n, 17);
+      assert.equal((await tempPool.query("SELECT count(*)::int n FROM pg_tables WHERE schemaname='public'")).rows[0].n, 18);
       assert.equal(await ensureSchema(tempPool), 'skipped');
     });
 
@@ -426,7 +426,19 @@ test('PostgreSQL 16 foundation', async (t) => {
       await assert.rejects(ensureSchema(pool), /Incomplete HITL/);
     });
 
-    // 4. Partial / unknown schema -> fail closed
+    // 4. Existing 17-table version 004 upgrades cleanly to 005 and rejects incomplete payment schema.
+    await withTempDb(async (pool) => {
+      for (const file of ['001_init.sql', '002_analytics.sql', '003_google.sql', '004_hitl_actions.sql']) {
+        await pool.query(await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8'));
+      }
+      assert.equal(await ensureSchema(pool), 'upgraded');
+      assert.equal((await pool.query("SELECT count(*)::int n FROM pg_tables WHERE schemaname='public'")).rows[0].n, 18);
+      assert.equal(await ensureSchema(pool), 'skipped');
+      await pool.query('DROP INDEX idx_sub_payments_status');
+      await assert.rejects(ensureSchema(pool), /Incomplete checkout payment/);
+    });
+
+    // 5. Partial / unknown schema -> fail closed
     await withTempDb(async (tempPool) => {
       await tempPool.query('CREATE TABLE stray_partial (id INT PRIMARY KEY)');
       await assert.rejects(() => ensureSchema(tempPool), /Unexpected schema state/);

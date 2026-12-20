@@ -14,13 +14,14 @@ export function normalizePathname(rawPath) {
 
 export function readRouteState() {
   if (typeof window === 'undefined') {
-    return { path: '/', pkgCode: null, hash: '' };
+    return { path: '/', pkgCode: null, checkoutId: null, hash: '' };
   }
   const path = normalizePathname(window.location.pathname);
   const params = new URLSearchParams(window.location.search);
   return {
     path,
     pkgCode: params.get('pkg') || null,
+    checkoutId: params.get('checkout') || null,
     hash: window.location.hash || '',
   };
 }

@@ -9,14 +9,22 @@ const analyticsTables = [
   ...originalTables, 'ds_actual_snapshots', 'ds_analytics_refresh_jobs',
   'ds_forecast_editions', 'ds_forecast_evaluations', 'ds_forecast_jobs',
 ].sort();
+const checkoutTables = [...analyticsTables, 'subscription_payments'].sort();
 
-const migrations = ['001_init.sql', '002_analytics.sql', '003_google.sql', '004_hitl_actions.sql'];
+const migrations = [
+  '001_init.sql',
+  '002_analytics.sql',
+  '003_google.sql',
+  '004_hitl_actions.sql',
+  '005_checkout_payment.sql',
+];
 
 async function schemaVersion(client) {
   const { rows } = await client.query("SELECT tablename FROM pg_tables WHERE schemaname = 'public'");
   if (!rows.length) return 0;
   const tables = rows.map(row => row.tablename).sort().join(',');
-  const hasAnalytics = tables === analyticsTables.join(',');
+  const hasCheckout = tables === checkoutTables.join(',');
+  const hasAnalytics = hasCheckout || tables === analyticsTables.join(',');
   if (!hasAnalytics && tables !== originalTables.join(',')) {
     throw new Error('Unexpected schema state. Migration requires an empty public schema or a complete known schema.');
   }
@@ -48,8 +56,24 @@ async function schemaVersion(client) {
       SELECT count(*)::int AS columns, to_regclass('public.uq_owner_takeover') AS hold_index
       FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'hitl_drafts'
         AND column_name IN ('approved_actions','owner_takeover')`);
-    if (hitl.columns === 0 && !hitl.hold_index) return 3;
-    if (hitl.columns === 2 && hitl.hold_index) return 4;
+    if (hitl.columns === 0 && !hitl.hold_index && !hasCheckout) return 3;
+    if (hitl.columns === 2 && hitl.hold_index) {
+      if (!hasCheckout) return 4;
+      const { rows: [payment] } = await client.query(`
+        SELECT count(*)::int AS constraints
+        FROM pg_constraint WHERE convalidated
+          AND conrelid = 'public.subscription_payments'::regclass
+          AND conname IN (
+            'subscription_payments_subscription_id_key',
+            'subscription_payments_reference_code_key',
+            'subscription_payments_proof_triplet'
+          )`);
+      const { rowCount: paymentIndexes } = await client.query(`
+        SELECT indexname FROM pg_indexes WHERE schemaname = 'public'
+          AND indexname IN ('idx_sub_payments_status', 'idx_sub_payments_customer')`);
+      if (payment.constraints === 3 && paymentIndexes === 2) return 5;
+      throw new Error('Incomplete checkout payment schema.');
+    }
     throw new Error('Incomplete HITL schema.');
   }
   throw new Error('Unexpected schema state. Incomplete authentication schema.');
