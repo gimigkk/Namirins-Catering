@@ -92,6 +92,15 @@ test('checkout payment lifecycle end-to-end on PostgreSQL 16', async (t) => {
 
   const today = todayWib();
 
+  // Student without complete delivery address is blocked from starting checkout
+  const rNoAddr = await fetch(`${base}/student/subscriptions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cB },
+    body: JSON.stringify({ package_id: pkg1.id, start_date: today }),
+  });
+  assert.equal(rNoAddr.status, 400);
+  assert.equal((await rNoAddr.json()).error.code, 'ADDRESS_REQUIRED');
+
   // Create order + snapshot price + reuse duplicate
   const r1 = await fetch(`${base}/student/subscriptions`, {
     method: 'POST',
@@ -162,6 +171,17 @@ test('checkout payment lifecycle end-to-end on PostgreSQL 16', async (t) => {
   });
   assert.equal(rPatch.status, 200);
   assert.equal((await rPatch.json()).checkout.customer_note, 'A.n. Mahasiswa A via GoPay');
+
+  // Clearing room_detail blocks proof upload until address is filled again
+  await database.query('UPDATE users SET room_detail = NULL WHERE id = $1', [studentA.id]);
+  const rProofNoAddr = await fetch(`${base}/student/subscriptions/${subId}/proof`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'image/jpeg', Cookie: cA },
+    body: JPEG_BYTES,
+  });
+  assert.equal(rProofNoAddr.status, 400);
+  assert.equal((await rProofNoAddr.json()).error.code, 'ADDRESS_REQUIRED');
+  await database.query("UPDATE users SET room_detail = 'C1-101' WHERE id = $1", [studentA.id]);
 
   const rUpload = await fetch(`${base}/student/subscriptions/${subId}/proof`, {
     method: 'PUT',

@@ -65,6 +65,23 @@ function assertUuid(id) {
   return id;
 }
 
+function hasCompleteAddress(user) {
+  const cluster = String(user?.dorm_cluster || '').trim();
+  const room = String(user?.room_detail || '').trim();
+  return Boolean(cluster && cluster.toUpperCase() !== 'UNASSIGNED' && room);
+}
+
+function assertCompleteAddress(user) {
+  if (!hasCompleteAddress(user)) {
+    throw failure(
+      400,
+      'ADDRESS_REQUIRED',
+      'Lengkapi klaster pengantaran dan kamar/detail lokasi di profil sebelum checkout.',
+      { fields: ['dorm_cluster', 'room_detail'] },
+    );
+  }
+}
+
 async function createPaymentRow(client, { subscriptionId, customerId, amountIdr, now }) {
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const code = generateReferenceCode(now());
@@ -244,6 +261,11 @@ export function createStudentRouter({ db, config, guards, sse, now = () => new D
 
     const result = await inTransaction(db, async (client) => {
       await lockCustomer(client, customerId);
+      const { rows: [userAddress] } = await client.query(
+        'SELECT dorm_cluster, room_detail FROM users WHERE id = $1',
+        [customerId],
+      );
+      assertCompleteAddress(userAddress);
       const { rows: pendingRows } = await client.query(`
         SELECT s.id, s.package_id, s.status, s.total_meals, s.start_date::text AS start_date,
           p.price_idr, sp.id AS payment_id, sp.reference_code, sp.amount_idr,
@@ -414,6 +436,11 @@ export function createStudentRouter({ db, config, guards, sse, now = () => new D
       if (sub.status !== 'PENDING_PAYMENT') {
         throw failure(409, 'INVALID_STATUS', 'Pesanan ini sudah diproses dan tidak menerima unggahan bukti baru.');
       }
+      const { rows: [userAddress] } = await client.query(
+        'SELECT dorm_cluster, room_detail FROM users WHERE id = $1',
+        [customerId],
+      );
+      assertCompleteAddress(userAddress);
       await createPaymentRow(client, {
         subscriptionId: sub.id,
         customerId,

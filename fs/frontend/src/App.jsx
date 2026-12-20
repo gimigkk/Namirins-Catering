@@ -846,7 +846,8 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
         navigate(`/order?checkout=${encodeURIComponent(sub.id)}`);
         return;
       } catch (err) {
-        throw new Error(extractApiError(err, 'Gagal membuka halaman checkout.'));
+        const code = err?.response?.data?.error?.code;
+        throw Object.assign(new Error(extractApiError(err, 'Gagal membuka halaman checkout.')), { code });
       }
     }
     const existing = (studentData.pending_subscriptions || []).find(

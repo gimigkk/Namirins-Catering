@@ -7,6 +7,12 @@ import { isBeforeSkipCutoff } from '../../student/skip-cutoff.mjs';
 import { IconArrowLeft, IconCheckCircle } from '../../components/Icons.jsx';
 import { DietaryEditor } from '../../components/DietaryEditor.jsx';
 
+export function isAddressComplete(profile) {
+  const cluster = String(profile?.dorm_cluster || '').trim();
+  const room = String(profile?.room_detail || '').trim();
+  return Boolean(cluster && cluster.toUpperCase() !== 'UNASSIGNED' && room);
+}
+
 export function StudentPortalPage({
   studentData,
   packages,
@@ -29,7 +35,10 @@ export function StudentPortalPage({
   const [tab, setTab] = useState(() => initialTab || (initialPackageCode ? 'packages' : 'calendar')); // 'calendar' | 'packages' | 'profile'
   const [feedback, setFeedback] = useState(() => (initialNotice ? { text: initialNotice, error: false } : null));
   const [pending, setPending] = useState('');
+  const [pendingCheckoutTarget, setPendingCheckoutTarget] = useState(null); // { pkg, existingId }
   const locked = useRef(false);
+  const clusterInputRef = useRef(null);
+  const roomInputRef = useRef(null);
 
   async function runAction(key, action) {
     if (locked.current) return;
@@ -46,7 +55,10 @@ export function StudentPortalPage({
 
   // Profile editor state
   const [fullName, setFullName] = useState(studentData.profile.full_name ?? '');
-  const [dormCluster, setDormCluster] = useState(studentData.profile.dorm_cluster ?? '');
+  const [dormCluster, setDormCluster] = useState(() => {
+    const raw = String(studentData.profile.dorm_cluster ?? '').trim();
+    return raw.toUpperCase() === 'UNASSIGNED' ? '' : raw;
+  });
   const [roomDetail, setRoomDetail] = useState(studentData.profile.room_detail ?? '');
   const [dietaryNotes, setDietaryNotes] = useState(studentData.profile.dietary_notes ?? '');
   const [allergens, setAllergens] = useState(studentData.profile.allergens || []);
@@ -112,15 +124,43 @@ export function StudentPortalPage({
     }
   }
 
+  function requireAddressForCheckout(target) {
+    setPendingCheckoutTarget(target);
+    setFeedback(null);
+    setTab('profile');
+    window.setTimeout(() => {
+      if (!dormCluster) clusterInputRef.current?.focus();
+      else roomInputRef.current?.focus();
+    }, 40);
+  }
+
   async function handleSaveProfile() {
+    const cleanCluster = dormCluster.trim();
+    const cleanRoom = roomDetail.trim();
+    if (pendingCheckoutTarget && !isAddressComplete({ dorm_cluster: cleanCluster, room_detail: cleanRoom })) {
+      showNotice('Klaster pengantaran dan kamar/detail lokasi wajib diisi sebelum checkout.', true);
+      if (!cleanCluster) clusterInputRef.current?.focus();
+      else roomInputRef.current?.focus();
+      return;
+    }
     try {
       await onUpdateProfile({
         full_name: fullName,
-        dorm_cluster: dormCluster,
-        room_detail: roomDetail,
+        dorm_cluster: cleanCluster || studentData.profile.dorm_cluster || 'UNASSIGNED',
+        room_detail: cleanRoom,
         dietary_notes: dietaryNotes,
         allergens,
       });
+      if (pendingCheckoutTarget) {
+        const target = pendingCheckoutTarget;
+        setPendingCheckoutTarget(null);
+        if (target.existingId) {
+          onOpenCheckout?.(target.existingId);
+        } else if (target.pkg) {
+          await onStartCheckout(target.pkg);
+        }
+        return;
+      }
       showNotice('Profil dan catatan pantangan berhasil diperbarui.');
     } catch (err) {
       showNotice(err instanceof Error ? err.message : 'Gagal memperbarui profil.', true);
@@ -269,7 +309,14 @@ export function StudentPortalPage({
               </div>
               <button
                 type="button"
-                onClick={() => onOpenCheckout?.(latest.id)}
+                onClick={() => {
+                  if (latest.payment_status === 'UNPAID' && !isAddressComplete(studentData.profile)) {
+                    const matched = packages.find((p) => p.id === latest.package_id) || { name: latest.package_name };
+                    requireAddressForCheckout({ pkg: matched, existingId: latest.id });
+                    return;
+                  }
+                  onOpenCheckout?.(latest.id);
+                }}
                 className="btn-ghost text-xs shrink-0"
               >
                 Lanjutkan checkout
@@ -426,6 +473,10 @@ export function StudentPortalPage({
                       const existingUnpaid = pendingSubscriptions.find(
                         (item) => item.package_id === pkg.id && (!item.payment_status || item.payment_status === 'UNPAID'),
                       );
+                      if (!isAddressComplete(studentData.profile)) {
+                        requireAddressForCheckout({ pkg, existingId: existingUnpaid?.id || null });
+                        return;
+                      }
                       if (existingUnpaid) {
                         onOpenCheckout?.(existingUnpaid.id);
                         return;
@@ -434,6 +485,10 @@ export function StudentPortalPage({
                         try {
                           await onStartCheckout(pkg);
                         } catch (err) {
+                          if (err?.code === 'ADDRESS_REQUIRED') {
+                            requireAddressForCheckout({ pkg, existingId: null });
+                            return;
+                          }
                           showNotice(err instanceof Error ? err.message : 'Gagal membuka halaman checkout.', true);
                         }
                       });
@@ -456,6 +511,17 @@ export function StudentPortalPage({
         {/* TAB 3: Profile & Dietary Editor */}
         {tab === 'profile' && (
           <form onSubmit={(e) => { e.preventDefault(); runAction('profile', handleSaveProfile); }} className="surface-card p-5 space-y-4">
+            {pendingCheckoutTarget && (
+              <div
+                role="alert"
+                className="border-l-2 border-[#741422] pl-3 py-1 text-xs sm:text-sm text-[#56332a] leading-relaxed"
+              >
+                <p className="font-bold text-[#351513]">Alamat pengantaran wajib diisi sebelum checkout</p>
+                <p>
+                  Lengkapi klaster dan kamar/detail lokasi{pendingCheckoutTarget.pkg?.name ? ` untuk memesan ${pendingCheckoutTarget.pkg.name}` : ''}.
+                </p>
+              </div>
+            )}
             <div>
               <label htmlFor="stu-name" className="block text-xs font-bold text-[#56332a] mb-1">
                 Nama Lengkap
@@ -473,16 +539,18 @@ export function StudentPortalPage({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="stu-cluster" className="block text-xs font-bold text-[#56332a] mb-1">
-                  Klaster Pengantaran
+                  Klaster Pengantaran {pendingCheckoutTarget ? <span className="text-[#741422]">*</span> : null}
                 </label>
                 <select
+                  ref={clusterInputRef}
                   id="stu-cluster"
+                  required={Boolean(pendingCheckoutTarget)}
                   value={dormCluster}
                   onChange={(e) => setDormCluster(e.target.value)}
                   className="w-full min-h-[44px] px-3 rounded-xl border border-[#d7b99e] text-sm bg-white"
                 >
                   {!['Asrama IPB', 'Asrama Cifor', 'Kost'].includes(dormCluster) && (
-                    <option value={dormCluster}>{dormCluster && dormCluster !== 'UNASSIGNED' ? dormCluster : 'Pilih klaster'}</option>
+                    <option value={dormCluster}>{dormCluster || 'Pilih klaster'}</option>
                   )}
                   <option value="Asrama IPB">Asrama IPB</option>
                   <option value="Asrama Cifor">Asrama Cifor</option>
@@ -491,15 +559,19 @@ export function StudentPortalPage({
               </div>
               <div>
                 <label htmlFor="stu-room" className="block text-xs font-bold text-[#56332a] mb-1">
-                  Kamar / Detail Lokasi
+                  Kamar / Detail Lokasi {pendingCheckoutTarget ? <span className="text-[#741422]">*</span> : null}
                 </label>
                 <input
+                  ref={roomInputRef}
                   id="stu-room" maxLength={64}
                   type="text"
+                  required={Boolean(pendingCheckoutTarget)}
+                  placeholder="Contoh: C1-204 atau Kost Melati No. 5"
                   value={roomDetail}
                   onChange={(e) => setRoomDetail(e.target.value)}
                   className="w-full min-h-[44px] px-3 rounded-xl border border-[#d7b99e] text-sm"
                 />
+                <p className="mt-1 text-[11px] text-[#73554a]">Wajib diisi sebelum checkout.</p>
               </div>
             </div>
 
@@ -510,9 +582,28 @@ export function StudentPortalPage({
               onAllergens={setAllergens}
             />
 
-            <button type="submit" disabled={Boolean(pending)} className="btn-primary-blue text-sm">
-              {pending === 'profile' ? 'Menyimpan…' : 'Simpan Perubahan Profil'}
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" disabled={Boolean(pending)} className="btn-primary-blue text-sm">
+                {pending === 'profile'
+                  ? 'Menyimpan…'
+                  : pendingCheckoutTarget
+                    ? 'Simpan & Lanjut Checkout'
+                    : 'Simpan Perubahan Profil'}
+              </button>
+              {pendingCheckoutTarget && (
+                <button
+                  type="button"
+                  disabled={Boolean(pending)}
+                  onClick={() => {
+                    setPendingCheckoutTarget(null);
+                    setTab('packages');
+                  }}
+                  className="btn-ghost text-sm"
+                >
+                  Batal
+                </button>
+              )}
+            </div>
           </form>
         )}
       </div>

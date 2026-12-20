@@ -18,6 +18,7 @@ import { compressPaymentProof, formatBytes } from '../../lib/imageCompress.js';
 import { todayWibIso } from '../../lib/wib.js';
 import { IconArrowLeft, IconCheckCircle } from '../../components/Icons.jsx';
 import { Modal } from '../../components/Modal.jsx';
+import { isAddressComplete } from './StudentPortalPage.jsx';
 
 const STATUS_META = {
   UNPAID: { dot: '#b45309', text: 'Menunggu pembayaran', ink: '#7c2d12' },
@@ -381,6 +382,7 @@ export function CheckoutPage({
     ? previewProofUrl
     : `/api/v1/student/subscriptions/${checkout.id}/proof?v=${proofVersion}`;
   const canEditStartDate = isPending && (checkout.payment_status === 'UNPAID' || checkout.payment_status === 'REJECTED');
+  const addressReady = isAddressComplete(checkout);
   const sessionsLabel = (checkout.sessions_allowed || [])
     .map((s) => (s === 'morning' ? 'Pagi' : 'Sore'))
     .join(' & ');
@@ -634,6 +636,22 @@ export function CheckoutPage({
               Kirim bukti pembayaran
             </h2>
 
+              {!addressReady && (
+                <div
+                  role="alert"
+                  className="border-l-2 border-[#741422] pl-3 py-1 flex flex-wrap items-center justify-between gap-2 text-xs text-[#56332a]"
+                >
+                  <span>Lengkapi klaster pengantaran dan kamar/detail lokasi sebelum mengirim bukti bayar.</span>
+                  <button
+                    type="button"
+                    onClick={onGoProfile}
+                    className="font-bold text-[#741422] underline underline-offset-4 shrink-0"
+                  >
+                    Lengkapi Alamat
+                  </button>
+                </div>
+              )}
+
               {checkout.payment_status === 'REJECTED' && checkout.reject_reason && (
                 <div
                   role="alert"
@@ -771,7 +789,7 @@ export function CheckoutPage({
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="submit"
-                      disabled={!selectedFile || compressing || uploading}
+                      disabled={!selectedFile || !addressReady || compressing || uploading}
                       className="btn-primary-blue text-sm"
                     >
                       <Upload className="w-4 h-4" />

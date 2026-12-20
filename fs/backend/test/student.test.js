@@ -121,6 +121,9 @@ test('dashboard scopes profile, subscription, quota, upcoming meals and skip his
 
 test('subscription uses active package meal count, defaults to WIB today and creates payment snapshot without slots', async () => {
   const { send, calls } = fixture((sql, params) => {
+    if (sql.includes('SELECT dorm_cluster, room_detail FROM users')) {
+      return [{ dorm_cluster: 'Asrama IPB', room_detail: 'C1-204' }];
+    }
     if (sql.includes('FROM subscriptions s JOIN packages p')) return [];
     if (sql.includes('FROM packages WHERE id = $1 AND is_active')) {
       assert.deepEqual(params, [packageId]);
