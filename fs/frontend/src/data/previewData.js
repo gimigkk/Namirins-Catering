@@ -98,13 +98,14 @@ export const INITIAL_STUDENT_DASHBOARD = {
         id: `sub-${firstCustomer.id}`,
         package_name: firstCustomer.package_name,
         status: 'ACTIVE',
-        total_meals: firstCustomer.remaining_quota,
+        total_meals: INITIAL_PACKAGES.find((p) => p.name === firstCustomer.package_name)?.meals_included
+          ?? firstCustomer.remaining_quota,
         start_date: INITIAL_PREVIEW_DATE,
       }
     : null,
   deliveries: firstCustomer
     ? INITIAL_MANIFEST_DELIVERIES.filter(
         (d) => d.customer_id === firstCustomer.id && d.delivery_date >= INITIAL_PREVIEW_DATE,
-      ).slice(0, 12)
+      )
     : [],
 };

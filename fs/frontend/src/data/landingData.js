@@ -172,21 +172,21 @@ export const LANDING_ALLERGENS = [
 export const LANDING_FAQS = [
   {
     id: 'faq-cutoff',
-    question: 'Kapan batas jam cut-off kalau mau skip makan?',
+    question: 'Kapan batas waktu skip makan?',
     answer:
-      'Skip Makan Pagi wajib diajukan sebelum 00:00 WIB (H-1), dan Skip Makan Sore sebelum 12:00 WIB di hari yang sama. Lewat dari jam tersebut dapur sudah memasak sehingga porsi tetap dihitung terkirim.',
+      'Untuk makan pagi, ajukan skip sebelum pukul 00.00 WIB pada tanggal pengantaran. Untuk makan sore, ajukan sebelum pukul 12.00 WIB pada hari yang sama. Setelah itu, porsi tetap dihitung.',
   },
   {
     id: 'faq-rollover',
-    question: 'Apakah kuota hangus kalau saya skip sebelum cut-off?',
+    question: 'Kalau saya skip, apakah kuota hangus?',
     answer:
-      'Tidak hangus. Setiap 1 sesi skip sebelum cut-off otomatis digeser (+1 rollover) ke jadwal kosong berikutnya pada hari pengantaran Senin sampai Sabtu.',
+      'Tidak. Setiap sesi yang kamu lewati akan diganti dengan satu sesi tambahan di akhir jadwal, pada hari pengantaran Senin–Sabtu.',
   },
   {
     id: 'faq-cancel-skip',
     question: 'Bagaimana cara batal skip kalau jadwal kuliah berubah?',
     answer:
-      'Selama belum lewat cut-off sesi yang sama, klik Batalkan Skip di Portal Mahasiswa atau kirim chat ke WhatsApp Namirims. Jadwal makanmu langsung dikembalikan tanpa mengubah total kuota.',
+      'Buka Jadwal & Skip di Portal Pelanggan, lalu pilih Batalkan Skip sebelum batas waktu sesi tersebut. Porsi kembali ke jadwal awal.',
   },
   {
     id: 'faq-sunday',
@@ -195,9 +195,14 @@ export const LANDING_FAQS = [
       'Tidak. Pengantaran rutin berlangsung Senin sampai Sabtu. Hari Minggu dapur libur dan tidak memotong kuota langgananmu.',
   },
   {
+    id: 'faq-data',
+    question: 'Untuk apa data pelanggan digunakan?',
+    answer: 'Nomor WhatsApp digunakan untuk verifikasi akun dan komunikasi pesanan. Nama dan lokasi membantu tim mengantar makanan. Tim dapur bisa melihat alergi dan pantangan yang kamu isi di Profil & Alergi.',
+  },
+  {
     id: 'faq-payment',
     question: 'Bagaimana cara bayar dan aktivasi paket langganan?',
     answer:
-      'Pilih paket di Portal Mahasiswa memakai nomor WhatsApp aktif, lalu konfirmasi transfer ke Admin Dapur. Setelah diverifikasi Admin, seluruh jadwal makanmu aktif otomatis.',
+      'Masuk ke Portal Pelanggan dengan nomor WhatsApp aktif. Pilih paket, ajukan langganan, lalu konfirmasikan transfer ke admin dapur. Jadwal makan akan aktif setelah admin memverifikasi pembayaran.',
   },
 ];

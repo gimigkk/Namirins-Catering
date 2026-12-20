@@ -21,7 +21,6 @@
 }
 .feast .mast,
 .mast nav,
-.feast footer .wrap,
 .section-line,
 .categories,
 .guide li,
@@ -303,12 +302,6 @@
 .feast details[open] svg {
   transform: rotate(180deg);
 }
-.feast footer {
-  padding: 34px 0;
-}
-.feast footer .brand {
-  margin-right: auto;
-}
 @media (max-width: 950px) {
   .mast button {
     display: block;
@@ -435,18 +428,9 @@
   .guide li {
     font-size: 14px;
   }
-  .feast footer .wrap {
-    flex-wrap: wrap;
-    justify-content: center;
-    font-size: 12px;
-  }
-  .feast footer .brand {
-    width: 100%;
-  }
 }
 /* Keep the fabric at the edge of the reading surface. */
 .banquet,
-.feast footer,
 .guide {
   background:
     linear-gradient(100deg, #370c10bf, #3c0d10f7 23%, #590d16e8 66%, #350a0f91),
@@ -457,8 +441,7 @@
   isolation: isolate;
 }
 .banquet:before,
-.guide:before,
-.feast footer:before {
+.guide:before {
   content: '';
   position: absolute;
   pointer-events: none;
@@ -472,8 +455,7 @@
   position: relative;
   isolation: isolate;
 }
-.guide:before,
-.feast footer:before {
+.guide:before {
   transform: scaleX(-1);
 }
 .brand {
@@ -843,9 +825,6 @@
   .feast .ornate:after {
     width: 8vw;
   }
-  .feast footer .brand {
-    justify-content: center;
-  }
 }
 @media (max-width: 365px) {
   .mast .gold svg {
@@ -870,4 +849,159 @@
   mask-image: linear-gradient(90deg, black, transparent 28%, transparent 72%, black);
   pointer-events: none;
   z-index: -1;
+}
+
+.feast .site-footer {
+  background: linear-gradient(110deg, #37090d, #560d16 62%, #430912);
+  color: #fff3db;
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+}
+.site-footer::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url(/sulur.webp) left bottom / min(44vw, 670px) auto no-repeat;
+  transform: rotate(180deg);
+  mask-image: radial-gradient(ellipse 32% 99% at bottom left, black 12%, transparent 96%);
+  opacity: 0.85;
+  z-index: -1;
+}
+.footer-columns {
+  display: grid;
+  grid-template-columns: 1.65fr 1fr 1fr;
+  gap: 5%;
+  padding: 56px 7% 42px 0;
+}
+.footer-brand .brand {
+  width: fit-content;
+}
+.footer-brand p {
+  font-weight: 450;
+  line-height: 1.7;
+  color: #f2d8c0;
+  max-width: 34ch;
+  margin: 19px 0;
+}
+.feast .footer-columns h2 {
+  color: #ffca72;
+  font-size: 23px;
+  font-weight: 650;
+  margin-bottom: 13px;
+  letter-spacing: -0.02em;
+}
+.footer-columns nav a {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  width: fit-content;
+  font-weight: 500;
+}
+.footer-portal,
+.footer-base a {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.footer-portal {
+  font-weight: 750;
+  padding: 0 20px;
+  color: #40120e;
+  background: #ffc15d;
+  border-radius: 30px;
+}
+.feast .footer-portal:hover {
+  color: #40120e;
+  background: #ffdc92;
+}
+.footer-base {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid #e4ae684a;
+  padding: 12px 0;
+}
+.footer-base small {
+  font-size: 13px;
+  font-weight: 450;
+  color: #ecccb2;
+}
+.footer-base a {
+  font-size: 13px;
+  color: #ffcf81;
+}
+.site-footer a:focus-visible {
+  outline-color: #ffc467;
+}
+#faq details {
+  scroll-margin-block: 32px;
+}
+@media (max-width: 850px) {
+  .footer-columns {
+    padding-right: 0;
+    gap: 22px;
+    grid-template-columns: 1.4fr 1fr 1fr;
+  }
+}
+@media (max-width: 700px) {
+  .site-footer::before {
+    background-size: 340px auto;
+    mask-image: radial-gradient(ellipse 53% 39% at 0% 100%, black, transparent);
+  }
+  .footer-columns {
+    grid-template-columns: 1fr 1fr;
+    gap: 32px 12px;
+    padding: 36px 0 22px;
+  }
+  .footer-brand {
+    grid-column: 1/-1;
+  }
+  .footer-brand .brand {
+    font-size: 25px;
+    column-gap: 10px;
+  }
+  .footer-brand .brand img {
+    width: 41px;
+  }
+  .footer-brand p {
+    margin: 16px 0;
+    max-width: 30ch;
+  }
+  .feast .footer-columns h2 {
+    font-size: 21px;
+    margin-bottom: 7px;
+  }
+  .footer-columns nav a {
+    min-height: 44px;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .footer-base small,
+  .footer-base a {
+    font-size: 12px;
+  }
+}
+
+.feast .mast nav a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+@media (max-width: 950px) {
+  .feast .mast button {
+    display: grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .feast .mast nav[data-open='true'] {
+    padding: 10px 24px;
+    gap: 2px;
+    max-height: 72dvh;
+    overflow-y: auto;
+    z-index: 8;
+    box-shadow: 0 12px 34px #24090540;
+  }
 }

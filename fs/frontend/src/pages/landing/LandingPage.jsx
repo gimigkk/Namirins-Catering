@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
+  ArrowUp,
   CalendarDays,
   ConciergeBell,
   Heart,
@@ -52,13 +53,48 @@ function Brand() {
 export function LandingPage() {
   const [filter, select] = useState('all');
   const [open, toggle] = useState(false);
+  useEffect(() => {
+    function revealAnswer() {
+      const id = window.location.hash.slice(1);
+      if (!LANDING_FAQS.some((q) => q.id === id)) return;
+      const answer = document.getElementById(id);
+      if (answer) {
+        answer.open = true;
+        answer.scrollIntoView({ block: 'center' });
+      }
+    }
+    revealAnswer();
+    window.addEventListener('hashchange', revealAnswer);
+    return () => window.removeEventListener('hashchange', revealAnswer);
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    const trigger = document.querySelector('[aria-controls="links"]');
+    const menu = document.getElementById('links');
+    menu.querySelector('a')?.focus({ preventScroll: true });
+    function dismiss(event) {
+      if (event.type === 'keydown') {
+        if (event.key !== 'Escape') return;
+        trigger.focus();
+      } else if (menu.contains(event.target) || trigger.contains(event.target)) return;
+      toggle(false);
+    }
+    document.addEventListener('keydown', dismiss);
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('focusin', dismiss);
+    return () => {
+      document.removeEventListener('keydown', dismiss);
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('focusin', dismiss);
+    };
+  }, [open]);
   const dishes = MENU_SHOWCASE_ITEMS.filter((d) => filter === 'all' || d.filter.includes(filter));
   return (
-    <div className="feast">
+    <div className="feast" id="beranda">
       <header className="banquet">
         <div className="wrap mast">
           <Brand />
-          <nav id="links" data-open={open}>
+          <nav aria-label="Utama" id="links" data-open={open}>
             {links.map(([id, name]) => (
               <a key={id} href={'#' + id} onClick={() => toggle(false)}>
                 {name}
@@ -113,6 +149,7 @@ export function LandingPage() {
               </button>
             ))}
           </div>
+          <p className="sr-only" role="status">{dishes.length} menu ditampilkan</p>
           <div className="dishes" data-count={dishes.length}>
             {dishes.map((d) => (
               <a key={d.id} href={'/order?pkg=' + d.pkgCode} className="dish">
@@ -205,7 +242,7 @@ export function LandingPage() {
             Tanya <em>Jawab</em>
           </h2>
           {LANDING_FAQS.map((q) => (
-            <details key={q.id}>
+            <details id={q.id} key={q.id}>
               <summary>
                 {q.question}
                 <ChevronDown size={18} />
@@ -215,12 +252,46 @@ export function LandingPage() {
           ))}
         </section>
       </main>
-      <footer>
+      <footer className="site-footer">
         <div className="wrap">
-          <Brand />
-          {phone && <a href={'https://wa.me/' + phone}>WhatsApp</a>}
-          <a href="/order">Portal Pelanggan</a>
-          <a href="/admin">Portal Admin</a>
+          <div className="footer-columns">
+            <div className="footer-brand">
+              <Brand />
+              <p>Katering harian mahasiswa IPB di Dramaga, Bogor. Pengantaran Senin–Sabtu.</p>
+              <a className="footer-portal" href="/order">
+                Portal Pelanggan <ArrowRight size={18} aria-hidden="true" />
+              </a>
+            </div>
+            <nav aria-label="Katering">
+              <h2>Katering</h2>
+              <a href="#menu">Daftar menu</a>
+              <a href="#paket">Pilihan paket</a>
+              <a href="#area">Area pengantaran</a>
+            </nav>
+            <nav aria-label="Bantuan pelanggan">
+              <h2>Bantuan</h2>
+              <a href="#cara-skip">Cara skip makan</a>
+              <a
+                href="#faq-payment"
+                onClick={() => {
+                  document.getElementById('faq-payment').open = true;
+                }}
+              >
+                Cara pembayaran
+              </a>
+              <a href="#faq">Tanya jawab</a>
+              <a href="#faq-data" onClick={() => { document.getElementById('faq-data').open = true; }}>
+                Penggunaan data
+              </a>
+              {phone && <a href={'https://wa.me/' + phone}>Chat WhatsApp</a>}
+            </nav>
+          </div>
+          <div className="footer-base">
+            <small>© {new Date().getFullYear()} Namirims Catering</small>
+            <a href="#beranda">
+              Ke atas <ArrowUp size={16} aria-hidden="true" />
+            </a>
+          </div>
         </div>
       </footer>
     </div>

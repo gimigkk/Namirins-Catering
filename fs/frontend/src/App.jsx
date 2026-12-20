@@ -118,6 +118,7 @@ function Portal({ path, pkgCode, navigate }) {
   const [toast, setToast] = useState(null);
 
   // Core Operational State
+  const [catalogError, setCatalogError] = useState(false);
   const [packages, setPackages] = useState(INITIAL_PACKAGES);
   const [customers, setCustomers] = useState(INITIAL_CUSTOMERS);
   const [drafts, setDrafts] = useState(INITIAL_HITL_DRAFTS);
@@ -194,6 +195,7 @@ function Portal({ path, pkgCode, navigate }) {
       }
 
       if (user?.role === 'STUDENT') {
+        setCatalogError(!Array.isArray(pkgRes?.data?.packages));
         await hydrateStudentDashboard();
         setCurrentUser(user);
         setUiState('ready');
@@ -802,8 +804,8 @@ function Portal({ path, pkgCode, navigate }) {
   async function handleStudentRequestSub(pkg) {
     if (!isPreviewMode) {
       try {
+        // Pending requests do not affect the active schedule.
         await api.createStudentSubscription({ package_id: pkg.id });
-        await hydrateStudentDashboard();
         return;
       } catch (err) {
         throw new Error(extractApiError(err, 'Gagal mengajukan langganan.'));
@@ -881,7 +883,7 @@ function Portal({ path, pkgCode, navigate }) {
     );
   }
   if (!isPreviewMode && !currentUser) {
-    return <SignInPage onAuthenticated={handleAuthenticated} onBack={() => navigate('/')} hasPackage={Boolean(pkgCode)} />;
+    return <SignInPage onAuthenticated={handleAuthenticated} onBack={() => navigate('/')} packageCode={pkgCode} />;
   }
 
   return (
@@ -900,6 +902,8 @@ function Portal({ path, pkgCode, navigate }) {
             studentData={studentData}
             packages={packages}
             initialPackageCode={pkgCode}
+            catalogError={catalogError}
+            onRetryCatalog={hydrateFromBackend}
             isPreviewMode={isPreviewMode}
             onLogout={handleLogout}
             onBackToLanding={() => navigate('/')}

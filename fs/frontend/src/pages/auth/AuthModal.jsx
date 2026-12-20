@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Modal } from '../../components/Modal.jsx';
 import { api, extractApiError, normalizePhone } from '../../lib/api.js';
 
@@ -20,11 +20,37 @@ export function AuthModal({
   const [statusMsg, setStatusMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
+  const inFlight = useRef(false);
+  const otpInput = useRef(null);
+  const [sending, setSending] = useState(false);
+  const [lastRequest, setLastRequest] = useState(null);
+  const [seconds, setSeconds] = useState(0);
+  const cooldown = lastRequest?.phone === normalizePhone(phone) ? seconds : 0;
+
+  useEffect(() => {
+    if (!lastRequest) return;
+    const timer = window.setInterval(() => {
+      const remaining = Math.ceil((lastRequest.until - Date.now()) / 1000);
+      setSeconds(Math.max(0, remaining));
+      if (remaining <= 0) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [lastRequest]);
+
   async function handleRequestOtp() {
+    if (!adminOnly && (inFlight.current || cooldown)) return;
     const normalized = normalizePhone(phone);
+    if (!adminOnly && !/^62[0-9]{8,13}$/.test(normalized)) {
+      setErrorMsg('Cek nomor WhatsApp. Gunakan format 08 atau +628 diikuti nomor lengkap.');
+      return;
+    }
     if (!normalized) {
       setErrorMsg('Masukkan nomor WhatsApp terlebih dahulu.');
       return;
+    }
+    if (!adminOnly) {
+      inFlight.current = true;
+      setSending(true);
     }
     setBusy(true);
     setErrorMsg('');
@@ -41,15 +67,25 @@ export function AuthModal({
         setOtpSent(true);
         setStatusMsg('Masukkan kode dari WhatsApp dalam 5 menit.');
       }
+      if (!adminOnly) {
+        setLastRequest({ phone: normalized, until: Date.now() + 60000 });
+        setSeconds(60);
+        setOtp('');
+        otpInput.current?.focus();
+      }
     } catch (err) {
       setErrorMsg(extractApiError(err));
     } finally {
+      if (!adminOnly) setSending(false);
+      inFlight.current = false;
       setBusy(false);
     }
   }
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (!adminOnly && inFlight.current) return;
+    if (!adminOnly) inFlight.current = true;
     setBusy(true);
     setErrorMsg('');
     setStatusMsg('');
@@ -87,6 +123,7 @@ export function AuthModal({
     } catch (err) {
       setErrorMsg(extractApiError(err));
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }
@@ -170,6 +207,7 @@ export function AuthModal({
             <div className="flex gap-2">
               <input
                 id="auth-phone"
+                readOnly={sending}
                 type="tel"
                 autoComplete="tel"
                 required
@@ -177,6 +215,7 @@ export function AuthModal({
                 value={phone}
                 onChange={(e) => {
                   setPhone(e.target.value);
+                  if (!adminOnly) setErrorMsg('');
                   setOtpSent(false);
                   setOtp('');
                   setStatusMsg('');
@@ -186,11 +225,11 @@ export function AuthModal({
               {mode !== 'login' && (
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || cooldown > 0}
                   onClick={handleRequestOtp}
                   className="btn-ghost text-xs shrink-0"
                 >
-                  {otpSent ? 'Kirim ulang' : 'Kirim OTP'}
+                  {sending ? 'Mengirim…' : cooldown ? 'Ulang ' + cooldown + ' dtk' : otpSent ? 'Kirim ulang' : 'Kirim OTP'}
                 </button>
               )}
             </div>
@@ -203,6 +242,7 @@ export function AuthModal({
               </label>
               <input
                 id="auth-otp"
+                ref={otpInput}
                 type="text"
                 inputMode="numeric"
                 autoComplete="one-time-code"
@@ -246,7 +286,7 @@ export function AuthModal({
           )}
 
           <button type="submit" disabled={busy} className="btn-primary-brand w-full text-sm" aria-busy={busy}>
-            {busy
+            {busy && !sending
               ? 'Memproses...'
               : mode === 'login'
                 ? 'Masuk'

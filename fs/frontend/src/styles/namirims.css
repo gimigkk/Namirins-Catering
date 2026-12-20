@@ -569,3 +569,84 @@ body .btn-primary-blue:hover:not(:disabled) {
     padding-inline: 9px;
   }
 }
+
+/* Keep customer details and schedule descriptions legible in narrow columns. */
+.admin-ui .surface-card p.truncate {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.admin-ui .surface-card p.truncate + p.truncate {
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.admin-ui .floating-nav-btn[aria-current] {
+  flex-basis: max-content;
+  padding-inline: 10px;
+  gap: 6px;
+}
+.admin-ui .floating-nav-btn[aria-current] .truncate {
+  overflow: visible;
+}
+.admin-ui :is(h1, h2, h3, p), .modal-panel, .student {
+  overflow-wrap: anywhere;
+}
+.admin-ui [class*='text-[#6B778C]'] { color: #70564c; }
+.admin-ui [class*='hover:bg-[#DCE5F1]']:hover { background: #f9e1bd; }
+.modal-panel { overscroll-behavior: contain; }
+.modal-panel input::placeholder, .admin-ui input::placeholder {
+  color: #806458;
+  opacity: 1;
+}
+@media (max-width: 380px) {
+  .admin-ui li.surface-card:has(button[aria-label^='Edit ']) { padding: 12px; }
+  .admin-ui li.surface-card .flex.gap-3 { gap: 6px; }
+  .admin-ui .floating-nav-btn[aria-current] { padding-inline: 6px; font-size: 12px; }
+}
+@media (max-width: 768px) {
+  :is(.admin-ui, .student, .modal-panel) :is(input, select, textarea) {
+    font-size: 16px;
+  }
+}
+.student-feedback {
+  background: #eff9ef;
+  color: #174e39;
+  border-color: #8cb69d;
+  padding: 8px 8px 8px 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  text-align: left;
+}
+.student-feedback[role='alert'] {
+  background: #fff1ea;
+  color: #801729;
+  border-color: #c8796e;
+}
+.student-feedback button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.student-feedback button:hover { background: #0001; border-radius: 50%; }
+.student .package-list > div { min-width: 0; }
+.student .package-list button:disabled { opacity: 1; color: #62392c; background: #f6e4ce; }
+.auth-fields [role='status'], .auth-fields [role='alert'] {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #edf6ec;
+  color: #174e39;
+  line-height: 1.55;
+}
+.auth-fields [role='alert'] { background: #ffece4; color: #801729; }
+.admin-ui .manifest-sheet-profile { background: #faecdc; }
+.admin-ui .manifest-sheet-profile .truncate { white-space: normal; }
+.admin-ui .manifest-status-option { border-color: #e0cab5; }
+.admin-ui .manifest-status-option strong { color: #351513; }
+.admin-ui .manifest-status-option span { color: #705246; line-height: 1.45; }
+.admin-ui .manifest-status-option:hover:not(:disabled) { background: #fff5e8; }
+.admin-ui .manifest-status-option[aria-pressed='true'] {
+  border-color: #861826;
+  background: #fff0dc;
+  box-shadow: inset 0 0 0 1px #861826;
+}
+.admin-ui .manifest-status-option[aria-pressed='true'] strong { color: #791424; }
