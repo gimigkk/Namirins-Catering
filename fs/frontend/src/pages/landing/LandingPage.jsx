@@ -15,10 +15,11 @@ import {
   MENU_SHOWCASE_ITEMS,
   SKIP_FEATURE_TABS,
 } from '../../data/landingData.js';
-import { IconClose, IconWhatsApp } from '../../components/Icons.jsx';
+import { IconClose, IconPlus, IconWhatsApp } from '../../components/Icons.jsx';
 import { DottedOffsetButton } from '../../components/DottedOffsetButton.jsx';
 import { LabelSlideButton } from '../../components/LabelSlideButton.jsx';
 import { LiquidCursor } from '../../components/LiquidCursor.jsx';
+import { ClickEffects } from '../../components/ClickEffects.jsx';
 import '../../styles/landing.css';
 
 // Per-block reveal observer: observes a stationary outer wrapper so each heading, card grid, photo row,
@@ -225,7 +226,7 @@ export function LandingPage({ onNavigate }) {
   const [activeCarouselIdx, setActiveCarouselIdx] = useState(0);
   const [menuFilter, setMenuFilter] = useState('favorit'); // 'favorit' | 'bento' | 'ricebowl'
   const [activeSkipTab, setActiveSkipTab] = useState(SKIP_FEATURE_TABS[0].id);
-  const [openFaqs, setOpenFaqs] = useState(() => new Set([LANDING_FAQS[0].id]));
+  const [openFaqs, setOpenFaqs] = useState(() => new Set());
   const [reducedMotion, setReducedMotion] = useState(false);
 
   const rootRef = useRef(null);
@@ -475,6 +476,7 @@ export function LandingPage({ onNavigate }) {
   return (
     <div ref={rootRef} className="lp-root">
       <LiquidCursor reducedMotion={reducedMotion} />
+      <ClickEffects reducedMotion={reducedMotion} />
       <a
         href="#landing-main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-[#FCE130] focus:text-[#2B0602] focus:font-extrabold"
@@ -488,7 +490,7 @@ export function LandingPage({ onNavigate }) {
           <a
             href="/"
             onClick={(e) => handleRouteClick(e, '/')}
-            className="inline-flex items-center gap-2 no-underline text-white min-h-[42px] pr-2 rounded-xl"
+            className="inline-flex items-center gap-2 no-underline text-white min-h-[42px] min-w-0 pr-1 sm:pr-2 rounded-xl"
           >
             <img
               src={namirimsLogo}
@@ -496,9 +498,9 @@ export function LandingPage({ onNavigate }) {
               width={34}
               height={34}
               fetchPriority="high"
-              className="w-[34px] h-[34px] object-contain shrink-0 select-none"
+              className="w-[32px] h-[32px] sm:w-[34px] sm:h-[34px] object-contain shrink-0 select-none"
             />
-            <span className="lp-display text-[1.65rem] tracking-tight text-white">Namirims</span>
+            <span className="lp-display text-[1.45rem] sm:text-[1.65rem] tracking-tight text-white truncate">Namirims</span>
           </a>
 
           <div className="hidden lg:flex items-center gap-1">
@@ -519,16 +521,17 @@ export function LandingPage({ onNavigate }) {
             </a>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <LabelSlideButton
-              variant="dark-nav"
-              size="sm"
-              href="/admin"
-              onClick={(e) => handleRouteClick(e, '/admin')}
-              className="hidden sm:inline-flex"
-            >
-              Portal Dapur
-            </LabelSlideButton>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="hidden sm:inline-flex">
+              <LabelSlideButton
+                variant="dark-nav"
+                size="sm"
+                href="/admin"
+                onClick={(e) => handleRouteClick(e, '/admin')}
+              >
+                Portal Dapur
+              </LabelSlideButton>
+            </span>
             <a
               href="/order"
               onClick={(e) => handleRouteClick(e, '/order')}
@@ -676,25 +679,54 @@ export function LandingPage({ onNavigate }) {
                 </div>
               </div>
 
-              {/* Mobile Horizontal Snap Strip (< 1024px) */}
+              {/* Mobile & Tablet Infinite Auto-Scrolling Photo Slider (< 1024px) */}
               <div className="mt-9 text-left lg:hidden">
-                <p className="lp-ui-caps text-[11px] text-[#5C3A2E] tracking-widest mb-2 px-1">
-                  Menu Asli Dapur Namirims (Geser)
+                <p className="lp-ui-caps text-[11px] text-[#5C3A2E] tracking-widest mb-2.5 px-1 text-center">
+                  Menu Asli Dapur Namirims
                 </p>
-                <div className="lp-mobile-strip">
-                  {HERO_FOOD_SLOTS.map((slot) => (
-                    <DieCutSticker key={slot.id} slot={slot} />
-                  ))}
+                <div className="lp-marquee-viewport" aria-label="Galeri menu harian dapur Namirims">
+                  <div className="lp-marquee-track">
+                    {[0, 1].map((dupIdx) => (
+                      <div
+                        key={dupIdx}
+                        className="lp-marquee-group"
+                        aria-hidden={dupIdx === 1 ? 'true' : undefined}
+                      >
+                        {Object.values(ALL_FOOD_BY_ID).map((item) => (
+                          <figure key={`${dupIdx}-${item.id}`} className="lp-marquee-card m-0">
+                            {item.src && (
+                              <img
+                                src={item.src}
+                                alt={dupIdx === 0 ? `${item.dishTitle}, ${item.caption}` : ''}
+                                width={264}
+                                height={220}
+                                className="w-full h-full object-cover block"
+                              />
+                            )}
+                            <div className="lp-marquee-scrim" aria-hidden="true" />
+                            <figcaption className="absolute inset-x-0 bottom-0 p-3 text-left">
+                              <p className="text-[13px] font-bold text-white leading-tight line-clamp-1">
+                                {item.dishTitle}
+                              </p>
+                              <p className="mt-0.5 text-[11px] font-medium text-[#FFE896] leading-snug line-clamp-1">
+                                {item.caption}
+                              </p>
+                            </figcaption>
+                          </figure>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
           </section>
         </div>
 
-        {/* SECTION 2: CATEGORY TABS + STAGGERED WAVY-BACKDROP CAROUSEL (00:02-00:05) */}
+        {/* SECTION 2: CATEGORY TABS + STAGGERED WAVY-BACKDROP CAROUSEL (WARM CREAM RISING SHEET) */}
         <section
           id="paket"
-          className="relative z-20 lg:-mt-28 pt-14 lg:pt-16 pb-16 sm:pb-24 px-4 sm:px-6"
+          className="lp-band-paket relative z-20 lg:-mt-28 pt-14 lg:pt-16 pb-16 sm:pb-24 px-4 sm:px-6"
           aria-labelledby="paket-heading"
         >
           <div className="max-w-[1240px] mx-auto">
@@ -1020,36 +1052,36 @@ export function LandingPage({ onNavigate }) {
           </div>
         </section>
 
-        {/* SECTION 4: MISSION + BOLD RED BRAND STAGE WITH STAGGERED 4 TABS & DEEP ESPRESSO STAMP */}
+        {/* SECTION 4: FULL-BLEED DEEP ESPRESSO MISSION BAND + BOLD RED BRAND STAGE */}
         <section
           id="cara-skip"
-          className="py-16 sm:py-24 px-4 sm:px-6"
+          className="lp-band-dark lp-dark-focus py-16 sm:py-24 px-4 sm:px-6"
           aria-labelledby="mission-heading"
         >
           <div className="max-w-[1100px] mx-auto space-y-10">
             <RevealBlock className="text-center max-w-[700px] mx-auto space-y-4">
               <span className="lp-mask-wrap">
-                <span className="lp-mask-line lp-eyebrow" style={{ transitionDelay: '0ms' }}>
+                <span className="lp-mask-line lp-eyebrow !text-[#FCE130]" style={{ transitionDelay: '0ms' }}>
                   Cara Kerja Namirims
                 </span>
               </span>
               <h2 id="mission-heading" className="lp-mask-wrap">
                 <span
-                  className="lp-mask-line lp-display text-[3.4rem] sm:text-[5.5rem] text-[#C81D08]"
+                  className="lp-mask-line lp-display text-[3.4rem] sm:text-[5.5rem] text-[#FCE130]"
                   style={{ transitionDelay: '110ms' }}
                 >
                   Skip Fleksibel
                 </span>
               </h2>
               <p
-                className="lp-stagger text-sm sm:text-base text-[#240905] leading-relaxed"
+                className="lp-stagger text-sm sm:text-base text-white/90 leading-relaxed"
                 style={{ transitionDelay: '210ms' }}
               >
                 &ldquo;Kami merancang sistem katering mahasiswa yang jelas dari dapur sampai ke loker asrama.
                 Jadwal skip tercatat rapi sebelum cut-off, kuota bergeser otomatis tanpa takut lupa atau hangus.&rdquo;
               </p>
               <p
-                className="lp-stagger lp-ui-caps text-xs tracking-widest text-[#5C3A2E]"
+                className="lp-stagger lp-ui-caps text-xs tracking-widest text-[#FFE896]"
                 style={{ transitionDelay: '280ms' }}
               >
                 DAPUR PUSAT NAMIRIMS · DRAMAGA BOGOR
@@ -1138,93 +1170,132 @@ export function LandingPage({ onNavigate }) {
           </div>
         </section>
 
-        {/* SECTION 5: EDITORIAL FAQ + WARM CREAM PILL ACCORDION */}
+        {/* SECTION 5: FEREA-STYLE 2-COLUMN FREQUENTLY ASKED QUESTIONS (WARM CREAM + ALMOND PILLS) */}
         <section
           id="faq"
-          className="py-16 sm:py-24 px-4 sm:px-6"
+          className="lp-band-ferea py-16 sm:py-24 px-4 sm:px-6"
           aria-labelledby="faq-heading"
         >
-          <div className="max-w-[740px] mx-auto space-y-8">
-            <RevealBlock className="text-center space-y-3">
-              <h2 id="faq-heading">
-                <span className="lp-mask-wrap">
-                  <span
-                    className="lp-mask-line lp-display text-[3.2rem] sm:text-[5rem] text-[#C81D08]"
-                    style={{ transitionDelay: '0ms' }}
-                  >
-                    Tanya Jawab
-                  </span>
-                </span>
-                <span className="lp-mask-wrap">
-                  <span
-                    className="lp-mask-line lp-display text-[3.2rem] sm:text-[5rem] text-[#240905]"
-                    style={{ transitionDelay: '120ms' }}
-                  >
-                    Namirims
-                  </span>
-                </span>
-              </h2>
-              <p
-                className="lp-stagger text-sm sm:text-base text-[#5C3A2E]"
-                style={{ transitionDelay: '220ms' }}
+          <div className="max-w-[1120px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+            {/* Left Column: FAQ Pill Badge + Concise Intro + Contact CTA */}
+            <RevealBlock className="lg:col-span-4 flex flex-col items-start lg:sticky lg:top-24">
+              <span
+                className="lp-stagger inline-flex items-center px-4 py-1.5 rounded-full bg-[#C81D08] text-white lp-ui-caps text-xs font-bold tracking-wider"
+                style={{ transitionDelay: '0ms' }}
               >
-                Jawaban singkat seputar cut-off skip, rollover kuota, jadwal libur, dan aktivasi paket.
-              </p>
+                FAQ
+              </span>
+
+              <div className="mt-6 lg:mt-20 space-y-5">
+                <p
+                  className="lp-stagger text-sm sm:text-[15px] text-[#5C3A2E] leading-relaxed max-w-[30ch]"
+                  style={{ transitionDelay: '100ms' }}
+                >
+                  Semua hal penting seputar Namirims, mulai dari batas cut-off skip, rollover kuota, jadwal libur, hingga aktivasi paket harian.
+                </p>
+
+                <div className="lp-stagger" style={{ transitionDelay: '180ms' }}>
+                  {waHref ? (
+                    <LabelSlideButton
+                      variant="red"
+                      iconSide="right"
+                      href={waHref}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Hubungi Kami
+                    </LabelSlideButton>
+                  ) : (
+                    <LabelSlideButton
+                      variant="red"
+                      iconSide="right"
+                      href="/order"
+                      onClick={(e) => handleRouteClick(e, '/order')}
+                    >
+                      Hubungi Kami
+                    </LabelSlideButton>
+                  )}
+                </div>
+              </div>
             </RevealBlock>
 
-            <RevealBlock className="space-y-3" threshold={0.1}>
-              {LANDING_FAQS.map((item, idx) => {
-                const isOpen = openFaqs.has(item.id);
-                return (
-                  <div
-                    key={item.id}
-                    style={{ transitionDelay: `${40 + idx * 90}ms` }}
-                    className="lp-stagger rounded-[16px] bg-[#FFF8EB] border border-[#E8D6B5] overflow-hidden"
-                  >
-                    <h3 className="m-0">
-                      <button
-                        type="button"
-                        aria-expanded={isOpen}
-                        aria-controls={`${item.id}-panel`}
-                        onClick={() => toggleFaq(item.id)}
-                        className="w-full min-h-[60px] px-5 py-4 text-left flex items-center justify-between gap-4 hover:bg-[#FFF2D1] transition-colors"
-                      >
-                        <span className="lp-display text-xl sm:text-[1.4rem] text-[#240905] leading-snug">
-                          {item.question}
-                        </span>
-                        <span
-                          aria-hidden="true"
-                          className={`text-[#C81D08] text-xl font-bold shrink-0 transition-transform duration-200 ${
-                            isOpen ? 'rotate-180' : ''
-                          }`}
-                        >
-                          ↓
-                        </span>
-                      </button>
-                    </h3>
-
-                    <div
-                      id={`${item.id}-panel`}
-                      data-open={isOpen ? 'true' : 'false'}
-                      className="lp-accordion-body"
+            {/* Right Column: Large 2-Line Display Heading + Rounded Pill Accordions */}
+            <div className="lg:col-span-8 space-y-8">
+              <RevealBlock className="text-left">
+                <h2 id="faq-heading" className="m-0">
+                  <span className="lp-mask-wrap -mb-2 sm:-mb-3">
+                    <span
+                      className="lp-mask-line lp-display text-[3.1rem] sm:text-[4.6rem] text-[#C81D08]"
+                      style={{ transitionDelay: '0ms' }}
                     >
-                      <div className="lp-accordion-inner">
-                        <p className="px-5 pb-5 pt-1 text-sm text-[#5C3A2E] leading-relaxed">
-                          {item.answer}
-                        </p>
+                      Frequently
+                    </span>
+                  </span>
+                  <span className="lp-mask-wrap">
+                    <span
+                      className="lp-mask-line lp-display text-[3.1rem] sm:text-[4.6rem] text-[#240905]"
+                      style={{ transitionDelay: '110ms' }}
+                    >
+                      Asked Questions
+                    </span>
+                  </span>
+                </h2>
+              </RevealBlock>
+
+              <RevealBlock className="space-y-3" threshold={0.08}>
+                {LANDING_FAQS.map((item, idx) => {
+                  const isOpen = openFaqs.has(item.id);
+                  return (
+                    <div
+                      key={item.id}
+                      style={{ transitionDelay: `${40 + idx * 80}ms` }}
+                      className="lp-stagger rounded-[28px] bg-[#EFE5D2] border border-[#E2D3B8] overflow-hidden transition-colors hover:bg-[#E7DAC1]"
+                    >
+                      <h3 className="m-0">
+                        <button
+                          type="button"
+                          aria-expanded={isOpen}
+                          aria-controls={`${item.id}-panel`}
+                          onClick={() => toggleFaq(item.id)}
+                          className="w-full min-h-[64px] px-6 py-4 text-left flex items-center justify-between gap-4"
+                        >
+                          <span className="text-[15px] sm:text-base font-semibold text-[#240905] leading-snug">
+                            {item.question}
+                          </span>
+                          <span
+                            aria-hidden="true"
+                            className={`w-8 h-8 rounded-full bg-[#C81D08] text-white inline-flex items-center justify-center shrink-0 transition-transform duration-200 ${
+                              isOpen ? 'rotate-45 bg-[#2B0602] text-[#FCE130]' : ''
+                            }`}
+                          >
+                            <IconPlus className="w-4 h-4" />
+                          </span>
+                        </button>
+                      </h3>
+
+                      <div
+                        id={`${item.id}-panel`}
+                        data-open={isOpen ? 'true' : 'false'}
+                        className="lp-accordion-body"
+                      >
+                        <div className="lp-accordion-inner">
+                          <p className="px-6 pb-5 pt-0.5 text-sm text-[#4A281E] leading-relaxed">
+                            {item.answer}
+                          </p>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                );
-              })}
-            </RevealBlock>
+                  );
+                })}
+              </RevealBlock>
+            </div>
           </div>
         </section>
 
         {/* SECTION 6: "ADA PERTANYAAN?" + TWO-STAGE GOLDEN YELLOW LOCATOR REVEAL */}
         <section
           id="area"
-          className="py-12 sm:py-20 px-4 sm:px-6"
+          className="lp-band-area py-14 sm:py-24 px-4 sm:px-6"
           aria-labelledby="area-heading"
         >
           <div className="max-w-[920px] mx-auto space-y-12">
@@ -1464,7 +1535,7 @@ export function LandingPage({ onNavigate }) {
                       onClick={(e) => handleAnchorClick(e, '#faq')}
                       className="lp-ui-caps text-xs text-white hover:text-[#FCE130] no-underline inline-flex items-center min-h-[34px]"
                     >
-                      Tanya Jawab (FAQ) ▸
+                      Frequently Asked Questions ▸
                     </a>
                   </li>
                 </ul>
@@ -1515,7 +1586,7 @@ export function LandingPage({ onNavigate }) {
                   { href: '#menu', label: 'Menu Harian' },
                   { href: '#cara-skip', label: 'Aturan Skip & Alergi' },
                   { href: '#area', label: 'Area Antar' },
-                  { href: '#faq', label: 'Tanya Jawab' },
+                  { href: '#faq', label: 'FAQ' },
                 ].map((link) => (
                   <a
                     key={link.href}
