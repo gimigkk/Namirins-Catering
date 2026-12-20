@@ -12,8 +12,8 @@ import { migrate } from '../src/db/migrate.js';
 import { ensureSchema } from '../src/db/ensure-schema.js';
 import { seed } from '../src/db/seed.js';
 import { inTransaction, finalizeSession } from '../src/services/deliveries.js';
-import { enqueueFinalization, refreshNextSnapshot, enqueueSnapshotRevision } from '../src/services/analytics-snapshots.js';
-import { scheduleForecast, runNextForecast, enqueueManualForecast } from '../src/services/analytics-forecast.js';
+import { reconcileAnalytics, enqueueFinalization, refreshNextSnapshot, enqueueSnapshotRevision } from '../src/services/analytics-snapshots.js';
+import { operationalHistoryDays, scheduleForecast, runNextForecast, enqueueManualForecast } from '../src/services/analytics-forecast.js';
 
 const tables = ['ai_decision_logs', 'app_config', 'catering_deliveries', 'chat_messages', 'ds_actual_snapshots', 'ds_analytics_refresh_jobs', 'ds_demand_forecasts', 'ds_forecast_editions', 'ds_forecast_evaluations', 'ds_forecast_jobs', 'ds_skip_metrics', 'hitl_drafts', 'outbox_messages', 'packages', 'phone_otps', 'subscriptions', 'users'];
 const input = {
@@ -204,6 +204,141 @@ test('PostgreSQL 16 foundation', async (t) => {
     assert.equal((await database.query("SELECT count(*)::int n FROM ds_actual_snapshots WHERE service_date='2026-12-12'")).rows[0].n,0);
     await inTransaction(database,client=>finalizeSession(client,{date:'2026-12-12',session:'morning'}));await database.query('UPDATE ds_analytics_refresh_jobs SET next_attempt_at=NOW() WHERE id=$1',[job.id]);await refreshNextSnapshot(database);
     assert.equal((await database.query("SELECT count(*)::int n FROM ds_actual_snapshots WHERE service_date='2026-12-12'")).rows[0].n,3);
+  });
+
+  await t.test('reconciliation distinguishes missing sessions, routine closures and confirmed zeros', async () => {
+    const monday = new Date('2026-12-21T00:01:00+07:00');
+    await database.query(`UPDATE app_config SET value=to_jsonb('2026-12-17'::text)
+      WHERE key='ds_operational_start_date'`);
+    await reconcileAnalytics(database, monday);
+    assert.equal(await refreshNextSnapshot(database), false);
+    assert.equal(await operationalHistoryDays(database, '2026-12-21'), 0);
+
+    // Sunday was observed at rollover and no package serves it.
+    const sunday = await reconcileAnalytics(database, new Date('2026-12-20T10:00:00+07:00'));
+    await reconcileAnalytics(database, monday, sunday);
+    await reconcileAnalytics(database, monday, sunday);
+    assert.equal(await refreshNextSnapshot(database), true);
+    assert.equal(await refreshNextSnapshot(database), true);
+    assert.equal(await refreshNextSnapshot(database), false);
+    assert.equal(await operationalHistoryDays(database, '2026-12-21'), 1);
+
+    // Old unconfirmed zero jobs must not extend the history until explicitly revised.
+    await database.query(`UPDATE ds_analytics_refresh_jobs SET request_key='unverified:' || session
+      WHERE service_date='2026-12-20'`);
+    assert.equal(await operationalHistoryDays(database, '2026-12-21'), 0);
+    const { rows: [admin] } = await database.query("SELECT id FROM users WHERE role='ADMIN'");
+    await enqueueSnapshotRevision(database, { date: '2026-12-20', session: 'morning', expectedVersion: 1, reason: 'confirmed special closure', actor: admin.id });
+    await enqueueSnapshotRevision(database, { date: '2026-12-20', session: 'afternoon', expectedVersion: 1, reason: 'confirmed special closure', actor: admin.id });
+    assert.equal(await refreshNextSnapshot(database), true);
+    assert.equal(await refreshNextSnapshot(database), true);
+    assert.equal(await operationalHistoryDays(database, '2026-12-21'), 1);
+
+    await database.query(`UPDATE packages SET delivery_days=ARRAY[7], sessions_allowed=ARRAY['morning']`);
+    const partial = await reconcileAnalytics(database, new Date('2026-12-27T10:00:00+07:00'));
+    assert.deepEqual(partial.closed, ['afternoon']);
+    await reconcileAnalytics(database, new Date('2026-12-28T00:01:00+07:00'), partial);
+    assert.equal(await refreshNextSnapshot(database), true);
+    assert.equal(await refreshNextSnapshot(database), false);
+    assert.equal(await operationalHistoryDays(database, '2026-12-28'), 0);
+    const { rows } = await database.query(`SELECT DISTINCT session FROM ds_actual_snapshots
+      WHERE service_date='2026-12-27'`);
+    assert.deepEqual(rows, [{ session: 'afternoon' }]);
+
+    // Non-canonical package sessions (e.g. unmigrated lunch/dinner) must fail closed, never inventing closures.
+    await database.query(`UPDATE packages SET delivery_days=ARRAY[1,2,3,4,5,6], sessions_allowed=ARRAY['lunch','dinner']`);
+    const invalidPkg = await reconcileAnalytics(database, new Date('2026-12-29T10:00:00+07:00'));
+    assert.deepEqual(invalidPkg.closed, []);
+    await database.query(`UPDATE packages SET delivery_days=ARRAY[1,2,3,4,5,6], sessions_allowed=ARRAY['morning','afternoon']`);
+  });
+
+  await t.test('downtime recovery creates snapshots only for delivered sessions without duplicating on retry', async () => {
+    const { rows: [sub] } = await database.query('SELECT id, customer_id FROM subscriptions LIMIT 1');
+    await database.query(`INSERT INTO catering_deliveries(subscription_id, customer_id, delivery_date, session, status)
+      VALUES($1, $2, '2026-12-14', 'morning', 'SCHEDULED')`, [sub.id, sub.customer_id]);
+    await database.query(`UPDATE app_config SET value=to_jsonb('2026-12-14'::text) WHERE key='ds_operational_start_date'`);
+    // Dec 14 morning has a delivery; Dec 15-17 have no deliveries and no closure proof (3 gap days).
+    await reconcileAnalytics(database, new Date('2026-12-18T00:05:00+07:00'));
+    await reconcileAnalytics(database, new Date('2026-12-18T00:10:00+07:00'));
+    assert.equal(await refreshNextSnapshot(database), true);
+    assert.equal(await refreshNextSnapshot(database), false);
+    assert.equal((await database.query(`SELECT count(*)::int n FROM ds_actual_snapshots
+      WHERE service_date = '2026-12-14' AND session = 'morning'`)).rows[0].n, 3);
+    assert.equal((await database.query(`SELECT count(*)::int n FROM ds_actual_snapshots
+      WHERE service_date BETWEEN '2026-12-15' AND '2026-12-17'`)).rows[0].n, 0);
+    assert.equal(await operationalHistoryDays(database, '2026-12-18'), 0);
+  });
+
+  await t.test('83 complete days wait when one session is unconfirmed and publish operational forecast once day 84 is confirmed holiday', async () => {
+    const origin = '2027-04-12';
+    const monday = new Date('2027-04-12T02:00:00+07:00');
+    await database.query(`UPDATE app_config SET value=to_jsonb('2027-01-18'::text) WHERE key='ds_operational_start_date'`);
+    await database.query(`
+      INSERT INTO ds_analytics_refresh_jobs(request_key, service_date, session, snapshot_version, finalized_at)
+      SELECT 'admin:' || day::date || ':' || slot || ':1', day::date, slot, 1, NOW()
+      FROM generate_series('2027-01-18'::date, '2027-04-10'::date, '1 day') day
+      CROSS JOIN unnest(ARRAY['morning','afternoon']) slot
+      ON CONFLICT DO NOTHING`);
+    while (await refreshNextSnapshot(database)) { /* drain 83 days */ }
+    // 83 complete days through Saturday; on day 84 (2027-04-11 Sunday), only morning is confirmed while afternoon is still unconfirmed.
+    assert.equal(await operationalHistoryDays(database, '2027-04-11'), 83);
+    await enqueueFinalization(database, '2027-04-11', 'morning', new Date('2027-04-11T10:00:00+07:00'));
+    assert.equal(await refreshNextSnapshot(database), true);
+    assert.equal(await operationalHistoryDays(database, origin), 0);
+
+    const worker = async (_command, payload) => {
+      const predictions = [];
+      for (let time = Date.parse(payload.origin); time <= Date.parse(payload.cycle_end); time += 86400000) {
+        for (const session of ['morning', 'afternoon']) {
+          for (const dorm_cluster of ['Asrama IPB', 'Asrama Cifor', 'Kost']) {
+            predictions.push({ forecast_date: new Date(time).toISOString().slice(0, 10), session, dorm_cluster, predicted_portions: 6 });
+          }
+        }
+      }
+      return {
+        job_id: payload.job_id, issue_date: payload.origin, source: payload.source,
+        model_name: 'LightGBM', model_version: 'c'.repeat(64),
+        training_start: '2027-01-18', training_end: '2027-04-11',
+        comparison: { winner: 'LightGBM' }, predictions,
+      };
+    };
+
+    await scheduleForecast(database, monday);
+    assert.equal(await runNextForecast(database, { worker, clock: () => monday }), true);
+    const { rows: [waiting] } = await database.query(`SELECT id, status, error_code FROM ds_forecast_jobs WHERE request_key='automatic:2027-04-12'`);
+    assert.equal(waiting.status, 'RETRY_WAIT');
+    assert.equal(waiting.error_code, 'OPERATIONAL_HISTORY_INCOMPLETE');
+    assert.equal((await database.query(`SELECT count(*)::int n FROM ds_forecast_editions WHERE job_id=$1`, [waiting.id])).rows[0].n, 0);
+
+    // Confirm day 84 (Sunday 2027-04-11) routine holiday via rollover; morning is already snapshotted so only afternoon is added.
+    const observedSunday = await reconcileAnalytics(database, new Date('2027-04-11T10:00:00+07:00'));
+    await reconcileAnalytics(database, new Date('2027-04-12T00:05:00+07:00'), observedSunday);
+    assert.equal(await refreshNextSnapshot(database), true);
+    assert.equal(await refreshNextSnapshot(database), false);
+    assert.equal(await operationalHistoryDays(database, origin), 84);
+
+    await database.query('UPDATE ds_forecast_jobs SET next_attempt_at=NOW() WHERE id=$1', [waiting.id]);
+    assert.equal(await runNextForecast(database, { worker, clock: () => new Date('2027-04-12T02:30:00+07:00') }), true);
+    const { rows: [doneJob] } = await database.query('SELECT status, source FROM ds_forecast_jobs WHERE id=$1', [waiting.id]);
+    assert.equal(doneJob.status, 'SUCCEEDED');
+    assert.equal(doneJob.source, 'operational');
+    const { rows: [edition] } = await database.query('SELECT source, expected_slots, published_slots FROM ds_forecast_editions WHERE job_id=$1', [waiting.id]);
+    assert.deepEqual(edition, { source: 'operational', expected_slots: 84, published_slots: 81 });
+  });
+
+  await t.test('operational history needs all six confirmed slots through yesterday', async () => {
+    const origin = '2026-11-01';
+    await database.query(`
+      INSERT INTO ds_analytics_refresh_jobs(request_key, service_date, session, snapshot_version, finalized_at)
+      SELECT 'admin:' || day::date || ':' || slot || ':1', day::date, slot, 1, NOW()
+      FROM generate_series($1::date - 84, $1::date - 1, '1 day') day
+      CROSS JOIN unnest(ARRAY['morning','afternoon']) slot
+      WHERE day::date <> $1::date - 84 OR slot = 'morning'`, [origin]);
+    for (let i = 0; i < 167; i++) assert.equal(await refreshNextSnapshot(database), true);
+    assert.equal(await operationalHistoryDays(database, origin), 83);
+    await enqueueFinalization(database, '2026-08-09', 'afternoon');
+    assert.equal(await refreshNextSnapshot(database), true);
+    assert.equal(await operationalHistoryDays(database, origin), 84);
   });
 
   await t.test('upgrades the original twelve-table database and preserves historical synthetic seed',async()=>{

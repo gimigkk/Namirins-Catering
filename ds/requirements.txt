@@ -3,3 +3,4 @@ openpyxl
 pytest
 lightgbm==4.7.0
 numpy==2.5.1
+scikit-learn>=1.5.0
