@@ -1,0 +1,35 @@
+NAMIRIMS CATERING  /  Aset presentasi
+
+Untuk mulai, buka 00-Pratinjau.jpg. Atur ukuran slide ke layar lebar 16:9.
+Gunakan JPG dari 02-Latar sebagai latar belakang dan tambahkan teks sendiri.
+Semua latar berukuran 1920 × 1080 piksel.
+
+01 Sampul       Tempatkan judul di sisi kiri dan sisakan ruang untuk foto.
+02 Krem         Untuk materi dengan paragraf dan poin singkat.
+03 Bab          Gunakan teks krem untuk judul besar di tengah.
+04 Data         Cocok untuk tabel, grafik, atau tangkapan layar.
+05 Dua kolom    Judul di panel marun, isi di area krem.
+06 Penutup      Untuk ucapan terima kasih atau sesi diskusi.
+07 Kawung       Untuk konten ringan dengan tekstur di tepi.
+
+Gunakan versi logo dan ikon marun di latar terang, serta versi emas di latar gelap.
+PNG cocok untuk PowerPoint, Canva, dan Google Slides. SVG tersedia di 09-Vektor.
+Untuk membingkai sudut kanan atas, putar Sulur-emas.png sebesar 180 derajat.
+Gunakan satu aksen batik per slide. Hindari menumpuk motif di atas grafik.
+
+Warna utama
+Marun #741422    Emas #FFBF50    Krem #FFF5E8    Teks #391514
+
+Gunakan Fraunces Bold untuk judul dan Plus Jakarta Sans untuk isi.
+Font TTF Latin di 07-Font disiapkan dari font web proyek dengan FontTools.
+Versi desktop Fraunces dapat muncul sebagai Fraunces NonWonky.
+Untuk editor berbasis web, pilih kedua keluarga font dari menu font jika tersedia.
+
+Sumber
+Logo, empat potongan makanan, dan enam foto dapur berasal dari proyek Namirims.
+Foto katsu pada sampul, motif batik floral dan sulur emas dibuat dengan AI.
+Berkas UI menampilkan situs lokal. Portal admin dan mahasiswa memakai data pratinjau.
+Ikon Lucide dan font disertai lisensi masing-masing. Simpan lisensi saat membagikan paket.
+
+Folder 10-Foto-AI berisi empat ilustrasi menu buatan AI untuk slide. Gunakan folder 06-Foto untuk dokumentasi asli dapur.
+Folder 11-PNG-Transparan berisi empat versi menu AI tanpa latar. Detail makanan dan tepi wadah diolah ulang untuk slide.

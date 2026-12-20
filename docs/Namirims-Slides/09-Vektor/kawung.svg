@@ -1,0 +1,2 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="76" height="76" viewBox="0 0 76 76">
+<g fill="none" stroke="#e9ae51" stroke-width=".8"><path id="p" d="M38 38Q0 38 0 0Q38 0 38 38ZM33 33Q6 31 5 5Q31 6 33 33ZM0 0L38 38"/><use href="#p" transform="rotate(90 38 38)"/><use href="#p" transform="rotate(180 38 38)"/><use href="#p" transform="rotate(270 38 38)"/><circle cx="38" cy="38" r="5"/><path d="M38 9l4 10-4 10-4-10zm0 38 4 10-4 10-4-10zM9 38l10-4 10 4-10 4zm38 0 10-4 10 4-10 4z"/></g></svg>
