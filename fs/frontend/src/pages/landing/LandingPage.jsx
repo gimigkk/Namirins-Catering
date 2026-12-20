@@ -24,8 +24,8 @@ import {
 } from '../../data/landingData';
 import { api } from '../../lib/api';
 import { deliveryDays, featuredFirst, packagePhoto } from '../../lib/catalog';
-import logo from '../../assets/namirims-logo.png';
-import { HERO_FOOD_SLOTS, ALL_FOOD_BY_ID } from '../../lib/foodAssets';
+import logo from '../../generated/namirims-logo-216.avif';
+import { photo } from '../../lib/foodAssets';
 import '../../styles/landing.css';
 
 const filters = [
@@ -134,7 +134,7 @@ export function LandingPage() {
         </div>
         <div className="wrap spread">
           <div className="plate">
-            <img fetchPriority="high" src="/katsu.webp" alt="Bento katsu mentai dengan nasi, sayur, dan sambal" />
+            <img fetchPriority="high" {...photo('katsu', '(max-width: 700px) 122vw, (max-width: 1250px) 80vw, 970px')} alt="Bento katsu mentai dengan nasi, sayur, dan sambal" />
           </div>
           <div className="pitch">
             <h1>
@@ -170,9 +170,11 @@ export function LandingPage() {
           </div>
           <p className="sr-only" role="status">{dishes.length} menu ditampilkan</p>
           <div className="dishes" data-count={dishes.length}>
-            {dishes.map((d) => (
+            {dishes.map((d, index) => (
               <a key={d.id} href="#paket" className="dish">
-                <img loading="lazy" decoding="async" src={ALL_FOOD_BY_ID[d.slotId].src} alt="" />
+                <img loading="lazy" decoding="async" {...photo(d.slotId, index === 0
+                  ? '(max-width: 700px) 92vw, (max-width: 1300px) 46vw, 610px'
+                  : '(max-width: 700px) 29vw, (max-width: 1050px) 140px, 170px')} alt="" />
                 <div>
                   <h3>{d.title}</h3>
                   <p>{d.meta}</p>
@@ -203,7 +205,7 @@ export function LandingPage() {
             {(expanded ? catalog : catalog?.slice(0, 3))?.map((p) => (
               <article key={p.code}>
                 <figure>
-                  <img loading="lazy" src={HERO_FOOD_SLOTS.find((slot) => slot.id === packagePhoto(p)).src} alt="" />
+                  <img loading="lazy" {...photo(packagePhoto(p), '(max-width: 700px) 33vw, 230px')} alt="" />
                 </figure>
                 <div>
                   <h3>{p.name}</h3>

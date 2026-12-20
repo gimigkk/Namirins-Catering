@@ -422,7 +422,7 @@
 .guide {
   background:
     linear-gradient(100deg, #370c10bf, #3c0d10f7 23%, #590d16e8 66%, #350a0f91),
-    url(/batik.webp) center/cover;
+    var(--batik) center/cover;
 }
 .banquet {
   position: relative;
@@ -435,7 +435,7 @@
   pointer-events: none;
   inset: 0;
   z-index: -1;
-  background: url(/batik.webp) left bottom/min(59vw, 790px) auto no-repeat;
+  background: var(--batik) left bottom/min(59vw, 790px) auto no-repeat;
   mask-image: radial-gradient(ellipse 36% 58% at 1% 102%, #000 6%, transparent 96%);
 }
 .guide,
@@ -453,9 +453,7 @@
 }
 .brand img {
   grid-row: span 2;
-  border-radius: 50%;
-  outline: 1px solid #ffcf7a;
-  outline-offset: 2px;
+  height: auto;
 }
 .mast .gold {
   background: transparent;
@@ -622,13 +620,13 @@
   background:
     linear-gradient(0deg, #59111a, transparent 65%),
     linear-gradient(#4f081364, #49050c83),
-    url(/batik.webp) center/cover;
+    var(--batik) center/cover;
   padding: 20px 0 0;
 }
 .deals img {
   object-fit: contain;
   height: clamp(155px, 15vw, 210px);
-  filter: drop-shadow(0 10px 10px #2100007a);
+  filter: url(#food-detail) drop-shadow(0 10px 10px #2100007a);
   transform: rotate(-7deg);
 }
 .deals article:nth-child(3) img {
@@ -699,7 +697,7 @@
   .banquet {
     background:
       radial-gradient(ellipse 66% 55% at center 34%, #430a10 25%, #470b12ed 62%, #3808107a),
-      url(/batik.webp) center top/auto 95%;
+      var(--batik) center top/auto 95%;
   }
   .banquet:before {
     display: none;
@@ -772,7 +770,7 @@
     padding: 0;
     background:
       linear-gradient(270deg, #59111a, transparent 80%),
-      url(/batik.webp) center/cover;
+      var(--batik) center/cover;
   }
   .deals article div {
     padding: 22px 16px 22px 6px;
@@ -826,7 +824,7 @@
   content: '';
   position: absolute;
   inset: 0 calc(50% - 50vw);
-  background: url('../assets/damask-pattern.jpg') center top / 360px repeat;
+  background: url('../generated/damask-pattern-720.avif') center top / 360px repeat;
   opacity: 0.16;
   mix-blend-mode: multiply;
   mask-image: linear-gradient(90deg, black, transparent 28%, transparent 72%, black);
@@ -845,7 +843,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: url(/sulur.webp) left bottom / min(44vw, 670px) auto no-repeat;
+  background: url('../generated/sulur-780.avif') left bottom / min(44vw, 670px) auto no-repeat;
   transform: rotate(180deg);
   mask-image: radial-gradient(ellipse 32% 99% at bottom left, black 12%, transparent 96%);
   opacity: 0.85;

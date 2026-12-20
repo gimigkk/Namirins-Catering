@@ -1,8 +1,8 @@
 import { Sunrise, Sunset, X, CircleAlert } from 'lucide-react';
-import { HERO_FOOD_SLOTS } from '../../lib/foodAssets';
+import { photo } from '../../lib/foodAssets';
 import { deliveryDays, packagePhoto, selectedFirst } from '../../lib/catalog.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import namirimsLogo from '../../assets/namirims-logo.png';
+import namirimsLogo from '../../generated/namirims-logo-216.avif';
 import { isBeforeSkipCutoff } from '../../student/skip-cutoff.mjs';
 import { IconArrowLeft, IconCheckCircle } from '../../components/Icons.jsx';
 import { DietaryEditor } from '../../components/DietaryEditor.jsx';
@@ -355,7 +355,6 @@ export function StudentPortalPage({
               <p className="col-span-full text-center" role="status">Paket pilihanmu tidak tersedia. Silakan pilih paket lain.</p>
             )}
             {!catalogError && selectedFirst(packages, initialPackageCode).map((pkg) => {
-              const photo = packagePhoto(pkg);
               const isPreselected =
                 initialPackageCode &&
                 String(pkg.code || '').toUpperCase() === String(initialPackageCode).toUpperCase();
@@ -370,7 +369,7 @@ export function StudentPortalPage({
                     <img
                       className="package-photo"
                       loading="lazy"
-                      src={HERO_FOOD_SLOTS.find((slot) => slot.id === photo).src}
+                      {...photo(packagePhoto(pkg), '150px')}
                       alt=""
                     />
                     <div className="flex items-center justify-between gap-2">

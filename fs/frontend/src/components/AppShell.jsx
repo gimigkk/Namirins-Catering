@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAdminHighlight } from './useAdminHighlight.js';
-import namirimsLogo from '../assets/namirims-logo.png';
+import namirimsLogo from '../generated/namirims-logo-216.avif';
 import {
   IconHome,
   IconInbox,

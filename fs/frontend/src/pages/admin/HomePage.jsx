@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import './HomePage.css';
 import { useAdminHighlight } from '../../components/useAdminHighlight.js';
-import namirimsLogo from '../../assets/namirims-logo.png';
+import namirimsLogo from '../../generated/namirims-logo-216.avif';
 import { Avatar } from '../../components/Avatar.jsx';
 import { Modal } from '../../components/Modal.jsx';
 import {

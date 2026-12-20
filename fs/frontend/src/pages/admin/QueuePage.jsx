@@ -1,6 +1,6 @@
 import { AdminHeader } from './AdminHeader.jsx';
 import React, { useMemo, useState } from 'react';
-import queueIllustration from '../../assets/illustrations/queue-inbox.png';
+import queueIllustration from '../../generated/queue-inbox-300.avif';
 import { Avatar } from '../../components/Avatar.jsx';
 import { Modal } from '../../components/Modal.jsx';
 import { IconArchive, IconChevronRight } from '../../components/Icons.jsx';

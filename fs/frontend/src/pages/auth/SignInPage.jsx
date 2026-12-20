@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from 'react';
-import logo from '../../assets/namirims-logo.png';
-import meal from '../../assets/food/hero-2.jpg';
+import logo from '../../generated/namirims-logo-216.avif';
+import { photo } from '../../lib/foodAssets';
 import { IconArrowLeft } from '../../components/Icons.jsx';
 import { AuthModal } from './AuthModal.jsx';
 import { GoogleSignIn } from './GoogleSignIn.jsx';
@@ -22,7 +22,7 @@ export function SignInPage({ onAuthenticated, onBack, packageCode, packages }) {
           <IconArrowLeft className="w-4 h-4" /> Beranda
         </button>
         <div className="surface-card text-center overflow-hidden">
-          <img src={meal} alt="" className="w-full h-28 object-cover" />
+          <img {...photo('hero-2', '(max-width: 452px) 93vw, 420px')} alt="" className="w-full h-28 object-cover" />
           <div className="relative -mt-9 px-5 pb-5 sm:px-8 sm:pb-7">
             <img src={logo} alt="" width="72" height="72" className="mx-auto rounded-full bg-white p-1" />
             <p className="mt-2 mb-5 text-sm font-bold">Namirims Catering</p>
