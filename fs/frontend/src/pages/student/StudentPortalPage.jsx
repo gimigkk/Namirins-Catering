@@ -6,6 +6,7 @@ import namirimsLogo from '../../generated/namirims-logo-216.avif';
 import { isBeforeSkipCutoff } from '../../student/skip-cutoff.mjs';
 import { IconArrowLeft, IconCheckCircle } from '../../components/Icons.jsx';
 import { DietaryEditor } from '../../components/DietaryEditor.jsx';
+import { Modal } from '../../components/Modal.jsx';
 
 export function StudentPortalPage({
   studentData,
@@ -26,6 +27,7 @@ export function StudentPortalPage({
   const [feedback, setFeedback] = useState(null);
   const [pending, setPending] = useState('');
   const [requested, setRequested] = useState([]);
+  const [confirmPkg, setConfirmPkg] = useState(null);
   const locked = useRef(false);
 
   async function runAction(key, action) {
@@ -362,47 +364,34 @@ export function StudentPortalPage({
                 <div
                   key={pkg.id}
                   className={`surface-card p-5 flex flex-col justify-between gap-4 ${
-                    isPreselected ? 'ring-2 ring-[#BC2409] bg-[#FFFDF8]' : ''
+                    isPreselected ? 'package-selected' : ''
                   }`}
                 >
                   <div>
                     <img
                       className="package-photo"
                       loading="lazy"
-                      {...photo(packagePhoto(pkg), '150px')}
+                      {...photo(packagePhoto(pkg), '(max-width: 639px) 70vw, 280px')}
                       alt=""
                     />
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-block px-2.5 py-0.5 rounded-md bg-[#ffe6bf] text-[#791424] text-[11px] font-extrabold uppercase">
-                        {pkg.meals_included} Porsi
+                    {isPreselected && (
+                      <span className="inline-block mb-2 px-2.5 py-0.5 rounded-full bg-[#490c14] text-[#fff8ed] text-[11px] font-bold">
+                        Paket pilihanmu
                       </span>
-                      {isPreselected && (
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#FCE130] text-[#2E1E12] text-[11px] font-extrabold">
-                          Paket Pilihanmu
-                        </span>
-                      )}
-                    </div>
-                    <h2 className="mt-2 text-base font-extrabold text-[#351513]">{pkg.name}</h2>
-                    <p className="mt-1 text-lg font-extrabold text-[#861826] tabular-nums">
+                    )}
+                    <h2 className="text-[22px] font-extrabold text-[#351513] leading-snug">{pkg.name}</h2>
+                    <p className="mt-1 text-lg font-extrabold text-[#741422] tabular-nums">
                       Rp{pkg.price_idr.toLocaleString('id-ID')}
                     </p>
-                    <p className="mt-1 text-xs text-[#73554a]">
-                      Sesi: {pkg.sessions_allowed.map((s) => (s === 'morning' ? 'Pagi' : 'Sore')).join(' & ')},
+                    <p className="mt-1 text-xs text-[#6a483c] leading-relaxed">
+                      {pkg.meals_included} porsi, Sesi {pkg.sessions_allowed.map((s) => (s === 'morning' ? 'Pagi' : 'Sore')).join(' & ')},{' '}
                       {deliveryDays(pkg.delivery_days ?? (isPreviewMode ? [1, 2, 3, 4, 5, 6] : []))}
                     </p>
                   </div>
                   <button
                     type="button"
                     disabled={Boolean(pending) || requested.includes(pkg.id)}
-                    onClick={() => runAction('package-' + pkg.id, async () => {
-                      try {
-                        await onRequestSubscription(pkg);
-                        setRequested((ids) => [...ids, pkg.id]);
-                        showNotice(`Pengajuan ${pkg.name} dikirim ke Admin (Menunggu Pembayaran).`);
-                      } catch (err) {
-                        showNotice(err instanceof Error ? err.message : 'Gagal mengajukan langganan.', true);
-                      }
-                    })}
+                    onClick={() => setConfirmPkg(pkg)}
                     className="btn-primary-blue text-xs w-full"
                   >
                     <IconCheckCircle className="w-4 h-4" />
@@ -478,6 +467,74 @@ export function StudentPortalPage({
           </form>
         )}
       </div>
+
+      <Modal
+        open={Boolean(confirmPkg)}
+        onClose={() => { if (!pending) setConfirmPkg(null); }}
+        title="Apakah kamu ingin mengajukan paket ini?"
+        subtitle="Periksa kembali detail paket sebelum dikirim ke admin dapur."
+      >
+        {confirmPkg && (
+          <div className="student-confirm space-y-4">
+            <div className="border-y border-[#e7d9ca] py-4 flex items-center gap-4">
+              <img
+                className="w-20 h-20 object-contain shrink-0 rounded-xl bg-[#490c14] p-1.5"
+                {...photo(packagePhoto(confirmPkg), '120px')}
+                alt=""
+              />
+              <div className="min-w-0">
+                <p className="text-base font-extrabold text-[#351513] leading-snug">{confirmPkg.name}</p>
+                <p className="flex flex-wrap items-baseline gap-x-1.5 text-lg font-extrabold text-[#741422] tabular-nums mt-0.5">
+                  <span>Rp{confirmPkg.price_idr.toLocaleString('id-ID')}</span>
+                  <span className="text-xs font-semibold text-[#6a483c] whitespace-nowrap">
+                    (Rp{Math.round(confirmPkg.price_idr / confirmPkg.meals_included).toLocaleString('id-ID')}/porsi)
+                  </span>
+                </p>
+                <p className="text-xs text-[#6a483c] mt-0.5">
+                  {confirmPkg.meals_included} porsi,{' '}
+                  {confirmPkg.sessions_allowed.map((s) => (s === 'morning' ? 'Pagi' : 'Sore')).join(' & ')},{' '}
+                  {deliveryDays(confirmPkg.delivery_days ?? (isPreviewMode ? [1, 2, 3, 4, 5, 6] : []))}
+                </p>
+              </div>
+            </div>
+            <p className="text-xs text-[#56332a] leading-relaxed">
+              Setelah diajukan, konfirmasikan pembayaran transfer ke admin dapur. Jadwal makan aktif otomatis setelah diverifikasi.
+            </p>
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+              <button
+                type="button"
+                className="btn-ghost text-sm"
+                disabled={Boolean(pending)}
+                onClick={() => setConfirmPkg(null)}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className="btn-primary-blue text-sm"
+                disabled={Boolean(pending)}
+                onClick={() => {
+                  const chosen = confirmPkg;
+                  runAction('package-' + chosen.id, async () => {
+                    try {
+                      await onRequestSubscription(chosen);
+                      setRequested((ids) => [...ids, chosen.id]);
+                      setConfirmPkg(null);
+                      showNotice(`Pengajuan ${chosen.name} dikirim ke Admin (Menunggu Pembayaran).`);
+                    } catch (err) {
+                      setConfirmPkg(null);
+                      showNotice(err instanceof Error ? err.message : 'Gagal mengajukan langganan.', true);
+                    }
+                  });
+                }}
+              >
+                <IconCheckCircle className="w-4 h-4" />
+                {pending === 'package-' + confirmPkg.id ? 'Mengirim…' : 'Ya, Ajukan Langganan'}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

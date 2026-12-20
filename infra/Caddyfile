@@ -7,6 +7,17 @@
 }
 
 :80 {
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		Cross-Origin-Opener-Policy "same-origin-allow-popups"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://*.googleusercontent.com; font-src 'self' data:; connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	}
+
 	@internal path /internal /internal/*
 	handle @internal {
 		respond 404
@@ -34,17 +45,28 @@
 	handle {
 		encode zstd gzip
 
-		@html path / /*.html /order /order/ /admin /admin/
-		header @html Cache-Control "no-cache"
-		@hashed path_regexp ^/assets/.+-[A-Za-z0-9_-]{8}[.][A-Za-z0-9]+$
-		header @hashed Cache-Control "public, max-age=31536000, immutable"
-
 		redir /order.html /order 301
 		redir /admin.html /admin 301
 		@order path /order /order/
 		@admin path /admin /admin/
 		rewrite @order /order.html
 		rewrite @admin /admin.html
+
+		@static {
+			path *.woff2 *.svg *.png *.jpg *.jpeg *.webp *.avif *.ico
+			not path /assets/*
+		}
+		header @static Cache-Control "public, max-age=604800, stale-while-revalidate=86400"
+
+		@hashed path_regexp ^/assets/.+-[A-Za-z0-9_-]{8}[.][A-Za-z0-9]+$
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+
+		@crawl path /robots.txt /sitemap.xml
+		header @crawl Cache-Control "public, max-age=3600"
+
+		@html path / /*.html /order /order/ /admin /admin/
+		header @html Cache-Control "no-cache"
+
 		file_server
 	}
 

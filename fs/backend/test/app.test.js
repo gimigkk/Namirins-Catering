@@ -102,3 +102,30 @@ test('login cookie identifies a student but cannot grant admin access', async (t
   const admin = await fetch(`${url}/api/v1/admin/hitl`, { headers });
   assert.equal(admin.status, 403);
 });
+
+test('public catalog is briefly cacheable while auth, health and private APIs are no-store', async (t) => {
+  const url = await serve(t, { query: async () => ({ rows: [] }) });
+  const pkgs = await fetch(`${url}/api/v1/packages`);
+  assert.equal(pkgs.headers.get('cache-control'), 'public, max-age=60, stale-while-revalidate=300');
+  for (const path of ['/api/v1/health', '/api/v1/auth/me', '/api/v1/student/dashboard', '/api/v1/admin/hitl', '/internal/chat/pending-episodes']) {
+    const res = await fetch(`${url}${path}`);
+    assert.equal(res.headers.get('cache-control'), 'no-store', path);
+  }
+});
+
+test('login rate-limits repeated attempts per IP and phone without blocking another account', async (t) => {
+  const url = await serve(t, { query: async () => ({ rows: [] }) });
+  const attempt = (phone) => fetch(`${url}/api/v1/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ phone, password: 'wrong-password' }),
+  });
+  for (let i = 0; i < 10; i++) {
+    assert.equal((await attempt('628111111111')).status, 401);
+  }
+  const blocked = await attempt('628111111111');
+  assert.equal(blocked.status, 429);
+  assert.equal((await blocked.json()).error.code, 'RATE_LIMITED');
+  // Another student sharing the same IP / campus NAT can still try logging in.
+  assert.equal((await attempt('628222222222')).status, 401);
+});

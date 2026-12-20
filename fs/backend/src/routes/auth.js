@@ -42,13 +42,20 @@ export function createAuthRouter(services) {
   const router = express.Router();
 
   const limitOtp = createIpLimiter();
+  const limitAuthWrite = createIpLimiter({ max: 30 });
+  const limitLoginIp = createIpLimiter({ max: 40 });
+  // Pair IP + normalized phone so typos on shared campus Wi-Fi NAT do not lock out other students.
+  const limitLoginPair = createIpLimiter({
+    max: 10,
+    keyFn: req => `${req.ip}:${normalizePhone(req.body?.phone) || 'unknown'}`,
+  });
   router.use('/google', createGoogleRouter(services, limitOtp));
   router.post('/otp/request', limitOtp, async (req, res) => {
     await requestOtp(services, validate(requestSchema, req.body));
     res.json({ ok: true });
   });
 
-  router.post('/register', async (req, res) => {
+  router.post('/register', limitAuthWrite, async (req, res) => {
     const data = validate(registerSchema, req.body);
     try {
       const user = await withVerifiedOtp(services, data, 'REGISTER', async client => {
@@ -70,7 +77,7 @@ export function createAuthRouter(services) {
     }
   });
 
-  router.post('/reset-password', async (req, res) => {
+  router.post('/reset-password', limitAuthWrite, async (req, res) => {
     const data = validate(resetSchema, req.body);
     await withVerifiedOtp(services, data, 'RESET_PASSWORD', async client => {
       const hash = await bcrypt.hash(data.password, 10);
@@ -83,7 +90,7 @@ export function createAuthRouter(services) {
     res.json({ ok: true });
   });
 
-  router.post('/login', async (req, res) => {
+  router.post('/login', limitLoginIp, limitLoginPair, async (req, res) => {
     const data = validate(loginSchema, req.body);
     const { rows: [user] } = await db.query('SELECT * FROM users WHERE phone = $1', [data.phone]);
     if (!user?.is_active || !user.password_hash || !await bcrypt.compare(data.password, user.password_hash)) {

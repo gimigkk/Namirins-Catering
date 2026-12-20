@@ -21,6 +21,11 @@ import { createAdminAnalyticsRouter } from './routes/admin-analytics.js';
 import { createAdminStreamRouter } from './routes/admin-stream.js';
 import { createInternalRouter } from './routes/internal.js';
 
+function noStore(_req, res, next) {
+  res.set('Cache-Control', 'no-store');
+  next();
+}
+
 export function createApp(database, config = testConfig) {
   const app = express();
   const ae = createAeClient({
@@ -42,7 +47,7 @@ export function createApp(database, config = testConfig) {
   if (config.nodeEnv === 'production') app.set('trust proxy', 1);
   app.use(cookieParser());
   app.use(express.json({ limit: '32kb' }));
-  app.get('/api/v1/health', async (_req, res) => {
+  app.get('/api/v1/health', noStore, async (_req, res) => {
     try {
       await database.query('SELECT 1');
       res.json({ status: 'ok' });
@@ -54,18 +59,18 @@ export function createApp(database, config = testConfig) {
   });
 
   app.use('/api/v1', createPublicRouter(services));
-  app.use('/api/v1/auth', createAuthRouter(services));
-  app.use('/api/v1/student', createStudentRouter(services));
-  app.use('/api/v1/admin/hitl', createAdminHitlRouter(services));
-  app.use('/api/v1/admin', createAdminManifestRouter({ ...services, enqueueAnalyticsFinalization: enqueueFinalization }));
-  app.use('/api/v1/admin', createAdminSubsRouter(services));
-  app.use('/api/v1/admin', createAdminCustomersRouter(services));
-  app.use('/api/v1/admin', createAdminAuditRouter(services));
-  app.use('/api/v1/admin', createAdminConfigRouter(services));
-  app.use('/api/v1/admin', createAdminWaRouter(services));
-  app.use('/api/v1/admin', createAdminAnalyticsRouter(services));
-  app.use('/api/v1/admin', createAdminStreamRouter(services));
-  app.use('/internal', createInternalRouter(services));
+  app.use('/api/v1/auth', noStore, createAuthRouter(services));
+  app.use('/api/v1/student', noStore, createStudentRouter(services));
+  app.use('/api/v1/admin/hitl', noStore, createAdminHitlRouter(services));
+  app.use('/api/v1/admin', noStore, createAdminManifestRouter({ ...services, enqueueAnalyticsFinalization: enqueueFinalization }));
+  app.use('/api/v1/admin', noStore, createAdminSubsRouter(services));
+  app.use('/api/v1/admin', noStore, createAdminCustomersRouter(services));
+  app.use('/api/v1/admin', noStore, createAdminAuditRouter(services));
+  app.use('/api/v1/admin', noStore, createAdminConfigRouter(services));
+  app.use('/api/v1/admin', noStore, createAdminWaRouter(services));
+  app.use('/api/v1/admin', noStore, createAdminAnalyticsRouter(services));
+  app.use('/api/v1/admin', noStore, createAdminStreamRouter(services));
+  app.use('/internal', noStore, createInternalRouter(services));
 
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Endpoint tidak ditemukan.', details: {} } });

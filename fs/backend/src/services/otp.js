@@ -5,22 +5,22 @@ function rateLimited() {
   return Object.assign(new Error('Terlalu banyak permintaan. Coba lagi nanti.'), { status: 429, code: 'RATE_LIMITED' });
 }
 
-export function createIpLimiter() {
+export function createIpLimiter({ max = 10, windowMs = 15 * 60 * 1000, keyFn = req => req.ip } = {}) {
   const requests = new Map();
-  const windowMs = 15 * 60 * 1000;
   let nextCleanup = 0;
   return (req, _res, next) => {
     const now = Date.now();
     const cutoff = now - windowMs;
-    if (now >= nextCleanup) {
-      for (const [ip, times] of requests) {
-        if (times.at(-1) <= cutoff) requests.delete(ip);
+    if (now >= nextCleanup || requests.size > 5000) {
+      for (const [key, times] of requests) {
+        if (times.at(-1) <= cutoff) requests.delete(key);
       }
       nextCleanup = now + windowMs;
     }
-    const times = (requests.get(req.ip) ?? []).filter(time => time > cutoff);
-    if (times.length >= 10) throw rateLimited();
-    requests.set(req.ip, [...times, now]);
+    const key = keyFn(req);
+    const times = (requests.get(key) ?? []).filter(time => time > cutoff);
+    if (times.length >= max) throw rateLimited();
+    requests.set(key, [...times, now]);
     next();
   };
 }

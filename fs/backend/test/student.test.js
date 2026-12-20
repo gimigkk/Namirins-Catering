@@ -19,9 +19,10 @@ const target = {
 function request(router, method, url, body) {
   return new Promise((resolve, reject) => {
     const res = {
-      locals: {}, statusCode: 200,
+      locals: {}, statusCode: 200, headers: {},
+      set(key, value) { this.headers[key.toLowerCase()] = value; return this; },
       status(code) { this.statusCode = code; return this; },
-      json(data) { resolve({ status: this.statusCode, data }); },
+      json(data) { resolve({ status: this.statusCode, data, headers: this.headers }); },
     };
     router({ method, url, body, headers: {} }, res, err => reject(err ?? new Error('Route missing')));
   });
@@ -67,6 +68,7 @@ test('public packages are active and ordered by price', async () => {
   });
   const result = await request(createPublicRouter({ db }), 'GET', '/packages');
   assert.deepEqual(result.data, { packages: [packageRow] });
+  assert.equal(result.headers['cache-control'], 'public, max-age=60, stale-while-revalidate=300');
 });
 
 test('dashboard scopes profile, subscription, quota, upcoming meals and skip history to student', async () => {
