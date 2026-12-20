@@ -764,9 +764,21 @@ export function LandingPage({ onNavigate }) {
           aria-labelledby="paket-heading"
         >
           <div className="max-w-[1240px] mx-auto">
-            <h2 id="paket-heading" className="sr-only">
-              Pilihan Paket Katering Harian
-            </h2>
+            <RevealBlock className="text-center mb-8 sm:mb-10">
+              <span className="lp-mask-wrap">
+                <span className="lp-mask-line lp-eyebrow" style={{ transitionDelay: '0ms' }}>
+                  Langganan Harian
+                </span>
+              </span>
+              <h2 id="paket-heading" className="lp-mask-wrap mt-1">
+                <span
+                  className="lp-mask-line lp-display text-[3.2rem] sm:text-[5rem] text-[#C81D08]"
+                  style={{ transitionDelay: '110ms' }}
+                >
+                  Pilihan Paket
+                </span>
+              </h2>
+            </RevealBlock>
 
             {/* Touch-Swipe & Drag Horizontal Package Slider (Zero Arrows) */}
             <RevealBlock threshold={0.14}>
@@ -882,7 +894,7 @@ export function LandingPage({ onNavigate }) {
         {/* SECTION 3: MASKED GIANT DISPLAY + 40/60 ASYMMETRIC FOOD PHOTOS */}
         <section
           id="menu"
-          className="py-16 sm:py-24 px-4 sm:px-6"
+          className="lp-band-damask py-16 sm:py-24 px-4 sm:px-6"
           aria-labelledby="menu-heading"
         >
           <div className="max-w-[1200px] mx-auto space-y-12">
@@ -1236,7 +1248,7 @@ export function LandingPage({ onNavigate }) {
         {/* SECTION 6: "ADA PERTANYAAN?" + TWO-STAGE GOLDEN YELLOW LOCATOR REVEAL */}
         <section
           id="area"
-          className="lp-band-area py-14 sm:py-24 px-4 sm:px-6"
+          className="lp-band-damask lp-band-area py-14 sm:py-24 px-4 sm:px-6"
           aria-labelledby="area-heading"
         >
           <div className="max-w-[920px] mx-auto space-y-12">

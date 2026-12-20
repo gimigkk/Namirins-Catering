@@ -765,6 +765,7 @@
 
 .lp-hero {
   position: relative;
+  isolation: isolate;
   min-height: calc(100dvh - 76px);
   display: flex;
   align-items: center;
@@ -777,6 +778,27 @@
     rgba(255, 246, 227, 0.44) 44%,
     rgba(255, 255, 255, 0) 76%
   );
+}
+
+.lp-band-damask {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--lp-canvas);
+}
+
+.lp-hero::before,
+.lp-band-damask::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("../assets/damask-pattern.jpg");
+  background-repeat: repeat;
+  background-size: 360px 360px;
+  background-position: center top;
+  opacity: 0.45;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  z-index: -1;
 }
 
 .lp-hero-exit-up {
