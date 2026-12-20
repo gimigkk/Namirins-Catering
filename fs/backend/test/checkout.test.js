@@ -180,14 +180,32 @@ test('checkout payment lifecycle end-to-end on PostgreSQL 16', async (t) => {
   });
   assert.equal(rTooLarge.status, 413);
 
-  // Valid upload + note patch + stream proof headers
+  // Reject unknown menu option IDs
+  const rBadMenu = await fetch(`${base}/student/subscriptions/${subId}/checkout`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Cookie: cA },
+    body: JSON.stringify({ menu_preferences: ['menu-fiktif'] }),
+  });
+  assert.equal(rBadMenu.status, 400);
+
+  // Valid upload + note + menu preferences patch + stream proof headers
   const rPatch = await fetch(`${base}/student/subscriptions/${subId}/checkout`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: cA },
-    body: JSON.stringify({ customer_note: 'A.n. Mahasiswa A via GoPay', payment_method: 'QRIS' }),
+    body: JSON.stringify({
+      customer_note: 'A.n. Mahasiswa A via GoPay',
+      payment_method: 'QRIS',
+      menu_preferences: ['menu-katsu-mentai', 'menu-teriyaki-bowl'],
+    }),
   });
   assert.equal(rPatch.status, 200);
-  assert.equal((await rPatch.json()).checkout.customer_note, 'A.n. Mahasiswa A via GoPay');
+  const patchedCheckout = (await rPatch.json()).checkout;
+  assert.equal(patchedCheckout.customer_note, 'A.n. Mahasiswa A via GoPay');
+  assert.deepEqual(patchedCheckout.menu_preferences, ['menu-katsu-mentai', 'menu-teriyaki-bowl']);
+  assert.deepEqual(patchedCheckout.menu_preference_labels, [
+    'Chicken Katsu Saus Mentai',
+    'Rice Bowl Ayam Teriyaki Mix Sayur',
+  ]);
 
   // Clearing room_detail blocks proof upload until address is filled again
   await database.query('UPDATE users SET room_detail = NULL WHERE id = $1', [studentA.id]);
@@ -231,6 +249,11 @@ test('checkout payment lifecycle end-to-end on PostgreSQL 16', async (t) => {
   assert.equal(adminSub.has_proof, true);
   assert.equal(adminSub.payment_status, 'SUBMITTED');
   assert.equal(adminSub.amount_idr, 80000);
+  assert.deepEqual(adminSub.menu_preferences, ['menu-katsu-mentai', 'menu-teriyaki-bowl']);
+  assert.deepEqual(adminSub.menu_preference_labels, [
+    'Chicken Katsu Saus Mentai',
+    'Rice Bowl Ayam Teriyaki Mix Sayur',
+  ]);
   assert.equal('proof_bytes' in adminSub, false);
 
   const rAdminProof = await fetch(`${base}/admin/subscriptions/${subId}/proof`, { headers: { Cookie: cAdmin } });

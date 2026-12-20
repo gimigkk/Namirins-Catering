@@ -73,6 +73,10 @@ test('public packages are active and ordered by price', async () => {
 
 test('dashboard scopes profile, subscription, quota, upcoming meals and skip history to student', async () => {
   const { send, db } = fixture((sql, params) => {
+    if (sql.includes("FROM app_config WHERE key = 'payment_info'")) return [];
+    if (sql.includes("FROM app_config WHERE key = 'today_menu'")) {
+      return [{ value: { morning: 'Chicken Katsu Mentai', afternoon: '' } }];
+    }
     assert.equal(params[0], customer);
     assert.doesNotMatch(sql, /password_hash|SELECT \*/);
     if (sql.includes('FROM users')) return [{ full_name: 'Test' }];
@@ -94,9 +98,6 @@ test('dashboard scopes profile, subscription, quota, upcoming meals and skip his
       assert.equal(params[1], saturday);
       return [target];
     }
-    if (sql.includes("FROM app_config WHERE key = 'payment_info'")) {
-      return [];
-    }
     assert.match(sql, /status = 'SKIPPED'/);
     return [{ id: '2' }];
   });
@@ -117,6 +118,8 @@ test('dashboard scopes profile, subscription, quota, upcoming meals and skip his
   assert.equal(res.payment_info.merchant_name, 'Namirims');
   assert.equal(res.payment_info.nmid, 'ID1025382308589');
   assert.equal(res.payment_info.qris_image_url, '/qris-namirims.jpg');
+  assert.equal(res.menu_options.length, 6);
+  assert.deepEqual(res.today_menu, { morning: 'Chicken Katsu Mentai', afternoon: '' });
 });
 
 test('subscription uses active package meal count, defaults to WIB today and creates payment snapshot without slots', async () => {

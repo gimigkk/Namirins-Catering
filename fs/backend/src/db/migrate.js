@@ -18,6 +18,7 @@ const migrations = [
   '004_hitl_actions.sql',
   '005_checkout_payment.sql',
   '006_expand_address.sql',
+  '007_menu_preferences.sql',
 ];
 
 async function schemaVersion(client) {
@@ -79,7 +80,14 @@ async function schemaVersion(client) {
           WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'room_detail'
         `);
         if (roomCol?.max_len === 64) return 5;
-        if (roomCol?.max_len >= 255) return 6;
+        if (roomCol?.max_len >= 255) {
+          const { rowCount: hasMenuPrefs } = await client.query(`
+            SELECT column_name FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'subscription_payments'
+              AND column_name = 'menu_preferences'
+          `);
+          return hasMenuPrefs === 1 ? 7 : 6;
+        }
         throw new Error('Incomplete address column migration.');
       }
       throw new Error('Incomplete checkout payment schema.');

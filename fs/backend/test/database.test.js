@@ -426,7 +426,7 @@ test('PostgreSQL 16 foundation', async (t) => {
       await assert.rejects(ensureSchema(pool), /Incomplete HITL/);
     });
 
-    // 4. Existing 17-table version 004 upgrades cleanly to 006 and rejects incomplete payment schema.
+    // 4. Existing 17-table version 004 upgrades cleanly to 007 and rejects incomplete payment schema.
     await withTempDb(async (pool) => {
       for (const file of ['001_init.sql', '002_analytics.sql', '003_google.sql', '004_hitl_actions.sql']) {
         await pool.query(await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8'));
@@ -436,6 +436,10 @@ test('PostgreSQL 16 foundation', async (t) => {
       assert.equal(
         (await pool.query("SELECT character_maximum_length::int AS len FROM information_schema.columns WHERE table_name='users' AND column_name='room_detail'")).rows[0].len,
         255,
+      );
+      assert.equal(
+        (await pool.query("SELECT count(*)::int AS n FROM information_schema.columns WHERE table_name='subscription_payments' AND column_name='menu_preferences'")).rows[0].n,
+        1,
       );
       assert.equal(await ensureSchema(pool), 'skipped');
       await pool.query('DROP INDEX idx_sub_payments_status');

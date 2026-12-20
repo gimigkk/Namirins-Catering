@@ -25,6 +25,10 @@ import {
   parseAddressState,
   serializeAddressState,
 } from '../../components/AddressFields.jsx';
+import {
+  MenuPreferencePicker,
+  resolveMenuTitles,
+} from '../../components/MenuPreferencePicker.jsx';
 
 const STATUS_META = {
   UNPAID: { dot: '#b45309', text: 'Menunggu pembayaran', ink: '#7c2d12' },
@@ -92,6 +96,9 @@ export function CheckoutPage({
   const [address, setAddress] = useState(() => parseAddressState(studentData.profile));
   const [dietaryNotes, setDietaryNotes] = useState('');
   const [allergens, setAllergens] = useState([]);
+  const [menuPreferences, setMenuPreferences] = useState([]);
+  const [menuOptions, setMenuOptions] = useState(studentData.menu_options || []);
+  const [todayMenu, setTodayMenu] = useState(studentData.today_menu || { morning: '', afternoon: '' });
   const [savingDetails, setSavingDetails] = useState(false);
   const [detailsSavedAt, setDetailsSavedAt] = useState('');
 
@@ -161,6 +168,9 @@ export function CheckoutPage({
         setAddress(parseAddressState(snap.studentData.profile));
         setDietaryNotes(snap.studentData.profile.dietary_notes || '');
         setAllergens(snap.studentData.profile.allergens || []);
+        setMenuPreferences(Array.isArray(found.menu_preferences) ? found.menu_preferences : []);
+        setMenuOptions(Array.isArray(snap.studentData.menu_options) ? snap.studentData.menu_options : []);
+        setTodayMenu(snap.studentData.today_menu || { morning: '', afternoon: '' });
         setPaymentInfo(snap.studentData.payment_info || {
           merchant_name: 'Namirims',
           nmid: 'ID1025382308589',
@@ -188,6 +198,9 @@ export function CheckoutPage({
         setAddress(parseAddressState(loaded));
         setDietaryNotes(loaded.customer_dietary_notes || '');
         setAllergens(Array.isArray(loaded.customer_allergens) ? loaded.customer_allergens : []);
+        setMenuPreferences(Array.isArray(loaded.menu_preferences) ? loaded.menu_preferences : []);
+        setMenuOptions(Array.isArray(res.data.menu_options) ? res.data.menu_options : []);
+        setTodayMenu(res.data.today_menu || { morning: '', afternoon: '' });
       } catch (err) {
         if (!active || err?.code === 'ERR_CANCELED') return;
         setLoadError(extractApiError(err, 'Detail pesanan gagal dimuat.'));
@@ -311,14 +324,37 @@ export function CheckoutPage({
     );
   }
 
+  function hasMenuPrefChanges() {
+    const prev = Array.isArray(checkout?.menu_preferences) ? checkout.menu_preferences : [];
+    return JSON.stringify(menuPreferences) !== JSON.stringify(prev);
+  }
+
   async function saveDetailsIfNeeded(patch, { forceFeedback = false } = {}) {
-    if (!hasProfileChanges(patch)) {
-      if (forceFeedback) setFeedback({ text: 'Detail pengantaran sudah tersimpan.', error: false });
+    const profileChanged = hasProfileChanges(patch);
+    const menuChanged = hasMenuPrefChanges();
+    if (!profileChanged && !menuChanged) {
+      if (forceFeedback) setFeedback({ text: 'Detail pengantaran & menu sudah tersimpan.', error: false });
       return true;
     }
     setSavingDetails(true);
     try {
-      await onSaveProfile?.(patch);
+      if (profileChanged) {
+        await onSaveProfile?.(patch);
+      }
+      if (menuChanged) {
+        if (isPreviewMode) {
+          const updated = {
+            ...checkout,
+            menu_preferences: menuPreferences,
+            menu_preference_labels: resolveMenuTitles(menuPreferences, menuOptions),
+          };
+          onPreviewUpdate?.(updated);
+        } else {
+          await api.updateStudentCheckout(checkout.id, {
+            menu_preferences: menuPreferences,
+          });
+        }
+      }
       setCheckout((prev) => (prev ? {
         ...prev,
         customer_name: patch.full_name,
@@ -326,6 +362,8 @@ export function CheckoutPage({
         room_detail: patch.room_detail,
         customer_dietary_notes: patch.dietary_notes,
         customer_allergens: patch.allergens,
+        menu_preferences: menuPreferences,
+        menu_preference_labels: resolveMenuTitles(menuPreferences, menuOptions),
       } : prev));
       setDetailsSavedAt(new Date().toLocaleTimeString('id-ID', {
         hour: '2-digit',
@@ -333,7 +371,7 @@ export function CheckoutPage({
         timeZone: 'Asia/Jakarta',
       }));
       if (forceFeedback) {
-        setFeedback({ text: 'Detail pengantaran & catatan dapur berhasil disimpan.', error: false });
+        setFeedback({ text: 'Detail pengantaran, menu & catatan dapur berhasil disimpan.', error: false });
       }
       return true;
     } catch (err) {
@@ -451,6 +489,11 @@ export function CheckoutPage({
     }
   }
 
+  const selectedMenuTitles = useMemo(
+    () => resolveMenuTitles(menuPreferences, menuOptions),
+    [menuPreferences, menuOptions],
+  );
+
   const waHref = useMemo(() => {
     if (!checkout || !paymentInfo?.whatsapp_phone) return null;
     const addr = serializeAddressState(address);
@@ -461,13 +504,14 @@ export function CheckoutPage({
       `Paket: ${checkout.package_name}`,
       `Nominal: ${formatRupiah(checkout.amount_idr)}`,
       `Tanggal mulai: ${startDate || checkout.start_date}`,
+      `Opsi menu: ${selectedMenuTitles.length ? selectedMenuTitles.join(', ') : 'Pilihan dapur (bergantian)'}`,
       addrLine ? `Alamat: ${addrLine}` : '',
       dietaryNotes.trim() ? `Catatan dapur: ${dietaryNotes.trim()}` : '',
       allergens.length ? `Alergi: ${allergens.join(', ')}` : '',
       note.trim() ? `Catatan bayar: ${note.trim()}` : '',
     ].filter(Boolean).join('\n');
     return `https://wa.me/${paymentInfo.whatsapp_phone}?text=${encodeURIComponent(text)}`;
-  }, [checkout, paymentInfo, startDate, address, dietaryNotes, allergens, note]);
+  }, [checkout, paymentInfo, startDate, selectedMenuTitles, address, dietaryNotes, allergens, note]);
 
   if (loading) {
     return (
@@ -695,6 +739,13 @@ export function CheckoutPage({
                   )}
                 </div>
 
+                <div className="py-3 flex flex-wrap items-start justify-between gap-2">
+                  <span className="text-xs font-semibold text-[#73554a]">Opsi menu</span>
+                  <span className="text-xs font-bold text-[#351513] text-right max-w-[240px]">
+                    {selectedMenuTitles.length ? selectedMenuTitles.join(', ') : 'Pilihan dapur (bergantian)'}
+                  </span>
+                </div>
+
                 <div className="py-3 flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="text-xs font-semibold text-[#73554a]">Scan ke merchant</p>
@@ -780,6 +831,14 @@ export function CheckoutPage({
               clusterRef={clusterInputRef}
               customClusterRef={customClusterRef}
               detailRef={detailInputRef}
+            />
+
+            <MenuPreferencePicker
+              options={menuOptions}
+              todayMenu={todayMenu}
+              selectedIds={menuPreferences}
+              onChange={setMenuPreferences}
+              disabled={uploading}
             />
 
             <DietaryEditor

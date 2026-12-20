@@ -11,6 +11,7 @@ import {
   generateReferenceCode,
   loadPaymentInfo,
 } from '../services/payment-proof.js';
+import { MENU_OPTIONS, MENU_OPTION_IDS, loadTodayMenu, resolveMenuLabels } from '../services/menu-options.js';
 import { isBeforeCutoff, todayWib } from '../services/wib.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -36,6 +37,7 @@ const checkoutPatchSchema = Joi.object({
   customer_note: Joi.string().trim().max(300).allow(''),
   payment_method: Joi.string().valid('QRIS', 'WA_MANUAL'),
   start_date: dateString,
+  menu_preferences: Joi.array().items(Joi.string().valid(...MENU_OPTION_IDS)).max(MENU_OPTION_IDS.length).unique(),
 }).min(1);
 const skipSchema = Joi.object({
   delivery_id: Joi.alternatives().try(
@@ -126,6 +128,7 @@ async function loadCheckoutRow(db, subscriptionId, customerId) {
       (sp.proof_bytes IS NOT NULL) AS has_proof,
       sp.proof_mime, sp.proof_size, sp.proof_uploaded_at,
       COALESCE(sp.customer_note, '') AS customer_note,
+      COALESCE(sp.menu_preferences, '[]'::jsonb) AS menu_preferences,
       sp.reject_reason
     FROM subscriptions s
     JOIN packages p ON p.id = s.package_id
@@ -133,7 +136,9 @@ async function loadCheckoutRow(db, subscriptionId, customerId) {
     LEFT JOIN subscription_payments sp ON sp.subscription_id = s.id
     WHERE s.id = $1 AND s.customer_id = $2
   `, [subscriptionId, customerId]);
-  return row ?? null;
+  if (!row) return null;
+  const prefs = Array.isArray(row.menu_preferences) ? row.menu_preferences : [];
+  return { ...row, menu_preferences: prefs, menu_preference_labels: resolveMenuLabels(prefs) };
 }
 
 function failure(status, code, message, details = {}) {
@@ -244,6 +249,7 @@ export function createStudentRouter({ db, config, guards, sse, now = () => new D
       ORDER BY s.created_at DESC
     `, [customerId]);
     const payment_info = await loadPaymentInfo(db, config);
+    const today_menu = await loadTodayMenu(db);
     res.json({
       profile,
       subscription: subscription ?? null,
@@ -252,6 +258,8 @@ export function createStudentRouter({ db, config, guards, sse, now = () => new D
       skip_history,
       pending_subscriptions,
       payment_info,
+      menu_options: MENU_OPTIONS,
+      today_menu,
     });
   });
 
@@ -351,7 +359,8 @@ export function createStudentRouter({ db, config, guards, sse, now = () => new D
     const checkout = await loadCheckoutRow(db, id, res.locals.customerId);
     if (!checkout) throw failure(404, 'SUBSCRIPTION_NOT_FOUND', 'Pesanan tidak ditemukan.');
     const payment_info = await loadPaymentInfo(db, config);
-    res.json({ checkout, payment_info });
+    const today_menu = await loadTodayMenu(db);
+    res.json({ checkout, payment_info, menu_options: MENU_OPTIONS, today_menu });
   });
 
   router.patch('/subscriptions/:id/checkout', async (req, res) => {
@@ -393,6 +402,10 @@ export function createStudentRouter({ db, config, guards, sse, now = () => new D
       if (Object.hasOwn(patch, 'payment_method')) {
         values.push(patch.payment_method);
         updates.push(`payment_method = $${values.length}`);
+      }
+      if (Object.hasOwn(patch, 'menu_preferences')) {
+        values.push(JSON.stringify(patch.menu_preferences));
+        updates.push(`menu_preferences = $${values.length}::jsonb`);
       }
       if (updates.length) {
         await client.query(`

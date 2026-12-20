@@ -295,7 +295,9 @@ test('GET /admin/subscriptions returns pending queue rows with quota', async (t)
 
   const response = await fetch(`${url}/api/v1/admin/subscriptions`);
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { subscriptions: rows });
+  assert.deepEqual(await response.json(), {
+    subscriptions: rows.map((row) => ({ ...row, menu_preferences: [], menu_preference_labels: [] })),
+  });
   assert.equal(calls.dbQueries.length, 1);
   assert.match(calls.dbQueries[0].text, /s\.status = 'PENDING_PAYMENT'/);
   assert.match(calls.dbQueries[0].text, /COUNT\(\*\)::int/);

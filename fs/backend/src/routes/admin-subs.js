@@ -2,6 +2,7 @@ import express from 'express';
 import { randomUUID } from 'node:crypto';
 import Joi from 'joi';
 import { scheduleSubscriptionDeliveries } from '../services/deliveries.js';
+import { resolveMenuLabels } from '../services/menu-options.js';
 import { todayWib } from '../services/wib.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -38,6 +39,7 @@ export function createAdminSubsRouter({
         (sp.proof_bytes IS NOT NULL) AS has_proof,
         sp.proof_mime, sp.proof_size, sp.proof_uploaded_at,
         COALESCE(sp.customer_note, '') AS customer_note,
+        COALESCE(sp.menu_preferences, '[]'::jsonb) AS menu_preferences,
         sp.reject_reason,
         (SELECT COUNT(*)::int FROM catering_deliveries d
           WHERE d.subscription_id = s.id AND d.status = 'SCHEDULED') AS remaining_quota
@@ -48,7 +50,16 @@ export function createAdminSubsRouter({
       WHERE s.status = 'PENDING_PAYMENT'
       ORDER BY s.created_at ASC
     `);
-    res.json({ subscriptions: rows });
+    res.json({
+      subscriptions: rows.map((row) => {
+        const prefs = Array.isArray(row.menu_preferences) ? row.menu_preferences : [];
+        return {
+          ...row,
+          menu_preferences: prefs,
+          menu_preference_labels: resolveMenuLabels(prefs),
+        };
+      }),
+    });
   });
 
   router.get('/subscriptions/:id/proof', async (req, res) => {

@@ -140,6 +140,8 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
     ...INITIAL_STUDENT_DASHBOARD,
     pending_subscriptions: [],
     payment_info: null,
+    menu_options: [],
+    today_menu: { morning: '', afternoon: '' },
   });
   const [studentInitialTab, setStudentInitialTab] = useState(null);
   const [studentNotice, setStudentNotice] = useState(null);
@@ -163,6 +165,8 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
         deliveries: res.data.deliveries ?? [],
         pending_subscriptions: Array.isArray(res.data.pending_subscriptions) ? res.data.pending_subscriptions : [],
         payment_info: res.data.payment_info ?? null,
+        menu_options: Array.isArray(res.data.menu_options) ? res.data.menu_options : [],
+        today_menu: res.data.today_menu ?? { morning: '', afternoon: '' },
       });
     }
   }, []);

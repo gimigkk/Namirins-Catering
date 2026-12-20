@@ -7,6 +7,7 @@ import { isBeforeSkipCutoff } from '../../student/skip-cutoff.mjs';
 import { IconArrowLeft, IconCheckCircle } from '../../components/Icons.jsx';
 import { DietaryEditor } from '../../components/DietaryEditor.jsx';
 import { AddressFields, parseAddressState, serializeAddressState } from '../../components/AddressFields.jsx';
+import { MenuShowcaseStrip } from '../../components/MenuPreferencePicker.jsx';
 
 export function StudentPortalPage({
   studentData,
@@ -373,10 +374,15 @@ export function StudentPortalPage({
 
         {/* TAB 2: Package Catalog */}
         {tab === 'packages' && (
-          <section
-            className="package-list grid grid-cols-1 sm:grid-cols-2 gap-3"
-            aria-label="Katalog paket katering"
-          >
+          <div className="space-y-5">
+            <MenuShowcaseStrip
+              options={studentData.menu_options}
+              todayMenu={studentData.today_menu}
+            />
+            <section
+              className="package-list grid grid-cols-1 sm:grid-cols-2 gap-3"
+              aria-label="Katalog paket katering"
+            >
             {catalogError || !packages.length ? (
               <div className="surface-card col-span-full p-5 text-center" role="status">
                 <p>{catalogError ? 'Paket gagal dimuat. Periksa koneksi internetmu.' : 'Belum ada paket yang tersedia.'}</p>
@@ -419,6 +425,9 @@ export function StudentPortalPage({
                       {pkg.meals_included} porsi, Sesi {pkg.sessions_allowed.map((s) => (s === 'morning' ? 'Pagi' : 'Sore')).join(' & ')},{' '}
                       {deliveryDays(pkg.delivery_days ?? (isPreviewMode ? [1, 2, 3, 4, 5, 6] : []))}
                     </p>
+                    <p className="mt-1 text-[11px] font-medium text-[#741422]">
+                      Opsi menu: Bento & Rice Bowl (pilih preferensi saat checkout)
+                    </p>
                   </div>
                   <button
                     type="button"
@@ -451,7 +460,8 @@ export function StudentPortalPage({
                 </div>
               );
             })}
-          </section>
+            </section>
+          </div>
         )}
 
         {/* TAB 3: Profile & Dietary Editor */}
