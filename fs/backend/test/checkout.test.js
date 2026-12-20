@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import jwt from 'jsonwebtoken';
 import pg from 'pg';
+import { createOutboxWorker } from '../src/services/outbox.js';
 import { createApp } from '../src/app.js';
 import { testConfig } from '../src/config.js';
 import { createPool } from '../src/db/pool.js';
@@ -226,6 +227,41 @@ test('checkout payment lifecycle end-to-end on PostgreSQL 16', async (t) => {
   assert.equal(rUpload.status, 200);
   assert.equal((await rUpload.json()).payment.payment_status, 'SUBMITTED');
 
+  const proofUrl = base + '/admin/subscriptions/' + subId + '/proof';
+  assert.equal((await fetch(proofUrl)).status, 401);
+  const duplicate = await fetch(base + '/student/subscriptions/' + subId + '/proof', {
+    method: 'PUT', headers: { 'Content-Type': 'image/jpeg', Cookie: cA }, body: JPEG_BYTES,
+  });
+  assert.equal(duplicate.status, 200);
+  const key = ['payment:' + subId];
+  const alerts = async () => (await database.query(
+    'SELECT * FROM outbox_messages WHERE chat_key = $1 ORDER BY created_at', key,
+  )).rows;
+  assert.equal((await alerts()).length, 1);
+  const sent = [];
+  let online = false;
+  const worker = createOutboxWorker({ db: database, ae: {
+    getStatus: async () => ({ status: 'WORKING', me_phone: '628111111111' }),
+    sendWaMessage: async (msg) => {
+      if (!online) throw new Error('offline');
+      sent.push(msg);
+      return { wamid: 'proof-test' };
+    },
+  } });
+  await worker.runOnce();
+  assert.equal((await alerts())[0].attempts, 1);
+  assert.equal((await alerts())[0].status, 'PENDING');
+  await database.query('UPDATE outbox_messages SET next_retry_at = NOW() WHERE chat_key = $1', key);
+  online = true;
+  await worker.runOnce();
+  assert.equal((await alerts())[0].status, 'SENT');
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].chatId, '628111111111@c.us');
+  assert.equal(sent[0].sendSeen, false);
+  assert.ok(sent[0].text.includes('https://namirims.raftfeed.dev/admin#proof=' + subId));
+  assert.doesNotMatch(sent[0].text, /api.v1|data:image|C1-101/);
+  assert.equal((await alerts())[0].record_as_bot_turn, false);
+
   const rProof = await fetch(`${base}/student/subscriptions/${subId}/proof`, { headers: { Cookie: cA } });
   assert.equal(rProof.status, 200);
   assert.equal(rProof.headers.get('content-type'), 'image/jpeg');
@@ -272,6 +308,10 @@ test('checkout payment lifecycle end-to-end on PostgreSQL 16', async (t) => {
   assert.equal(rAfterRej.checkout.payment_status, 'REJECTED');
   assert.equal(rAfterRej.checkout.reject_reason, 'Nominal terpotong');
 
+  await database.query(`
+    INSERT INTO app_config (key, value) VALUES ('payment_info', '{"whatsapp_phone":"628222222222"}')
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
+  `);
   const rReup = await fetch(`${base}/student/subscriptions/${subId}/proof`, {
     method: 'PUT',
     headers: { 'Content-Type': 'image/webp', Cookie: cA },
@@ -279,6 +319,8 @@ test('checkout payment lifecycle end-to-end on PostgreSQL 16', async (t) => {
   });
   assert.equal(rReup.status, 200);
   assert.equal((await rReup.json()).payment.payment_status, 'SUBMITTED');
+
+  assert.equal((await alerts())[1].wa_chat_id, '628222222222@c.us');
 
   // Enforce max 3 pending orders per student
   const r2 = await fetch(`${base}/student/subscriptions`, {
@@ -306,6 +348,10 @@ test('checkout payment lifecycle end-to-end on PostgreSQL 16', async (t) => {
     method: 'POST', headers: { Cookie: cAdmin },
   });
   assert.equal(rApp.status, 200);
+  await worker.runOnce();
+  assert.equal((await alerts()).length, 2);
+  assert.equal((await alerts())[1].last_error, 'PROOF_SUPERSEDED');
+  assert.equal(sent.length, 1);
   const { rows: [payRow] } = await database.query(
     'SELECT payment_status, verified_by FROM subscription_payments WHERE subscription_id = $1',
     [subId],

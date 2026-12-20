@@ -81,7 +81,7 @@ export const api = {
   finalizeSession: (payload) => apiClient.post('/admin/deliveries/finalize-session', payload),
   getSubscriptions: () => apiClient.get('/admin/subscriptions'),
   approveSubscription: (id) => apiClient.post(`/admin/subscriptions/${id}/approve`),
-  rejectSubscription: (id) => apiClient.post(`/admin/subscriptions/${id}/reject`),
+  rejectSubscription: (id, decision) => apiClient.post(`/admin/subscriptions/${id}/reject`, decision),
   getCustomers: () => apiClient.get('/admin/customers'),
   createCustomer: (payload) =>
     apiClient.post('/admin/customers', { ...payload, phone: normalizePhone(payload.phone) }),

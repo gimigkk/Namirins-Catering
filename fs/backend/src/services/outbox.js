@@ -1,3 +1,5 @@
+import { paymentDestination } from './payment-notice.js';
+
 const BATCH_SIZE = 20;
 const MAX_ATTEMPTS = 8;
 const BASE_BACKOFF_MS = 30_000;
@@ -59,17 +61,26 @@ export function createOutboxWorker({ db, ae, logger } = {}) {
           }
           processed += 1;
           try {
+            const paymentAlert = row.kind === 'ADMIN_MANUAL' && row.chat_key.startsWith('payment:');
+            const chatId = paymentAlert ? await paymentDestination(client, ae, row) : row.wa_chat_id;
+            if (paymentAlert && !chatId) {
+              await client.query(
+                "UPDATE outbox_messages SET status = 'FAILED', last_error = 'PROOF_SUPERSEDED' WHERE id = $1",
+                [row.id],
+              );
+              continue;
+            }
             const result = await ae.sendWaMessage({
-              chatId: row.wa_chat_id,
+              chatId,
               text: row.body,
-              sendSeen: true,
+              sendSeen: !paymentAlert,
             });
             const wamid = result?.wamid ?? null;
             await client.query(
               `UPDATE outbox_messages
-               SET status = 'SENT', sent_wamid = $1, sent_at = NOW(), last_error = NULL
+               SET status = 'SENT', sent_wamid = $1, sent_at = NOW(), last_error = NULL, wa_chat_id = $3
                WHERE id = $2`,
-              [wamid, row.id],
+              [wamid, row.id, chatId],
             );
             if (row.record_as_bot_turn) {
               await client.query(

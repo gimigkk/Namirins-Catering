@@ -427,8 +427,12 @@ export function CheckoutPage({
       setProofVersion((v) => v + 1);
       setSelectedFile(null);
       setReplacing(false);
-      await onRefreshDashboard?.();
-      setFeedback({ text: 'Bukti pembayaran berhasil dikirim. Admin akan segera memverifikasi.', error: false });
+      setFeedback({ text: 'Bukti tersimpan dan masuk antrean verifikasi admin.', error: false });
+      try {
+        await onRefreshDashboard?.();
+      } catch {
+        setFeedback({ text: 'Bukti sudah tersimpan. Muat ulang untuk melihat status terbaru.', error: false });
+      }
     } catch (err) {
       if (err?.code === 'ERR_CANCELED') return;
       setFeedback({ text: extractApiError(err, 'Gagal mengunggah bukti pembayaran.'), error: true });

@@ -12,6 +12,9 @@ export function CustomersAnalyticsPage({
   initialSubTab = 'customers',
   customers,
   pendingSubs,
+  paymentsUnavailable,
+  paymentLink,
+  clearPaymentLink,
   isPreviewMode,
   uiState = 'ready',
   onRetryLoad,
@@ -27,7 +30,18 @@ export function CustomersAnalyticsPage({
   const [savingCustomer, setSavingCustomer] = useState(false);
   const [customerFormError, setCustomerFormError] = useState('');
   const [busySubId, setBusySubId] = useState(null);
+  const [proofId, setProofId] = useState(paymentLink);
+  const [proofError, setProofError] = useState(false);
+  const [reason, setReason] = useState('');
+  const [allowReupload, setAllowReupload] = useState(false);
+  const [decisionError, setDecisionError] = useState('');
+  const proof = pendingSubs.find((sub) => sub.id === proofId && sub.has_proof);
+  const [approval, setApproval] = useState(null);
   const [rejectSubTarget, setRejectSubTarget] = useState(null);
+
+  const target = approval || rejectSubTarget;
+  const changed = target && !pendingSubs.some((s) => s.id === target.id
+    && s.proof_uploaded_at === target.proof_uploaded_at && s.payment_status === target.payment_status);
 
   // Add / Edit customer form state
   const [fullName, setFullName] = useState('');
@@ -105,6 +119,9 @@ export function CustomersAnalyticsPage({
     setBusySubId(subId);
     try {
       await onApproveSub(subId);
+      setApproval(null);
+    } catch (err) {
+      setDecisionError(err.message || 'Persetujuan gagal disimpan.');
     } finally {
       setBusySubId(null);
     }
@@ -114,8 +131,11 @@ export function CustomersAnalyticsPage({
     if (!rejectSubTarget) return;
     setBusySubId(rejectSubTarget.id);
     try {
-      await onRejectSub(rejectSubTarget.id);
+      setDecisionError('');
+      await onRejectSub(rejectSubTarget.id, { reason: reason.trim(), allow_reupload: allowReupload });
       setRejectSubTarget(null);
+    } catch (err) {
+      setDecisionError(err.message || 'Keputusan gagal disimpan.');
     } finally {
       setBusySubId(null);
     }
@@ -269,7 +289,17 @@ export function CustomersAnalyticsPage({
       {/* TAB 2: Pending Subscriptions Queue */}
       {subTab === 'subscriptions' && (
         <section className="space-y-3" aria-label="Antrean persetujuan langganan">
-          {pendingSubs.length === 0 ? (
+          {paymentLink && !paymentsUnavailable && !proof && (
+            <p role="status" className="surface-card p-4 text-sm">
+              Bukti ini sudah diproses atau tidak lagi tersedia dalam antrean.
+            </p>
+          )}
+          {paymentsUnavailable ? (
+            <div className="surface-card p-5" role="alert">
+              <p>Pengajuan gagal dimuat. Periksa koneksimu.</p>
+              <button className="btn-ghost mt-3" onClick={onRetryLoad}>Coba lagi</button>
+            </div>
+          ) : pendingSubs.length === 0 ? (
             <div className="surface-card p-6 text-center space-y-1">
               <p className="text-base font-extrabold text-[#351513]">
                 Tidak ada pengajuan langganan menunggu
@@ -280,34 +310,52 @@ export function CustomersAnalyticsPage({
             </div>
           ) : (
             <ul className="space-y-3 list-none m-0 p-0">
-              {pendingSubs.map((sub) => (
-                <li key={sub.id} className="surface-card p-4 space-y-3">
+              {[...pendingSubs].sort((a, b) =>
+                Number(b.payment_status === 'SUBMITTED') - Number(a.payment_status === 'SUBMITTED')
+              ).map((sub) => (
+                <li key={sub.id} className="surface-card p-4 space-y-3" id={'payment-' + sub.id}>
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <span className="inline-block px-2.5 py-0.5 rounded-md bg-[#FEF3C7] text-[#92400E] text-[11px] font-extrabold">
-                        MENUNGGU VERIFIKASI PEMBAYARAN
+                        {sub.payment_status === 'REJECTED' ? 'Menunggu unggahan ulang'
+                          : sub.has_proof ? 'Bukti perlu diperiksa' : 'Belum ada bukti'}
                       </span>
                       <p className="mt-1.5 text-base font-extrabold text-[#351513]">
                         {sub.customer_name}
                       </p>
                       <p className="text-xs text-[#73554a]">
-                        {sub.dorm_cluster}, Mulai {sub.start_date}, {formatWibDateTime(sub.created_at)}
+                        {[sub.dorm_cluster, sub.start_date && 'Mulai ' + sub.start_date].filter(Boolean).join(' · ') || 'Diajukan ' + formatWibDateTime(sub.created_at)}
                       </p>
                     </div>
                     <p className="text-sm font-extrabold text-[#861826] tabular-nums shrink-0">
-                      Rp{sub.price_idr.toLocaleString('id-ID')}
+                      Rp{Number(sub.amount_idr ?? sub.price_idr).toLocaleString('id-ID')}
                     </p>
                   </div>
 
                   <p className="text-sm font-semibold text-[#56332a]">
-                    {sub.package_name} ({sub.total_meals} porsi dijadwalkan otomatis Sen-Sab)
+                    {sub.package_name} ({sub.total_meals} porsi)
                   </p>
+                  <div className="space-y-1 text-sm text-[#56332a] break-words">
+                    {sub.reference_code && <p className="font-bold">{sub.reference_code} · {sub.payment_method === 'WA_MANUAL' ? 'WhatsApp' : 'QRIS'}</p>}
+                    {sub.menu_preference_labels?.length > 0 && <p>Preferensi menu · {sub.menu_preference_labels.join(', ')}</p>}
+                    {sub.customer_note && <p>Catatan · {sub.customer_note}</p>}
+                    {sub.reject_reason && <p>Alasan unggah ulang · {sub.reject_reason}</p>}
+                    {sub.has_proof && (
+                      <button type="button" className="btn-ghost text-sm" onClick={() => {
+                        setProofError(false);
+                        setProofId(sub.id);
+                      }}>
+                        {sub.payment_status === 'REJECTED' ? 'Lihat bukti sebelumnya' : 'Periksa bukti pembayaran'}
+                      </button>
+                    )}
+                    {sub.proof_uploaded_at && <p className="text-xs">Diunggah {formatWibDateTime(sub.proof_uploaded_at)}</p>}
+                  </div>
 
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
                       disabled={busySubId === sub.id}
-                      onClick={() => handleApproveSubscription(sub.id)}
+                      onClick={() => { setDecisionError(''); setApproval(sub); }}
                       className="btn-primary-blue text-xs flex-1"
                     >
                       <IconCheckCircle className="w-4 h-4" />
@@ -318,7 +366,12 @@ export function CustomersAnalyticsPage({
                     <button
                       type="button"
                       disabled={busySubId === sub.id}
-                      onClick={() => setRejectSubTarget(sub)}
+                      onClick={() => {
+                        setReason('');
+                        setAllowReupload(Boolean(sub.has_proof && !isPreviewMode));
+                        setDecisionError('');
+                        setRejectSubTarget(sub);
+                      }}
                       className="btn-ghost text-xs"
                     >
                       Tolak
@@ -440,11 +493,58 @@ export function CustomersAnalyticsPage({
         </form>
       </Modal>
 
+      <Modal open={Boolean(proof) && !paymentsUnavailable} onClose={() => {
+        document.getElementById('payment-' + proofId)?.scrollIntoView({ block: 'center' });
+        setProofId(null);
+        clearPaymentLink?.();
+      }}
+        title="Bukti pembayaran" subtitle={proof?.customer_name}>
+        {proof && (
+          <div className="space-y-3">
+            <p className="text-sm font-bold">{proof.reference_code} · Rp{Number(proof.amount_idr ?? proof.price_idr).toLocaleString('id-ID')}</p>
+            <p className="text-sm">Cocokkan nominal dan waktu transaksi dengan mutasi pembayaran sebelum menyetujui.</p>
+            {proofError || isPreviewMode ? (
+              <p role="alert">Gambar tidak tersedia. Tutup dan coba lagi setelah memuat ulang data.</p>
+            ) : (
+              <a className="block" href={'/api/v1/admin/subscriptions/' + proof.id + '/proof'}
+                target="_blank" rel="noreferrer">
+                <img className="w-full max-h-[50dvh] object-contain" alt="Bukti pembayaran pelanggan"
+                  key={proof.proof_uploaded_at} onError={() => setProofError(true)}
+                  src={'/api/v1/admin/subscriptions/' + proof.id + '/proof'} />
+                <span className="block text-center mt-2 underline">Buka ukuran penuh</span>
+              </a>
+            )}
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={Boolean(approval)} title="Konfirmasi pembayaran"
+        onClose={() => !busySubId && setApproval(null)} subtitle={approval?.customer_name}>
+        {approval && (
+          <div className="space-y-4 text-sm">
+            <p className="font-bold">{approval.package_name} · Rp{Number(approval.amount_idr ?? approval.price_idr).toLocaleString('id-ID')}</p>
+            <p>{approval.payment_status === 'SUBMITTED' && approval.has_proof
+              ? 'Pastikan pembayaran sudah masuk dan sesuai dengan bukti pelanggan.'
+              : 'Belum ada bukti baru untuk diperiksa. Lanjutkan hanya jika pembayaran sudah dikonfirmasi secara manual.'}</p>
+            {changed && <p role="alert">Data berubah. Tutup dan periksa kembali pengajuan ini.</p>}
+            {decisionError && <p role="alert">{decisionError}</p>}
+            <div className="flex flex-wrap justify-end gap-2">
+              <button type="button" className="btn-ghost" disabled={Boolean(busySubId)}
+                onClick={() => setApproval(null)}>Batal</button>
+              <button type="button" className="btn-primary-blue" disabled={Boolean(busySubId || changed || paymentsUnavailable)}
+                onClick={() => handleApproveSubscription(approval.id)}>
+                {busySubId ? 'Menyimpan…' : 'Aktifkan ' + approval.total_meals + ' porsi'}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
       {/* Reject Subscription Confirmation Modal */}
       <Modal
         open={Boolean(rejectSubTarget)}
         onClose={() => !busySubId && setRejectSubTarget(null)}
-        title="Tolak Pengajuan Langganan?"
+        title={allowReupload ? 'Minta bukti baru?' : 'Tolak pengajuan langganan?'}
         subtitle={
           rejectSubTarget
             ? `${rejectSubTarget.customer_name}, ${rejectSubTarget.package_name}`
@@ -453,8 +553,23 @@ export function CustomersAnalyticsPage({
       >
         <div className="space-y-4">
           <p className="text-sm text-[#56332a]">
-            Pengajuan pembayaran ini akan ditolak dan tidak ada porsi yang dijadwalkan.
+            {allowReupload ? 'Pesanan tetap terbuka. Pelanggan bisa mengirim bukti baru melalui checkout.'
+              : 'Pesanan akan dibatalkan dan tidak ada porsi yang dijadwalkan.'}
           </p>
+          {rejectSubTarget?.has_proof && !isPreviewMode && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={allowReupload} disabled={Boolean(busySubId)}
+                onChange={(event) => setAllowReupload(event.target.checked)} />
+              Izinkan unggah ulang
+            </label>
+          )}
+          <label className="block text-sm font-bold">
+            Alasan {allowReupload ? 'untuk pelanggan' : '(opsional)'}
+            <textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300}
+              className="mt-2 block w-full rounded-xl border p-3 font-normal" rows={3} />
+          </label>
+          {changed && <p role="alert">Data berubah. Tutup dan periksa kembali pengajuan ini.</p>}
+          {decisionError && <p role="alert">{decisionError}</p>}
           <div className="flex justify-end gap-2">
             <button
               type="button"
@@ -466,11 +581,11 @@ export function CustomersAnalyticsPage({
             </button>
             <button
               type="button"
-              disabled={Boolean(busySubId)}
+              disabled={Boolean(busySubId || changed || paymentsUnavailable) || (allowReupload && !reason.trim())}
               onClick={handleConfirmRejectSubscription}
               className="btn-primary-red text-sm"
             >
-              {busySubId ? 'Menolak...' : 'Ya, Tolak Pengajuan'}
+              {busySubId ? 'Menyimpan…' : allowReupload ? 'Minta bukti baru' : 'Ya, Tolak Pengajuan'}
             </button>
           </div>
         </div>

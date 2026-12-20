@@ -47,6 +47,9 @@ export function HomePage({
   onOpenQueue,
   onOpenDraft,
   onOpenManifest,
+  pendingSubs = [],
+  paymentsUnavailable,
+  onOpenPayments,
   onOpenAnalytics,
   onOpenLanding,
   onOpenStudentPortal,
@@ -55,6 +58,7 @@ export function HomePage({
   const [selectedDate, setSelectedDate] = useState(
     isPreviewMode ? PREVIEW_TODAY_ISO : todayWibIso(),
   );
+  const proofCount = pendingSubs.filter((s) => s.payment_status === 'SUBMITTED' && s.has_proof).length;
   const [notifOpen, setNotifOpen] = useState(false);
   const [nowTick, setNowTick] = useState(() => new Date());
 
@@ -240,6 +244,22 @@ export function HomePage({
               </button>
             )}
           </section>
+
+          {(paymentsUnavailable || pendingSubs.length > 0) && (
+            <button type="button" onClick={onOpenPayments}
+              className="surface-card flex items-center gap-3 w-full p-4 text-left">
+              <span className="min-w-0 flex-1">
+                <strong className="block text-sm">
+                  {paymentsUnavailable ? 'Pembayaran gagal dimuat' : proofCount
+                    ? proofCount + ' bukti perlu diperiksa' : 'Menunggu pembayaran'}
+                </strong>
+                <span className="block mt-1 text-xs text-[#73554a]">
+                  {paymentsUnavailable ? 'Buka Langganan untuk mencoba lagi' : pendingSubs.length + ' pengajuan langganan'}
+                </span>
+              </span>
+              <span className="text-sm font-bold text-[#791424] underline underline-offset-4">Lihat</span>
+            </button>
+          )}
 
           <section aria-label="Total porsi disetujui hari ini" className="home-card hero-blue-card">
             <div className="meal-overview">

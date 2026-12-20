@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import express from 'express';
+import { enqueuePaymentNotice } from '../services/payment-notice.js';
 import Joi from 'joi';
 import { appendMeals, getRemainingQuota, inTransaction, lockCustomer } from '../services/deliveries.js';
 import { createIpLimiter } from '../services/otp.js';
@@ -456,16 +457,25 @@ export function createStudentRouter({ db, config, guards, sse, now = () => new D
         amountIdr: sub.price_idr,
         now,
       });
+      // The subscription row above serializes retries and replacements.
+      const { rows: [duplicate] } = await client.query(`
+        SELECT id, subscription_id, reference_code, amount_idr, payment_method, payment_status,
+          proof_mime, proof_size, true AS has_proof, proof_uploaded_at, customer_note, reject_reason
+        FROM subscription_payments
+        WHERE subscription_id = $1 AND payment_status = 'SUBMITTED' AND proof_bytes = $2
+      `, [id, req.body]);
+      if (duplicate) return duplicate;
       const { rows: [updated] } = await client.query(`
         UPDATE subscription_payments
         SET proof_mime = $2, proof_bytes = $3, proof_size = $4,
-            proof_uploaded_at = NOW(), payment_status = 'SUBMITTED',
+            proof_uploaded_at = clock_timestamp(), payment_status = 'SUBMITTED',
             reject_reason = NULL, updated_at = NOW()
         WHERE subscription_id = $1
         RETURNING id, subscription_id, reference_code, amount_idr, payment_method, payment_status,
           proof_mime, proof_size, (proof_bytes IS NOT NULL) AS has_proof,
           proof_uploaded_at, customer_note, reject_reason
       `, [sub.id, mime, req.body, req.body.length]);
+      await enqueuePaymentNotice(client, updated, config);
       return updated;
     });
 

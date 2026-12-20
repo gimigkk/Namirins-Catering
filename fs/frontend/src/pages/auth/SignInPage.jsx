@@ -6,9 +6,9 @@ import { AuthModal } from './AuthModal.jsx';
 import { GoogleSignIn } from './GoogleSignIn.jsx';
 import { WhatsAppLink } from './WhatsAppLink.jsx';
 
-export function SignInPage({ onAuthenticated, onBack, packageCode, packages }) {
+export function SignInPage({ adminLogin, onAuthenticated, onBack, packageCode, packages }) {
   const selected = packageCode && packages.find((p) => p.code?.toUpperCase() === packageCode.toUpperCase());
-  const [manual, setManual] = useState(null);
+  const [manual, setManual] = useState(adminLogin ? 'admin' : null);
   const [account, setAccount] = useState(null);
   const handleGoogle = useCallback((result) => {
     if (result.user) onAuthenticated(result.user);

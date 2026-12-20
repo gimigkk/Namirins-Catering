@@ -103,14 +103,17 @@ export default function App() {
 function Portal({ path, pkgCode, checkoutId, navigate }) {
   const portalMode = path === '/order' ? 'student' : 'admin';
 
-  const [activeTab, setActiveTab] = useState('home'); // 'home' | 'queue' | 'manifest' | 'customers' | 'settings'
+  const [paymentLink, setPaymentLink] = useState(() => path === '/admin'
+    ? window.location.hash.match(/^#proof=([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i)?.[1]
+    : null);
+  const [activeTab, setActiveTab] = useState(paymentLink ? 'customers' : 'home'); // 'home' | 'queue' | 'manifest' | 'customers' | 'settings'
   const [selectedDraftId, setSelectedDraftId] = useState(null);
   const [manifestDate, setManifestDate] = useState(PREVIEW_TODAY_ISO);
   const manifestDateRef = useRef(manifestDate);
   useEffect(() => {
     manifestDateRef.current = manifestDate;
   }, [manifestDate]);
-  const [customersSubTab, setCustomersSubTab] = useState('customers');
+  const [customersSubTab, setCustomersSubTab] = useState(paymentLink ? 'subscriptions' : 'customers');
 
   const [isPreviewMode, setIsPreviewMode] = useState(true);
   const [currentUser, setCurrentUser] = useState(null);
@@ -131,6 +134,7 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
   const previewStats = useMemo(() => isPreviewMode
     ? computeStatsFromDeliveries(manifestDeliveries, PREVIEW_TODAY_ISO)
     : null, [isPreviewMode, manifestDeliveries]);
+  const [paymentsUnavailable, setPaymentsUnavailable] = useState(false);
   const [pendingSubs, setPendingSubs] = useState(INITIAL_PENDING_SUBS);
   const [config, setConfig] = useState(INITIAL_CONFIG);
   const [waQrData, setWaQrData] = useState(null);
@@ -285,6 +289,7 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
       if (custRes.status === 'fulfilled' && Array.isArray(custRes.value.data?.customers)) {
         setCustomers(custRes.value.data.customers);
       }
+      setPaymentsUnavailable(subRes.status !== 'fulfilled' || !Array.isArray(subRes.value.data?.subscriptions));
       if (subRes.status === 'fulfilled' && Array.isArray(subRes.value.data?.subscriptions)) {
         setPendingSubs(subRes.value.data.subscriptions);
       }
@@ -418,7 +423,14 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
     ]);
   }
 
+  function clearPaymentLink() {
+    if (!paymentLink) return;
+    setPaymentLink(null);
+    window.history.replaceState({}, '', window.location.pathname + window.location.search);
+  }
+
   function handleSelectTab(tab) {
+    clearPaymentLink();
     setActiveTab(tab);
     setSelectedDraftId(null);
     if (tab === 'manifest' && !manifestDate) {
@@ -771,11 +783,11 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
     showToast(`Langganan ${sub.customer_name} aktif (+${sub.total_meals} porsi).`, 'success');
   }
 
-  async function handleRejectSub(subId) {
+  async function handleRejectSub(subId, decision) {
     const sub = pendingSubs.find((s) => s.id === subId);
     if (!isPreviewMode) {
       try {
-        await api.rejectSubscription(subId);
+        await api.rejectSubscription(subId, decision);
         await hydrateFromBackend();
       } catch (err) {
         const msg = extractApiError(err, 'Gagal menolak pengajuan langganan.');
@@ -788,7 +800,7 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
         pushAudit('SUBSCRIPTION_REJECT', `Pengajuan Ditolak – ${sub.customer_name}`, sub.package_name);
       }
     }
-    showToast('Pengajuan langganan ditolak.', 'info');
+    showToast(decision?.allow_reupload ? 'Pelanggan dapat mengunggah ulang bukti.' : 'Pengajuan langganan ditolak.', 'info');
   }
 
   // Student Portal Mutations (live API when connected, conserving COUNT(SCHEDULED) per ADR-09)
@@ -970,7 +982,7 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
     );
   }
   if (!isPreviewMode && !currentUser) {
-    return <SignInPage onAuthenticated={handleAuthenticated} onBack={() => navigate('/')} packageCode={pkgCode} packages={packages} />;
+    return <SignInPage adminLogin={Boolean(paymentLink)} onAuthenticated={handleAuthenticated} onBack={() => navigate('/')} packageCode={pkgCode} packages={packages} />;
   }
 
   return (
@@ -1053,6 +1065,12 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
           />
         ) : activeTab === 'home' ? (
           <HomePage
+            pendingSubs={pendingSubs}
+            paymentsUnavailable={paymentsUnavailable}
+            onOpenPayments={() => {
+              setCustomersSubTab('subscriptions');
+              handleSelectTab('customers');
+            }}
             drafts={drafts}
             customers={customers}
             weeklyLoad={weeklyLoad}
@@ -1119,6 +1137,9 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
               onBack={() => handleSelectTab('home')}
               key={customersSubTab}
               initialSubTab={customersSubTab}
+              paymentLink={paymentLink}
+              clearPaymentLink={clearPaymentLink}
+              paymentsUnavailable={paymentsUnavailable}
               customers={customers}
               pendingSubs={pendingSubs}
               isPreviewMode={isPreviewMode}
