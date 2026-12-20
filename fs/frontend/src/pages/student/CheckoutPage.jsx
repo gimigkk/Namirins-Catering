@@ -25,10 +25,7 @@ import {
   parseAddressState,
   serializeAddressState,
 } from '../../components/AddressFields.jsx';
-import {
-  MenuPreferencePicker,
-  resolveMenuTitles,
-} from '../../components/MenuPreferencePicker.jsx';
+import { MenuScheduleNotice } from '../../components/MenuPreferencePicker.jsx';
 
 const STATUS_META = {
   UNPAID: { dot: '#b45309', text: 'Menunggu pembayaran', ink: '#7c2d12' },
@@ -96,7 +93,6 @@ export function CheckoutPage({
   const [address, setAddress] = useState(() => parseAddressState(studentData.profile));
   const [dietaryNotes, setDietaryNotes] = useState('');
   const [allergens, setAllergens] = useState([]);
-  const [menuPreferences, setMenuPreferences] = useState([]);
   const [menuOptions, setMenuOptions] = useState(studentData.menu_options || []);
   const [todayMenu, setTodayMenu] = useState(studentData.today_menu || { morning: '', afternoon: '' });
   const [savingDetails, setSavingDetails] = useState(false);
@@ -168,7 +164,6 @@ export function CheckoutPage({
         setAddress(parseAddressState(snap.studentData.profile));
         setDietaryNotes(snap.studentData.profile.dietary_notes || '');
         setAllergens(snap.studentData.profile.allergens || []);
-        setMenuPreferences(Array.isArray(found.menu_preferences) ? found.menu_preferences : []);
         setMenuOptions(Array.isArray(snap.studentData.menu_options) ? snap.studentData.menu_options : []);
         setTodayMenu(snap.studentData.today_menu || { morning: '', afternoon: '' });
         setPaymentInfo(snap.studentData.payment_info || {
@@ -198,7 +193,6 @@ export function CheckoutPage({
         setAddress(parseAddressState(loaded));
         setDietaryNotes(loaded.customer_dietary_notes || '');
         setAllergens(Array.isArray(loaded.customer_allergens) ? loaded.customer_allergens : []);
-        setMenuPreferences(Array.isArray(loaded.menu_preferences) ? loaded.menu_preferences : []);
         setMenuOptions(Array.isArray(res.data.menu_options) ? res.data.menu_options : []);
         setTodayMenu(res.data.today_menu || { morning: '', afternoon: '' });
       } catch (err) {
@@ -324,37 +318,14 @@ export function CheckoutPage({
     );
   }
 
-  function hasMenuPrefChanges() {
-    const prev = Array.isArray(checkout?.menu_preferences) ? checkout.menu_preferences : [];
-    return JSON.stringify(menuPreferences) !== JSON.stringify(prev);
-  }
-
   async function saveDetailsIfNeeded(patch, { forceFeedback = false } = {}) {
-    const profileChanged = hasProfileChanges(patch);
-    const menuChanged = hasMenuPrefChanges();
-    if (!profileChanged && !menuChanged) {
-      if (forceFeedback) setFeedback({ text: 'Detail pengantaran & menu sudah tersimpan.', error: false });
+    if (!hasProfileChanges(patch)) {
+      if (forceFeedback) setFeedback({ text: 'Detail pengantaran sudah tersimpan.', error: false });
       return true;
     }
     setSavingDetails(true);
     try {
-      if (profileChanged) {
-        await onSaveProfile?.(patch);
-      }
-      if (menuChanged) {
-        if (isPreviewMode) {
-          const updated = {
-            ...checkout,
-            menu_preferences: menuPreferences,
-            menu_preference_labels: resolveMenuTitles(menuPreferences, menuOptions),
-          };
-          onPreviewUpdate?.(updated);
-        } else {
-          await api.updateStudentCheckout(checkout.id, {
-            menu_preferences: menuPreferences,
-          });
-        }
-      }
+      await onSaveProfile?.(patch);
       setCheckout((prev) => (prev ? {
         ...prev,
         customer_name: patch.full_name,
@@ -362,8 +333,6 @@ export function CheckoutPage({
         room_detail: patch.room_detail,
         customer_dietary_notes: patch.dietary_notes,
         customer_allergens: patch.allergens,
-        menu_preferences: menuPreferences,
-        menu_preference_labels: resolveMenuTitles(menuPreferences, menuOptions),
       } : prev));
       setDetailsSavedAt(new Date().toLocaleTimeString('id-ID', {
         hour: '2-digit',
@@ -371,7 +340,7 @@ export function CheckoutPage({
         timeZone: 'Asia/Jakarta',
       }));
       if (forceFeedback) {
-        setFeedback({ text: 'Detail pengantaran, menu & catatan dapur berhasil disimpan.', error: false });
+        setFeedback({ text: 'Detail pengantaran & catatan dapur berhasil disimpan.', error: false });
       }
       return true;
     } catch (err) {
@@ -489,29 +458,24 @@ export function CheckoutPage({
     }
   }
 
-  const selectedMenuTitles = useMemo(
-    () => resolveMenuTitles(menuPreferences, menuOptions),
-    [menuPreferences, menuOptions],
-  );
-
   const waHref = useMemo(() => {
     if (!checkout || !paymentInfo?.whatsapp_phone) return null;
     const addr = serializeAddressState(address);
-    const addrLine = addr.dorm_cluster && addr.room_detail ? `${addr.dorm_cluster} — ${addr.room_detail}` : '';
+    const addrLine = addr.dorm_cluster && addr.room_detail ? `${addr.dorm_cluster}, ${addr.room_detail}` : '';
     const text = [
       'Halo Admin Namirims, saya ingin kirim bukti pembayaran:',
       `Kode pesanan: ${checkout.reference_code || checkout.id}`,
       `Paket: ${checkout.package_name}`,
       `Nominal: ${formatRupiah(checkout.amount_idr)}`,
       `Tanggal mulai: ${startDate || checkout.start_date}`,
-      `Opsi menu: ${selectedMenuTitles.length ? selectedMenuTitles.join(', ') : 'Pilihan dapur (bergantian)'}`,
+      'Menu: Mengikuti jadwal harian dapur',
       addrLine ? `Alamat: ${addrLine}` : '',
       dietaryNotes.trim() ? `Catatan dapur: ${dietaryNotes.trim()}` : '',
       allergens.length ? `Alergi: ${allergens.join(', ')}` : '',
       note.trim() ? `Catatan bayar: ${note.trim()}` : '',
     ].filter(Boolean).join('\n');
     return `https://wa.me/${paymentInfo.whatsapp_phone}?text=${encodeURIComponent(text)}`;
-  }, [checkout, paymentInfo, startDate, selectedMenuTitles, address, dietaryNotes, allergens, note]);
+  }, [checkout, paymentInfo, startDate, address, dietaryNotes, allergens, note]);
 
   if (loading) {
     return (
@@ -549,7 +513,7 @@ export function CheckoutPage({
   const isActive = checkout.status === 'ACTIVE';
   const isCancelled = checkout.status === 'CANCELLED';
   const statusInfo = isActive
-    ? { dot: '#0f766e', text: 'Pembayaran terverifikasi — jadwal makan aktif', ink: '#115e59' }
+    ? { dot: '#0f766e', text: 'Pembayaran terverifikasi, jadwal makan aktif', ink: '#115e59' }
     : isCancelled
       ? { dot: '#6b7280', text: 'Pesanan dibatalkan', ink: '#4b5563' }
       : STATUS_META[checkout.payment_status] || STATUS_META.UNPAID;
@@ -691,7 +655,7 @@ export function CheckoutPage({
             </div>
             {paymentInfo?.is_placeholder && (
               <p className="text-xs text-[#7c2d12] border-l-2 border-[#b45309] pl-3 leading-relaxed">
-                {paymentInfo.instructions || 'CONTOH QRIS — ganti gambar sebelum dipakai untuk pembayaran asli.'}
+                {paymentInfo.instructions || 'CONTOH QRIS: ganti gambar sebelum dipakai untuk pembayaran asli.'}
               </p>
             )}
           </div>
@@ -740,9 +704,9 @@ export function CheckoutPage({
                 </div>
 
                 <div className="py-3 flex flex-wrap items-start justify-between gap-2">
-                  <span className="text-xs font-semibold text-[#73554a]">Opsi menu</span>
-                  <span className="text-xs font-bold text-[#351513] text-right max-w-[240px]">
-                    {selectedMenuTitles.length ? selectedMenuTitles.join(', ') : 'Pilihan dapur (bergantian)'}
+                  <span className="text-xs font-semibold text-[#73554a]">Menu</span>
+                  <span className="text-xs font-bold text-[#351513] text-right">
+                    Sesuai jadwal harian dapur
                   </span>
                 </div>
 
@@ -833,12 +797,9 @@ export function CheckoutPage({
               detailRef={detailInputRef}
             />
 
-            <MenuPreferencePicker
+            <MenuScheduleNotice
               options={menuOptions}
               todayMenu={todayMenu}
-              selectedIds={menuPreferences}
-              onChange={setMenuPreferences}
-              disabled={uploading}
             />
 
             <DietaryEditor

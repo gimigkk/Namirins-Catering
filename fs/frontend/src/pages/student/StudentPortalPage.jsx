@@ -262,7 +262,7 @@ export function StudentPortalPage({
             <div className="surface-card px-4 py-3 flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0 text-xs sm:text-sm text-[#351513]">
                 <p className="font-bold">
-                  {pendingSubscriptions.length} pesanan belum selesai —{' '}
+                  {pendingSubscriptions.length} pesanan belum selesai,{' '}
                   <span className="font-mono text-[#741422]">{latest.reference_code || latest.package_name}</span>
                 </p>
                 <p className="text-xs text-[#6a483c]">
@@ -426,7 +426,7 @@ export function StudentPortalPage({
                       {deliveryDays(pkg.delivery_days ?? (isPreviewMode ? [1, 2, 3, 4, 5, 6] : []))}
                     </p>
                     <p className="mt-1 text-[11px] font-medium text-[#741422]">
-                      Opsi menu: Bento & Rice Bowl (pilih preferensi saat checkout)
+                      Menu mengikuti jadwal harian dapur
                     </p>
                   </div>
                   <button
