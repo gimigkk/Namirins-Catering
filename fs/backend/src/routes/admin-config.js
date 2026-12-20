@@ -1,9 +1,10 @@
 import express from 'express';
 import Joi from 'joi';
+import { normalizePhone } from '../services/phone.js';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 
-const CONFIG_KEYS = ['bot_mode_override', 'bot_schedule', 'today_menu', 'sop_faq', 'wa_status'];
+const CONFIG_KEYS = ['bot_mode_override', 'bot_schedule', 'today_menu', 'sop_faq', 'payment_notification_phone', 'wa_status'];
 const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -13,11 +14,17 @@ function defaultConfig() {
     bot_schedule: [],
     today_menu: { morning: '', afternoon: '' },
     sop_faq: '',
+    payment_notification_phone: '',
     wa_status: { session: 'default', status: 'STOPPED', me_phone: null, detail: null },
   };
 }
 
 const configSchema = Joi.object({
+  payment_notification_phone: Joi.string().trim().max(32).allow('').custom((value, helpers) => {
+    const phone = normalizePhone(value);
+    return /^\+?[0-9][0-9 -]*$/.test(value) && !value.startsWith('+0') && /^628\d{7,12}$/.test(phone)
+      ? phone : helpers.error('any.invalid');
+  }),
   bot_mode_override: Joi.string().valid('AUTO', 'PASSIVE', 'AGENTIC'),
   bot_schedule: Joi.array().max(100).items(Joi.object({
     id: Joi.string().trim().min(1).max(64).required(),

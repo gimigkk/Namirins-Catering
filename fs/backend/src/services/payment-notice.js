@@ -22,13 +22,20 @@ export async function enqueuePaymentNotice(client, payment, config) {
 export async function paymentDestination(client, ae, row) {
   // Never dispatch a stale queued message after approval, rejection or replacement.
   const { rows } = await client.query(`
-    SELECT 1 FROM subscription_payments p
+    SELECT (SELECT value FROM app_config WHERE key = 'payment_notification_phone') AS recipient
+    FROM subscription_payments p
     JOIN subscriptions s ON s.id = p.subscription_id
     JOIN outbox_messages o ON o.id = $2
     WHERE p.subscription_id = $1 AND s.status = 'PENDING_PAYMENT'
       AND p.payment_status = 'SUBMITTED' AND p.proof_uploaded_at <= o.created_at
   `, [row.chat_key.slice('payment:'.length), row.id]);
   if (!rows.length) return null;
+  // Resolve the private override on every attempt, including retries after a reset.
+  const recipient = rows[0].recipient;
+  if (recipient) {
+    if (!/^628\d{7,12}$/.test(recipient)) throw new Error('Nomor penerima pembayaran tidak valid.');
+    return recipient + '@c.us';
+  }
   if (row.wa_chat_id !== SESSION_DESTINATION) return row.wa_chat_id;
 
   // Resolve an unconfigured business number through the paired WAHA session.

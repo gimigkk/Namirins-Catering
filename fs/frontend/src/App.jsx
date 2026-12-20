@@ -44,6 +44,9 @@ import { computeStatsFromDeliveries } from './lib/manifestStats.js';
 
 function cleanConfigPayload(cfg) {
   const payload = {};
+  if (typeof cfg.payment_notification_phone === 'string') {
+    payload.payment_notification_phone = cfg.payment_notification_phone;
+  }
   if (cfg.bot_mode_override) payload.bot_mode_override = cfg.bot_mode_override;
   if (Array.isArray(cfg.bot_schedule)) {
     payload.bot_schedule = cfg.bot_schedule.map(({ id, label, days, start, end, enabled }) => ({
@@ -574,19 +577,23 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
   async function handleUpdateConfig(partialPatch) {
     const prevConfig = config;
     const nextConfig = { ...config, ...partialPatch };
-    setConfig(nextConfig);
+    const recipientChange = 'payment_notification_phone' in partialPatch;
+    if (isPreviewMode || !recipientChange) setConfig(nextConfig);
     if (!isPreviewMode) {
       try {
         const res = await api.updateConfig(cleanConfigPayload(partialPatch));
+        if (recipientChange && res.data?.payment_notification_phone !== partialPatch.payment_notification_phone) {
+          throw new Error('Nomor penerima belum tersimpan.');
+        }
         if (res.data) setConfig((prev) => ({ ...prev, ...res.data }));
       } catch (err) {
-        setConfig(prevConfig);
+        if (!recipientChange) setConfig(prevConfig);
         const msg = extractApiError(err, 'Gagal menyimpan konfigurasi.');
         showToast(msg, 'error');
         throw new Error(msg);
       }
     }
-    showToast('Pengaturan operasional bot diperbarui.', 'success');
+    showToast(recipientChange ? 'Penerima notifikasi pembayaran diperbarui.' : 'Pengaturan operasional bot diperbarui.', 'success');
   }
 
   async function handleRequestPairCode(phoneRaw) {

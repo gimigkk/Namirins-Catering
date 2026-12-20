@@ -252,11 +252,20 @@ test('checkout payment lifecycle end-to-end on PostgreSQL 16', async (t) => {
   assert.equal((await alerts())[0].attempts, 1);
   assert.equal((await alerts())[0].status, 'PENDING');
   await database.query('UPDATE outbox_messages SET next_retry_at = NOW() WHERE chat_key = $1', key);
+  const setRecipient = (phone) => fetch(base + '/admin/config', {
+    method: 'PUT', headers: { 'Content-Type': 'application/json', Cookie: cAdmin },
+    body: JSON.stringify({ payment_notification_phone: phone }),
+  });
+  assert.equal((await setRecipient('0812-3456-7890')).status, 200);
   online = true;
   await worker.runOnce();
   assert.equal((await alerts())[0].status, 'SENT');
   assert.equal(sent.length, 1);
-  assert.equal(sent[0].chatId, '628111111111@c.us');
+  assert.equal(sent[0].chatId, '6281234567890@c.us');
+  const checkoutResponse = await fetch(base + '/student/subscriptions/' + subId + '/checkout', { headers: { Cookie: cA } });
+  assert.equal(checkoutResponse.status, 200);
+  assert.doesNotMatch(await checkoutResponse.text(), /6281234567890|payment_notification_phone/);
+  assert.equal((await setRecipient('')).status, 200);
   assert.equal(sent[0].sendSeen, false);
   assert.ok(sent[0].text.includes('https://namirims.raftfeed.dev/admin#proof=' + subId));
   assert.doesNotMatch(sent[0].text, /api.v1|data:image|C1-101/);

@@ -1,9 +1,61 @@
+import { normalizePhone } from '../../lib/api.js';
 import { AdminHeader } from './AdminHeader.jsx';
 import React, { useEffect, useMemo, useState } from 'react';
 import toolboxIllustration from '../../generated/ops-toolbox-300.avif';
 import { Modal } from '../../components/Modal.jsx';
 import { IconPencil, IconPlus, IconTrash } from '../../components/Icons.jsx';
 import { nowWibDayKey } from '../../lib/wib.js';
+
+function PaymentRecipient({ saved, onSave, botPhone }) {
+  const [draft, setDraft] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const value = draft ?? saved ?? '';
+  const raw = value.trim();
+  const phone = normalizePhone(raw);
+  const valid = !raw || (raw.length <= 32 && /^\+?[0-9][0-9 -]*$/.test(raw)
+    && !raw.startsWith('+0') && /^628\d{7,12}$/.test(phone));
+  const unavailable = typeof saved !== 'string';
+
+  async function submit(event) {
+    event.preventDefault();
+    if (saving || unavailable || !valid || saved === phone) return;
+    setSaving(true);
+    setError('');
+    try {
+      await onSave({ payment_notification_phone: phone });
+      setDraft(null);
+    } catch (err) {
+      setError(err.message || 'Nomor belum tersimpan. Coba lagi.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form className="surface-card p-5 space-y-3" aria-labelledby="payment-heading" onSubmit={submit}>
+      <h2 id="payment-heading" className="text-lg font-extrabold text-[#351513]">Notifikasi bukti pembayaran</h2>
+      <p className="text-sm text-[#73554a]">Setiap bukti baru dikirim sebagai tautan privat. Penerima harus masuk sebagai admin untuk membukanya.</p>
+      <div>
+        <label htmlFor="payment-phone" className="block text-sm font-bold mb-1">WhatsApp penerima</label>
+        <input id="payment-phone" type="tel" autoComplete="off" value={value}
+          placeholder="Contoh 0812 3456 7890" aria-invalid={!valid} aria-describedby="payment-hint"
+          disabled={saving || unavailable} onChange={(e) => { setDraft(e.target.value); setError(''); }}
+          className="w-full min-h-[46px] px-3.5 rounded-xl border border-[#d7b99e] text-sm" />
+        <p id="payment-hint" className="mt-2 text-xs text-[#73554a]">
+          {unavailable ? 'Pengaturan belum dimuat. Muat ulang halaman.'
+            : !valid ? 'Gunakan nomor Indonesia dengan awalan 08, 628, atau +628.'
+            : phone && phone === normalizePhone(botPhone) ? 'Nomor ini sama dengan bot. Pesan akan masuk ke chat diri sendiri.'
+            : 'Kosongkan untuk memakai nomor bisnis atau nomor bot yang terhubung.'}
+        </p>
+      </div>
+      {error && <p role="alert" className="text-sm font-bold text-[#861826]">{error}</p>}
+      <button type="submit" className="btn-primary-blue w-full" disabled={saving || unavailable || !valid || phone === saved}>
+        {saving ? 'Menyimpan…' : !raw && saved ? 'Gunakan nomor bawaan' : 'Simpan penerima'}
+      </button>
+    </form>
+  );
+}
 
 const BOT_MODES = [
   { id: 'AGENTIC', title: 'Selalu', description: 'Bot membalas pesan sepanjang hari.' },
@@ -551,6 +603,8 @@ export function AgenticSettingsPage({
 
         {/* Right column on desktop: WAHA Connection + Menu & SOP Editor */}
         <div className="lg:col-span-5 space-y-3">
+          <PaymentRecipient saved={config.payment_notification_phone ?? (isPreviewMode ? '' : undefined)}
+            onSave={onUpdateConfig} botPhone={config.wa_status?.me_phone} />
           {/* Card 3: Koneksi WhatsApp (WAHA) */}
           <section aria-labelledby="waha-heading" className="surface-card p-5 space-y-4">
             <div className="flex items-start justify-between gap-2">

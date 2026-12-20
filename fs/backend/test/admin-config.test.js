@@ -67,8 +67,25 @@ test('GET /admin/config returns stored values merged with defaults', async (t) =
     bot_schedule: [],
     today_menu: { morning: '', afternoon: '' },
     sop_faq: 'Halo',
+    payment_notification_phone: '',
     wa_status: { session: 'default', status: 'STOPPED', me_phone: null, detail: null },
   });
+});
+
+test('admin can set and clear a private payment recipient independently of WhatsApp pairing', async (t) => {
+  const db = createFakeDb({ wa_status: { me_phone: '628111111111' } });
+  const url = await serve(t, createAdminConfigRouter({ db, guards, sse: {} })) + '/api/v1/admin/config';
+  const update = (phone) => send(url, 'PUT', { payment_notification_phone: phone });
+  for (const phone of ['0812-3456-7890', '+62 812 3456 7890', '6281234567890']) {
+    assert.equal((await update(phone)).status, 200);
+    assert.equal((await (await fetch(url)).json()).payment_notification_phone, '6281234567890');
+  }
+  for (const phone of ['0812', '081234567890abc', '6281234567890@g.us', '+12025550100', null]) {
+    assert.equal((await update(phone)).status, 400);
+  }
+  assert.equal(db.rows.get('payment_notification_phone'), '6281234567890');
+  assert.equal((await (await update('')).json()).payment_notification_phone, '');
+  assert.equal(db.rows.get('wa_status').me_phone, '628111111111');
 });
 
 test('PUT /admin/config upserts allowed keys and returns merged config', async (t) => {
