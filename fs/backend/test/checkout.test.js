@@ -92,14 +92,31 @@ test('checkout payment lifecycle end-to-end on PostgreSQL 16', async (t) => {
 
   const today = todayWib();
 
-  // Student without complete delivery address is blocked from starting checkout
-  const rNoAddr = await fetch(`${base}/student/subscriptions`, {
+  // Student without complete delivery address can open checkout draft,
+  // and can save a long custom ("Lainnya") street address via PATCH /profile.
+  const rOpenNoAddr = await fetch(`${base}/student/subscriptions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Cookie: cB },
     body: JSON.stringify({ package_id: pkg1.id, start_date: today }),
   });
-  assert.equal(rNoAddr.status, 400);
-  assert.equal((await rNoAddr.json()).error.code, 'ADDRESS_REQUIRED');
+  assert.equal(rOpenNoAddr.status, 201);
+  const subBId = (await rOpenNoAddr.json()).subscription.id;
+  const rProofNoAddrB = await fetch(`${base}/student/subscriptions/${subBId}/proof`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'image/jpeg', Cookie: cB },
+    body: JPEG_BYTES,
+  });
+  assert.equal(rProofNoAddrB.status, 400);
+  assert.equal((await rProofNoAddrB.json()).error.code, 'ADDRESS_REQUIRED');
+  const longAddr = 'Jl. Babakan Raya No. 12 RT 03/02, Kel. Dramaga, Kec. Dramaga | Patokan: Depan Indomaret';
+  const rSaveCustomAddr = await fetch(`${base}/student/profile`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Cookie: cB },
+    body: JSON.stringify({ dorm_cluster: 'Apartemen Taman Melati', room_detail: longAddr }),
+  });
+  assert.equal(rSaveCustomAddr.status, 200);
+  assert.equal((await rSaveCustomAddr.json()).profile.room_detail, longAddr);
+  await fetch(`${base}/student/subscriptions/${subBId}`, { method: 'DELETE', headers: { Cookie: cB } });
 
   // Create order + snapshot price + reuse duplicate
   const r1 = await fetch(`${base}/student/subscriptions`, {

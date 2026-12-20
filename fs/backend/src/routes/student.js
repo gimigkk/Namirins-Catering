@@ -19,7 +19,7 @@ const profileColumns = 'id, full_name, phone, dorm_cluster, room_detail, dietary
 const profileSchema = Joi.object({
   full_name: Joi.string().trim().max(120),
   dorm_cluster: Joi.string().trim().max(64),
-  room_detail: Joi.string().trim().max(64).allow('', null),
+  room_detail: Joi.string().trim().max(255).allow('', null),
   dietary_notes: Joi.string().trim().max(2000).allow(''),
   allergens: Joi.array().items(Joi.string().trim().max(64)),
 }).min(1);
@@ -118,6 +118,7 @@ async function loadCheckoutRow(db, subscriptionId, customerId) {
       p.code AS package_code, p.name AS package_name, p.price_idr AS current_price_idr,
       p.sessions_allowed, p.delivery_days,
       u.full_name AS customer_name, u.phone AS customer_phone, u.dorm_cluster, u.room_detail,
+      u.dietary_notes AS customer_dietary_notes, u.allergens AS customer_allergens,
       sp.reference_code,
       COALESCE(sp.amount_idr, p.price_idr) AS amount_idr,
       COALESCE(sp.payment_method, 'QRIS') AS payment_method,
@@ -261,11 +262,6 @@ export function createStudentRouter({ db, config, guards, sse, now = () => new D
 
     const result = await inTransaction(db, async (client) => {
       await lockCustomer(client, customerId);
-      const { rows: [userAddress] } = await client.query(
-        'SELECT dorm_cluster, room_detail FROM users WHERE id = $1',
-        [customerId],
-      );
-      assertCompleteAddress(userAddress);
       const { rows: pendingRows } = await client.query(`
         SELECT s.id, s.package_id, s.status, s.total_meals, s.start_date::text AS start_date,
           p.price_idr, sp.id AS payment_id, sp.reference_code, sp.amount_idr,

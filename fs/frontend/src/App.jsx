@@ -1002,6 +1002,7 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
                 setStudentNotice(null);
                 navigate('/order');
               }}
+              onSaveProfile={handleStudentProfileUpdate}
               onPreviewUpdate={handlePreviewCheckoutUpdate}
               onPreviewCancel={handlePreviewCheckoutCancel}
               onRefreshDashboard={hydrateStudentDashboard}

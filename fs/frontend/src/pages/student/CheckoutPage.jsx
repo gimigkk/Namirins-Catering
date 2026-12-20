@@ -18,7 +18,13 @@ import { compressPaymentProof, formatBytes } from '../../lib/imageCompress.js';
 import { todayWibIso } from '../../lib/wib.js';
 import { IconArrowLeft, IconCheckCircle } from '../../components/Icons.jsx';
 import { Modal } from '../../components/Modal.jsx';
-import { isAddressComplete } from './StudentPortalPage.jsx';
+import { DietaryEditor } from '../../components/DietaryEditor.jsx';
+import {
+  AddressFields,
+  isAddressComplete,
+  parseAddressState,
+  serializeAddressState,
+} from '../../components/AddressFields.jsx';
 
 const STATUS_META = {
   UNPAID: { dot: '#b45309', text: 'Menunggu pembayaran', ink: '#7c2d12' },
@@ -67,8 +73,8 @@ export function CheckoutPage({
   studentData,
   isPreviewMode,
   onBack,
-  onGoProfile,
   onGoSchedule,
+  onSaveProfile,
   onPreviewUpdate,
   onPreviewCancel,
   onRefreshDashboard,
@@ -80,6 +86,14 @@ export function CheckoutPage({
   const [note, setNote] = useState('');
   const [startDate, setStartDate] = useState('');
   const [savingDate, setSavingDate] = useState(false);
+
+  // Delivery & kitchen details editable directly on Checkout (synced to users profile)
+  const [fullName, setFullName] = useState('');
+  const [address, setAddress] = useState(() => parseAddressState(studentData.profile));
+  const [dietaryNotes, setDietaryNotes] = useState('');
+  const [allergens, setAllergens] = useState([]);
+  const [savingDetails, setSavingDetails] = useState(false);
+  const [detailsSavedAt, setDetailsSavedAt] = useState('');
 
   const [selectedFile, setSelectedFile] = useState(null); // { blob, mime, size, previewUrl, name }
   const [previewProofUrl, setPreviewProofUrl] = useState(null);
@@ -95,6 +109,10 @@ export function CheckoutPage({
   const [cancelling, setCancelling] = useState(false);
 
   const uploadAbortRef = useRef(null);
+  const nameInputRef = useRef(null);
+  const clusterInputRef = useRef(null);
+  const customClusterRef = useRef(null);
+  const detailInputRef = useRef(null);
   const previewSnapshotRef = useRef({ studentData, packages });
   previewSnapshotRef.current = { studentData, packages };
   const todayIso = useMemo(() => todayWibIso(), []);
@@ -136,7 +154,13 @@ export function CheckoutPage({
           customer_name: snap.studentData.profile.full_name,
           dorm_cluster: snap.studentData.profile.dorm_cluster,
           room_detail: snap.studentData.profile.room_detail,
+          customer_dietary_notes: snap.studentData.profile.dietary_notes || '',
+          customer_allergens: snap.studentData.profile.allergens || [],
         });
+        setFullName(snap.studentData.profile.full_name || '');
+        setAddress(parseAddressState(snap.studentData.profile));
+        setDietaryNotes(snap.studentData.profile.dietary_notes || '');
+        setAllergens(snap.studentData.profile.allergens || []);
         setPaymentInfo(snap.studentData.payment_info || {
           merchant_name: 'Namirims',
           nmid: 'ID1025382308589',
@@ -155,10 +179,15 @@ export function CheckoutPage({
       try {
         const res = await api.getStudentCheckout(checkoutId, controller.signal);
         if (!active) return;
-        setCheckout(res.data.checkout);
+        const loaded = res.data.checkout;
+        setCheckout(loaded);
         setPaymentInfo(res.data.payment_info);
-        setNote(res.data.checkout.customer_note || '');
-        setStartDate(res.data.checkout.start_date || todayIso);
+        setNote(loaded.customer_note || '');
+        setStartDate(loaded.start_date || todayIso);
+        setFullName(loaded.customer_name || '');
+        setAddress(parseAddressState(loaded));
+        setDietaryNotes(loaded.customer_dietary_notes || '');
+        setAllergens(Array.isArray(loaded.customer_allergens) ? loaded.customer_allergens : []);
       } catch (err) {
         if (!active || err?.code === 'ERR_CANCELED') return;
         setLoadError(extractApiError(err, 'Detail pesanan gagal dimuat.'));
@@ -240,19 +269,113 @@ export function CheckoutPage({
     }
   }
 
+  function buildProfilePatch() {
+    const serialized = serializeAddressState(address);
+    return {
+      full_name: fullName.trim(),
+      dorm_cluster: serialized.dorm_cluster,
+      room_detail: serialized.room_detail,
+      dietary_notes: dietaryNotes.trim(),
+      allergens,
+    };
+  }
+
+  function validateDetails(patch) {
+    if (!patch.full_name) {
+      nameInputRef.current?.focus();
+      setFeedback({ text: 'Nama lengkap wajib diisi.', error: true });
+      return false;
+    }
+    if (!isAddressComplete(patch)) {
+      if (!address.clusterChoice) clusterInputRef.current?.focus();
+      else if (address.clusterChoice === '__OTHER__' && !address.customCluster.trim()) customClusterRef.current?.focus();
+      else detailInputRef.current?.focus();
+      setFeedback({
+        text: 'Lengkapi klaster pengantaran dan detail lokasi / alamat lengkap sebelum mengirim bukti bayar.',
+        error: true,
+      });
+      return false;
+    }
+    return true;
+  }
+
+  function hasProfileChanges(patch) {
+    if (!checkout) return true;
+    const prevAllergens = Array.isArray(checkout.customer_allergens) ? checkout.customer_allergens : [];
+    return (
+      patch.full_name !== (checkout.customer_name || '')
+      || patch.dorm_cluster !== (checkout.dorm_cluster || '')
+      || patch.room_detail !== (checkout.room_detail || '')
+      || patch.dietary_notes !== (checkout.customer_dietary_notes || '')
+      || JSON.stringify(patch.allergens) !== JSON.stringify(prevAllergens)
+    );
+  }
+
+  async function saveDetailsIfNeeded(patch, { forceFeedback = false } = {}) {
+    if (!hasProfileChanges(patch)) {
+      if (forceFeedback) setFeedback({ text: 'Detail pengantaran sudah tersimpan.', error: false });
+      return true;
+    }
+    setSavingDetails(true);
+    try {
+      await onSaveProfile?.(patch);
+      setCheckout((prev) => (prev ? {
+        ...prev,
+        customer_name: patch.full_name,
+        dorm_cluster: patch.dorm_cluster,
+        room_detail: patch.room_detail,
+        customer_dietary_notes: patch.dietary_notes,
+        customer_allergens: patch.allergens,
+      } : prev));
+      setDetailsSavedAt(new Date().toLocaleTimeString('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: 'Asia/Jakarta',
+      }));
+      if (forceFeedback) {
+        setFeedback({ text: 'Detail pengantaran & catatan dapur berhasil disimpan.', error: false });
+      }
+      return true;
+    } catch (err) {
+      setFeedback({ text: extractApiError(err, 'Gagal menyimpan detail pengantaran.'), error: true });
+      return false;
+    } finally {
+      setSavingDetails(false);
+    }
+  }
+
+  async function handleSaveDetails() {
+    setFeedback(null);
+    const patch = buildProfilePatch();
+    if (!validateDetails(patch)) return;
+    await saveDetailsIfNeeded(patch, { forceFeedback: true });
+  }
+
   async function handleSubmitProof(event) {
     event.preventDefault();
     if (!checkout || !selectedFile || uploading) return;
-    setUploading(true);
     setFeedback(null);
+
+    const patch = buildProfilePatch();
+    if (!validateDetails(patch)) return;
+
+    setUploading(true);
     const controller = new AbortController();
     uploadAbortRef.current = controller;
 
     try {
+      const saved = await saveDetailsIfNeeded(patch);
+      if (!saved) return;
+
       const trimmedNote = note.trim();
       if (isPreviewMode) {
         const updated = {
           ...checkout,
+          customer_name: patch.full_name,
+          dorm_cluster: patch.dorm_cluster,
+          room_detail: patch.room_detail,
+          customer_dietary_notes: patch.dietary_notes,
+          customer_allergens: patch.allergens,
           customer_note: trimmedNote,
           payment_status: 'SUBMITTED',
           has_proof: true,
@@ -287,6 +410,11 @@ export function CheckoutPage({
         ...prev,
         ...res.data.payment,
         id: prev.id,
+        customer_name: patch.full_name,
+        dorm_cluster: patch.dorm_cluster,
+        room_detail: patch.room_detail,
+        customer_dietary_notes: patch.dietary_notes,
+        customer_allergens: patch.allergens,
         customer_note: trimmedNote,
       }));
       setProofVersion((v) => v + 1);
@@ -325,16 +453,21 @@ export function CheckoutPage({
 
   const waHref = useMemo(() => {
     if (!checkout || !paymentInfo?.whatsapp_phone) return null;
+    const addr = serializeAddressState(address);
+    const addrLine = addr.dorm_cluster && addr.room_detail ? `${addr.dorm_cluster} — ${addr.room_detail}` : '';
     const text = [
       'Halo Admin Namirims, saya ingin kirim bukti pembayaran:',
       `Kode pesanan: ${checkout.reference_code || checkout.id}`,
       `Paket: ${checkout.package_name}`,
       `Nominal: ${formatRupiah(checkout.amount_idr)}`,
       `Tanggal mulai: ${startDate || checkout.start_date}`,
-      note.trim() ? `Catatan: ${note.trim()}` : '',
+      addrLine ? `Alamat: ${addrLine}` : '',
+      dietaryNotes.trim() ? `Catatan dapur: ${dietaryNotes.trim()}` : '',
+      allergens.length ? `Alergi: ${allergens.join(', ')}` : '',
+      note.trim() ? `Catatan bayar: ${note.trim()}` : '',
     ].filter(Boolean).join('\n');
     return `https://wa.me/${paymentInfo.whatsapp_phone}?text=${encodeURIComponent(text)}`;
-  }, [checkout, paymentInfo, startDate, note]);
+  }, [checkout, paymentInfo, startDate, address, dietaryNotes, allergens, note]);
 
   if (loading) {
     return (
@@ -382,7 +515,7 @@ export function CheckoutPage({
     ? previewProofUrl
     : `/api/v1/student/subscriptions/${checkout.id}/proof?v=${proofVersion}`;
   const canEditStartDate = isPending && (checkout.payment_status === 'UNPAID' || checkout.payment_status === 'REJECTED');
-  const addressReady = isAddressComplete(checkout);
+  const addressReady = isAddressComplete(serializeAddressState(address));
   const sessionsLabel = (checkout.sessions_allowed || [])
     .map((s) => (s === 'morning' ? 'Pagi' : 'Sore'))
     .join(' & ');
@@ -477,9 +610,9 @@ export function CheckoutPage({
           </button>
         </section>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-[auto_1fr] gap-5 lg:gap-6 items-start">
-          {/* Standalone big QRIS panel (second on mobile, sticky left column on desktop) */}
-          <div className="order-2 lg:col-start-1 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-6 space-y-3 w-full max-w-[380px] lg:max-w-none mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-[auto_auto_1fr] gap-5 lg:gap-6 items-start">
+          {/* Standalone big QRIS panel (third on mobile, sticky left column on desktop) */}
+          <div className="order-3 lg:col-start-1 lg:row-start-1 lg:row-span-3 lg:sticky lg:top-6 space-y-3 w-full max-w-[380px] lg:max-w-none mx-auto">
             <a
               href={paymentInfo?.qris_image_url || '/qris-namirims.jpg'}
               target="_blank"
@@ -562,25 +695,6 @@ export function CheckoutPage({
                   )}
                 </div>
 
-                <div className="py-3 flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#73554a]">Alamat antar</p>
-                    <p className="text-xs font-bold text-[#351513] mt-0.5">
-                      {checkout.dorm_cluster && checkout.dorm_cluster !== 'UNASSIGNED'
-                        ? checkout.dorm_cluster
-                        : 'Klaster belum diisi'}
-                      {checkout.room_detail ? ` · ${checkout.room_detail}` : ''}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={onGoProfile}
-                    className="text-xs font-bold text-[#741422] underline underline-offset-4 hover:text-[#560f19] shrink-0"
-                  >
-                    Ubah di Profil
-                  </button>
-                </div>
-
                 <div className="py-3 flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="text-xs font-semibold text-[#73554a]">Scan ke merchant</p>
@@ -630,26 +744,79 @@ export function CheckoutPage({
             </div>
           </aside>
 
-          {/* Upload proof panel (third on mobile, bottom-right on desktop) */}
-          <section className="surface-card p-5 sm:p-6 space-y-4 order-3 lg:col-start-2 lg:row-start-2" aria-labelledby="step-proof">
+          {/* Delivery, kitchen notes & allergen details directly inside Checkout */}
+          <section className="surface-card p-5 sm:p-6 space-y-4 order-2 lg:col-start-2 lg:row-start-2" aria-labelledby="step-delivery">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="step-delivery" className="text-lg font-extrabold text-[#351513]">
+                Detail pengantaran & dapur
+              </h2>
+              {detailsSavedAt && (
+                <span className="text-xs font-semibold text-[#0f766e]">Tersimpan {detailsSavedAt}</span>
+              )}
+            </div>
+
+            <div>
+              <label htmlFor="chk-name" className="block text-xs font-bold text-[#56332a] mb-1">
+                Nama Lengkap <span className="text-[#741422]">*</span>
+              </label>
+              <input
+                ref={nameInputRef}
+                id="chk-name"
+                type="text"
+                autoComplete="name"
+                maxLength={120}
+                required
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                className="w-full min-h-[44px] px-3 rounded-xl border border-[#d7b99e] text-sm"
+              />
+            </div>
+
+            <AddressFields
+              idPrefix="chk"
+              value={address}
+              onChange={setAddress}
+              required
+              clusterRef={clusterInputRef}
+              customClusterRef={customClusterRef}
+              detailRef={detailInputRef}
+            />
+
+            <DietaryEditor
+              notes={dietaryNotes}
+              allergens={allergens}
+              onNotes={setDietaryNotes}
+              onAllergens={setAllergens}
+            />
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <p className="text-[11px] text-[#73554a]">
+                Data otomatis disinkronkan ke profil & daftar masak dapur.
+              </p>
+              <button
+                type="button"
+                disabled={savingDetails || uploading}
+                onClick={handleSaveDetails}
+                className="btn-ghost text-xs shrink-0"
+              >
+                {savingDetails ? 'Menyimpan…' : 'Simpan Detail'}
+              </button>
+            </div>
+          </section>
+
+          {/* Upload proof panel (fourth on mobile, bottom-right on desktop) */}
+          <section className="surface-card p-5 sm:p-6 space-y-4 order-4 lg:col-start-2 lg:row-start-3" aria-labelledby="step-proof">
             <h2 id="step-proof" className="text-lg font-extrabold text-[#351513]">
               Kirim bukti pembayaran
             </h2>
 
               {!addressReady && (
-                <div
+                <p
                   role="alert"
-                  className="border-l-2 border-[#741422] pl-3 py-1 flex flex-wrap items-center justify-between gap-2 text-xs text-[#56332a]"
+                  className="border-l-2 border-[#741422] pl-3 py-1 text-xs text-[#56332a] leading-relaxed"
                 >
-                  <span>Lengkapi klaster pengantaran dan kamar/detail lokasi sebelum mengirim bukti bayar.</span>
-                  <button
-                    type="button"
-                    onClick={onGoProfile}
-                    className="font-bold text-[#741422] underline underline-offset-4 shrink-0"
-                  >
-                    Lengkapi Alamat
-                  </button>
-                </div>
+                  Lengkapi klaster pengantaran dan detail lokasi / alamat lengkap di atas sebelum mengirim bukti bayar.
+                </p>
               )}
 
               {checkout.payment_status === 'REJECTED' && checkout.reject_reason && (
@@ -789,7 +956,7 @@ export function CheckoutPage({
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="submit"
-                      disabled={!selectedFile || !addressReady || compressing || uploading}
+                      disabled={!selectedFile || !addressReady || compressing || uploading || savingDetails}
                       className="btn-primary-blue text-sm"
                     >
                       <Upload className="w-4 h-4" />

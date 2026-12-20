@@ -121,9 +121,6 @@ test('dashboard scopes profile, subscription, quota, upcoming meals and skip his
 
 test('subscription uses active package meal count, defaults to WIB today and creates payment snapshot without slots', async () => {
   const { send, calls } = fixture((sql, params) => {
-    if (sql.includes('SELECT dorm_cluster, room_detail FROM users')) {
-      return [{ dorm_cluster: 'Asrama IPB', room_detail: 'C1-204' }];
-    }
     if (sql.includes('FROM subscriptions s JOIN packages p')) return [];
     if (sql.includes('FROM packages WHERE id = $1 AND is_active')) {
       assert.deepEqual(params, [packageId]);
@@ -163,7 +160,7 @@ test('profile updates only permitted fields, validates lengths and supports clea
   });
   assert.deepEqual((await send('PATCH', '/profile', { full_name: ' Test ', allergens: [] })).data,
     { profile: { full_name: 'Test', allergens: [] } });
-  for (const body of [{}, { role: 'ADMIN' }, { room_detail: 'x'.repeat(65) }, { allergens: [' '] }, { allergens: 'egg' }]) {
+  for (const body of [{}, { role: 'ADMIN' }, { room_detail: 'x'.repeat(256) }, { allergens: [' '] }, { allergens: 'egg' }]) {
     await assert.rejects(send('PATCH', '/profile', body), { status: 400 });
   }
   assert.equal(calls.length, 1);

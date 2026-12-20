@@ -17,6 +17,7 @@ const migrations = [
   '003_google.sql',
   '004_hitl_actions.sql',
   '005_checkout_payment.sql',
+  '006_expand_address.sql',
 ];
 
 async function schemaVersion(client) {
@@ -71,7 +72,16 @@ async function schemaVersion(client) {
       const { rowCount: paymentIndexes } = await client.query(`
         SELECT indexname FROM pg_indexes WHERE schemaname = 'public'
           AND indexname IN ('idx_sub_payments_status', 'idx_sub_payments_customer')`);
-      if (payment.constraints === 3 && paymentIndexes === 2) return 5;
+      if (payment.constraints === 3 && paymentIndexes === 2) {
+        const { rows: [roomCol] } = await client.query(`
+          SELECT character_maximum_length::int AS max_len
+          FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'room_detail'
+        `);
+        if (roomCol?.max_len === 64) return 5;
+        if (roomCol?.max_len >= 255) return 6;
+        throw new Error('Incomplete address column migration.');
+      }
       throw new Error('Incomplete checkout payment schema.');
     }
     throw new Error('Incomplete HITL schema.');
