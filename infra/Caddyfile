@@ -33,6 +33,12 @@
 
 	handle {
 		encode zstd gzip
+
+		@html path / /*.html /order /order/ /admin /admin/
+		header @html Cache-Control "no-cache"
+		@hashed path_regexp ^/assets/.+-[A-Za-z0-9_-]{8}[.][A-Za-z0-9]+$
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+
 		redir /order.html /order 301
 		redir /admin.html /admin 301
 		@order path /order /order/
