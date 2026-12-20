@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 import {
   buildForecastRows,
+  buildHomeAnalyticsSummary,
   describeAccuracy,
   describeForecastBanner,
   describeJobStatus,
@@ -186,4 +187,135 @@ test('AnalyticsDashboard SSR renders plain-language headings, dorm filter, and c
   assert.ok(html.includes('Data Asli Dapur'));
   assert.ok(html.includes('Data Contoh (Simulasi)'));
   assert.ok(html.includes('Perbarui perkiraan'));
+});
+
+test('buildHomeAnalyticsSummary adapts cleanly between collecting (<84 days) and operational modes', () => {
+  assert.equal(buildHomeAnalyticsSummary(), null);
+
+  const collecting = buildHomeAnalyticsSummary({
+    todayIso: '2026-12-20',
+    forecast: {
+      state: 'stale',
+      edition: { source: 'synthetic', cycle_start: '2026-12-07', cycle_end: '2026-12-13' },
+      rows: [
+        { forecast_date: '2026-12-07', morning: 85, afternoon: 64 },
+        { forecast_date: '2026-12-08', morning: 81, afternoon: 60 },
+      ],
+    },
+    job: { operational_history_days: 2, next_automatic_at: '2026-12-20T19:00:00.000Z' },
+    skips: {
+      source: 'operational',
+      effective_period: { from: '2026-12-18', to: '2026-12-19' },
+      coverage: { complete_days: 2, expected_days: 2, missing_dates: [] },
+      totals: { scheduled_count: 28, skipped_count: 0, skip_rate: 0 },
+      trend: [],
+      breakdown: [],
+      recommendation_eligible: false,
+    },
+  });
+  assert.equal(collecting.mode, 'collecting');
+  assert.equal(collecting.skipHighlight.isOperational, true);
+  assert.equal(collecting.skipHighlight.rateText, '0%');
+  assert.equal(collecting.skipHighlight.detail, '0 dari 28 porsi');
+  assert.deepEqual(collecting.progress, { current: 2, target: 84, percent: 2 });
+  assert.match(collecting.safetyNote, /Manifes/);
+  assert.match(collecting.forecastSnippet, /rata-rata 145 porsi\/hari/);
+
+  const operational = buildHomeAnalyticsSummary({
+    todayIso: '2027-04-12',
+    forecast: {
+      state: 'ready',
+      edition: { source: 'operational', cycle_start: '2027-04-12', cycle_end: '2027-04-25' },
+      rows: [
+        { forecast_date: '2027-04-12', morning: null, afternoon: 60 },
+        { forecast_date: '2027-04-13', morning: 85, afternoon: 64 },
+        { forecast_date: '2027-04-14', morning: 75, afternoon: 55 },
+      ],
+    },
+    job: { operational_history_days: 84, next_automatic_at: '2027-04-26T02:00:00+07:00' },
+    skips: {
+      source: 'operational',
+      effective_period: { from: '2027-04-05', to: '2027-04-11' },
+      coverage: { complete_days: 7, expected_days: 7, missing_dates: [] },
+      totals: { scheduled_count: 1000, skipped_count: 90, skip_rate: 0.09 },
+      trend: [{ metric_date: '2027-04-10', complete: true, scheduled_count: 150, skipped_count: 15, skip_rate: 0.1 }],
+      breakdown: [
+        { dorm_cluster: 'Asrama IPB', session: 'morning', scheduled_count: 500, skipped_count: 30, skip_rate: 0.06 },
+        { dorm_cluster: 'Kost', session: 'afternoon', scheduled_count: 500, skipped_count: 60, skip_rate: 0.12 },
+      ],
+      recommendation_eligible: true,
+    },
+  });
+  assert.equal(operational.mode, 'operational');
+  assert.equal(operational.tomorrow.isExactTomorrow, true);
+  assert.equal(operational.tomorrow.total, 149);
+  assert.equal(operational.tomorrow.morning, 85);
+  assert.equal(operational.tomorrow.afternoon, 64);
+  assert.equal(operational.periodSummary.totalPortions, 339);
+  assert.match(operational.skipWarning.text, /Kost – Sore/);
+  assert.match(operational.skipWarning.text, /12\.00 WIB/);
+});
+
+test('HomePage SSR renders adaptive analytics summary card for collecting and operational states', async (t) => {
+  const vite = await createServer({
+    configFile: false,
+    optimizeDeps: { noDiscovery: true },
+    server: { middlewareMode: true, hmr: false, watch: null },
+  });
+  t.after(() => vite.close());
+  const { HomePage } = await vite.ssrLoadModule('/src/pages/admin/HomePage.jsx');
+  const baseProps = {
+    weeklyLoad: [],
+    todayStats: { morning: 8, afternoon: 8, skipsApproved: 0 },
+    isPreviewMode: false,
+    currentUser: { full_name: 'Admin' },
+    drafts: [],
+    customers: [],
+    auditLogs: [],
+    onOpenAnalytics: () => {},
+  };
+
+  const collectingHtml = renderToStaticMarkup(createElement(HomePage, {
+    ...baseProps,
+    analyticsOverview: {
+      forecast: {
+        state: 'stale',
+        edition: { source: 'synthetic', cycle_start: '2026-12-07', cycle_end: '2026-12-13' },
+        rows: [{ forecast_date: '2026-12-07', morning: 85, afternoon: 64 }],
+      },
+      job: { operational_history_days: 2, next_automatic_at: '2026-12-20T19:00:00.000Z' },
+      skips: {
+        source: 'operational',
+        effective_period: { from: '2026-12-18', to: '2026-12-19' },
+        coverage: { complete_days: 2, expected_days: 2, missing_dates: [] },
+        totals: { scheduled_count: 28, skipped_count: 0, skip_rate: 0 },
+        trend: [],
+        breakdown: [],
+        recommendation_eligible: false,
+      },
+    },
+  }));
+  assert.ok(collectingHtml.includes('Perkiraan Belanja &amp; Pola Skip'));
+  assert.ok(collectingHtml.includes('Skip asli dapur'));
+  assert.ok(collectingHtml.includes('0 dari 28 porsi'));
+  assert.ok(collectingHtml.includes('2 / 84 hari'));
+  assert.ok(collectingHtml.includes('Buka Prediksi'));
+
+  const operationalHtml = renderToStaticMarkup(createElement(HomePage, {
+    ...baseProps,
+    analyticsOverview: {
+      forecast: {
+        state: 'ready',
+        edition: { source: 'operational', cycle_start: '2026-12-20', cycle_end: '2027-01-02' },
+        rows: [
+          { forecast_date: '2026-12-20', morning: null, afternoon: 60 },
+          { forecast_date: '2026-12-21', morning: 85, afternoon: 64 },
+        ],
+      },
+      job: { operational_history_days: 84, next_automatic_at: '2027-01-03T19:00:00.000Z' },
+      skips: null,
+    },
+  }));
+  assert.ok(operationalHtml.includes('Data Asli Dapur'));
+  assert.ok(operationalHtml.includes('209 porsi'));
 });

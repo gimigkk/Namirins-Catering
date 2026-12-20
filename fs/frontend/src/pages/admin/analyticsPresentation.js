@@ -388,3 +388,100 @@ export function describeSkipSummary(data) {
     advice,
   };
 }
+
+function nextIsoDate(isoDate) {
+  const parsed = parseUtcDate(isoDate);
+  if (!parsed) return null;
+  parsed.setUTCDate(parsed.getUTCDate() + 1);
+  return parsed.toISOString().slice(0, 10);
+}
+
+export function buildHomeAnalyticsSummary({ forecast = null, job = null, skips = null, todayIso = null } = {}) {
+  if (!forecast && !job && !skips) return null;
+
+  const edition = forecast?.edition ?? null;
+  const rows = Array.isArray(forecast?.rows) ? forecast.rows : [];
+  const forecastSummary = summarizeForecastRows(rows);
+  const skipSummary = describeSkipSummary(skips);
+
+  const hasSkipData = Boolean(skips && Number(skips.coverage?.complete_days ?? 0) > 0);
+  const skipHighlight = hasSkipData
+    ? {
+        isOperational: skips.source === 'operational',
+        label: skips.source === 'operational' ? 'Skip asli dapur' : 'Contoh skip (simulasi)',
+        period: formatDateRange(skips.effective_period?.from, skips.effective_period?.to),
+        rateText: formatPercent(skips.totals?.skip_rate),
+        detail: `${formatInt(skips.totals?.skipped_count)} dari ${formatInt(skips.totals?.scheduled_count)} porsi`,
+      }
+    : null;
+
+  if (!edition || edition.source !== 'operational') {
+    const rawDays = job?.operational_history_days;
+    const clampedDays = rawDays == null
+      ? null
+      : Math.max(0, Math.min(MIN_OPERATIONAL_DAYS, Number(rawDays)));
+    const progress = clampedDays != null
+      ? {
+          current: clampedDays,
+          target: MIN_OPERATIONAL_DAYS,
+          percent: Math.round((clampedDays / MIN_OPERATIONAL_DAYS) * 100),
+        }
+      : null;
+
+    const forecastSnippet = edition && forecastSummary.hasAnyPrediction
+      ? `Contoh ${formatDateRange(edition.cycle_start, edition.cycle_end)}: rata-rata ${formatInt(forecastSummary.avgDailyTotal)} porsi/hari (total ${formatInt(forecastSummary.totalPortions)} porsi).`
+      : null;
+
+    return {
+      mode: 'collecting',
+      badge: sourceMeta('synthetic'),
+      skipHighlight,
+      progress,
+      forecastSnippet,
+      safetyNote: 'Sementara masih memakai data contoh, belanja riil tetap ikuti tab Manifes sampai catatan dapur asli mencapai 84 hari.',
+      nextAutomaticText: job?.next_automatic_at ? formatWibDateTime(job.next_automatic_at) : null,
+    };
+  }
+
+  const tomorrowIso = nextIsoDate(todayIso);
+  let targetRow = tomorrowIso
+    ? forecastSummary.daily.find((row) => row.forecast_date === tomorrowIso && row.total != null)
+    : null;
+  if (!targetRow && forecast?.state !== 'stale' && todayIso) {
+    targetRow = forecastSummary.daily.find(
+      (row) => row.forecast_date >= todayIso && row.total != null && row.total > 0,
+    ) ?? null;
+  }
+
+  const tomorrow = targetRow
+    ? {
+        dateLabel: formatDayWithWeekday(targetRow.forecast_date),
+        isExactTomorrow: targetRow.forecast_date === tomorrowIso,
+        total: targetRow.total,
+        morning: targetRow.morning,
+        afternoon: targetRow.afternoon,
+        isClosedOrZero: targetRow.isClosedOrZero,
+      }
+    : null;
+
+  const periodSummary = {
+    rangeText: formatDateRange(edition.cycle_start, edition.cycle_end),
+    totalPortions: forecastSummary.totalPortions,
+    busiestDay: forecastSummary.busiestDay
+      ? `${formatDayWithWeekday(forecastSummary.busiestDay.date)} (${formatInt(forecastSummary.busiestDay.total)} porsi)`
+      : null,
+  };
+
+  return {
+    mode: 'operational',
+    badge: sourceMeta('operational'),
+    state: forecast?.state ?? 'ready',
+    tomorrow,
+    staleNote: !tomorrow && job?.next_automatic_at
+      ? `Periode perkiraan ini sudah lewat. Pembaruan berikutnya: ${formatWibDateTime(job.next_automatic_at)}.`
+      : null,
+    periodSummary,
+    skipHighlight,
+    skipWarning: skipSummary?.advice ?? null,
+  };
+}

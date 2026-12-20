@@ -27,8 +27,6 @@ import {
   INITIAL_AUDIT_LOGS,
   INITIAL_CONFIG,
   INITIAL_CUSTOMERS,
-  INITIAL_DS_FORECAST,
-  INITIAL_DS_SKIP_METRICS,
   INITIAL_HITL_DRAFTS,
   INITIAL_MANIFEST_DELIVERIES,
   INITIAL_PACKAGES,
@@ -156,8 +154,7 @@ function Portal({ path, pkgCode, navigate }) {
   const [config, setConfig] = useState(INITIAL_CONFIG);
   const [waQrData, setWaQrData] = useState(null);
   const [auditLogs, setAuditLogs] = useState(INITIAL_AUDIT_LOGS);
-  const [forecastData, setForecastData] = useState(INITIAL_DS_FORECAST);
-  const [skipMetricsData, setSkipMetricsData] = useState(INITIAL_DS_SKIP_METRICS);
+  const [analyticsOverview, setAnalyticsOverview] = useState(null);
   const [studentData, setStudentData] = useState(INITIAL_STUDENT_DASHBOARD);
 
   const showToast = useCallback((message, tone = 'info') => {
@@ -238,6 +235,7 @@ function Portal({ path, pkgCode, navigate }) {
         cfgRes,
         logRes,
         fcRes,
+        jobRes,
         skipRes,
       ] = await Promise.allSettled([
         api.getHitlQueue(),
@@ -247,7 +245,8 @@ function Portal({ path, pkgCode, navigate }) {
         api.getSubscriptions(),
         api.getConfig(),
         api.getAuditLogs(50),
-        api.getDemandForecast(7),
+        api.getDemandForecast({ week: 'all' }),
+        api.getForecastJob(),
         api.getSkipMetrics(),
       ]);
 
@@ -291,12 +290,20 @@ function Portal({ path, pkgCode, navigate }) {
           })),
         );
       }
-      if (fcRes.status === 'fulfilled' && Array.isArray(fcRes.value.data?.rows)) {
-        setForecastData(fcRes.value.data);
-      }
-      if (skipRes.status === 'fulfilled' && Array.isArray(skipRes.value.data?.rows)) {
-        setSkipMetricsData(skipRes.value.data);
-      }
+      const nextForecast = fcRes.status === 'fulfilled' && Array.isArray(fcRes.value.data?.rows)
+        ? fcRes.value.data
+        : null;
+      const nextJob = jobRes.status === 'fulfilled' && jobRes.value.data
+        ? jobRes.value.data
+        : null;
+      const nextSkips = skipRes.status === 'fulfilled' && skipRes.value.data?.totals
+        ? skipRes.value.data
+        : null;
+      setAnalyticsOverview(
+        nextForecast || nextJob || nextSkips
+          ? { forecast: nextForecast, job: nextJob, skips: nextSkips }
+          : null,
+      );
       setCurrentUser(user);
       setUiState('ready');
     } catch {
@@ -936,6 +943,7 @@ function Portal({ path, pkgCode, navigate }) {
             weeklyLoad={weeklyLoad}
             todayStats={todayStats}
             auditLogs={auditLogs}
+            analyticsOverview={isPreviewMode ? null : analyticsOverview}
             isPreviewMode={isPreviewMode}
             currentUser={currentUser}
             sseStatus={sseStatus}
@@ -995,8 +1003,6 @@ function Portal({ path, pkgCode, navigate }) {
               initialSubTab={customersSubTab}
               customers={customers}
               pendingSubs={pendingSubs}
-              forecastData={forecastData}
-              skipMetricsData={skipMetricsData}
               isPreviewMode={isPreviewMode}
               uiState={uiState}
               onRetryLoad={hydrateFromBackend}

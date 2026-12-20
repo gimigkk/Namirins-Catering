@@ -18,6 +18,10 @@ import {
   getWibGreeting,
   todayWibIso,
 } from '../../lib/wib.js';
+import {
+  buildHomeAnalyticsSummary,
+  formatInt,
+} from './analyticsPresentation.js';
 
 function getLoadDescription(total) {
   if (!total || total <= 0) return 'Tidak ada jadwal masak';
@@ -33,6 +37,7 @@ export function HomePage({
   weeklyLoad,
   todayStats,
   auditLogs,
+  analyticsOverview = null,
   isPreviewMode,
   currentUser,
   sseStatus,
@@ -156,6 +161,17 @@ export function HomePage({
   }
 
   const totalToday = todayStats.morning + todayStats.afternoon;
+  const analyticsSummary = useMemo(
+    () => (isPreviewMode
+      ? null
+      : buildHomeAnalyticsSummary({
+          forecast: analyticsOverview?.forecast ?? null,
+          job: analyticsOverview?.job ?? null,
+          skips: analyticsOverview?.skips ?? null,
+          todayIso: todayWibIso(nowTick),
+        })),
+    [isPreviewMode, analyticsOverview, nowTick],
+  );
 
   return (
     <div ref={homeRef} className="admin-home space-y-5">
@@ -329,11 +345,12 @@ export function HomePage({
           </section>
         </div>
 
-        {/* Right / Lower Column: Beban Dapur 3-Week Matrix */}
-        <section
-          aria-labelledby="beban-dapur-title"
-          className="home-card lg:col-span-7 surface-card p-5"
-        >
+        {/* Right / Lower Column: Beban Dapur + Ringkasan Prediksi & Pola Skip */}
+        <div className="lg:col-span-7 space-y-5">
+          <section
+            aria-labelledby="beban-dapur-title"
+            className="home-card surface-card p-5"
+          >
           <div className="flex items-center justify-between gap-2 mb-3">
             <div>
               <h2 id="beban-dapur-title" className="text-[17px] font-extrabold text-[#111827]">
@@ -444,7 +461,157 @@ export function HomePage({
               <span className="text-[#526071]">86+</span>
             </span>
           </div>
-        </section>
+          </section>
+
+          {/* Compact Adaptive Card: Ringkasan Prediksi & Pola Skip */}
+          <section
+            aria-labelledby="home-analytics-title"
+            className="home-card surface-card p-5 space-y-3"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 id="home-analytics-title" className="text-[16px] font-extrabold text-[#111827]">
+                    Perkiraan Belanja &amp; Pola Skip
+                  </h2>
+                  {analyticsSummary && (
+                    <span
+                      className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-extrabold ${
+                        analyticsSummary.badge.tone === 'amber'
+                          ? 'bg-[#FEF3C7] text-[#92400E]'
+                          : 'bg-[#E6F6F4] text-[#0F766E]'
+                      }`}
+                    >
+                      {analyticsSummary.badge.label}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-[#526071] font-medium mt-0.5">
+                  Ringkasan cepat dari halaman Prediksi Dapur.
+                </p>
+              </div>
+              {onOpenAnalytics && (
+                <button
+                  type="button"
+                  onClick={onOpenAnalytics}
+                  className="min-h-[40px] px-3 rounded-xl text-xs font-bold text-[#125CE0] hover:bg-[#E8F0FE] transition-colors shrink-0 inline-flex items-center gap-1"
+                >
+                  Buka Prediksi
+                  <IconArrowUpRight className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            {isPreviewMode ? (
+              <p className="text-xs text-[#526071]">
+                Masuk dengan akun Admin untuk melihat ringkasan perkiraan porsi dan pola skip dapur secara langsung.
+              </p>
+            ) : !analyticsSummary ? (
+              <p className="text-xs text-[#526071]">
+                Ringkasan prediksi belum dimuat. Buka halaman Prediksi Dapur untuk melihat status terbaru.
+              </p>
+            ) : analyticsSummary.mode === 'collecting' ? (
+              <div className="space-y-2.5">
+                {analyticsSummary.skipHighlight && (
+                  <div
+                    className={`rounded-xl border px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 ${
+                      analyticsSummary.skipHighlight.isOperational
+                        ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]'
+                        : 'bg-[#F8FAFC] border-[#DFE6EF] text-[#334155]'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold">
+                        {analyticsSummary.skipHighlight.label} · {analyticsSummary.skipHighlight.period}
+                      </p>
+                      <p className="text-xs opacity-90">{analyticsSummary.skipHighlight.detail}</p>
+                    </div>
+                    <span className="text-lg font-extrabold tabular-nums">
+                      {analyticsSummary.skipHighlight.rateText}
+                    </span>
+                  </div>
+                )}
+
+                {analyticsSummary.progress && (
+                  <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3 space-y-1.5 text-xs text-[#92400E]">
+                    <div className="flex items-center justify-between gap-2 font-bold">
+                      <span>Catatan dapur asli menuju prediksi otomatis</span>
+                      <span className="tabular-nums">
+                        {formatInt(analyticsSummary.progress.current)} / {formatInt(analyticsSummary.progress.target)} hari
+                      </span>
+                    </div>
+                    <div className="h-2 w-full rounded-full bg-[#FDE68A] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#D97706]"
+                        style={{
+                          width: `${Math.max(
+                            analyticsSummary.progress.percent,
+                            analyticsSummary.progress.current > 0 ? 4 : 0,
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                    <p className="text-[11px] leading-relaxed">{analyticsSummary.safetyNote}</p>
+                  </div>
+                )}
+
+                {analyticsSummary.forecastSnippet && (
+                  <p className="text-xs text-[#526071] leading-relaxed">
+                    {analyticsSummary.forecastSnippet}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div className="rounded-xl bg-[#F4F7FC] p-3 min-w-0">
+                    <p className="text-[11px] text-[#526071]">
+                      {analyticsSummary.tomorrow?.isExactTomorrow ? 'Perkiraan besok' : 'Perkiraan terdekat'}
+                    </p>
+                    {analyticsSummary.tomorrow ? (
+                      <>
+                        <p className="mt-0.5 text-base font-extrabold text-[#111827] tabular-nums">
+                          {analyticsSummary.tomorrow.isClosedOrZero
+                            ? 'Libur (0 porsi)'
+                            : `~${formatInt(analyticsSummary.tomorrow.total)} porsi`}
+                        </p>
+                        <p className="text-[11px] text-[#526071]">
+                          {analyticsSummary.tomorrow.dateLabel} · Pagi{' '}
+                          {analyticsSummary.tomorrow.morning == null ? '—' : formatInt(analyticsSummary.tomorrow.morning)} · Sore{' '}
+                          {analyticsSummary.tomorrow.afternoon == null ? '—' : formatInt(analyticsSummary.tomorrow.afternoon)}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="mt-0.5 text-xs text-[#526071]">
+                        {analyticsSummary.staleNote ?? 'Menunggu periode perkiraan berikutnya.'}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="rounded-xl bg-[#F4F7FC] p-3 min-w-0">
+                    <p className="text-[11px] text-[#526071]">
+                      Total belanja ({analyticsSummary.periodSummary.rangeText})
+                    </p>
+                    <p className="mt-0.5 text-base font-extrabold text-[#111827] tabular-nums">
+                      {formatInt(analyticsSummary.periodSummary.totalPortions)} porsi
+                    </p>
+                    {analyticsSummary.periodSummary.busiestDay && (
+                      <p className="text-[11px] text-[#526071] truncate">
+                        Terpadat: {analyticsSummary.periodSummary.busiestDay}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {analyticsSummary.skipWarning && (
+                  <p className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-2 text-xs text-[#1E3A8A] leading-relaxed">
+                    {analyticsSummary.skipWarning.text}
+                  </p>
+                )}
+              </div>
+            )}
+          </section>
+        </div>
       </div>
 
       {/* Notifications Drawer Modal */}
