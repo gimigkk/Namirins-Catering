@@ -1,9 +1,15 @@
 import React, { useState } from 'react';
-import namirimsLogo from '../../assets/namirims-logo.png';
 import { Modal } from '../../components/Modal.jsx';
 import { api, extractApiError, normalizePhone } from '../../lib/api.js';
 
-export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated, initialMode = 'login', adminOnly = false }) {
+export function AuthModal({
+  open,
+  onClose,
+  isPreviewMode,
+  onAuthenticated,
+  initialMode = 'login',
+  adminOnly = false,
+}) {
   const [mode, setMode] = useState(initialMode);
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -33,7 +39,7 @@ export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated, initi
           purpose: mode === 'reset' ? 'RESET_PASSWORD' : 'REGISTER',
         });
         setOtpSent(true);
-        setStatusMsg('Kode OTP 6 digit telah dikirim ke WhatsApp Anda (berlaku 5 menit).');
+        setStatusMsg('Masukkan kode dari WhatsApp dalam 5 menit.');
       }
     } catch (err) {
       setErrorMsg(extractApiError(err));
@@ -91,56 +97,52 @@ export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated, initi
       onClose={onClose}
       title={
         mode === 'login'
-          ? (adminOnly ? 'Masuk ke Portal Dapur' : 'Masuk ke Namirims')
+          ? adminOnly
+            ? 'Masuk ke Portal Dapur'
+            : 'Masuk ke Namirims'
           : mode === 'register'
             ? 'Daftar Akun Mahasiswa'
             : 'Atur Ulang Kata Sandi'
       }
-      subtitle={mode === 'login' ? 'Gunakan nomor WhatsApp dan kata sandi akunmu.' : 'Verifikasi nomor WhatsApp dengan kode OTP.'}
+      subtitle={
+        mode === 'login'
+          ? 'Gunakan nomor WhatsApp dan kata sandi akunmu.'
+          : 'Verifikasi nomor WhatsApp dengan kode OTP.'
+      }
     >
-      <div className="space-y-4">
-        <div className="flex items-center gap-3 p-3 rounded-2xl bg-[#FFF8EB] border border-[#E8D6B5]">
-          <img
-            src={namirimsLogo}
-            alt="Logo Namirims Catering"
-            width={48}
-            height={48}
-            className="w-12 h-12 object-contain shrink-0 select-none"
-          />
-          <div>
-            <p className="text-sm font-extrabold text-[#240905]">Namirims Catering</p>
-            <p className="text-xs text-[#5C3A2E]">
-              Asrama IPB, Asrama Cifor, &amp; Kost Mahasiswa
-            </p>
-          </div>
-        </div>
-
-        <div className={`grid ${adminOnly ? 'grid-cols-2' : 'grid-cols-3'} gap-1 p-1 rounded-xl bg-[#EDF2F8]`}>
+      <div className="auth-fields space-y-4">
+        <div
+          className={`grid ${adminOnly ? 'grid-cols-2' : 'grid-cols-3'} gap-1 p-1 rounded-xl bg-[#f9ecdc]`}
+        >
           {[
             { id: 'login', label: 'Masuk' },
             { id: 'register', label: 'Daftar' },
             { id: 'reset', label: 'Lupa Sandi' },
-          ].filter((tab) => !adminOnly || tab.id !== 'register').map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              aria-pressed={mode === tab.id}
-              disabled={busy}
-              onClick={() => {
-                setMode(tab.id);
-                setOtp('');
-                setOtpSent(false);
-                setPassword('');
-                setErrorMsg('');
-                setStatusMsg('');
-              }}
-              className={`min-h-[40px] rounded-[10px] text-xs font-extrabold transition-colors ${
-                mode === tab.id ? 'bg-[#C81D08] text-white shadow-xs' : 'text-[#5C3A2E] hover:text-[#240905]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+          ]
+            .filter((tab) => !adminOnly || tab.id !== 'register')
+            .map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                aria-pressed={mode === tab.id}
+                disabled={busy}
+                onClick={() => {
+                  setMode(tab.id);
+                  setOtp('');
+                  setOtpSent(false);
+                  setPassword('');
+                  setErrorMsg('');
+                  setStatusMsg('');
+                }}
+                className={`min-h-[40px] rounded-[10px] text-xs font-extrabold transition-colors ${
+                  mode === tab.id
+                    ? 'bg-[#851827] text-white shadow-xs'
+                    : 'text-[#5C3A2E] hover:text-[#240905]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3">
@@ -179,7 +181,7 @@ export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated, initi
                   setOtp('');
                   setStatusMsg('');
                 }}
-                className="flex-1 min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] text-sm"
+                className="min-w-0 flex-1 min-h-[44px] px-3 rounded-xl border border-[#d7b99e] text-sm"
               />
               {mode !== 'login' && (
                 <button
@@ -188,7 +190,7 @@ export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated, initi
                   onClick={handleRequestOtp}
                   className="btn-ghost text-xs shrink-0"
                 >
-                  Kirim OTP
+                  {otpSent ? 'Kirim ulang' : 'Kirim OTP'}
                 </button>
               )}
             </div>
@@ -197,7 +199,7 @@ export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated, initi
           {mode !== 'login' && (
             <div>
               <label htmlFor="auth-otp" className="block text-xs font-bold text-[#4A281E] mb-1">
-                Kode OTP WhatsApp (6 Digit)
+                Kode WhatsApp (6 digit)
               </label>
               <input
                 id="auth-otp"
@@ -207,9 +209,9 @@ export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated, initi
                 pattern="[0-9]{6}"
                 maxLength={6}
                 required
-                placeholder={otpSent ? 'Masukkan 6 digit OTP' : 'Klik Kirim OTP dulu'}
+                placeholder={otpSent ? '6 digit' : 'Kirim OTP dahulu'}
                 value={otp}
-                onChange={(e) => setOtp(e.target.value)}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
                 className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6BC8E] bg-white text-sm text-[#240905] tracking-widest tabular-nums"
               />
             </div>
@@ -225,7 +227,7 @@ export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated, initi
               autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               required
               minLength={6}
-              placeholder="Minimal 6 karakter"
+              placeholder={mode === 'login' ? 'Kata sandi' : 'Minimal 6 karakter'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6BC8E] bg-white text-sm text-[#240905]"
@@ -238,12 +240,12 @@ export function AuthModal({ open, onClose, isPreviewMode, onAuthenticated, initi
             </p>
           )}
           {errorMsg && (
-            <p className="text-xs font-bold text-[#C81D08]" role="alert">
+            <p className="text-xs font-bold text-[#851827]" role="alert">
               {errorMsg}
             </p>
           )}
 
-          <button type="submit" disabled={busy} className="btn-primary-brand w-full text-sm">
+          <button type="submit" disabled={busy} className="btn-primary-brand w-full text-sm" aria-busy={busy}>
             {busy
               ? 'Memproses...'
               : mode === 'login'

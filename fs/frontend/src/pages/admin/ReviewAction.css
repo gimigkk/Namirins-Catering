@@ -5,7 +5,7 @@
 }
 .review-list > button + button, .review-option { border-top: 1px solid #e7eaf0; }
 .review-list small { display: block; color: #566376; margin-top: 3px; font-size: 14px; font-weight: 400; }
-.review-list > .review-add { justify-content: flex-start; color: #085aca; }
+.review-list > .review-add { justify-content: flex-start; color: #871a26; }
 .review-impact { padding: 4px 0; font-size: 14px; line-height: 26px; }
 body:has(.review-sheet[open]) { overflow: hidden; }
 .review-sheet {
@@ -17,7 +17,7 @@ body:has(.review-sheet[open]) { overflow: hidden; }
 .review-sheet::backdrop { background: rgb(12 20 35 / 36%); }
 .review-sheet header, .review-sheet footer { position: sticky; background: white; z-index: 2; padding: 8px 16px; }
 .review-sheet header { top: 0; display: grid; grid-template-columns: 54px 1fr 54px; text-align: center; align-items: center; }
-.review-sheet header > button { color: #085aca; font-size: 15px; text-align: left; }
+.review-sheet header > button { color: #871a26; font-size: 15px; text-align: left; }
 .review-sheet header h2 { font-size: 18px; font-weight: 650; letter-spacing: -.025em; }
 .review-sheet header { border-bottom: 1px solid #edf0f4; padding-inline: 20px 10px; grid-template-columns: 50px 1fr 60px; }
 .review-sheet fieldset { padding: 18px 20px; }
@@ -65,8 +65,8 @@ body:has(.review-sheet[open]) { overflow: hidden; }
 .meal-step strong { width: 24px; text-align: center; }
 .meal-step button { width: 44px; display: grid; place-items: center; }
 .meal-sessions button { width: 62px; border-radius: 10px; background: #f1f3f6; font-size: 13px; }
-.meal-sessions button[aria-pressed=true] { background: #125ce0; color: white; }
+.meal-sessions button[aria-pressed=true] { background: #861826; color: white; }
 .review-sheet .meal-sessions button:disabled { background: transparent; color: #66758a; text-decoration: line-through; }
 .meal-impact { color: #536277; min-height: 28px; font-size: 13px; flex-wrap: wrap; }
 .meal-impact strong { color: #151c29; font-weight: 600; }
-button.meal-line[aria-pressed=true] { color: #085aca; font-weight: 600; }
+button.meal-line[aria-pressed=true] { color: #871a26; font-weight: 600; }

@@ -12,7 +12,7 @@ export const LANDING_PACKAGES = [
     perMealIdr: 13000,
     sessionsLabel: 'Makan Pagi saja',
     scheduleLabel: 'Senin - Sabtu',
-    slotId: 'hero-1',
+    photo: 'hero-cutout-4',
     summary: 'Khusus sesi makan pagi sebelum beraktivitas di kampus. Praktis dan selalu hangat.',
   },
   {
@@ -25,7 +25,7 @@ export const LANDING_PACKAGES = [
     perMealIdr: 14500,
     sessionsLabel: 'Makan Pagi & Sore',
     scheduleLabel: 'Senin - Sabtu',
-    slotId: 'hero-2',
+    photo: 'hero-cutout-3',
     summary: 'Dua sesi makan setiap hari kerja hingga Sabtu. Pagi beres, sore tidak perlu keluar kos.',
   },
   {
@@ -38,7 +38,7 @@ export const LANDING_PACKAGES = [
     perMealIdr: 15000,
     sessionsLabel: 'Makan Pagi & Sore',
     scheduleLabel: 'Senin - Sabtu',
-    slotId: 'hero-4',
+    photo: 'hero-cutout-2',
     summary: 'Kuota paling panjang untuk dua minggu penuh praktikum, bebas atur skip sebelum cut-off.',
   },
 ];

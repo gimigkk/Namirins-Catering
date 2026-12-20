@@ -1,23 +1,23 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #f1f5fa;
+  --bg-canvas: #fff5e8;
   --surface: #ffffff;
-  --surface-subtle: #edf2f8;
-  --border: #dfe6ef;
-  --border-strong: #c5d1e0;
-  --ink: #111827;
-  --ink-secondary: #374151;
-  --ink-muted: #526071;
-  --blue: #125ce0;
+  --surface-subtle: #f9ecdc;
+  --border: #ebd4b9;
+  --border-strong: #d7b99e;
+  --ink: #351513;
+  --ink-secondary: #56332a;
+  --ink-muted: #73554a;
+  --blue: #861826;
   --blue-hover: #0e4cc0;
-  --blue-soft: #e8f0fe;
+  --blue-soft: #ffe6bf;
   --red: #c42424;
   --red-hover: #a51c1c;
   --red-soft: #fdecec;
   --lime: #ccf45b;
   --lime-hover: #bef03f;
-  --dark: #141a24;
+  --dark: #491014;
   --dark-hover: #212a38;
   --emerald: #0f766e;
   --emerald-soft: #e6f6f4;
@@ -142,7 +142,7 @@
 .hero-blue-card {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(155deg, #1968f5 0%, #125ce0 58%, #0d4bc4 100%);
+  background: linear-gradient(155deg, #1968f5 0%, #861826 58%, #0d4bc4 100%);
   color: #ffffff;
   border-radius: var(--radius-card);
   box-shadow: 0 10px 26px rgba(18, 92, 224, 0.22);

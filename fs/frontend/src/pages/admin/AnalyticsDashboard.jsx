@@ -24,7 +24,7 @@ import {
   summarizeForecastRows,
 } from './analyticsPresentation.js';
 
-const field = 'min-h-[42px] rounded-lg border border-[#DFE6EF] bg-white px-2.5 text-sm text-[#111827] min-w-0';
+const field = 'min-h-[42px] rounded-lg border border-[#ebd4b9] bg-white px-2.5 text-sm text-[#351513] min-w-0';
 
 const technicalStateLabel = {
   empty: 'Belum ada data',
@@ -78,7 +78,7 @@ function useAnalytics(load, dependencies) {
 function RequestState({ request }) {
   return (
     <>
-      {request.loading && <p role="status" className="text-sm text-[#526071]">Memuat data…</p>}
+      {request.loading && <p role="status" className="text-sm text-[#73554a]">Memuat data…</p>}
       {request.error && (
         <p role="alert" className="text-sm text-[#C42424]">
           {request.error} {request.data && ' · Menampilkan data terakhir.'}{' '}
@@ -105,12 +105,12 @@ function SourceBadge({ source }) {
 
 function MetricCard({ title, value, subtext }) {
   return (
-    <div className="min-w-0 rounded-xl bg-[#F4F7FC] p-3">
-      <div className="text-xs text-[#526071] leading-snug">{title}</div>
-      <div className="mt-0.5 text-lg sm:text-xl font-extrabold text-[#111827] tabular-nums break-words">
+    <div className="min-w-0 rounded-xl bg-[#faecdb] p-3">
+      <div className="text-xs text-[#73554a] leading-snug">{title}</div>
+      <div className="mt-0.5 text-lg sm:text-xl font-extrabold text-[#351513] tabular-nums break-words">
         {value}
       </div>
-      {subtext && <div className="mt-0.5 text-[11px] text-[#526071] truncate">{subtext}</div>}
+      {subtext && <div className="mt-0.5 text-[11px] text-[#73554a] truncate">{subtext}</div>}
     </div>
   );
 }
@@ -173,10 +173,10 @@ function ForecastPanel() {
     <section className="surface-card p-4 sm:p-5 space-y-4 min-w-0" aria-labelledby="ds-forecast-title">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 id="ds-forecast-title" className="font-extrabold text-base text-[#111827]">
+          <h2 id="ds-forecast-title" className="font-extrabold text-base text-[#351513]">
             Perkiraan Porsi Masak
           </h2>
-          <p className="text-xs text-[#526071] mt-0.5">
+          <p className="text-xs text-[#73554a] mt-0.5">
             Total belanja bahan dan perkiraan kebutuhan porsi Pagi &amp; Sore per hari.
           </p>
         </div>
@@ -254,7 +254,7 @@ function ForecastPanel() {
             </div>
           )}
 
-          <p className="text-xs font-semibold text-[#334155]">
+          <p className="text-xs font-semibold text-[#593931]">
             Periode tampil: {formatDateRange(edition.cycle_start, edition.cycle_end)}
             {dorm !== 'all' ? ` · ${dorm}` : ''}
           </p>
@@ -287,7 +287,7 @@ function ForecastPanel() {
           </div>
 
           {summary.busiestDay && (
-            <div className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-3 text-xs text-[#1E3A8A] space-y-1">
+            <div className="rounded-xl border border-[#f2c988] bg-[#EFF6FF] p-3 text-xs text-[#1E3A8A] space-y-1">
               <p className="font-bold">Ringkasan untuk rencana belanja &amp; tenaga dapur</p>
               <p className="leading-relaxed">
                 Hari terpadat: <strong>{formatDayWithWeekday(summary.busiestDay.date)} ({formatInt(summary.busiestDay.total)} porsi)</strong>
@@ -308,33 +308,33 @@ function ForecastPanel() {
           <div className="h-[250px] w-full min-w-0">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={displayRows} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="forecast_date" tickFormatter={formatShortDate} tick={{ fill: '#526071', fontSize: 10 }} />
-                <YAxis tick={{ fill: '#526071', fontSize: 11 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#efddc8" vertical={false} />
+                <XAxis dataKey="forecast_date" tickFormatter={formatShortDate} tick={{ fill: '#73554a', fontSize: 10 }} />
+                <YAxis tick={{ fill: '#73554a', fontSize: 11 }} />
                 <Tooltip
                   labelFormatter={formatDayWithWeekday}
                   formatter={(value, name) => [`${formatInt(value)} porsi`, name]}
-                  contentStyle={{ borderRadius: 12, borderColor: '#DFE6EF', fontSize: 12 }}
+                  contentStyle={{ borderRadius: 12, borderColor: '#ebd4b9', fontSize: 12 }}
                 />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar isAnimationActive={false} dataKey="morning" name="Makan Pagi" fill="#125CE0" radius={[6, 6, 0, 0]} />
-                <Bar isAnimationActive={false} dataKey="afternoon" name="Makan Sore" fill="#141A24" radius={[6, 6, 0, 0]} />
+                <Bar isAnimationActive={false} dataKey="morning" name="Makan Pagi" fill="#861826" radius={[6, 6, 0, 0]} />
+                <Bar isAnimationActive={false} dataKey="afternoon" name="Makan Sore" fill="#491014" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
 
-          <p className="text-xs text-[#526071]">
-            Jumlah masak hari ini tetap ikuti tab <strong className="text-[#111827]">Manifes</strong>.
+          <p className="text-xs text-[#73554a]">
+            Jumlah masak hari ini tetap ikuti tab <strong className="text-[#351513]">Manifes</strong>.
           </p>
 
-          <details className="rounded-xl border border-[#DFE6EF] bg-[#F8FAFC] p-3 text-xs text-[#334155]">
-            <summary className="cursor-pointer font-bold text-[#111827]">
+          <details className="rounded-xl border border-[#ebd4b9] bg-[#fff8ef] p-3 text-xs text-[#593931]">
+            <summary className="cursor-pointer font-bold text-[#351513]">
               Lihat angka perkiraan per hari {dorm !== 'all' ? `(${dorm})` : ''}
             </summary>
             <div className="mt-2 overflow-x-auto">
-              <table className="w-full text-xs text-left text-[#111827]">
+              <table className="w-full text-xs text-left text-[#351513]">
                 <thead>
-                  <tr className="text-[#526071]">
+                  <tr className="text-[#73554a]">
                     <th className="py-1.5 pr-2">Tanggal</th>
                     <th className="py-1.5 px-2 text-right">Pagi</th>
                     <th className="py-1.5 px-2 text-right">Sore</th>
@@ -343,7 +343,7 @@ function ForecastPanel() {
                 </thead>
                 <tbody>
                   {summary.daily.map((row) => (
-                    <tr key={row.forecast_date} className="border-t border-[#E2E8F0]">
+                    <tr key={row.forecast_date} className="border-t border-[#efddc8]">
                       <td className="py-1.5 pr-2 font-medium">{formatDayWithWeekday(row.forecast_date)}</td>
                       <td className="py-1.5 px-2 text-right tabular-nums">
                         {row.morning == null ? '—' : formatInt(row.morning)}
@@ -366,24 +366,24 @@ function ForecastPanel() {
           </details>
 
           <RequestState request={evaluation} />
-          <div className="rounded-xl bg-[#F4F7FC] p-3 text-xs text-[#334155] space-y-1">
-            <p className="font-bold text-[#111827]">Ketepatan perkiraan</p>
+          <div className="rounded-xl bg-[#faecdb] p-3 text-xs text-[#593931] space-y-1">
+            <p className="font-bold text-[#351513]">Ketepatan perkiraan</p>
             {accuracyText ? (
               <p>{accuracyText}</p>
             ) : (
-              <p className="text-[#526071]">
+              <p className="text-[#73554a]">
                 Tingkat ketepatan dihitung otomatis setelah tanggal makan pada periode ini selesai.
               </p>
             )}
           </div>
 
-          <details className="rounded-xl border border-[#DFE6EF] p-3 text-xs text-[#334155] space-y-2">
-            <summary className="cursor-pointer font-semibold text-[#526071]">
+          <details className="rounded-xl border border-[#ebd4b9] p-3 text-xs text-[#593931] space-y-2">
+            <summary className="cursor-pointer font-semibold text-[#73554a]">
               Detail teknis &amp; statistik model (untuk tim &amp; evaluasi)
             </summary>
-            <div className="mt-2 space-y-1.5 text-[#526071]">
+            <div className="mt-2 space-y-1.5 text-[#73554a]">
               <p>
-                Model: <strong className="text-[#111827]">{edition.model_name}</strong> · Sumber:{' '}
+                Model: <strong className="text-[#351513]">{edition.model_name}</strong> · Sumber:{' '}
                 {edition.source} · Status: {technicalStateLabel[forecast.data.state] ?? forecast.data.state}
               </p>
               <p>
@@ -395,8 +395,8 @@ function ForecastPanel() {
                 {edition.training_start ?? '—'} – {edition.training_end ?? '—'}
               </p>
               {edition.comparison?.holdout?.models && (
-                <div className="pt-1 border-t border-[#E2E8F0] space-y-0.5">
-                  <p className="font-semibold text-[#334155]">Perbandingan holdout model:</p>
+                <div className="pt-1 border-t border-[#efddc8] space-y-0.5">
+                  <p className="font-semibold text-[#593931]">Perbandingan holdout model:</p>
                   {Object.entries(edition.comparison.holdout.models).map(([name, report]) => (
                     <p key={name}>
                       {name}: MAE {formatDecimal(report.total?.mae, 3)} · RMSE{' '}
@@ -407,8 +407,8 @@ function ForecastPanel() {
                 </div>
               )}
               {metrics ? (
-                <div className="pt-1 border-t border-[#E2E8F0] space-y-0.5">
-                  <p className="font-semibold text-[#334155]">Evaluasi aktual edisi ini:</p>
+                <div className="pt-1 border-t border-[#efddc8] space-y-0.5">
+                  <p className="font-semibold text-[#593931]">Evaluasi aktual edisi ini:</p>
                   <p>
                     Total: MAE {formatDecimal(metrics.total?.mae, 3)} porsi · RMSE{' '}
                     {formatDecimal(metrics.total?.rmse, 3)} porsi · MAPE{' '}
@@ -432,7 +432,7 @@ function ForecastPanel() {
                   ).
                 </p>
               )}
-              <p className="pt-1 border-t border-[#E2E8F0]">
+              <p className="pt-1 border-t border-[#efddc8]">
                 Job terakhir: {job.data?.job?.status ?? 'Belum ada'}
                 {job.data?.job?.error_code ? ` · ${job.data.job.error_code}` : ''}
                 {activeJob && job.data?.job?.next_attempt_at
@@ -444,13 +444,13 @@ function ForecastPanel() {
         </>
       ) : (
         !forecast.loading && (
-          <p className="text-sm text-[#526071]">Belum ada perkiraan porsi yang diterbitkan.</p>
+          <p className="text-sm text-[#73554a]">Belum ada perkiraan porsi yang diterbitkan.</p>
         )
       )}
 
-      <div className="border-t border-[#DFE6EF] pt-3 space-y-2">
+      <div className="border-t border-[#ebd4b9] pt-3 space-y-2">
         <RequestState request={job} />
-        <p className="text-xs text-[#526071]">{jobText}</p>
+        <p className="text-xs text-[#73554a]">{jobText}</p>
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
@@ -460,12 +460,12 @@ function ForecastPanel() {
           >
             {submitting ? 'Memproses…' : 'Perbarui perkiraan'}
           </button>
-          <span className="text-[11px] text-[#526071]">
+          <span className="text-[11px] text-[#73554a]">
             Aman — tidak mengubah pesanan pelanggan.
           </span>
         </div>
         {notice && (
-          <p role="status" className="text-xs font-medium text-[#111827]">
+          <p role="status" className="text-xs font-medium text-[#351513]">
             {notice}
           </p>
         )}
@@ -520,10 +520,10 @@ function SkipPanel() {
     <section className="surface-card p-4 sm:p-5 space-y-4 min-w-0" aria-labelledby="ds-skip-title">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 id="ds-skip-title" className="font-extrabold text-base text-[#111827]">
+          <h2 id="ds-skip-title" className="font-extrabold text-base text-[#351513]">
             Kebiasaan Libur (Skip) Pelanggan
           </h2>
-          <p className="text-xs text-[#526071] mt-0.5">
+          <p className="text-xs text-[#73554a] mt-0.5">
             Seberapa sering pelanggan membatalkan makan agar dapur tidak masak berlebih.
           </p>
         </div>
@@ -624,14 +624,14 @@ function SkipPanel() {
       {data && skipInfo && (
         <>
           <div className="space-y-0.5 text-xs">
-            <p className="font-semibold text-[#334155]">{skipInfo.periodText}</p>
+            <p className="font-semibold text-[#593931]">{skipInfo.periodText}</p>
             {skipInfo.truncatedPeriodNote && (
-              <p className="text-[#526071]">{skipInfo.truncatedPeriodNote}</p>
+              <p className="text-[#73554a]">{skipInfo.truncatedPeriodNote}</p>
             )}
           </div>
 
           {data.coverage.complete_days === 0 ? (
-            <div className="rounded-xl border border-[#DFE6EF] bg-[#F8FAFC] p-4 text-sm text-[#526071]">
+            <div className="rounded-xl border border-[#ebd4b9] bg-[#fff8ef] p-4 text-sm text-[#73554a]">
               {data.source === 'operational'
                 ? 'Belum ada hari dengan catatan dapur lengkap. Data akan muncul otomatis setelah sesi makan selesai.'
                 : 'Belum ada data contoh yang dimuat.'}
@@ -665,10 +665,10 @@ function SkipPanel() {
                 <MetricCard title="Total terjadwal" value={`${formatInt(data.totals.scheduled_count)} porsi`} />
               </div>
 
-              <p className="text-xs text-[#334155] leading-relaxed">{skipInfo.plainRateSentence}</p>
+              <p className="text-xs text-[#593931] leading-relaxed">{skipInfo.plainRateSentence}</p>
 
               {skipInfo.scheduled === 0 ? (
-                <div className="rounded-xl border border-[#DFE6EF] bg-[#F8FAFC] p-3 text-xs text-[#526071]">
+                <div className="rounded-xl border border-[#ebd4b9] bg-[#fff8ef] p-3 text-xs text-[#73554a]">
                   Tidak ada jadwal makan pada filter ini.
                 </div>
               ) : !skipInfo.hasAnySkip ? (
@@ -681,7 +681,7 @@ function SkipPanel() {
               ) : (
                 <>
                   <div className="space-y-1">
-                    <p className="text-xs font-bold text-[#334155]">Tren persentase skip harian</p>
+                    <p className="text-xs font-bold text-[#593931]">Tren persentase skip harian</p>
                     <div className="h-[210px] w-full min-w-0">
                       <ResponsiveContainer width="100%" height="100%">
                         <LineChart
@@ -691,24 +691,24 @@ function SkipPanel() {
                           }))}
                           margin={{ top: 8, right: 8, left: -14, bottom: 0 }}
                         >
-                          <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                          <CartesianGrid strokeDasharray="3 3" stroke="#efddc8" />
                           <XAxis
                             dataKey="metric_date"
                             tickFormatter={formatShortDate}
-                            tick={{ fill: '#526071', fontSize: 10 }}
+                            tick={{ fill: '#73554a', fontSize: 10 }}
                           />
-                          <YAxis unit="%" tick={{ fill: '#526071', fontSize: 10 }} />
+                          <YAxis unit="%" tick={{ fill: '#73554a', fontSize: 10 }} />
                           <Tooltip
                             labelFormatter={formatDayWithWeekday}
                             formatter={(v) => [`${formatDecimal(v, 2)}%`, 'Persentase skip']}
-                            contentStyle={{ borderRadius: 12, borderColor: '#DFE6EF', fontSize: 12 }}
+                            contentStyle={{ borderRadius: 12, borderColor: '#ebd4b9', fontSize: 12 }}
                           />
                           <Line
                             isAnimationActive={false}
                             name="Persentase skip"
                             type="monotone"
                             dataKey="rate"
-                            stroke="#125CE0"
+                            stroke="#861826"
                             strokeWidth={2}
                             dot={false}
                             connectNulls={false}
@@ -719,7 +719,7 @@ function SkipPanel() {
                   </div>
 
                   <div className="space-y-1">
-                    <p className="text-xs font-bold text-[#334155]">Perbandingan skip per lokasi &amp; waktu</p>
+                    <p className="text-xs font-bold text-[#593931]">Perbandingan skip per lokasi &amp; waktu</p>
                     <div className="h-[210px] w-full min-w-0">
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart
@@ -727,24 +727,24 @@ function SkipPanel() {
                           layout="vertical"
                           margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
                         >
-                          <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" horizontal={false} />
-                          <XAxis type="number" unit="%" tick={{ fill: '#526071', fontSize: 11 }} />
+                          <CartesianGrid strokeDasharray="3 3" stroke="#efddc8" horizontal={false} />
+                          <XAxis type="number" unit="%" tick={{ fill: '#73554a', fontSize: 11 }} />
                           <YAxis
                             type="category"
                             dataKey="dorm"
                             width={88}
-                            tick={{ fill: '#111827', fontSize: 11, fontWeight: 700 }}
+                            tick={{ fill: '#351513', fontSize: 11, fontWeight: 700 }}
                           />
                           <Tooltip
                             formatter={(v, name) => [`${formatDecimal(v, 2)}%`, name]}
-                            contentStyle={{ borderRadius: 12, borderColor: '#DFE6EF', fontSize: 12 }}
+                            contentStyle={{ borderRadius: 12, borderColor: '#ebd4b9', fontSize: 12 }}
                           />
                           <Legend wrapperStyle={{ fontSize: 12 }} />
                           <Bar
                             isAnimationActive={false}
                             dataKey="morning"
                             name="Makan Pagi"
-                            fill="#125CE0"
+                            fill="#861826"
                             radius={[0, 6, 6, 0]}
                           />
                           <Bar
@@ -762,9 +762,9 @@ function SkipPanel() {
               )}
 
               <div className="overflow-x-auto">
-                <table className="w-full text-xs text-left text-[#111827]">
+                <table className="w-full text-xs text-left text-[#351513]">
                   <thead>
-                    <tr className="text-[#526071]">
+                    <tr className="text-[#73554a]">
                       <th className="py-1.5 pr-2">Lokasi &amp; waktu</th>
                       <th className="py-1.5 px-2 text-right">Skip</th>
                       <th className="py-1.5 px-2 text-right">Terjadwal</th>
@@ -773,7 +773,7 @@ function SkipPanel() {
                   </thead>
                   <tbody>
                     {breakdown.map((r) => (
-                      <tr key={r.dorm_cluster + r.session} className="border-t border-[#DFE6EF]">
+                      <tr key={r.dorm_cluster + r.session} className="border-t border-[#ebd4b9]">
                         <td className="py-1.5 pr-2">
                           {r.dorm_cluster} · {sessionShortLabel(r.session)}
                         </td>
@@ -787,7 +787,7 @@ function SkipPanel() {
                   </tbody>
                 </table>
                 {hasZeroScheduleRow && (
-                  <p className="mt-1 text-[11px] text-[#526071]">
+                  <p className="mt-1 text-[11px] text-[#73554a]">
                     Tanda &ldquo;—&rdquo; berarti tidak ada jadwal pada lokasi &amp; waktu tersebut.
                   </p>
                 )}
@@ -797,10 +797,10 @@ function SkipPanel() {
                 <div
                   className={`rounded-xl border p-3 text-xs leading-relaxed ${
                     skipInfo.advice.tone === 'blue'
-                      ? 'bg-[#EFF6FF] border-[#BFDBFE] text-[#1E3A8A]'
+                      ? 'bg-[#EFF6FF] border-[#f2c988] text-[#1E3A8A]'
                       : skipInfo.advice.tone === 'teal'
                         ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]'
-                        : 'bg-[#F8FAFC] border-[#DFE6EF] text-[#526071]'
+                        : 'bg-[#fff8ef] border-[#ebd4b9] text-[#73554a]'
                   }`}
                 >
                   {skipInfo.advice.text}
@@ -809,11 +809,11 @@ function SkipPanel() {
             </>
           )}
 
-          <details className="rounded-xl border border-[#DFE6EF] p-3 text-xs text-[#334155]">
-            <summary className="cursor-pointer font-semibold text-[#526071]">
+          <details className="rounded-xl border border-[#ebd4b9] p-3 text-xs text-[#593931]">
+            <summary className="cursor-pointer font-semibold text-[#73554a]">
               Detail teknis cakupan data (untuk tim &amp; evaluasi)
             </summary>
-            <div className="mt-2 space-y-1 text-[#526071]">
+            <div className="mt-2 space-y-1 text-[#73554a]">
               <p>
                 Sumber: {data.source} · Status: {technicalStateLabel[data.state] ?? data.state}
               </p>

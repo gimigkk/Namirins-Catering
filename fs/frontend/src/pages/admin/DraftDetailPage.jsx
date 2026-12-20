@@ -118,17 +118,17 @@ export function DraftDetailPage({
       </AdminHeader>
       {/* Degraded / Retraction / Cutoff Warnings (Never color-only: explicit icon + text) */}
       {isDegraded && (
-        <div className="surface-card p-3.5 border-l-4 border-l-[#125CE0] text-sm text-[#111827]" role="status">
+        <div className="surface-card p-3.5 border-l-4 border-l-[#861826] text-sm text-[#351513]" role="status">
           <strong className="font-extrabold">Perlu tinjauan manual.</strong> Baca pesan pelanggan dan pilih tindakan di bawah.
         </div>
       )}
       {draft.retraction_hint && (
-        <div className="surface-card p-3.5 border-l-4 border-l-[#D97706] text-sm text-[#111827]" role="status">
+        <div className="surface-card p-3.5 border-l-4 border-l-[#D97706] text-sm text-[#351513]" role="status">
           <strong className="font-extrabold">Indikasi Pembatalan Pesan:</strong> Pelanggan mengirim pesan lanjutan yang mungkin menarik permintaan sebelumnya.
         </div>
       )}
       {draft.rejected_slots?.length > 0 && (
-        <div className="surface-card p-3.5 border-l-4 border-l-[#C42424] text-sm text-[#111827]" role="status">
+        <div className="surface-card p-3.5 border-l-4 border-l-[#C42424] text-sm text-[#351513]" role="status">
           <strong className="font-extrabold">Slot Melewati Batas Cut-off:</strong>{' '}
           {draft.rejected_slots
             .map((s) => `${s.date} (${s.session === 'morning' ? 'Pagi' : 'Sore'})`)
@@ -177,15 +177,15 @@ export function DraftDetailPage({
                 <div className="flex items-center gap-3">
                   <Avatar name={customer.full_name} size="md" />
                   <div className="min-w-0">
-                    <h2 className="text-[15px] font-extrabold text-[#111827] truncate">
+                    <h2 className="text-[15px] font-extrabold text-[#351513] truncate">
                       {customer.full_name}
                     </h2>
-                    <p className="text-xs text-[#526071] font-medium truncate">
+                    <p className="text-xs text-[#73554a] font-medium truncate">
                       {customer.room_detail || customer.dorm_cluster}
                     </p>
                   </div>
                 </div>
-                <p className="mt-3 text-[13px] text-[#374151] leading-relaxed">
+                <p className="mt-3 text-[13px] text-[#56332a] leading-relaxed">
                   {customer.package_name} · Sisa {customer.remaining_quota} porsi
                   {customer.dietary_notes && <span className="block">{customer.dietary_notes}</span>}
                 </p>
@@ -204,14 +204,14 @@ export function DraftDetailPage({
               </>
             ) : (
               <form onSubmit={handleQuickLink} className="space-y-3">
-                <p className="text-sm font-extrabold text-[#111827]">
+                <p className="text-sm font-extrabold text-[#351513]">
                   Nomor WA Belum Terdaftar ({draft.chat_key})
                 </p>
-                <p className="text-xs text-[#526071]">
+                <p className="text-xs text-[#73554a]">
                   Tautkan atau daftarkan pelanggan agar perubahan daftar masak dapat disimpan.
                 </p>
                 <div>
-                  <label htmlFor="quick-link-name" className="block text-xs font-bold text-[#374151] mb-1">
+                  <label htmlFor="quick-link-name" className="block text-xs font-bold text-[#56332a] mb-1">
                     Nama Pelanggan
                   </label>
                   <input
@@ -221,11 +221,11 @@ export function DraftDetailPage({
                     placeholder="Nama lengkap mahasiswa"
                     value={linkName}
                     onChange={(e) => setLinkName(e.target.value)}
-                    className="w-full min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] text-sm"
+                    className="w-full min-h-[44px] px-3 rounded-xl border border-[#d7b99e] text-sm"
                   />
                 </div>
                 <div>
-                  <label htmlFor="quick-link-phone" className="block text-xs font-bold text-[#374151] mb-1">
+                  <label htmlFor="quick-link-phone" className="block text-xs font-bold text-[#56332a] mb-1">
                     Nomor WhatsApp (628...)
                   </label>
                   <input
@@ -234,7 +234,7 @@ export function DraftDetailPage({
                     required
                     value={linkPhone}
                     onChange={(e) => setLinkPhone(e.target.value)}
-                    className="w-full min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] text-sm"
+                    className="w-full min-h-[44px] px-3 rounded-xl border border-[#d7b99e] text-sm"
                   />
                 </div>
                 <button type="submit" disabled={busy} className="btn-primary-blue w-full">
@@ -268,15 +268,15 @@ export function DraftDetailPage({
                 ))}
                 {customer && <div className="flex justify-between px-4 gap-3">
                   <span>Sisa kuota {firstName}</span>
-                  <span className="font-semibold text-[#125CE0]">{customer.remaining_quota}
+                  <span className="font-semibold text-[#861826]">{customer.remaining_quota}
                     {delta ? ' → ' + (Number(customer.remaining_quota) + delta) : ''} porsi{!delta && ' · tetap'}</span>
                 </div>}
               </div>
             )}
-            {held ? <p className="px-1 text-xs text-[#526071]">Bot tetap dijeda. Tidak ada konfirmasi otomatis.</p> :
-              <label className="flex items-center gap-2 px-1 min-h-11 text-[13px] text-[#374151]">
+            {held ? <p className="px-1 text-xs text-[#73554a]">Bot tetap dijeda. Tidak ada konfirmasi otomatis.</p> :
+              <label className="flex items-center gap-2 px-1 min-h-11 text-[13px] text-[#56332a]">
                 <input type="checkbox" checked={sendReceipt} onChange={e => setSendReceipt(e.target.checked)}
-                  className="size-4 accent-[#125CE0]" />
+                  className="size-4 accent-[#861826]" />
                 Kirim konfirmasi WhatsApp
               </label>}
           </section>
@@ -334,7 +334,7 @@ export function DraftDetailPage({
               type="button"
               disabled={busy}
               onClick={() => setRejectConfirmOpen(true)}
-              className="min-h-[44px] px-3 text-xs font-bold text-[#526071] hover:text-[#C42424] rounded-xl transition-colors"
+              className="min-h-[44px] px-3 text-xs font-bold text-[#73554a] hover:text-[#C42424] rounded-xl transition-colors"
             >
               Tolak dan arsipkan
             </button>

@@ -16,7 +16,7 @@
 .manifest-top .admin-heading-sub {
   margin: 4px 0 0;
   font-size: 12.5px;
-  color: #526071;
+  color: #73554a;
 }
 
 .manifest-controls {
@@ -45,7 +45,7 @@
   border-radius: 10px;
   border: 0;
   background: transparent;
-  color: #374151;
+  color: #56332a;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -54,8 +54,8 @@
 }
 
 .manifest-date-step:hover {
-  background: #f1f5fa;
-  color: #111827;
+  background: #fff5e8;
+  color: #351513;
 }
 
 .manifest-date-trigger {
@@ -78,7 +78,7 @@
 }
 
 .manifest-date-trigger:hover {
-  background: #f1f5fa;
+  background: #fff5e8;
 }
 
 .manifest-today-link {
@@ -113,7 +113,7 @@
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: #526071;
+  color: #73554a;
   font-size: 12.5px;
   font-weight: 500;
   white-space: nowrap;
@@ -121,12 +121,12 @@
 }
 
 .manifest-session-tab:hover {
-  color: #111827;
+  color: #351513;
 }
 
 .manifest-session-tab[aria-selected="true"] {
   background: #ffffff;
-  color: #111827;
+  color: #351513;
   font-weight: 600;
   box-shadow: 0 1px 4px rgba(17, 24, 39, 0.08);
 }
@@ -308,7 +308,7 @@
   border-radius: 9999px;
   border: 1px solid var(--border-strong);
   background: #ffffff;
-  color: #374151;
+  color: #56332a;
   font-size: 12.5px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -343,13 +343,13 @@
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #526071;
+  color: #73554a;
 }
 
 .manifest-section-meta {
   font-size: 12px;
   font-weight: 500;
-  color: #526071;
+  color: #73554a;
   font-variant-numeric: tabular-nums;
   display: inline-flex;
   align-items: center;
@@ -380,13 +380,13 @@
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: #526071;
+  color: #73554a;
   text-align: left;
   transition: color 140ms ease;
 }
 
 .manifest-collapse-trigger:hover {
-  color: #111827;
+  color: #351513;
 }
 
 /* Auto Search (>= 12 rows only) */
@@ -398,7 +398,7 @@
   border: 1px solid var(--border);
   background: #ffffff;
   font-size: 13.5px;
-  color: #111827;
+  color: #351513;
   box-shadow: var(--shadow-card);
 }
 
@@ -436,7 +436,7 @@
 }
 
 .manifest-row-btn:hover {
-  background: #f7fafe;
+  background: #fff8ed;
 }
 
 .manifest-row-main {
@@ -462,13 +462,13 @@
 }
 
 .manifest-row-btn[data-muted="true"] .manifest-row-name {
-  color: #526071;
+  color: #73554a;
 }
 
 .manifest-row-sub {
   margin: 2px 0 0;
   font-size: 12.5px;
-  color: #526071;
+  color: #73554a;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -488,7 +488,7 @@
 .manifest-row-tag {
   font-size: 12px;
   font-weight: 500;
-  color: #526071;
+  color: #73554a;
 }
 
 .manifest-row-tag[data-tone="delivered"] {
@@ -544,16 +544,16 @@
 .manifest-status-option strong {
   font-size: 14px;
   font-weight: 600;
-  color: #111827;
+  color: #351513;
 }
 
 .manifest-status-option[aria-pressed="true"] strong {
-  color: #0f47b5;
+  color: #791424;
 }
 
 .manifest-status-option span {
   font-size: 11.5px;
-  color: #526071;
+  color: #73554a;
   line-height: 1.3;
 }
 
@@ -577,7 +577,7 @@
 .manifest-state-card p {
   margin: 0;
   font-size: 13px;
-  color: #526071;
+  color: #73554a;
   max-width: 340px;
 }
 
@@ -601,7 +601,7 @@
   border: 0;
   border-radius: 12px;
   background: transparent;
-  color: #526071;
+  color: #73554a;
   font-size: 12.5px;
   font-weight: 600;
   display: inline-flex;
@@ -612,7 +612,7 @@
 }
 
 .manifest-copy-link:hover:not(:disabled) {
-  color: #111827;
+  color: #351513;
   text-decoration: underline;
 }
 
@@ -703,7 +703,7 @@
     grid-template-columns: minmax(0, 1fr) 52px;
     padding: 2px 8px 6px;
     font-size: 12px;
-    color: #e2efff;
+    color: #ffe8c6;
     text-align: right;
   }
 

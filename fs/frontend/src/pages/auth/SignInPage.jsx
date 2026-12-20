@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import logo from '../../assets/namirims-logo.png';
-import meal from '../../assets/food/hero-1.jpg';
+import meal from '../../assets/food/hero-2.jpg';
 import { IconArrowLeft } from '../../components/Icons.jsx';
 import { AuthModal } from './AuthModal.jsx';
 import { GoogleSignIn } from './GoogleSignIn.jsx';
@@ -15,9 +15,9 @@ export function SignInPage({ onAuthenticated, onBack, hasPackage }) {
   }, [onAuthenticated]);
 
   return (
-    <main className="min-h-dvh w-full flex flex-col items-center justify-center p-4">
+    <main className="entry min-h-dvh w-full flex flex-col items-center justify-center p-4">
       <div className="w-full max-w-[420px]" inert={Boolean(manual)}>
-        <button type="button" className="mb-3 min-h-11 flex items-center gap-2 text-sm font-bold text-[#526071]" onClick={onBack}>
+        <button type="button" className="mb-3 min-h-11 flex items-center gap-2 text-sm font-bold text-[#73554a]" onClick={onBack}>
           <IconArrowLeft className="w-4 h-4" /> Beranda
         </button>
         <div className="surface-card text-center overflow-hidden">
@@ -30,20 +30,20 @@ export function SignInPage({ onAuthenticated, onBack, hasPackage }) {
             ) : (
               <>
                 <h1 className="text-[28px] font-extrabold tracking-tight">Selamat datang</h1>
-                <p className="mt-2 mb-6 text-sm text-[#526071]">
+                <p className="mt-2 mb-6 text-sm text-[#73554a]">
                   {hasPackage ? 'Masuk untuk melanjutkan pesanan paket pilihanmu.' : 'Masuk untuk memesan paket dan mengatur jadwal makanmu.'}
                 </p>
                 {!manual && <GoogleSignIn onResult={handleGoogle} />}
                 <button type="button" onClick={() => setManual('student')} className="btn-primary-blue w-full text-sm">
                   Masuk dengan nomor WhatsApp
                 </button>
-                <p className="mt-3 text-sm text-[#526071]">
+                <p className="mt-3 text-sm text-[#73554a]">
                   Belum punya akun?{' '}
-                  <button type="button" onClick={() => setManual('register')} className="min-h-11 font-bold text-[#125CE0]">
+                  <button type="button" onClick={() => setManual('register')} className="min-h-11 font-bold text-[#861826]">
                     Daftar
                   </button>
                 </p>
-                <button type="button" onClick={() => setManual('admin')} className="min-h-11 text-sm font-semibold text-[#526071]">
+                <button type="button" onClick={() => setManual('admin')} className="min-h-11 text-sm font-semibold text-[#73554a]">
                   Masuk sebagai Admin
                 </button>
               </>

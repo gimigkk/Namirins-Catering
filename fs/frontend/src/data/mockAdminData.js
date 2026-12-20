@@ -5,7 +5,7 @@ const names = ['Alya Putri', 'Raka Pratama', 'Nadia Sari', 'Dimas Saputra', 'Int
 const clusters = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const dateAt = (offset) => new Date(Date.UTC(2026, 11, 19 + offset)).toISOString().slice(0, 10);
 
-const packages = [{ id: 'pkg-1', name: 'Paket Reguler', meals_included: 20, price_idr: 300000 }];
+const packages = [{ id: 'pkg-1', sessions_allowed: ['morning', 'afternoon'], name: 'Paket Reguler', meals_included: 20, price_idr: 300000 }];
 const customers = names.map((name, i) => ({
   id: 'cust-' + i, full_name: name, phone: '62000000000' + i,
   dorm_cluster: clusters[i], room_detail: clusters[i] + ' / ' + (101 + i),

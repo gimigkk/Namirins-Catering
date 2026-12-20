@@ -8,7 +8,7 @@ const SQUASH_PER_PX_PER_SEC = 0.0011;
 const SQUASH_MAX = 1.6;
 const SCALE_TAU = 0.085;
 
-const COLOR_RED = '#C81D08';
+const COLOR_RED = '#851827';
 const COLOR_YELLOW = '#FCE130';
 const COLOR_INK = '#240905';
 

@@ -192,7 +192,7 @@
   font-weight: 500;
 }
 .load-heading button {
-  color: #075bcf;
+  color: #811925;
   min-height: 44px;
   font-size: 13px;
   font-weight: 600;
@@ -269,7 +269,7 @@
   .meal-buildings table { width: 100%; text-align: right; }
   .meal-buildings th { font-weight: 500; }
   .meal-buildings th:first-child { text-align: left; width: 40%; overflow-wrap: anywhere; }
-  .meal-buildings thead th { padding-block: 12px 6px; color: #e2efff; font-size: 12px; }
+  .meal-buildings thead th { padding-block: 12px 6px; color: #ffe8c6; font-size: 12px; }
   .meal-buildings tbody tr { height: 25px; }
   .meal-buildings td:last-child { font-weight: 600; }
   .meal-breakdown { row-gap: 8px; }
@@ -296,12 +296,12 @@
 
 @media (max-width: 639px) {
   .kitchen-load {
-    --load-blue: #4059ff;
+    --load-blue: #8e1929;
     padding: 12px 15px 16px;
   }
   .load-heading { margin: 0 0 4px; }
   .load-heading h2 { font-size: 16px; }
-  .load-heading button { font-size: 12px; color: #4052c6; }
+  .load-heading button { font-size: 12px; color: #78131e; }
   .load-grid {
     grid-template-columns: 40px repeat(7, minmax(0, 1fr));
     align-items: center;
@@ -321,7 +321,7 @@
   }
   .load-grid button[aria-pressed="true"] .load-icon { background: var(--load-blue); }
   .load-grid button[aria-current]:not([aria-pressed="true"]) .load-icon {
-    background: #eef1ff;
+    background: #fff1db;
   }
   .home-day-summary {
     margin: 7px 0 12px;

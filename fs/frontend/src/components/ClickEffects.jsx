@@ -17,7 +17,7 @@ const SPARK_ANGLES = [
   (11 * Math.PI) / 6,
 ];
 
-const COLOR_RED = '#C81D08';
+const COLOR_RED = '#851827';
 const COLOR_YELLOW = '#FCE130';
 const COLOR_INK = '#240905';
 

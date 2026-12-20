@@ -123,8 +123,8 @@ export function CustomersAnalyticsPage({
     return (
       <div className="surface-card p-5 space-y-3" aria-busy="true" role="status">
         <div className="h-6 w-48 bg-[#E2E9F3] rounded animate-pulse" />
-        <div className="h-24 bg-[#EDF2F8] rounded-xl animate-pulse" />
-        <p className="text-xs text-[#526071]">Memuat data pelanggan dan prediksi dapur...</p>
+        <div className="h-24 bg-[#f9ecdc] rounded-xl animate-pulse" />
+        <p className="text-xs text-[#73554a]">Memuat data pelanggan dan prediksi dapur...</p>
       </div>
     );
   }
@@ -132,8 +132,8 @@ export function CustomersAnalyticsPage({
   if (uiState === 'error') {
     return (
       <div className="surface-card p-6 space-y-3" role="alert">
-        <h1 className="text-lg font-extrabold text-[#111827]">Data pelanggan gagal dimuat</h1>
-        <p className="text-sm text-[#526071]">
+        <h1 className="text-lg font-extrabold text-[#351513]">Data pelanggan gagal dimuat</h1>
+        <p className="text-sm text-[#73554a]">
           Gagal terhubung ke server untuk memuat data pelanggan.
         </p>
         {onRetryLoad && (
@@ -150,16 +150,16 @@ export function CustomersAnalyticsPage({
       <header className="flex items-end justify-between gap-3 flex-wrap">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-[24px] sm:text-[32px] font-extrabold text-[#111827] leading-[1.1] tracking-[-0.025em]">
+            <h1 className="text-[24px] sm:text-[32px] font-extrabold text-[#351513] leading-[1.1] tracking-[-0.025em]">
               Pelanggan &amp; Prediksi
             </h1>
             {isPreviewMode && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#E6EDF6] text-[#334155] text-[11px] font-bold">
+              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#E6EDF6] text-[#593931] text-[11px] font-bold">
                 Data Pratinjau
               </span>
             )}
           </div>
-          <p className="mt-1 text-xs font-semibold text-[#526071]">
+          <p className="mt-1 text-xs font-semibold text-[#73554a]">
             Direktori pelanggan aktif, persetujuan langganan, dan prediksi porsi dapur.
           </p>
         </div>
@@ -173,7 +173,7 @@ export function CustomersAnalyticsPage({
       </header>
 
       {/* 3-tab Sub Navigation */}
-      <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-[16px] bg-white border border-[#DFE6EF]" role="tablist">
+      <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-[16px] bg-white border border-[#ebd4b9]" role="tablist">
         {[
           { id: 'customers', label: `Pelanggan (${customers.length})` },
           { id: 'subscriptions', label: `Langganan (${pendingSubs.length})` },
@@ -187,8 +187,8 @@ export function CustomersAnalyticsPage({
             onClick={() => setSubTab(tab.id)}
             className={`min-h-[44px] px-2 rounded-[12px] text-xs font-extrabold transition-colors ${
               subTab === tab.id
-                ? 'bg-[#141A24] text-white'
-                : 'text-[#526071] hover:text-[#111827]'
+                ? 'bg-[#491014] text-white'
+                : 'text-[#73554a] hover:text-[#351513]'
             }`}
           >
             {tab.label}
@@ -209,12 +209,12 @@ export function CustomersAnalyticsPage({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cari nama, asrama, atau WA"
-              className="w-full min-h-[48px] px-4 rounded-2xl bg-white border border-[#DFE6EF] text-sm"
+              className="w-full min-h-[48px] px-4 rounded-2xl bg-white border border-[#ebd4b9] text-sm"
             />
           </div>
 
           {filteredCustomers.length === 0 ? (
-            <div className="surface-card p-6 text-center text-sm text-[#526071]">
+            <div className="surface-card p-6 text-center text-sm text-[#73554a]">
               {query.trim() ? `Tidak ada hasil untuk “${query.trim()}”.` : 'Belum ada pelanggan.'}
             </div>
           ) : (
@@ -225,31 +225,31 @@ export function CustomersAnalyticsPage({
                     <div className="flex items-center gap-3 min-w-0">
                       <Avatar name={cust.full_name} size="md" />
                       <div className="min-w-0">
-                        <p className="text-sm font-extrabold text-[#111827] truncate">
+                        <p className="text-sm font-extrabold text-[#351513] truncate">
                           {cust.full_name}
                         </p>
-                        <p className="text-xs text-[#526071] truncate">
+                        <p className="text-xs text-[#73554a] truncate">
                           {cust.room_detail}
                           {cust.phone ? ` · ${cust.phone}` : ''}
                         </p>
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="px-2.5 py-1 rounded-full bg-[#E8F0FE] text-[#0F47B5] text-xs font-extrabold tabular-nums">
+                      <span className="px-2.5 py-1 rounded-full bg-[#ffe6bf] text-[#791424] text-xs font-extrabold tabular-nums">
                         Sisa {cust.remaining_quota}
                       </span>
                       <button
                         type="button"
                         onClick={() => openEditModal(cust)}
                         aria-label={`Edit ${cust.full_name}`}
-                        className="w-11 h-11 rounded-xl bg-[#F1F5FA] hover:bg-[#DCE5F1] text-[#111827] inline-flex items-center justify-center"
+                        className="w-11 h-11 rounded-xl bg-[#fff5e8] hover:bg-[#DCE5F1] text-[#351513] inline-flex items-center justify-center"
                       >
                         <IconPencil className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
 
-                  <p className="text-xs text-[#374151]">
+                  <p className="text-xs text-[#56332a]">
                     <span className="font-bold">{cust.package_name}</span>
                     {cust.dietary_notes ? ` · ${cust.dietary_notes}` : ''}
                   </p>
@@ -278,10 +278,10 @@ export function CustomersAnalyticsPage({
         <section className="space-y-3" aria-label="Antrean persetujuan langganan">
           {pendingSubs.length === 0 ? (
             <div className="surface-card p-6 text-center space-y-1">
-              <p className="text-base font-extrabold text-[#111827]">
+              <p className="text-base font-extrabold text-[#351513]">
                 Tidak ada pengajuan langganan menunggu
               </p>
-              <p className="text-sm text-[#526071]">
+              <p className="text-sm text-[#73554a]">
                 Pengajuan paket baru dari Portal Mahasiswa atau WhatsApp akan muncul di sini.
               </p>
             </div>
@@ -294,19 +294,19 @@ export function CustomersAnalyticsPage({
                       <span className="inline-block px-2.5 py-0.5 rounded-md bg-[#FEF3C7] text-[#92400E] text-[11px] font-extrabold">
                         MENUNGGU VERIFIKASI PEMBAYARAN
                       </span>
-                      <p className="mt-1.5 text-base font-extrabold text-[#111827]">
+                      <p className="mt-1.5 text-base font-extrabold text-[#351513]">
                         {sub.customer_name}
                       </p>
-                      <p className="text-xs text-[#526071]">
+                      <p className="text-xs text-[#73554a]">
                         {sub.dorm_cluster} · Mulai {sub.start_date} · {formatWibDateTime(sub.created_at)}
                       </p>
                     </div>
-                    <p className="text-sm font-extrabold text-[#125CE0] tabular-nums shrink-0">
+                    <p className="text-sm font-extrabold text-[#861826] tabular-nums shrink-0">
                       Rp{sub.price_idr.toLocaleString('id-ID')}
                     </p>
                   </div>
 
-                  <p className="text-sm font-semibold text-[#374151]">
+                  <p className="text-sm font-semibold text-[#56332a]">
                     {sub.package_name} ({sub.total_meals} porsi dijadwalkan otomatis Sen-Sab)
                   </p>
 
@@ -353,7 +353,7 @@ export function CustomersAnalyticsPage({
       >
         <form onSubmit={handleSaveCustomer} className="space-y-3.5">
           <div>
-            <label htmlFor="new-cust-name" className="block text-xs font-bold text-[#374151] mb-1">
+            <label htmlFor="new-cust-name" className="block text-xs font-bold text-[#56332a] mb-1">
               Nama Lengkap
             </label>
             <input
@@ -363,12 +363,12 @@ export function CustomersAnalyticsPage({
               placeholder="Nama mahasiswa"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] text-sm"
+              className="w-full min-h-[44px] px-3 rounded-xl border border-[#d7b99e] text-sm"
             />
           </div>
 
           <div>
-            <label htmlFor="new-cust-phone" className="block text-xs font-bold text-[#374151] mb-1">
+            <label htmlFor="new-cust-phone" className="block text-xs font-bold text-[#56332a] mb-1">
               Nomor WhatsApp {!editingCustomer ? '' : '(Opsional)'}
             </label>
             <input
@@ -378,20 +378,20 @@ export function CustomersAnalyticsPage({
               placeholder="0812xxxxxxxx"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] text-sm"
+              className="w-full min-h-[44px] px-3 rounded-xl border border-[#d7b99e] text-sm"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="new-cust-cluster" className="block text-xs font-bold text-[#374151] mb-1">
+              <label htmlFor="new-cust-cluster" className="block text-xs font-bold text-[#56332a] mb-1">
                 Gedung / Klaster
               </label>
               <select
                 id="new-cust-cluster"
                 value={dormCluster}
                 onChange={(e) => setDormCluster(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] text-sm bg-white"
+                className="w-full min-h-[44px] px-3 rounded-xl border border-[#d7b99e] text-sm bg-white"
               >
                 {!DORM_BUILDINGS.includes(dormCluster) && dormCluster && (
                   <option value={dormCluster}>{dormCluster}</option>
@@ -404,7 +404,7 @@ export function CustomersAnalyticsPage({
               </select>
             </div>
             <div>
-              <label htmlFor="new-cust-room" className="block text-xs font-bold text-[#374151] mb-1">
+              <label htmlFor="new-cust-room" className="block text-xs font-bold text-[#56332a] mb-1">
                 Lorong / Kamar / Loker
               </label>
               <input
@@ -413,7 +413,7 @@ export function CustomersAnalyticsPage({
                 placeholder="Contoh: Lorong 2 · Kamar 22 · Loker 2"
                 value={roomDetail}
                 onChange={(e) => setRoomDetail(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#C5D1E0] text-sm"
+                className="w-full min-h-[44px] px-3 rounded-xl border border-[#d7b99e] text-sm"
               />
             </div>
           </div>
@@ -459,7 +459,7 @@ export function CustomersAnalyticsPage({
         }
       >
         <div className="space-y-4">
-          <p className="text-sm text-[#374151]">
+          <p className="text-sm text-[#56332a]">
             Pengajuan pembayaran ini akan ditolak dan tidak ada porsi yang dijadwalkan.
           </p>
           <div className="flex justify-end gap-2">

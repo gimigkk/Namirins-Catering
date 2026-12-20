@@ -2,8 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../../lib/api.js';
 import { checkWhatsApp } from './whatsapp.js';
 
-const linkStyle = 'min-h-11 text-sm font-bold text-[#125CE0]';
-const fieldStyle = 'mt-2 min-h-12 w-full px-3 rounded-xl border border-[#C5D1E0] text-base';
+const linkStyle = 'min-h-11 text-sm font-bold text-[#861826]';
+const fieldStyle = 'mt-2 min-h-12 w-full px-3 rounded-xl border border-[#d7b99e] text-base';
 
 export function WhatsAppLink({ account, onAuthenticated, onCancel }) {
   const url = account.wa_url?.startsWith('https://wa.me/') ? account.wa_url : null;
@@ -109,7 +109,7 @@ export function WhatsAppLink({ account, onAuthenticated, onCancel }) {
         {step === 'verify' ? 'Verifikasi WhatsApp' : 'Hubungkan WhatsApp'}
       </h1>
       {step !== 'verify' && step !== 'expired' && (
-        <p className="text-sm text-[#526071] wrap-anywhere">
+        <p className="text-sm text-[#73554a] wrap-anywhere">
           Halo, {account.full_name}! Nomor yang kamu verifikasi akan disimpan untuk konfirmasi pesanan dan perubahan jadwal makan.
         </p>
       )}
@@ -145,7 +145,7 @@ export function WhatsAppLink({ account, onAuthenticated, onCancel }) {
             </label>
           ) : (
             <>
-              <p className="text-sm text-[#526071]" role="status">
+              <p className="text-sm text-[#73554a]" role="status">
                 Kode dikirim ke {hint} dan berlaku 5 menit. Jangan berikan kode kepada siapa pun.
               </p>
               <label className="block text-sm font-bold">
@@ -168,7 +168,7 @@ export function WhatsAppLink({ account, onAuthenticated, onCancel }) {
         </form>
       )}
       {error && <p role="alert" className="text-sm text-[#C42424]">{error}</p>}
-      <button type="button" className="min-h-11 text-sm font-semibold text-[#526071]" disabled={busy} onClick={onCancel}>
+      <button type="button" className="min-h-11 text-sm font-semibold text-[#73554a]" disabled={busy} onClick={onCancel}>
         Kembali ke halaman masuk
       </button>
     </section>

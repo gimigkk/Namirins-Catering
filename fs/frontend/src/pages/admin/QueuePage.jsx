@@ -57,16 +57,16 @@ export function QueuePage({
       {uiState === 'loading' && (
         <div className="surface-card p-5 space-y-3" aria-busy="true" role="status">
           <div className="h-5 w-40 bg-[#E2E9F3] rounded animate-pulse" />
-          <div className="h-16 bg-[#EDF2F8] rounded-xl animate-pulse" />
-          <div className="h-16 bg-[#EDF2F8] rounded-xl animate-pulse" />
-          <p className="text-xs text-[#526071]">Memuat antrean draf WhatsApp...</p>
+          <div className="h-16 bg-[#f9ecdc] rounded-xl animate-pulse" />
+          <div className="h-16 bg-[#f9ecdc] rounded-xl animate-pulse" />
+          <p className="text-xs text-[#73554a]">Memuat antrean draf WhatsApp...</p>
         </div>
       )}
 
       {uiState === 'error' && (
         <div className="surface-card p-6 space-y-3" role="alert">
-          <h2 className="text-base font-extrabold text-[#111827]">Antrean gagal dimuat</h2>
-          <p className="text-sm text-[#526071]">
+          <h2 className="text-base font-extrabold text-[#351513]">Antrean gagal dimuat</h2>
+          <p className="text-sm text-[#73554a]">
             Tidak dapat mengambil daftar draf Tinjau Chat dari server. Operasi dapur manual tetap berjalan di halaman Daftar Masak.
           </p>
           <button type="button" onClick={onRetryLoad} className="btn-primary-blue">
@@ -77,8 +77,8 @@ export function QueuePage({
 
       {uiState === 'ready' && drafts.length === 0 && (
         <section className="surface-card p-6 text-center space-y-2">
-          <h2 className="text-lg font-extrabold text-[#111827]">Semua antrean sudah beres</h2>
-          <p className="text-sm text-[#526071]">
+          <h2 className="text-lg font-extrabold text-[#351513]">Semua antrean sudah beres</h2>
+          <p className="text-sm text-[#73554a]">
             Belum ada pesan WhatsApp baru yang menunggu tinjauan Admin. Riwayat keputusan tersimpan di arsip.
           </p>
         </section>
@@ -117,14 +117,14 @@ export function QueuePage({
 
               <div className="mt-3.5 flex items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-[#141A24] text-white text-xs font-bold">
+                  <span className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-[#491014] text-white text-xs font-bold">
                     <Avatar name={customer?.full_name || firstName} size="xs" />
                     {firstName}
                   </span>
                   {(draft.tags || []).map((tag) => (
                     <span
                       key={tag}
-                      className="px-2.5 py-1 rounded-full bg-[#141A24] text-white text-xs font-semibold"
+                      className="px-2.5 py-1 rounded-full bg-[#491014] text-white text-xs font-semibold"
                     >
                       {tag}
                     </span>
@@ -145,16 +145,16 @@ export function QueuePage({
               <div className="flex items-center justify-between px-1">
                 <h2
                   id="decision-heading"
-                  className="text-[11px] font-bold tracking-[0.06em] uppercase text-[#526071]"
+                  className="text-[11px] font-bold tracking-[0.06em] uppercase text-[#73554a]"
                 >
                   DRAF MENUNGGU KEPUTUSAN
                 </h2>
-                <span className="text-xs font-semibold text-[#526071] tabular-nums">
+                <span className="text-xs font-semibold text-[#73554a] tabular-nums">
                   {decisionDrafts.length} draf
                 </span>
               </div>
 
-              <ul className="surface-card divide-y divide-[#EDF2F8] overflow-hidden list-none m-0 p-0">
+              <ul className="surface-card divide-y divide-[#f9ecdc] overflow-hidden list-none m-0 p-0">
                 {decisionDrafts.map((draft) => {
                   const customer = customerMap.get(draft.customer_id);
                   const displayName = customer?.full_name || draft.chat_key;
@@ -163,15 +163,15 @@ export function QueuePage({
                       <button
                         type="button"
                         onClick={() => onSelectDraft(draft.id)}
-                        className="w-full text-left px-4 py-3.5 hover:bg-[#F7FAFE] transition-colors flex items-start gap-3"
+                        className="w-full text-left px-4 py-3.5 hover:bg-[#fff8ed] transition-colors flex items-start gap-3"
                       >
                         <Avatar name={displayName} size="md" className="mt-0.5" />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-2">
-                            <p className="text-[15px] font-extrabold text-[#111827] truncate">
+                            <p className="text-[15px] font-extrabold text-[#351513] truncate">
                               {displayName}
                             </p>
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#526071] tabular-nums shrink-0">
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#73554a] tabular-nums shrink-0">
                               {draft.received_time}
                               <IconChevronRight className="w-4 h-4 text-[#8392A5]" />
                             </span>
@@ -185,7 +185,7 @@ export function QueuePage({
                           >
                             {draft.action_title}
                           </p>
-                          <p className="text-xs text-[#526071] mt-0.5 leading-snug">
+                          <p className="text-xs text-[#73554a] mt-0.5 leading-snug">
                             {draft.summary_line}
                           </p>
                         </div>
@@ -203,22 +203,22 @@ export function QueuePage({
               <div className="flex items-center justify-between px-1">
                 <h2
                   id="followup-heading"
-                  className="text-[11px] font-bold tracking-[0.06em] uppercase text-[#526071]"
+                  className="text-[11px] font-bold tracking-[0.06em] uppercase text-[#73554a]"
                 >
                   PERLU TINDAK LANJUT
                 </h2>
-                <span className="text-xs font-semibold text-[#526071] tabular-nums">
+                <span className="text-xs font-semibold text-[#73554a] tabular-nums">
                   {followupDrafts.length} kasus
                 </span>
               </div>
 
-              <ul className="surface-card divide-y divide-[#EDF2F8] overflow-hidden list-none m-0 p-0">
+              <ul className="surface-card divide-y divide-[#f9ecdc] overflow-hidden list-none m-0 p-0">
                 {followupDrafts.map((draft) => {
                   const customer = customerMap.get(draft.customer_id);
                   const displayName = customer?.full_name || draft.chat_key;
                   const isRetrying = retryingId === draft.id;
                   return (
-                    <li key={draft.id} className="px-4 py-3.5 hover:bg-[#F7FAFE] transition-colors">
+                    <li key={draft.id} className="px-4 py-3.5 hover:bg-[#fff8ed] transition-colors">
                       <div className="flex items-start gap-3">
                         <Avatar name={displayName} size="md" className="mt-0.5" />
                         <div className="flex-1 min-w-0">
@@ -228,10 +228,10 @@ export function QueuePage({
                             className="w-full text-left block"
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <p className="text-[15px] font-extrabold text-[#111827] truncate">
+                              <p className="text-[15px] font-extrabold text-[#351513] truncate">
                                 {displayName}
                               </p>
-                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#526071] tabular-nums shrink-0">
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#73554a] tabular-nums shrink-0">
                                 {draft.received_time}
                                 <IconChevronRight className="w-4 h-4 text-[#8392A5]" />
                               </span>
@@ -239,7 +239,7 @@ export function QueuePage({
                             <p className="text-[13px] font-bold text-[#1F2937] mt-0.5">
                               {draft.action_title}
                             </p>
-                            <p className="text-xs text-[#526071] mt-0.5 leading-snug">
+                            <p className="text-xs text-[#73554a] mt-0.5 leading-snug">
                               {draft.summary_line}
                             </p>
                           </button>
@@ -250,7 +250,7 @@ export function QueuePage({
                                 type="button"
                                 disabled={isRetrying}
                                 onClick={(e) => handleRetry(e, draft.id)}
-                                className="min-h-[44px] px-4 rounded-xl bg-[#141A24] hover:bg-[#242F40] text-white text-xs font-bold transition-colors"
+                                className="min-h-[44px] px-4 rounded-xl bg-[#491014] hover:bg-[#242F40] text-white text-xs font-bold transition-colors"
                               >
                                 {isRetrying ? 'Memproses ulang...' : 'Coba Lagi'}
                               </button>
@@ -281,7 +281,7 @@ export function QueuePage({
         subtitle="Seluruh keputusan Tinjau Chat, persetujuan langganan, dan perubahan manual dicatat permanen."
       >
         {auditLogs.length === 0 ? (
-          <p className="text-sm text-[#526071] py-4">
+          <p className="text-sm text-[#73554a] py-4">
             Belum ada arsip transaksi yang tersimpan.
           </p>
         ) : (
@@ -289,18 +289,18 @@ export function QueuePage({
             {auditLogs.map((log) => (
               <li
                 key={log.id}
-                className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#DFE6EF]"
+                className="p-3.5 rounded-2xl bg-[#fff8ef] border border-[#ebd4b9]"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wide text-[#125CE0]">
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-[#861826]">
                     {log.source}
                   </span>
-                  <span className="text-xs text-[#526071] font-semibold tabular-nums">
+                  <span className="text-xs text-[#73554a] font-semibold tabular-nums">
                     {log.timestamp}
                   </span>
                 </div>
-                <p className="text-sm font-extrabold text-[#111827] mt-1">{log.title}</p>
-                <p className="text-xs text-[#526071] mt-0.5">{log.detail}</p>
+                <p className="text-sm font-extrabold text-[#351513] mt-1">{log.title}</p>
+                <p className="text-xs text-[#73554a] mt-0.5">{log.detail}</p>
               </li>
             ))}
           </ul>

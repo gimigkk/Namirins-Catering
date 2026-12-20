@@ -26,8 +26,8 @@ export function DietaryEditor({ notes, allergens, onNotes, onAllergens, evidence
     const editing = index !== undefined;
     return (
       <label className={editing
-        ? 'relative grid place-items-center text-[#085aca] size-11 shrink-0 rounded-lg focus-within:ring-2'
-        : 'relative mt-2 flex items-center justify-between px-3 rounded-xl border border-slate-200 min-h-12 text-[#085aca] focus-within:ring-2'}>
+        ? 'relative grid place-items-center text-[#871a26] size-11 shrink-0 rounded-lg focus-within:ring-2'
+        : 'relative mt-2 flex items-center justify-between px-3 rounded-xl border border-slate-200 min-h-12 text-[#871a26] focus-within:ring-2'}>
         {editing ? <IconPencil className="size-[18px]" /> : '+ Tambah alergi'}
         {!editing && <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
           <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" />
@@ -87,7 +87,7 @@ export function DietaryEditor({ notes, allergens, onNotes, onAllergens, evidence
           {duplicate && <p role="status">Alergi sudah ada.</p>}
           <div className="flex justify-end gap-5">
             <button type="button" className="min-h-11" onClick={() => setCustom(null)}>Batal</button>
-            <button type="button" disabled={!label || duplicate} className="min-h-11 text-[#085aca] disabled:opacity-40"
+            <button type="button" disabled={!label || duplicate} className="min-h-11 text-[#871a26] disabled:opacity-40"
               onClick={() => select(label, custom.index)}>{custom.index === undefined ? 'Tambah' : 'Ganti'}</button>
           </div>
         </div> : picker()}

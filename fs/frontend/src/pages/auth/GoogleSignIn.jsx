@@ -83,18 +83,18 @@ export function GoogleSignIn({ onResult }) {
       {state === 'error' ? (
         <div>
           <p role="alert" className="text-sm text-[#C42424]">{error}</p>
-          <button type="button" className="min-h-11 text-sm font-bold text-[#125CE0]"
+          <button type="button" className="min-h-11 text-sm font-bold text-[#861826]"
             onClick={() => { setState('loading'); setAttempt((value) => value + 1); }}>
             Coba lagi dengan Google
           </button>
         </div>
       ) : state !== 'ready' && (
-        <p role="status" className="text-sm text-[#526071]">
+        <p role="status" className="text-sm text-[#73554a]">
           {state === 'loading' ? 'Memuat Google…' : 'Memeriksa akun…'}
         </p>
       )}
-      <div className="my-4 flex items-center gap-3 text-xs text-[#526071]">
-        <hr className="grow border-[#DFE6EF]" />atau<hr className="grow border-[#DFE6EF]" />
+      <div className="my-4 flex items-center gap-3 text-xs text-[#73554a]">
+        <hr className="grow border-[#ebd4b9]" />atau<hr className="grow border-[#ebd4b9]" />
       </div>
     </>
   );

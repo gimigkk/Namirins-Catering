@@ -309,7 +309,7 @@ export function ManifestPage({
           <div className="h-56 bg-[#D8E5F8] rounded-[22px] animate-pulse" />
           <div className="h-72 bg-white border border-[#E5E7EC] rounded-[22px] animate-pulse" />
         </div>
-        <p className="text-xs text-[#526071]">Memuat daftar masak...</p>
+        <p className="text-xs text-[#73554a]">Memuat daftar masak...</p>
       </div>
     );
   }
@@ -317,8 +317,8 @@ export function ManifestPage({
   if (uiState === 'error') {
     return (
       <div className="surface-card p-6 space-y-3" role="alert">
-        <h1 className="text-lg font-semibold text-[#111827]">Daftar masak gagal dimuat</h1>
-        <p className="text-sm text-[#526071]">
+        <h1 className="text-lg font-semibold text-[#351513]">Daftar masak gagal dimuat</h1>
+        <p className="text-sm text-[#73554a]">
           Gagal mengambil daftar porsi dari server. Periksa koneksi lalu coba muat ulang.
         </p>
         {onRetryLoad && (
@@ -385,7 +385,7 @@ export function ManifestPage({
             <label className="hitl-date manifest-date-trigger">
               <span className="sm:hidden">{formatCompactDate(date)}</span>
               <span className="hidden sm:inline">{formatShortDate(date)}</span>
-              <IconChevronDown className="w-3.5 h-3.5 text-[#526071] shrink-0" />
+              <IconChevronDown className="w-3.5 h-3.5 text-[#73554a] shrink-0" />
               <input
                 id="manifest-date-picker"
                 type="date"
@@ -798,10 +798,10 @@ export function ManifestPage({
             <div className="manifest-sheet-profile">
               <Avatar name={selectedRow.full_name} size="md" />
               <div className="min-w-0">
-                <p className="text-[15px] font-semibold text-[#111827] truncate">
+                <p className="text-[15px] font-semibold text-[#351513] truncate">
                   {selectedRow.full_name}
                 </p>
-                <p className="text-xs text-[#526071] truncate">{selectedRow.room_detail}</p>
+                <p className="text-xs text-[#73554a] truncate">{selectedRow.room_detail}</p>
                 {hasSpecialNote(selectedRow) && (
                   <p className="text-xs font-semibold text-[#ba1c10] mt-1">
                     {formatDietarySummary(selectedRow)}
@@ -827,7 +827,7 @@ export function ManifestPage({
             </div>
 
             {selectedRow.source && (
-              <p className="text-xs text-[#526071] m-0">
+              <p className="text-xs text-[#73554a] m-0">
                 Sumber terakhir: {SOURCE_LABELS[selectedRow.source] || selectedRow.source}
               </p>
             )}
@@ -849,7 +849,7 @@ export function ManifestPage({
         subtitle={`${formatShortDate(date)} · ${scheduledRows.length} porsi berstatus Dimasak`}
       >
         <div className="space-y-4">
-          <p className="text-sm text-[#374151]">
+          <p className="text-sm text-[#56332a]">
             Semua {scheduledRows.length} porsi pada sesi ini akan diubah menjadi{' '}
             <strong>Terkirim</strong> dan langganan yang kuotanya habis otomatis ditandai selesai.
             Aksi ini tidak bisa dibatalkan sekaligus.

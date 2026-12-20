@@ -1,0 +1,571 @@
+@font-face {
+  font-family: Fraunces;
+  src: url(/fraunces.woff2);
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  src: url(/plus-jakarta-sans.woff2);
+  font-weight: 200 800;
+  font-display: swap;
+}
+:root,
+.app-layout.admin-ui {
+  --display: Fraunces, Georgia, serif;
+  --bg-canvas: #fff5e8;
+  --surface: #fffbf5;
+  --surface-subtle: #faecdc;
+  --border: #ebd4b9;
+  --border-strong: #d8b58c;
+  --ink: #361413;
+  --ink-secondary: #563127;
+  --ink-muted: #755347;
+  --blue: #821422;
+  --blue-hover: #591019;
+  --blue-soft: #ffe7cc;
+  --dark: #420e13;
+  --dark-hover: #63131a;
+  --lime: #ffbf50;
+  --lime-hover: #ffcf7d;
+  --shadow-card: 0 4px 14px #6423080a;
+  --shadow-float: 0 10px 28px #42130826;
+  --maroon: linear-gradient(125deg, #7e1521f7, #370c10ec), url(/kawung.svg);
+  font-family: var(--font-sans);
+}
+body,
+.app-layout.admin-ui {
+  background: linear-gradient(#fff5e8ed, #fff6ebfa), url(/kawung.svg);
+}
+.app-layout.admin-ui::before,
+.hero-blue-card:after,
+.app-layout .hero-blue-card:before,
+.app-layout .manifest-hero:before {
+  display: none;
+}
+:is(h1, h2, h3, .meal-total, .manifest-hero-total) {
+  font-family: var(--display);
+  letter-spacing: -0.03em;
+}
+:focus-visible,
+.admin-ui :is(button, a):focus-visible {
+  outline: 3px solid #d77b15;
+  outline-offset: 3px;
+}
+body .surface-card,
+.modal-panel,
+.admin-ui .manifest-date-bar {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+}
+body :is(input, select, textarea):not([type='checkbox'], [type='radio']) {
+  background-color: #fffdf8;
+  border-color: var(--border-strong);
+}
+body .btn-primary-blue,
+.entry .btn-primary-blue,
+.student .btn-primary-blue {
+  background: linear-gradient(#ffce6d, #ffb737);
+  color: #38130a;
+  border-color: #edaa40;
+}
+body .btn-primary-blue:hover:not(:disabled) {
+  background: #ffcf7a;
+}
+.entry {
+  background: radial-gradient(ellipse at center, #a1332844, transparent 68%), var(--maroon);
+}
+.entry > div > button:first-child {
+  color: #fff2dc;
+}
+.entry .surface-card > img {
+  height: 155px;
+  object-position: 50% 54%;
+}
+.entry .surface-card {
+  border-radius: 30px;
+}
+.entry .surface-card img[width='72'] {
+  box-shadow: 0 0 0 3px #edb85d;
+}
+.entry h1 {
+  font-size: 32px;
+}
+.admin-ui .desktop-rail,
+.admin-ui .floating-nav {
+  background: linear-gradient(180deg, #410e11f9, #5c0f17eb 74%, #380a0de0), url(/kawung.svg);
+  color: #ffecd1;
+}
+.desktop-rail img,
+.kitchen-bar img,
+.student header img {
+  border-radius: 50%;
+  background: #fff7e9;
+  border: 2px solid #eabb75;
+}
+.desktop-rail > div:first-child p:first-child {
+  font: 680 21px var(--display);
+}
+.desktop-rail > div:first-child p + p,
+.desktop-rail nav > span {
+  color: #efc593;
+}
+.admin-ui :is(.rail-nav-btn, .floating-nav-btn):not([aria-current]) {
+  color: #fff0d9;
+}
+.admin-ui :is(.rail-nav-btn, .floating-nav-btn)[aria-current] {
+  background: linear-gradient(110deg, #ffd778, #ffb438);
+  color: #461010;
+}
+.admin-ui #home-greeting {
+  font: 730 clamp(32px, 4vw, 46px)/1.02 var(--display);
+  letter-spacing: -0.04em;
+}
+.admin-ui .admin-home {
+  gap: 18px;
+}
+.student .hero-blue-card {
+  grid-column: 1/-1;
+  position: relative;
+  color: #fff5e6;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--maroon);
+  border-radius: 24px;
+  padding: 26px 4%;
+  box-shadow: var(--shadow-card);
+}
+.meal-total,
+.manifest-hero-total {
+  color: #ffc95b;
+}
+.admin-ui :is(.kitchen-today .hero-blue-card, .manifest-hero, .chat-blue-card, .queue-link) {
+  background: var(--maroon);
+  box-shadow: var(--shadow-card);
+}
+.admin-ui .queue-link:hover {
+  background-color: #73111c;
+  filter: brightness(1.13);
+}
+.admin-ui .queue-summary,
+.admin-ui :is(.chat-red-card, .urgent-red-card) {
+  background: #a62b1d;
+}
+.admin-ui .load-grid button:hover:not([aria-pressed='true']) {
+  background: #f9e8ce;
+}
+.admin-ui .home-day-summary,
+.admin-ui .manifest-session-tabs {
+  background: #faebd8;
+}
+.admin-ui .load-heading h2,
+.admin-ui .surface-card > h2,
+.admin-ui .surface-card > div > h2 {
+  font-size: 21px;
+  font-weight: 700;
+}
+.admin-ui .admin-heading {
+  border-bottom: 1px solid #dcbf9b;
+  padding-bottom: 16px;
+}
+.admin-ui .admin-heading img {
+  filter: sepia(0.85) hue-rotate(325deg) saturate(1.5);
+}
+.admin-ui .admin-heading h1 {
+  color: #581217;
+  font-weight: 730;
+}
+.admin-ui .kitchen-bar .bg-slate-900 {
+  background: #6a111d;
+}
+.student header h1 {
+  font-size: 26px;
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+.student .hero-blue-card {
+  padding-right: 55%;
+  padding-block: 32px;
+}
+
+.student [role='tablist'] {
+  background: #fffbf4;
+  box-shadow: var(--shadow-card);
+}
+.student [role='tab'][aria-selected='true'] {
+  background: var(--maroon);
+}
+.student-title {
+  text-align: center;
+  font-size: 28px;
+  font-weight: 720;
+}
+
+.student .package-photo {
+  width: calc(100% + 40px);
+  max-width: none;
+  margin: -20px -20px 18px;
+  height: 155px;
+  object-fit: cover;
+  border-radius: 21px 21px 0 0;
+}
+.student .surface-card:empty {
+  display: none;
+}
+@media (max-width: 700px) {
+  .admin-ui .app-main {
+    padding: 14px 15px 110px;
+  }
+  .admin-ui .kitchen-bar {
+    background: var(--maroon);
+    border-radius: 0 0 18px 18px;
+    padding: 12px 18px;
+    margin: -14px -15px 0;
+  }
+  .kitchen-bar button:first-child p {
+    color: #fff4de;
+  }
+  .kitchen-bar button:first-child:hover {
+    background: #ffffff15;
+  }
+  .student .hero-blue-card {
+    padding: 20px 16px;
+    border-radius: 18px;
+  }
+  .student .hero-blue-card {
+    padding-right: 35%;
+    text-shadow: 0 1px 5px #360910;
+  }
+  .student .hero-blue-card p {
+    overflow-wrap: anywhere;
+  }
+  .student [role='tab'] {
+    font-size: 11px;
+  }
+
+  .student header .btn-ghost {
+    min-height: 38px;
+  }
+}
+.app-layout:not(.admin-ui) .app-main {
+  margin-inline: auto;
+}
+.student .session-icon {
+  display: grid;
+  place-items: center;
+  height: 43px;
+  width: 43px;
+  border-radius: 15px;
+  background: #ffedcd;
+  color: #8a1621;
+}
+.student li .btn-ghost {
+  border-color: #ad6956;
+  color: #761420;
+  border-radius: 40px;
+}
+@media (max-width: 540px) {
+  .student li {
+    gap: 8px;
+    padding: 13px 10px;
+  }
+  .student li p:first-child {
+    font-size: 13px;
+  }
+  .student .session-icon {
+    width: 30px;
+    height: 34px;
+  }
+  .student li button {
+    padding-inline: 10px;
+  }
+}
+/* Batik frames the navigation and cover images, away from data. */
+.admin-ui .desktop-rail {
+  background:
+    linear-gradient(180deg, #3b0b11ea, #590c16cf 65%, #450a10 100%) top/100% 100% no-repeat,
+    url(/kawung.svg) top/70px,
+    #530c14;
+  isolation: isolate;
+}
+.admin-ui .desktop-rail:before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: min(40vh, 370px);
+  z-index: -1;
+  background:
+    linear-gradient(180deg, #450a10 0%, #420c104d 65%, #3d060b9c),
+    url(/batik.webp) 18% bottom/auto 100%;
+  mask-image: linear-gradient(transparent, #000 50%);
+  pointer-events: none;
+}
+.admin-ui .desktop-rail > div:last-child button {
+  background: #400b10eb;
+}
+.admin-ui .kitchen-bar {
+  color: var(--ink);
+}
+.admin-ui .kitchen-intro {
+  position: relative;
+  padding-inline-end: 10px;
+}
+.admin-ui #home-greeting {
+  font-size: clamp(30px, 3.2vw, 42px);
+  color: #451013;
+}
+.admin-ui .kitchen-today .hero-blue-card {
+  background: #fffbf3;
+  border: 1px solid #e6c8a6;
+  color: #42120f;
+}
+.admin-ui .meal-overview {
+  background: linear-gradient(90deg, #fbe2b8, #ffefd5dd), url(/kawung.svg);
+  color: #49131a;
+}
+.admin-ui .meal-total {
+  color: #831725;
+  font-weight: 680;
+}
+.admin-ui .meal-buildings thead th {
+  color: #804430;
+}
+.admin-ui .meal-buildings,
+.admin-ui .meal-footer {
+  border-color: #e7ceb2;
+}
+.admin-ui .meal-footer button {
+  color: #791623;
+  font-weight: 750;
+}
+.admin-ui .meal-footer button:focus-visible {
+  outline-color: #78131d;
+}
+.admin-ui .queue-link {
+  background:
+    linear-gradient(100deg, #6c1019fd 5%, #580a11f2 56%, #480910a8),
+    url(/batik.webp) right center/cover;
+}
+.admin-home .load-summary-icon {
+  background: #771626;
+}
+.admin-home .load-heading button,
+.admin-home .home-day-summary .text-right p:first-child span {
+  color: #7d1220;
+}
+.admin-ui .floating-nav {
+  border: 1px solid #ffde9f70;
+}
+.entry {
+  background:
+    radial-gradient(ellipse at center, #480914 20%, #430811eb 46%, #39080eb3 83%, #39080e85),
+    url(/batik.webp) center/cover;
+}
+.entry .surface-card > img {
+  object-position: 50% 48%;
+}
+.entry .surface-card {
+  border: 2px solid #efc581;
+}
+.modal-panel:has(.auth-fields) {
+  border-top: 5px solid #8a1a25;
+}
+.auth-fields input:focus-visible {
+  outline: 2px solid #a45a29;
+  outline-offset: 1px;
+}
+.auth-fields #auth-otp:valid {
+  border-color: #20715a;
+  background: #f3fcf4;
+}
+.auth-fields #auth-otp:placeholder-shown {
+  letter-spacing: normal;
+}
+.btn-primary-brand {
+  background: #801523;
+  color: #fff7e8;
+  font-weight: 750;
+  border-radius: 14px;
+  min-height: 48px;
+}
+.btn-primary-brand:hover {
+  background: #62101c;
+}
+.btn-primary-brand:disabled {
+  opacity: 0.68;
+  cursor: wait;
+}
+.student .hero-blue-card {
+  background:
+    linear-gradient(105deg, #500911 3%, #610c16f5 38%, #540a13b5 62%, #49091442),
+    url(/batik.webp) right 58% / cover;
+  padding-right: 25%;
+}
+.student .hero-blue-card h2 {
+  font-size: clamp(21px, 2vw, 29px);
+  font-weight: 650;
+}
+.quota-number {
+  font: 700 42px/1.1 var(--display);
+  color: #ffcc6a;
+}
+.quota-number span {
+  font: 600 15px var(--font-sans);
+  color: #fff3db;
+}
+.student progress {
+  appearance: none;
+  display: block;
+  width: min(100%, 345px);
+  height: 8px;
+  border: 0;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #ffffff30;
+  margin: 14px 0;
+  accent-color: #ffc056;
+}
+.student progress::-webkit-progress-bar {
+  background: transparent;
+}
+.student progress::-webkit-progress-value {
+  background: #ffc056;
+  border-radius: 20px;
+}
+.student progress::-moz-progress-bar {
+  background: #ffc056;
+}
+.student .student-title {
+  margin: 30px 0 8px;
+}
+.student .skip-info {
+  font-size: 13px;
+  text-align: center;
+  color: #694638;
+  margin-bottom: 20px;
+}
+.student .meal-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 16px;
+}
+.meal-day {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  background: #fffdf7;
+}
+.meal-day h3 {
+  font: 650 18px var(--display);
+  color: #621321;
+  background: #f8e9d7;
+  padding: 12px 17px;
+}
+.meal-day li + li {
+  border-top: 1px solid #f1deca;
+}
+.student .meal-day li {
+  padding-block: 12px;
+}
+.student .meal-day li:has(button:disabled) .session-icon {
+  color: #775447;
+  background: #f3ece2;
+}
+.student .package-photo {
+  object-fit: contain;
+  padding: 10px;
+  background:
+    linear-gradient(110deg, #4f0a118a, #49050ec9),
+    url(/batik.webp) center/cover;
+}
+.student .package-list .surface-card {
+  box-shadow:
+    inset 0 0 0 4px #fffbf4,
+    inset 0 0 0 5px #e5c391;
+  overflow: hidden;
+}
+.student .package-list .surface-card:has(.package-photo) h2 {
+  font-size: 22px;
+}
+.student .package-list .surface-card[class*='ring-2'] {
+  outline: 3px solid #811823;
+}
+.student-feedback {
+  position: fixed;
+  inset: auto 0 22px;
+  margin-inline: auto;
+  z-index: 10;
+  max-width: min(90vw, 440px);
+  box-shadow: var(--shadow-float);
+  text-align: center;
+}
+@media (max-width: 700px) {
+  .admin-ui .kitchen-bar {
+    background:
+      linear-gradient(90deg, #520d14fc 28%, #58091499),
+      url(/batik.webp) right 20% / cover;
+  }
+  .admin-ui #home-greeting {
+    font-size: 29px;
+  }
+  .student .hero-blue-card {
+    padding-right: 17%;
+    background-position: 70% 53%;
+  }
+  .student .quota-number span {
+    font-size: 13px;
+  }
+  .student .skip-info {
+    font-size: 12px;
+    text-wrap: balance;
+  }
+  .student .student-title {
+    font-size: 25px;
+  }
+  .student .student-title:before,
+  .student .student-title:after {
+    width: 9vw;
+  }
+  .entry {
+    background-size:
+      auto,
+      auto 100%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .student-feedback {
+    animation: confirm-in 0.22s ease-out;
+  }
+  @keyframes confirm-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+}
+.admin-home [class*='text-[#125CE0]'],
+.admin-home .text-blue-700 {
+  color: var(--blue);
+}
+.admin-home [class*='bg-[#F4F7FC]'],
+.admin-home [class*='bg-[#F8FAFC]'],
+.admin-home [class*='bg-[#F1F5FA]'] {
+  background: #f9eddf;
+}
+.admin-home [class*='bg-[#EFF6FF]'] {
+  background: #fff3da;
+  border-color: #efcd95;
+  color: #713212;
+}
+.admin-home .ring-blue-700 {
+  --tw-ring-color: #85391e;
+}
+.admin-home [class*='hover:bg-[#E8F0FE]']:hover {
+  background: #fae2c5;
+}
+@media (max-width: 355px) {
+  .auth-fields #auth-phone + button {
+    padding-inline: 9px;
+  }
+}

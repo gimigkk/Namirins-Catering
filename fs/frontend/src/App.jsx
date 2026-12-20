@@ -1035,7 +1035,7 @@ function Portal({ path, pkgCode, navigate }) {
                 ? '#991B1B'
                 : toast.tone === 'success'
                   ? '#2B0602'
-                  : '#C81D08',
+                  : '#851827',
           }}
         >
           <span>{toast.message}</span>
