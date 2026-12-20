@@ -115,7 +115,9 @@ function Portal({ path, pkgCode, navigate }) {
   const [currentUser, setCurrentUser] = useState(null);
   const [sseStatus, setSseStatus] = useState('offline');
   const [uiState, setUiState] = useState('loading');
+  const [showSlowLoader, setShowSlowLoader] = useState(false);
   const [toast, setToast] = useState(null);
+  const bootIdRef = useRef(0);
 
   // Core Operational State
   const [catalogError, setCatalogError] = useState(false);
@@ -157,6 +159,8 @@ function Portal({ path, pkgCode, navigate }) {
   }, []);
 
   const hydrateFromBackend = useCallback(async () => {
+    const bootId = ++bootIdRef.current;
+    const isStale = () => bootIdRef.current !== bootId;
     if (MOCK_MODE) {
       setIsPreviewMode(true);
       setUiState('ready');
@@ -164,22 +168,27 @@ function Portal({ path, pkgCode, navigate }) {
     }
     let online = false;
     try {
-      await api.getHealth();
+      // Run health, public catalog, and session check concurrently to avoid sequential waterfalls.
+      const [healthRes, pkgSettled, meSettled] = await Promise.allSettled([
+        api.getHealth(),
+        api.getPackages(),
+        api.getMe(),
+      ]);
+      if (isStale()) return;
+
+      if (healthRes.status !== 'fulfilled') {
+        throw healthRes.reason || new Error('Backend offline');
+      }
       online = true;
       setIsPreviewMode(false);
 
-      // Load public packages immediately
-      const pkgRes = await api.getPackages().catch(() => null);
+      const pkgRes = pkgSettled.status === 'fulfilled' ? pkgSettled.value : null;
       if (Array.isArray(pkgRes?.data?.packages)) {
         setPackages(pkgRes.data.packages);
       }
 
-      // Check existing HttpOnly cookie session
-      let user = null;
-      try {
-        const meRes = await api.getMe();
-        user = meRes.data?.user ?? null;
-      } catch (err) {
+      if (meSettled.status === 'rejected') {
+        const err = meSettled.reason;
         if (err?.response?.status === 401) {
           setCurrentUser(null);
           setDrafts([]);
@@ -194,9 +203,12 @@ function Portal({ path, pkgCode, navigate }) {
         throw err;
       }
 
+      const user = meSettled.value.data?.user ?? null;
+
       if (user?.role === 'STUDENT') {
         setCatalogError(!Array.isArray(pkgRes?.data?.packages));
         await hydrateStudentDashboard();
+        if (isStale()) return;
         setCurrentUser(user);
         setUiState('ready');
         return;
@@ -288,9 +300,11 @@ function Portal({ path, pkgCode, navigate }) {
           ? { forecast: nextForecast, job: nextJob, skips: nextSkips }
           : null,
       );
+      if (isStale()) return;
       setCurrentUser(user);
       setUiState('ready');
     } catch {
+      if (isStale()) return;
       // Only local development may open offline sample data.
       if (import.meta.env.DEV && !online) {
         setIsPreviewMode(true);
@@ -303,7 +317,19 @@ function Portal({ path, pkgCode, navigate }) {
 
   useEffect(() => {
     hydrateFromBackend();
+    return () => {
+      bootIdRef.current += 1;
+    };
   }, [path, hydrateFromBackend]);
+
+  useEffect(() => {
+    if (uiState !== 'loading') {
+      setShowSlowLoader(false);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setShowSlowLoader(true), 220);
+    return () => window.clearTimeout(timer);
+  }, [uiState]);
 
   const currentUserId = currentUser?.id ?? null;
   const currentUserRole = currentUser?.role ?? null;
@@ -871,7 +897,14 @@ function Portal({ path, pkgCode, navigate }) {
   }
 
   if (uiState === 'loading' || routeMismatch) {
-    return <main className="min-h-dvh grid place-items-center" role="status">Memeriksa sesi…</main>;
+    if (!showSlowLoader || routeMismatch) {
+      return <main className="entry min-h-dvh" aria-busy="true" />;
+    }
+    return (
+      <main className="entry min-h-dvh grid place-items-center p-5 text-sm font-semibold text-[#73554a]" role="status">
+        Memeriksa sesi…
+      </main>
+    );
   }
   if (uiState === 'error') {
     return (

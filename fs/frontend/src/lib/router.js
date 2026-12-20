@@ -2,6 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 
 const KNOWN_PATHS = new Set(['/', '/order', '/admin']);
 
+export function isKnownPathname(rawPath) {
+  const cleaned = String(rawPath || '/').replace(/\/+$/, '') || '/';
+  return KNOWN_PATHS.has(cleaned);
+}
+
 export function normalizePathname(rawPath) {
   const cleaned = String(rawPath || '/').replace(/\/+$/, '') || '/';
   return KNOWN_PATHS.has(cleaned) ? cleaned : '/';
@@ -23,8 +28,9 @@ export function readRouteState() {
 export function navigateTo(url, { replace = false } = {}) {
   if (typeof window === 'undefined') return;
   const target = new URL(url, window.location.origin);
-  const normalizedPath = normalizePathname(target.pathname);
-  const finalUrl = `${normalizedPath}${target.search}${target.hash}`;
+  const known = isKnownPathname(target.pathname);
+  const normalizedPath = known ? normalizePathname(target.pathname) : '/';
+  const finalUrl = known ? `${normalizedPath}${target.search}${target.hash}` : '/';
 
   if (replace) {
     window.history.replaceState({}, '', finalUrl);
@@ -38,7 +44,14 @@ export function useRoute() {
   const [route, setRoute] = useState(readRouteState);
 
   useEffect(() => {
+    function syncUnknownPath() {
+      if (!isKnownPathname(window.location.pathname)) {
+        window.history.replaceState({}, '', '/');
+      }
+    }
+    syncUnknownPath();
     function handlePop() {
+      syncUnknownPath();
       setRoute(readRouteState());
     }
     window.addEventListener('popstate', handlePop);

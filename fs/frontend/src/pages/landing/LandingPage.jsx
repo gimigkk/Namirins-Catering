@@ -51,7 +51,15 @@ function Brand() {
     </a>
   );
 }
-export function LandingPage() {
+export function LandingPage({ onNavigate } = {}) {
+  function openInternal(event, href) {
+    if (!onNavigate) return;
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    onNavigate(href);
+  }
   const [catalog, setCatalog] = useState(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -82,7 +90,38 @@ export function LandingPage() {
   }
 
   const [filter, select] = useState('all');
+  const [hasFiltered, setHasFiltered] = useState(false);
   const [open, toggle] = useState(false);
+  function chooseFilter(id) {
+    if (id === filter) return;
+    setHasFiltered(true);
+    select(id);
+  }
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
+    if (typeof IntersectionObserver === 'undefined') return undefined;
+    const targets = Array.from(
+      document.querySelectorAll('.feast #paket, .feast #cara-skip .wrap, .feast #area .zones, .feast #faq')
+    );
+    const pending = targets.filter((el) => el.getBoundingClientRect().top > window.innerHeight * 0.96);
+    if (!pending.length) return undefined;
+    for (const el of pending) el.dataset.reveal = 'pending';
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          entry.target.dataset.reveal = 'shown';
+          observer.unobserve(entry.target);
+        }
+      },
+      { threshold: 0.08, rootMargin: '0px 0px -24px 0px' },
+    );
+    for (const el of pending) observer.observe(el);
+    return () => {
+      observer.disconnect();
+      for (const el of pending) delete el.dataset.reveal;
+    };
+  }, []);
   useEffect(() => {
     function revealAnswer() {
       const id = window.location.hash.slice(1);
@@ -134,7 +173,7 @@ export function LandingPage() {
               </a>
             ))}
           </nav>
-          <a className="gold" href="/order">
+          <a className="gold" href="/order" onClick={(e) => openInternal(e, '/order')}>
             <CircleUserRound size={19} />
             Portal Pelanggan
           </a>
@@ -177,20 +216,23 @@ export function LandingPage() {
           </div>
           <div className="categories">
             {filters.map(([id, name, Icon]) => (
-              <button key={id} aria-pressed={filter === id} onClick={() => select(id)}>
+              <button key={id} aria-pressed={filter === id} onClick={() => chooseFilter(id)}>
                 <Icon strokeWidth={1.45} />
                 {name}
               </button>
             ))}
           </div>
           <p className="sr-only" role="status">{dishes.length} menu ditampilkan</p>
-          <div className="dishes" data-count={dishes.length}>
+          <div key={filter} className={hasFiltered ? 'dishes dishes-swapped' : 'dishes'} data-count={dishes.length}>
             {dishes.map((d, index) => (
               <a key={d.id} href="#paket" className="dish">
-                <img loading="lazy" decoding="async" {...photo(d.slotId, index === 0
-                  ? '(max-width: 700px) 92vw, (max-width: 1300px) 46vw, 610px'
-                  : '(max-width: 700px) 29vw, (max-width: 1050px) 140px, 170px')} alt="" />
+                <span className={index === 0 ? 'dish-media-hero' : 'dish-media-cut'}>
+                  <img loading="lazy" decoding="async" {...photo(d.slotId, index === 0
+                    ? '(max-width: 700px) 92vw, (max-width: 1300px) 46vw, 610px'
+                    : '(max-width: 700px) 29vw, (max-width: 1050px) 140px, 170px')} alt="" />
+                </span>
                 <div>
+                  <span className="dish-tag">{d.tag.split(' / ')[0]}</span>
                   <h3>{d.title}</h3>
                   <p>{d.meta}</p>
                   <b>
@@ -213,7 +255,7 @@ export function LandingPage() {
                 <button className="gold" onClick={() => { setFailed(false); setAttempt(attempt + 1); }}>
                   Coba lagi
                 </button>
-              ) : <a className="gold" href="/order">Buka portal pelanggan</a>}
+              ) : <a className="gold" href="/order" onClick={(e) => openInternal(e, '/order')}>Buka portal pelanggan</a>}
             </div>
           )}
           <div className="deals" id="catalog">
@@ -229,7 +271,12 @@ export function LandingPage() {
                     {p.meals_included} porsi · {price(Math.round(p.price_idr / p.meals_included))}/porsi
                   </p>
                   <p>{p.sessions_allowed.map((s) => s === 'morning' ? 'Pagi' : 'Sore').join(' & ')} · {deliveryDays(p.delivery_days)}</p>
-                  <a className="gold" href={'/order?pkg=' + encodeURIComponent(p.code)} aria-label={'Pilih Paket · ' + p.name}>
+                  <a
+                    className="gold"
+                    href={'/order?pkg=' + encodeURIComponent(p.code)}
+                    aria-label={'Pilih Paket · ' + p.name}
+                    onClick={(e) => openInternal(e, '/order?pkg=' + encodeURIComponent(p.code))}
+                  >
                     Pilih Paket <ArrowRight size={17} />
                   </a>
                 </div>
@@ -259,7 +306,7 @@ export function LandingPage() {
                 <em>Kuota tetap aman.</em>
               </h2>
               <p>Pilih sesi di portal dan tekan Skip. Porsi pengganti otomatis masuk di akhir jadwal.</p>
-              <a className="gold" href="/order">
+              <a className="gold" href="/order" onClick={(e) => openInternal(e, '/order')}>
                 Atur Jadwal <CalendarDays size={18} />
               </a>
             </div>
@@ -314,11 +361,20 @@ export function LandingPage() {
       </main>
       <footer className="site-footer">
         <div className="wrap">
+          <div className="footer-strip">
+            <div>
+              <h2>Siap langganan minggu ini?</h2>
+              <p>Daftar pakai nomor WhatsApp aktif. Batas skip WIB: pagi sebelum 00.00, sore sebelum 12.00.</p>
+            </div>
+            <a className="gold" href="/order" onClick={(e) => openInternal(e, '/order')}>
+              Mulai Pesan <ArrowRight size={18} aria-hidden="true" />
+            </a>
+          </div>
           <div className="footer-columns">
             <div className="footer-brand">
               <Brand />
               <p>Katering harian mahasiswa IPB di Dramaga, Bogor. Pengantaran Senin–Sabtu.</p>
-              <a className="footer-portal" href="/order">
+              <a className="footer-portal" href="/order" onClick={(e) => openInternal(e, '/order')}>
                 Portal Pelanggan <ArrowRight size={18} aria-hidden="true" />
               </a>
             </div>

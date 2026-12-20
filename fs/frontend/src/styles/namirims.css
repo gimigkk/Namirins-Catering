@@ -740,3 +740,37 @@ body .btn-primary-blue:hover:not(:disabled) {
   letter-spacing: normal;
   color: var(--ink);
 }
+
+/* Public student portal & auth micro-feedback (admin dashboard untouched) */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes uiErrorShake {
+    0%, 100% { transform: translateX(0); }
+    22% { transform: translateX(-4px); }
+    46% { transform: translateX(4px); }
+    70% { transform: translateX(-2.5px); }
+    88% { transform: translateX(2px); }
+  }
+  @keyframes uiFeedbackIn {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .student-feedback[role='alert'],
+  .auth-fields [role='alert'] {
+    animation: uiErrorShake 280ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  .student-feedback[role='status'] {
+    animation: uiFeedbackIn 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .student :is(button, .gold, .btn-ghost),
+  .auth-fields button {
+    transition:
+      transform 120ms cubic-bezier(0.2, 0, 0, 1),
+      background-color 150ms ease,
+      border-color 150ms ease,
+      color 150ms ease;
+  }
+  .student :is(button, .gold, .btn-ghost):not(:disabled):active,
+  .auth-fields button:not(:disabled):active {
+    transform: scale(0.97);
+  }
+}
