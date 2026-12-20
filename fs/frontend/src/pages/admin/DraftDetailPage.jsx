@@ -334,7 +334,7 @@ export function DraftDetailPage({
               type="button"
               disabled={busy}
               onClick={() => setRejectConfirmOpen(true)}
-              className="min-h-[44px] px-3 text-xs font-bold text-[#73554a] hover:text-[#C42424] rounded-xl transition-colors"
+              className="admin-text-action min-h-[44px] px-3 text-xs font-bold text-[#73554a] hover:text-[#C42424] rounded-xl transition-colors"
             >
               Tolak dan arsipkan
             </button>

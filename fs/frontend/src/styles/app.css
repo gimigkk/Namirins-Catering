@@ -525,7 +525,7 @@
   --shadow-float: 0 5px 16px #192e4a24;
   font-family: -apple-system, BlinkMacSystemFont, "Plus Jakarta Sans", system-ui, sans-serif;
   position: relative;
-  background-color: #f5f7fa;
+  background-color: var(--bg-canvas);
   isolation: isolate;
 }
 .admin-ui::before {
@@ -536,21 +536,21 @@
   pointer-events: none;
   z-index: -1;
   background:
-    radial-gradient(ellipse 62% 260px at 18% 8%, rgba(30, 64, 175, 0.42) 0%, rgba(37, 99, 235, 0.28) 34%, rgba(96, 165, 250, 0.12) 66%, transparent 100%),
-    radial-gradient(ellipse 64% 250px at 80% 6%, rgba(2, 132, 199, 0.36) 0%, rgba(56, 189, 248, 0.22) 38%, rgba(186, 230, 253, 0.1) 70%, transparent 100%),
-    linear-gradient(180deg, rgba(186, 214, 245, 0.55) 0%, rgba(219, 232, 246, 0.32) 120px, transparent 320px);
+    radial-gradient(ellipse 62% 260px at 18% 8%, #82142250 0%, #a62b1d34 34%, #c65e2418 66%, transparent 100%),
+    radial-gradient(ellipse 64% 250px at 80% 6%, #ffb43885 0%, #ffbf5057 38%, #ffd77825 70%, transparent 100%),
+    linear-gradient(180deg, #ffdfb780 0%, #ffefd553 120px, transparent 320px);
   filter: blur(18px);
   transform-origin: top center;
   animation: admin-aurora-drift 18s ease-in-out infinite alternate;
 }
 .admin-ui:has(.chat-red-card) {
-  background-color: #f7f7f9;
+  background-color: #fff4e9;
 }
 .admin-ui:has(.chat-red-card)::before {
   background:
-    radial-gradient(ellipse 62% 260px at 18% 8%, rgba(153, 27, 27, 0.44) 0%, rgba(220, 38, 38, 0.28) 34%, rgba(248, 113, 113, 0.12) 66%, transparent 100%),
-    radial-gradient(ellipse 64% 250px at 80% 6%, rgba(194, 65, 12, 0.36) 0%, rgba(251, 146, 60, 0.2) 38%, rgba(254, 215, 170, 0.1) 70%, transparent 100%),
-    linear-gradient(180deg, rgba(245, 194, 192, 0.55) 0%, rgba(250, 224, 222, 0.32) 120px, transparent 320px);
+    radial-gradient(ellipse 62% 260px at 18% 8%, #79142466 0%, #a62b1d43 34%, #cd513e1f 66%, transparent 100%),
+    radial-gradient(ellipse 64% 250px at 80% 6%, #bc491755 0%, #ffad3840 38%, #ffcf7d1a 70%, transparent 100%),
+    linear-gradient(180deg, #ffd5bc88 0%, #ffe7cc50 120px, transparent 320px);
 }
 @keyframes admin-aurora-drift {
   0% {

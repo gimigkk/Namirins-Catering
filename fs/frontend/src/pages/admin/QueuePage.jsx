@@ -145,9 +145,9 @@ export function QueuePage({
               <div className="flex items-center justify-between px-1">
                 <h2
                   id="decision-heading"
-                  className="text-[11px] font-bold tracking-[0.06em] uppercase text-[#73554a]"
+                  className="queue-section-title"
                 >
-                  DRAF MENUNGGU KEPUTUSAN
+                  Draf menunggu keputusan
                 </h2>
                 <span className="text-xs font-semibold text-[#73554a] tabular-nums">
                   {decisionDrafts.length} draf
@@ -203,9 +203,9 @@ export function QueuePage({
               <div className="flex items-center justify-between px-1">
                 <h2
                   id="followup-heading"
-                  className="text-[11px] font-bold tracking-[0.06em] uppercase text-[#73554a]"
+                  className="queue-section-title"
                 >
-                  PERLU TINDAK LANJUT
+                  Perlu tindak lanjut
                 </h2>
                 <span className="text-xs font-semibold text-[#73554a] tabular-nums">
                   {followupDrafts.length} kasus
@@ -268,7 +268,7 @@ export function QueuePage({
       )}
 
       <button type="button" onClick={() => setArchiveOpen(true)}
-        className="flex min-h-11 items-center justify-center gap-2 mx-auto text-sm font-medium text-slate-700 hover:underline">
+        className="flex min-h-11 items-center justify-center gap-2 mx-auto text-sm font-medium admin-text-action text-slate-700">
         <IconArchive className="size-5" />
         Riwayat keputusan
       </button>
