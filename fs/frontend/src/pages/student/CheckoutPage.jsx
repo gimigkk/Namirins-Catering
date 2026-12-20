@@ -475,25 +475,66 @@ export function CheckoutPage({
           </button>
         </section>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-[7fr_5fr] gap-6 items-start">
-          {/* Order summary first on mobile, sticky right column on desktop */}
-          <aside className="surface-card overflow-hidden order-1 lg:order-2 lg:sticky lg:top-6">
-            <div className="package-photo-frame">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-[auto_1fr] gap-5 lg:gap-6 items-start">
+          {/* Standalone big QRIS panel (second on mobile, sticky left column on desktop) */}
+          <div className="order-2 lg:col-start-1 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-6 space-y-3 w-full max-w-[380px] lg:max-w-none mx-auto">
+            <a
+              href={paymentInfo?.qris_image_url || '/qris-namirims.jpg'}
+              target="_blank"
+              rel="noreferrer"
+              className="block bg-white border border-[#e7d9ca] rounded-2xl overflow-hidden shadow-[0_4px_16px_rgba(53,21,19,0.06)]"
+              aria-label="Buka QRIS Namirims ukuran penuh"
+            >
               <img
-                className="package-photo checkout-photo"
-                {...photo(packagePhoto(matchedPkg || checkout), '(max-width: 1023px) 92vw, 360px')}
-                alt=""
+                src={paymentInfo?.qris_image_url || '/qris-namirims.jpg'}
+                alt={`QRIS resmi ${paymentInfo?.merchant_name || 'Namirims'}`}
+                className="block w-full h-auto"
               />
+            </a>
+            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs">
+              <a
+                href={paymentInfo?.qris_image_url || '/qris-namirims.jpg'}
+                download="QRIS-Namirims.jpg"
+                className="inline-flex items-center gap-1.5 font-bold text-[#741422] underline underline-offset-4 hover:text-[#560f19]"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Simpan QRIS
+              </a>
+              <a
+                href={paymentInfo?.qris_image_url || '/qris-namirims.jpg'}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 font-semibold text-[#56332a] underline underline-offset-4 hover:text-[#741422]"
+              >
+                <ExternalLink className="w-3 h-3" />
+                Perbesar
+              </a>
             </div>
-            <div className="p-5 space-y-4">
-              <div>
-                <h2 className="text-xl font-extrabold text-[#351513] leading-snug">
-                  {checkout.package_name}
-                </h2>
-                <p className="mt-1 text-xs text-[#6a483c]">
-                  {checkout.total_meals} porsi{sessionsLabel ? `, Sesi ${sessionsLabel}` : ''},{' '}
-                  {deliveryDays(checkout.delivery_days ?? [1, 2, 3, 4, 5, 6])}
-                </p>
+            {paymentInfo?.is_placeholder && (
+              <p className="text-xs text-[#7c2d12] border-l-2 border-[#b45309] pl-3 leading-relaxed">
+                {paymentInfo.instructions || 'CONTOH QRIS — ganti gambar sebelum dipakai untuk pembayaran asli.'}
+              </p>
+            )}
+          </div>
+
+          {/* Order summary & exact payment amount (first on mobile, top-right on desktop) */}
+          <aside className="surface-card overflow-hidden order-1 lg:col-start-2 lg:row-start-1">
+            <div className="p-5 sm:p-6 space-y-4">
+              <div className="flex items-center gap-4">
+                <img
+                  className="w-20 h-20 object-contain shrink-0 rounded-xl bg-[#490c14] p-1.5"
+                  {...photo(packagePhoto(matchedPkg || checkout), '120px')}
+                  alt=""
+                />
+                <div className="min-w-0">
+                  <h2 className="text-xl font-extrabold text-[#351513] leading-snug">
+                    {checkout.package_name}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-[#6a483c]">
+                    {checkout.total_meals} porsi{sessionsLabel ? `, Sesi ${sessionsLabel}` : ''},{' '}
+                    {deliveryDays(checkout.delivery_days ?? [1, 2, 3, 4, 5, 6])}
+                  </p>
+                </div>
               </div>
 
               <div className="divide-y divide-[#ebd4b9] border-t border-[#ebd4b9] text-sm">
@@ -519,29 +560,47 @@ export function CheckoutPage({
                   )}
                 </div>
 
-                <div className="py-3 space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#73554a]">Alamat antar</span>
-                    <button
-                      type="button"
-                      onClick={onGoProfile}
-                      className="text-xs font-bold text-[#741422] underline underline-offset-4 hover:text-[#560f19]"
-                    >
-                      Ubah di Profil
-                    </button>
+                <div className="py-3 flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[#73554a]">Alamat antar</p>
+                    <p className="text-xs font-bold text-[#351513] mt-0.5">
+                      {checkout.dorm_cluster && checkout.dorm_cluster !== 'UNASSIGNED'
+                        ? checkout.dorm_cluster
+                        : 'Klaster belum diisi'}
+                      {checkout.room_detail ? ` · ${checkout.room_detail}` : ''}
+                    </p>
                   </div>
-                  <p className="text-xs font-bold text-[#351513]">
-                    {checkout.dorm_cluster && checkout.dorm_cluster !== 'UNASSIGNED'
-                      ? checkout.dorm_cluster
-                      : 'Klaster belum diisi'}
-                    {checkout.room_detail ? ` · ${checkout.room_detail}` : ''}
-                  </p>
+                  <button
+                    type="button"
+                    onClick={onGoProfile}
+                    className="text-xs font-bold text-[#741422] underline underline-offset-4 hover:text-[#560f19] shrink-0"
+                  >
+                    Ubah di Profil
+                  </button>
+                </div>
+
+                <div className="py-3 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold text-[#73554a]">Scan ke merchant</p>
+                    <p className="text-xs font-bold text-[#351513] mt-0.5">
+                      {paymentInfo?.merchant_name || 'Namirims'}
+                      {paymentInfo?.nmid ? <span className="font-mono font-normal text-[#6a483c]"> · {paymentInfo.nmid}</span> : null}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy('amount', checkout.amount_idr)}
+                    className="btn-ghost text-xs shrink-0"
+                  >
+                    {copiedField === 'amount' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copiedField === 'amount' ? 'Tersalin' : 'Salin nominal'}
+                  </button>
                 </div>
 
                 <div className="pt-3 flex items-baseline justify-between gap-2">
                   <span className="text-xs font-semibold text-[#73554a]">Total tagihan</span>
                   <div className="text-right">
-                    <p className="text-xl font-extrabold text-[#741422] tabular-nums">
+                    <p className="text-2xl font-extrabold text-[#741422] tabular-nums leading-tight">
                       {formatRupiah(checkout.amount_idr)}
                     </p>
                     {perMeal > 0 && (
@@ -553,11 +612,14 @@ export function CheckoutPage({
                 </div>
               </div>
 
-              <div className="pt-2 border-t border-[#ebd4b9]">
+              <div className="pt-3 border-t border-[#ebd4b9] flex flex-wrap items-center justify-between gap-2 text-xs">
+                <p className="text-[#56332a]">
+                  Catatan transfer: <span className="font-mono font-bold text-[#351513] whitespace-nowrap">{checkout.reference_code || 'pesanan'}</span>
+                </p>
                 <button
                   type="button"
                   onClick={() => setCancelOpen(true)}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#73554a] hover:text-[#991b1b] underline underline-offset-4"
+                  className="inline-flex items-center gap-1.5 font-semibold text-[#73554a] hover:text-[#991b1b] underline underline-offset-4 shrink-0"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   Batalkan pesanan
@@ -566,102 +628,11 @@ export function CheckoutPage({
             </div>
           </aside>
 
-          {/* Two clear steps on the left */}
-          <div className="space-y-5 order-2 lg:order-1">
-            {/* Step 1: QRIS */}
-            <section className="surface-card p-5 sm:p-6 space-y-4" aria-labelledby="step-qris">
-              <div className="flex items-baseline gap-2.5">
-                <span className="text-xs font-extrabold text-[#741422] tabular-nums shrink-0 whitespace-nowrap">01</span>
-                <h2 id="step-qris" className="text-lg font-extrabold text-[#351513]">
-                  Scan QRIS & bayar sesuai nominal
-                </h2>
-              </div>
-
-              <div className="flex flex-col sm:flex-row gap-5 items-center sm:items-start">
-                <div className="shrink-0 space-y-2 text-center w-full max-w-[240px] sm:w-56">
-                  <a
-                    href={paymentInfo?.qris_image_url || '/qris-namirims.jpg'}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="block bg-white border border-[#e7d9ca] rounded-2xl p-2 overflow-hidden"
-                    aria-label="Buka gambar QRIS ukuran penuh"
-                  >
-                    <img
-                      src={paymentInfo?.qris_image_url || '/qris-namirims.jpg'}
-                      alt={`QRIS ${paymentInfo?.merchant_name || 'Namirims'}`}
-                      className="w-full h-auto rounded-lg"
-                    />
-                  </a>
-                  <div className="flex items-center justify-center gap-4">
-                    <a
-                      href={paymentInfo?.qris_image_url || '/qris-namirims.jpg'}
-                      download="QRIS-Namirims.jpg"
-                      className="inline-flex items-center gap-1.5 text-xs font-bold text-[#741422] underline underline-offset-4 hover:text-[#560f19]"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      Simpan QRIS
-                    </a>
-                    <a
-                      href={paymentInfo?.qris_image_url || '/qris-namirims.jpg'}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#56332a] underline underline-offset-4 hover:text-[#741422]"
-                    >
-                      <ExternalLink className="w-3 h-3" />
-                      Perbesar
-                    </a>
-                  </div>
-                </div>
-
-                <div className="flex-1 min-w-0 space-y-3 w-full">
-                  <div className="border-b border-[#ebd4b9] pb-3">
-                    <p className="text-xs text-[#73554a]">Merchant</p>
-                    <p className="text-sm font-extrabold text-[#351513]">
-                      {paymentInfo?.merchant_name || 'Namirims'}
-                    </p>
-                    {paymentInfo?.nmid && (
-                      <p className="text-xs text-[#6a483c] font-mono mt-0.5">NMID: {paymentInfo.nmid}</p>
-                    )}
-                  </div>
-
-                  <div className="border-b border-[#ebd4b9] pb-3 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <p className="text-xs text-[#73554a]">Nominal persis</p>
-                      <p className="text-2xl font-extrabold text-[#741422] tabular-nums leading-tight">
-                        {formatRupiah(checkout.amount_idr)}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleCopy('amount', checkout.amount_idr)}
-                      className="btn-ghost text-xs"
-                    >
-                      {copiedField === 'amount' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                      {copiedField === 'amount' ? 'Tersalin' : 'Salin nominal'}
-                    </button>
-                  </div>
-
-                  <p className="text-xs text-[#56332a] leading-relaxed">
-                    Gunakan nominal persis sesuai tagihan. Jika aplikasi bank meminta catatan transfer, cantumkan kode{' '}
-                    <span className="font-mono font-bold text-[#351513] whitespace-nowrap">{checkout.reference_code || 'pesanan'}</span>.
-                  </p>
-                  {paymentInfo?.is_placeholder && (
-                    <p className="text-xs text-[#7c2d12] border-l-2 border-[#b45309] pl-3 leading-relaxed">
-                      {paymentInfo.instructions || 'CONTOH QRIS — ganti gambar sebelum dipakai untuk pembayaran asli.'}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </section>
-
-            {/* Step 2: Upload proof */}
-            <section className="surface-card p-5 sm:p-6 space-y-4" aria-labelledby="step-proof">
-              <div className="flex items-baseline gap-2.5">
-                <span className="text-xs font-extrabold text-[#741422] tabular-nums shrink-0 whitespace-nowrap">02</span>
-                <h2 id="step-proof" className="text-lg font-extrabold text-[#351513]">
-                  Kirim bukti pembayaran
-                </h2>
-              </div>
+          {/* Upload proof panel (third on mobile, bottom-right on desktop) */}
+          <section className="surface-card p-5 sm:p-6 space-y-4 order-3 lg:col-start-2 lg:row-start-2" aria-labelledby="step-proof">
+            <h2 id="step-proof" className="text-lg font-extrabold text-[#351513]">
+              Kirim bukti pembayaran
+            </h2>
 
               {checkout.payment_status === 'REJECTED' && checkout.reject_reason && (
                 <div
@@ -839,8 +810,7 @@ export function CheckoutPage({
                   </a>
                 </div>
               )}
-            </section>
-          </div>
+          </section>
         </div>
       )}
 
