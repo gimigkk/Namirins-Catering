@@ -188,7 +188,7 @@ export function IconPencil({ className = 'w-4 h-4' }) {
 export function KitchenLoadIcon({ portions, className = 'w-5 h-5' }) {
   if (!portions || portions <= 0) {
     return (
-      <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#B9C6DB]" aria-hidden="true" />
+      <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#D6BC8E]" aria-hidden="true" />
     );
   }
   if (portions <= 40) {

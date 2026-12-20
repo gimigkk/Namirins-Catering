@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { inTransaction } from './deliveries.js';
 import { todayWib, isBeforeCutoff } from './wib.js';
-import { CLUSTERS, SESSIONS } from './analytics-snapshots.js';
+import { CLUSTERS, SESSIONS, verifiedMetrics } from './analytics-snapshots.js';
 
 const ANCHOR = '2026-12-21';
 const DAY_MS = 86400000;
@@ -84,8 +84,8 @@ export function runDs(command, payload) {
 
 async function historyFor(db, origin) {
   const { rows } = await db.query(`SELECT metric_date::text AS service_date,session,dorm_cluster,
-    scheduled_count-skipped_count AS portions FROM ds_skip_metrics WHERE source='operational' AND snapshot_version IS NOT NULL AND metric_date<$1
-    AND NOT EXISTS (SELECT 1 FROM ds_analytics_refresh_jobs j WHERE j.service_date=ds_skip_metrics.metric_date AND j.session=ds_skip_metrics.session AND j.snapshot_version>ds_skip_metrics.snapshot_version AND j.status<>'SUCCEEDED') ORDER BY metric_date`, [origin]);
+    scheduled_count-skipped_count AS portions FROM ${verifiedMetrics} WHERE source='operational' AND snapshot_version IS NOT NULL AND metric_date<$1
+    AND NOT EXISTS (SELECT 1 FROM ds_analytics_refresh_jobs j WHERE j.service_date=verified.metric_date AND j.session=verified.session AND j.snapshot_version>verified.snapshot_version AND j.status<>'SUCCEEDED') ORDER BY metric_date`, [origin]);
   const counts = new Map();
   for (const row of rows) counts.set(row.service_date, (counts.get(row.service_date) ?? 0) + 1);
   let start = origin;
@@ -188,14 +188,15 @@ export async function evaluateForecast(db, editionId, { worker = runDs, reason =
   const { rows: [edition] } = await db.query(`SELECT *,cycle_start::text AS cycle_start,cycle_end::text AS cycle_end FROM ds_forecast_editions WHERE id=$1`,[editionId]);
   if (!edition) throw Object.assign(new Error('Edisi tidak ditemukan.'),{status:404,code:'EDITION_NOT_FOUND'});
   if (edition.cycle_end >= todayWib()) return {status:'pending'};
-  const { rows: [lastDay] } = await db.query("SELECT count(DISTINCT (session,dorm_cluster))::int AS n FROM ds_actual_snapshots WHERE service_date=$1",[edition.cycle_end]);
+  const { rows: [lastDay] } = await db.query(`SELECT count(*)::int AS n FROM ${verifiedMetrics} WHERE source='operational' AND metric_date=$1`,[edition.cycle_end]);
   if(lastDay.n!==6)return {status:'pending'};
   const { rows: [prior] } = await db.query('SELECT revision_no,metrics FROM ds_forecast_evaluations WHERE edition_id=$1 ORDER BY revision_no DESC LIMIT 1',[editionId]);
   if (prior && !reason) return prior.metrics;
   if (!prior && reason) throw conflict('Evaluasi pertama belum tersedia.');
   const { rows } = await db.query(`SELECT p.forecast_date::text AS forecast_date,p.session,p.dorm_cluster,p.predicted_portions,
-    a.delivered_count AS portions,a.snapshot_version FROM ds_demand_forecasts p
-    LEFT JOIN LATERAL (SELECT delivered_count,snapshot_version FROM ds_actual_snapshots a WHERE a.service_date=p.forecast_date AND a.session=p.session AND a.dorm_cluster=p.dorm_cluster ORDER BY snapshot_version DESC LIMIT 1) a ON TRUE
+    a.scheduled_count-a.skipped_count AS portions,a.snapshot_version FROM ds_demand_forecasts p
+    LEFT JOIN (SELECT * FROM ${verifiedMetrics} WHERE source='operational') a
+      ON a.metric_date=p.forecast_date AND a.session=p.session AND a.dorm_cluster=p.dorm_cluster
     WHERE p.edition_id=$1 ORDER BY p.forecast_date,p.session,p.dorm_cluster`,[editionId]);
   if (rows.some(row=>row.portions===null)) return {status:'pending',available_count:rows.filter(row=>row.portions!==null).length,expected_count:rows.length};
   const predictions=rows.map(({forecast_date,session,dorm_cluster,predicted_portions})=>({forecast_date,session,dorm_cluster,predicted_portions}));

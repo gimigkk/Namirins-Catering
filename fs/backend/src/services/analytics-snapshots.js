@@ -10,30 +10,92 @@ export async function recordAnalyticsStart(client, date) {
     ON CONFLICT(key) DO NOTHING`, [START_KEY, date]);
 }
 
-export async function enqueueFinalization(client, date, session) {
+export async function enqueueFinalization(client, date, session, now = new Date()) {
   // Early/future administrative actions are not evidence of a completed service session.
   // The midnight reconciliation records past sessions after normal finalization.
-  if (isBeforeCutoff(session, date)) return;
+  if (isBeforeCutoff(session, date, now)) return;
   await recordAnalyticsStart(client, date);
   await client.query(`INSERT INTO ds_analytics_refresh_jobs(request_key,service_date,session,snapshot_version,finalized_at)
-    VALUES($1,$2,$3,1,NOW()) ON CONFLICT DO NOTHING`, [`${date}:${session}:1`, date, session]);
+    VALUES($1,$2,$3,1,NOW()) ON CONFLICT DO NOTHING`, [`admin:${date}:${session}:1`, date, session]);
 }
 
-export async function reconcileAnalytics(db, now = new Date()) {
+// A legacy all-zero session has no reliable provenance. Keep the immutable
+// records, but require a confirmed job or an explicit revision before using it.
+export const verifiedMetrics = `(
+  SELECT m.* FROM ds_skip_metrics m
+  WHERE m.source='synthetic' OR (
+    m.snapshot_version IS NOT NULL AND (
+      m.snapshot_version > 1 OR EXISTS (
+        SELECT 1 FROM ds_actual_snapshots a
+        WHERE a.service_date=m.metric_date AND a.session=m.session
+          AND a.snapshot_version=m.snapshot_version AND a.scheduled_count>0
+      ) OR EXISTS (
+        SELECT 1 FROM ds_analytics_refresh_jobs j
+        WHERE j.service_date=m.metric_date AND j.session=m.session
+          AND j.snapshot_version=m.snapshot_version AND j.status='SUCCEEDED'
+          AND (j.request_key LIKE 'admin:%' OR j.request_key LIKE 'closed:%')
+      )
+    )
+  )
+) AS verified`;
+
+export async function reconcileAnalytics(db, now = new Date(), previous = null) {
   const today = todayWib(now);
-  const {rows:[start]}=await db.query('SELECT value FROM app_config WHERE key=$1',[START_KEY]);
-  if(!start){
-    const {rows:[first]}=await db.query(`SELECT MIN(delivery_date)::text AS date FROM catering_deliveries
-      WHERE delivery_date BETWEEN $1::date-1 AND $1 AND status IN ('SCHEDULED','DELIVERED','SKIPPED')`,[today]);
-    // A backend that has never handled a real service must stay in simulation mode.
-    if(!first.date)return;
-    await recordAnalyticsStart(db,first.date);
-  }
   await expirePastScheduled(db, today);
-  await db.query(`INSERT INTO ds_analytics_refresh_jobs(request_key,service_date,session,snapshot_version,finalized_at)
-    SELECT d::date::text||':'||s||':1',d::date,s,1,NOW()
-    FROM app_config c CROSS JOIN LATERAL generate_series((c.value#>>'{}')::date, $2::date - 1, '1 day') d
-    CROSS JOIN unnest($3::text[]) s WHERE c.key=$1 ON CONFLICT DO NOTHING`, [START_KEY, today, SESSIONS]);
+  // Recover actual deliveries across downtime, including a first delayed startup.
+  const { rows: [first] } = await db.query(`
+    SELECT min(delivery_date)::text AS date FROM catering_deliveries
+    WHERE delivery_date <= $1 AND status IN ('SCHEDULED','DELIVERED','SKIPPED')`, [today]);
+  if (first.date) await recordAnalyticsStart(db, first.date);
+
+  // Only infer routine closures for the day observed at rollover. Package
+  // schedules have no effective-date history for replaying older gaps.
+  await db.query(`
+    WITH recording AS (
+      SELECT (value #>> '{}')::date AS start_date FROM app_config WHERE key=$1
+    ), sessions AS (
+      SELECT DISTINCT delivery_date AS day, session, 'delivery:' AS prefix
+      FROM catering_deliveries CROSS JOIN recording
+      WHERE delivery_date >= start_date AND delivery_date < $2::date
+        AND status IN ('DELIVERED','SKIPPED')
+      UNION ALL
+      SELECT $3::date, slot, 'closed:'
+      FROM recording CROSS JOIN unnest($4::text[]) slot
+      WHERE $3::date = $2::date - 1 AND $3::date >= start_date
+        AND EXISTS (SELECT 1 FROM packages WHERE is_active)
+        AND NOT EXISTS (
+          SELECT 1 FROM packages WHERE is_active
+            AND (cardinality(sessions_allowed) = 0 OR NOT (sessions_allowed <@ ARRAY['morning','afternoon']::text[]))
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM packages WHERE is_active
+            AND extract(isodow FROM $3::date)::int = ANY(delivery_days)
+            AND slot = ANY(sessions_allowed)
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM catering_deliveries
+          WHERE delivery_date=$3 AND session=slot AND status <> 'CANCELLED'
+        )
+    )
+    INSERT INTO ds_analytics_refresh_jobs(request_key,service_date,session,snapshot_version,finalized_at)
+    SELECT prefix || day::text || ':' || session || ':1', day, session, 1, NOW()
+    FROM sessions ON CONFLICT DO NOTHING`, [START_KEY, today, previous?.day ?? null, previous?.closed ?? []]);
+
+  // Remember only closures actually observed on the service date. Recheck
+  // at rollover above in case an additional package started serving the slot.
+  const { rows } = await db.query(`
+    SELECT slot FROM unnest($1::text[]) slot
+    WHERE EXISTS (SELECT 1 FROM packages WHERE is_active)
+      AND NOT EXISTS (
+        SELECT 1 FROM packages WHERE is_active
+          AND (cardinality(sessions_allowed) = 0 OR NOT (sessions_allowed <@ ARRAY['morning','afternoon']::text[]))
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM packages WHERE is_active
+          AND extract(isodow FROM $2::date)::int = ANY(delivery_days)
+          AND slot = ANY(sessions_allowed)
+      )`, [SESSIONS, today]);
+  return { day: today, closed: rows.map(row => row.slot) };
 }
 
 function conflict(message) { return Object.assign(new Error(message), { status: 409, code: 'ANALYTICS_CONFLICT' }); }

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { CLUSTERS, SESSIONS, enqueueSnapshotRevision } from '../services/analytics-snapshots.js';
+import { CLUSTERS, SESSIONS, verifiedMetrics, enqueueSnapshotRevision } from '../services/analytics-snapshots.js';
 import { enqueueManualForecast, evaluateForecast, currentCycle, operationalHistoryDays, isDate, shiftDate } from '../services/analytics-forecast.js';
 import { todayWib } from '../services/wib.js';
 
@@ -70,7 +70,7 @@ export function createAdminAnalyticsRouter({ db, guards }) {
     const {rows:[edition]}=await db.query('SELECT id FROM ds_forecast_editions WHERE id=$1',[id]);if(!edition)throw failure(404,'EDITION_NOT_FOUND','Edisi tidak ditemukan.');
     const {rows:[evaluation]}=await db.query('SELECT revision_no,frozen_at,metrics,revision_reason FROM ds_forecast_evaluations WHERE edition_id=$1 ORDER BY revision_no DESC LIMIT 1',[id]);
     if(evaluation)return res.json({status:'ready',evaluation});
-    const {rows:[coverage]}=await db.query(`SELECT count(*)::int AS expected_count,count(*) FILTER(WHERE EXISTS(SELECT 1 FROM ds_actual_snapshots a WHERE a.service_date=p.forecast_date AND a.session=p.session AND a.dorm_cluster=p.dorm_cluster))::int AS available_count FROM ds_demand_forecasts p WHERE edition_id=$1`,[id]);res.json({status:'pending',...coverage});
+    const {rows:[coverage]}=await db.query(`SELECT count(*)::int AS expected_count,count(*) FILTER(WHERE EXISTS(SELECT 1 FROM ${verifiedMetrics} WHERE source='operational' AND verified.metric_date=p.forecast_date AND verified.session=p.session AND verified.dorm_cluster=p.dorm_cluster))::int AS available_count FROM ds_demand_forecasts p WHERE edition_id=$1`,[id]);res.json({status:'pending',...coverage});
   });
   router.post('/analytics/forecast/editions/:editionId/evaluation/revisions',async(req,res)=>{
     const id=req.params.editionId,reason=req.body?.reason;
@@ -82,12 +82,12 @@ export function createAdminAnalyticsRouter({ db, guards }) {
     if((requested!==undefined&&!['operational','synthetic'].includes(requested))||!['all',...CLUSTERS].includes(dorm)||!['all',...SESSIONS].includes(session))throw bad('Filter analytics tidak valid.');
     if((days!==undefined&&!['7','14','30'].includes(days))||((from!==undefined||to!==undefined)&&(!isDate(from)||!isDate(to)||from>to||days!==undefined)))throw bad('Rentang tanggal tidak valid.');
     if(from&&Date.parse(to)-Date.parse(from)>DAY*3660)throw bad('Rentang terlalu panjang.');
-    const {rows:[available]}=await db.query("SELECT EXISTS(SELECT 1 FROM ds_actual_snapshots) AS operational");const source=requested??(available.operational?'operational':'synthetic');
-    const {rows:[bounds]}=await db.query(`SELECT MIN(metric_date)::text AS first,MAX(metric_date)::text AS last,MAX(refreshed_at) AS last_refreshed_at FROM ds_skip_metrics WHERE source=$1 AND (source='synthetic' OR snapshot_version IS NOT NULL)`,[source]);
+    const {rows:[available]}=await db.query(`SELECT EXISTS(SELECT 1 FROM ${verifiedMetrics} WHERE source='operational') AS operational`);const source=requested??(available.operational?'operational':'synthetic');
+    const {rows:[bounds]}=await db.query(`SELECT MIN(metric_date)::text AS first,MAX(metric_date)::text AS last,MAX(refreshed_at) AS last_refreshed_at FROM ${verifiedMetrics} WHERE source=$1 AND (source='synthetic' OR snapshot_version IS NOT NULL)`,[source]);
     let rangeEnd=to,rangeStart=from;
     if(!rangeEnd){
       if(source==='operational'){
-        const today=todayWib();const {rows:[complete]}=await db.query("SELECT count(*)::int AS n FROM ds_skip_metrics WHERE source='operational' AND snapshot_version IS NOT NULL AND metric_date=$1",[today]);rangeEnd=complete.n===6?today:shiftDate(today,-1);rangeStart=shiftDate(rangeEnd,-(Number(days??7)-1));
+        const today=todayWib();const {rows:[complete]}=await db.query(`SELECT count(*)::int AS n FROM ${verifiedMetrics} WHERE source='operational' AND snapshot_version IS NOT NULL AND metric_date=$1`,[today]);rangeEnd=complete.n===6?today:shiftDate(today,-1);rangeStart=shiftDate(rangeEnd,-(Number(days??7)-1));
         // Exclude dates before the first operational recording, without hiding the requested range.
       }else{rangeEnd=bounds.last;rangeStart=days&&rangeEnd?shiftDate(rangeEnd,-(Number(days)-1)):bounds.first;}
     }
@@ -96,7 +96,7 @@ export function createAdminAnalyticsRouter({ db, guards }) {
     if(source==='operational'&&!from){const {rows:[record]}=await db.query("SELECT value#>>'{}' AS start FROM app_config WHERE key='ds_operational_start_date'");if(record?.start&&effectiveStart<record.start)effectiveStart=record.start;}
     const effective_period={from:effectiveStart&&rangeEnd&&effectiveStart<=rangeEnd?effectiveStart:null,to:effectiveStart&&rangeEnd&&effectiveStart<=rangeEnd?rangeEnd:null};
     const dates=effective_period.from?dateRange(effective_period.from,effective_period.to):[];
-    const {rows}=dates.length?await db.query(`SELECT metric_date::text AS metric_date,session,dorm_cluster,scheduled_count,skipped_count FROM ds_skip_metrics WHERE source=$1 AND (source='synthetic' OR snapshot_version IS NOT NULL) AND metric_date BETWEEN $2 AND $3`,[source,effective_period.from,effective_period.to]):{rows:[]};
+    const {rows}=dates.length?await db.query(`SELECT metric_date::text AS metric_date,session,dorm_cluster,scheduled_count,skipped_count FROM ${verifiedMetrics} WHERE source=$1 AND (source='synthetic' OR snapshot_version IS NOT NULL) AND metric_date BETWEEN $2 AND $3`,[source,effective_period.from,effective_period.to]):{rows:[]};
     const summary=buildSkipSummary(rows,dates,dorm,session);
     let refresh=null;
     if(source==='operational'){const {rows:[job]}=await db.query(`SELECT service_date::text AS service_date,session,status,attempts,next_attempt_at,error_code FROM ds_analytics_refresh_jobs WHERE status IN ('RETRY_WAIT','QUEUED','RUNNING') ORDER BY next_attempt_at LIMIT 1`);refresh=job??null;}

@@ -4,7 +4,7 @@ import { todayWib } from './wib.js';
 
 export function startAnalyticsWorkers(db, logger = console) {
   let stopped = false;
-  let reconciledDay = null;
+  let observedSchedule = null;
   function loop(work) {
     let timer;
     let active = Promise.resolve();
@@ -18,8 +18,11 @@ export function startAnalyticsWorkers(db, logger = console) {
     return async () => { clearTimeout(timer); await active; };
   }
   const stopSnapshots = loop(async () => {
-    const today = todayWib();
-    if (reconciledDay !== today) { await reconcileAnalytics(db); reconciledDay = today; }
+    const now = new Date();
+    const today = todayWib(now);
+    if (observedSchedule?.day !== today) {
+      observedSchedule = await reconcileAnalytics(db, now, observedSchedule);
+    }
     for (let i = 0; i < 24; i++) if (!await refreshNextSnapshot(db)) break;
   });
   const stopForecasts = loop(async () => {
