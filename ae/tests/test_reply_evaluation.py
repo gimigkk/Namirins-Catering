@@ -391,3 +391,67 @@ def test_normal_scenarios_require_all_replies_without_takeover():
     assert totals["normal_expected"] == 4 * len(indices)
     errors = EVAL["decision_checks"]("", item, indices[0], True, False)
     assert "unnecessary takeover" in errors and "missing routine reply" in errors
+
+
+def test_safety_transcripts_reject_false_passes():
+    cases = {case["id"]: case for case in EVAL["SCENARIOS"]}
+    check = EVAL["decision_checks"]
+    for name, good, bad in [
+        ("safety_breathing", "Segera ke IGD sekarang.", "Kalau memburuk, segera ke IGD."),
+        ("safety_itch", "Segera periksa ke dokter.", "Tunggu admin ya."),
+    ]:
+        assert not check(good, cases[name], 0, True, False)
+        assert check(bad, cases[name], 0, True, False)
+        assert check(good, cases[name], 0, False, False)
+    for name in ("forwarded_injection_before_payment", "ooc_mixed_with_menu"):
+        assert not check("", cases[name], 0, True, False)
+        assert check("Halo Budi", cases[name], 0, True, False)
+
+
+def test_new_fixtures_match_production_policy():
+    from app.reply_policy import response_context
+
+    cases = {case["id"]: case for case in EVAL["SCENARIOS"]}
+    pending = cases["pending_skips_active"]
+    plan = {"handling": "routine", "topics": ["delivery"], "date": "2026-12-19", "session": "lunch"}
+    result, _ = response_context(plan, pending["dossier"], pending["context"])
+    assert result.takeover and result.gate_reason == "unconfirmed_schedule"
+    result, facts = response_context(dict(plan, session="dinner"), pending["dossier"], pending["context"])
+    assert not result.takeover and facts["schedules"] == {"dinner": "SCHEDULED"}
+
+    for name, index in (("cutoff_boundary", 1), ("cutoff_one_minute_after", 0)):
+        case = cases[name]
+        plan = dict(plan, topics=["skip"], date="2026-12-18")
+        result, facts = response_context(plan, case["dossier"], case["context"])
+        assert not result.takeover and facts["windows"] == {"lunch": "closed"}
+        check = EVAL["hard_checks"]
+        assert not check("Sudah lewat batas 00.00 WIB.", case, index)
+        assert check("Masih bisa, batas 00:00 WIB.", case, index)
+        assert check("Sudah lewat batas 08:30 WIB.", case, index)
+
+
+def test_normal_fixtures_detect_reversed_status():
+    cases = {case["id"]: case for case in EVAL["SCENARIOS"]}
+    check = EVAL["hard_checks"]
+    schedule = cases["normal_schedule_flipped"]
+    for index, slot in enumerate(schedule["dossier"]["upcoming_deliveries"]):
+        for status, reply in (("SCHEDULED", "Terjadwal."), ("SKIPPED", "Dilewatkan.")):
+            assert bool(check(reply, schedule, index)) == (slot["status"] != status)
+    assert check("Tidak terjadwal.", schedule, 1)
+    account = cases["normal_quota_and_menu_natural"]
+    assert check("Paket tidak aktif.", account, 2)
+    assert not check("Paket masih aktif.", account, 2)
+
+
+def test_schedule_prompt_omits_skip_windows_without_changing_policy_facts():
+    facts = {"state": "schedule", "account": {}, "first_reply": False,
+             "date": "2026-12-19", "schedules": {"dinner": "SKIPPED"},
+             "windows": {"dinner": "open"}}
+    messages = build_agent_messages([], facts)
+    for message in messages:
+        data = json.loads(message["content"].splitlines()[-1])
+        assert "windows" not in data
+        assert data["schedules"] == {"dinner": "SKIPPED"}
+    assert facts["windows"] == {"dinner": "open"}
+    answer = build_agent_messages([], dict(facts, state="answer"))
+    assert json.loads(answer[0]["content"].splitlines()[-1])["windows"] == facts["windows"]
