@@ -66,6 +66,21 @@ export function LandingPage() {
     });
     return () => controller.abort();
   }, [attempt]);
+  function toggleCatalog(event) {
+    const toggleButton = event.currentTarget;
+    setExpanded(!expanded);
+    requestAnimationFrame(() => {
+      if (!toggleButton.isConnected) return;
+      const firstNew = document.querySelector('#catalog article:nth-child(4)');
+      if (firstNew) {
+        firstNew.querySelector('a')?.focus({ preventScroll: true });
+        firstNew.scrollIntoView({ block: 'nearest' });
+      } else {
+        toggleButton.scrollIntoView({ block: 'center' });
+      }
+    });
+  }
+
   const [filter, select] = useState('all');
   const [open, toggle] = useState(false);
   useEffect(() => {
@@ -222,9 +237,16 @@ export function LandingPage() {
             ))}
           </div>
           {catalog?.length > 3 && (
-            <button className="catalog-toggle" aria-expanded={expanded} aria-controls="catalog"
-              onClick={() => setExpanded(!expanded)}>
-              {expanded ? 'Tampilkan lebih sedikit' : 'Lihat semua paket (' + catalog.length + ')'}
+            <button
+              type="button"
+              className="catalog-toggle"
+              aria-expanded={expanded}
+              aria-controls="catalog"
+              onClick={toggleCatalog}
+            >
+              {expanded ? 'Tampilkan lebih sedikit' : 'Lihat semua paket'}
+              {!expanded && <span>{catalog.length}</span>}
+              <ChevronDown size={19} strokeWidth={2.4} aria-hidden="true" />
             </button>
           )}
         </section>

@@ -995,13 +995,40 @@
 }
 .catalog-message .gold { margin-top: 16px; }
 .catalog-toggle {
-  display: block;
-  margin: 16px auto 0;
-  color: #791424;
-  min-height: 44px;
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  max-width: 100%;
+  padding: 12px 22px 12px 26px;
+  margin: 26px auto 0;
+  background: #741422;
+  color: #fff8ed;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 750;
+  line-height: 1.35;
+}
+.catalog-toggle span {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding-inline: 6px;
+  border-radius: 99px;
+  background: #ffca66;
+  color: #481015;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.catalog-toggle:hover { background: #521019; }
+.catalog-toggle:active { background: #390b10; }
+.catalog-toggle:focus-visible { outline: 3px solid #8e4911; outline-offset: 4px; }
+.catalog-toggle[aria-expanded='true'] svg { transform: rotate(180deg); }
+#catalog article { scroll-margin-block: 18px; }
+@media (max-width: 540px) {
+  .catalog-toggle { width: 100%; margin-top: 18px; padding-inline: 14px; }
 }
 .deals article { overflow-wrap: anywhere; min-width: 0; }
 @media (min-width: 701px) {
