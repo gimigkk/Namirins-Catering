@@ -1,6 +1,6 @@
 import { AdminHeader } from './AdminHeader.jsx';
 import React, { useEffect, useMemo, useState } from 'react';
-import toolboxIllustration from '../../assets/illustrations/ops-toolbox.png';
+import toolboxIllustration from '../../generated/ops-toolbox-300.avif';
 import { Modal } from '../../components/Modal.jsx';
 import { IconPencil, IconPlus, IconTrash } from '../../components/Icons.jsx';
 import { nowWibDayKey } from '../../lib/wib.js';

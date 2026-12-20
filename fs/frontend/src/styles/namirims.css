@@ -10,6 +10,12 @@
   font-weight: 200 800;
   font-display: swap;
 }
+:root {
+  --batik: url('../generated/batik-1120.avif');
+}
+@media (max-width: 600px) and (max-resolution: 1.5dppx) {
+  :root { --batik: url('../generated/batik-640.avif'); }
+}
 :root,
 .app-layout.admin-ui {
   --display: Fraunces, Georgia, serif;
@@ -316,7 +322,7 @@ body .btn-primary-blue:hover:not(:disabled) {
   z-index: -1;
   background:
     linear-gradient(180deg, #450a10 0%, #420c104d 65%, #3d060b9c),
-    url(/batik.webp) 18% bottom/auto 100%;
+    var(--batik) 18% bottom/auto 100%;
   mask-image: linear-gradient(transparent, #000 50%);
   pointer-events: none;
 }
@@ -363,7 +369,7 @@ body .btn-primary-blue:hover:not(:disabled) {
 .admin-ui .queue-link {
   background:
     linear-gradient(100deg, #6c1019fd 5%, #580a11f2 56%, #480910a8),
-    url(/batik.webp) right center/cover;
+    var(--batik) right center/cover;
 }
 .admin-home .load-summary-icon {
   background: #771626;
@@ -422,7 +428,7 @@ body .btn-primary-blue:hover:not(:disabled) {
 .entry {
   background:
     radial-gradient(ellipse at center, #480914 20%, #430811eb 46%, #39080eb3 83%, #39080e85),
-    url(/batik.webp) center/cover;
+    var(--batik) center/cover;
 }
 .entry .surface-card > img {
   object-position: 50% 48%;
@@ -461,7 +467,7 @@ body .btn-primary-blue:hover:not(:disabled) {
 .student .hero-blue-card {
   background:
     linear-gradient(105deg, #500911 3%, #610c16f5 38%, #540a13b5 62%, #49091442),
-    url(/batik.webp) right 58% / cover;
+    var(--batik) right 58% / cover;
   padding-right: 25%;
 }
 .student .hero-blue-card h2 {
@@ -535,11 +541,12 @@ body .btn-primary-blue:hover:not(:disabled) {
   background: #f3ece2;
 }
 .student .package-photo {
+  filter: url(#food-detail);
   object-fit: contain;
   padding: 10px;
   background:
     linear-gradient(110deg, #4f0a118a, #49050ec9),
-    url(/batik.webp) center/cover;
+    var(--batik) center/cover;
 }
 .student .package-list .surface-card {
   box-shadow:
@@ -847,4 +854,38 @@ body .btn-primary-blue:hover:not(:disabled) {
   animation: none !important;
   transition: none !important;
   scroll-behavior: auto !important;
+}
+
+/* Public student portal & auth micro-feedback (admin dashboard untouched) */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes uiErrorShake {
+    0%, 100% { transform: translateX(0); }
+    22% { transform: translateX(-4px); }
+    46% { transform: translateX(4px); }
+    70% { transform: translateX(-2.5px); }
+    88% { transform: translateX(2px); }
+  }
+  @keyframes uiFeedbackIn {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .student-feedback[role='alert'],
+  .auth-fields [role='alert'] {
+    animation: uiErrorShake 280ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  .student-feedback[role='status'] {
+    animation: uiFeedbackIn 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .student :is(button, .gold, .btn-ghost),
+  .auth-fields button {
+    transition:
+      transform 120ms cubic-bezier(0.2, 0, 0, 1),
+      background-color 150ms ease,
+      border-color 150ms ease,
+      color 150ms ease;
+  }
+  .student :is(button, .gold, .btn-ghost):not(:disabled):active,
+  .auth-fields button:not(:disabled):active {
+    transform: scale(0.97);
+  }
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   ArrowUp,
@@ -18,13 +18,14 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import {
-  LANDING_PACKAGES,
   MENU_SHOWCASE_ITEMS,
   DELIVERY_CLUSTERS,
   LANDING_FAQS,
 } from '../../data/landingData';
-import logo from '../../assets/namirims-logo.png';
-import { HERO_FOOD_SLOTS, ALL_FOOD_BY_ID } from '../../lib/foodAssets';
+import { api } from '../../lib/api';
+import { deliveryDays, featuredFirst, packagePhoto } from '../../lib/catalog';
+import logo from '../../generated/namirims-logo-216.avif';
+import { photo } from '../../lib/foodAssets';
 import '../../styles/landing.css';
 
 const filters = [
@@ -50,9 +51,77 @@ function Brand() {
     </a>
   );
 }
-export function LandingPage() {
+export function LandingPage({ onNavigate } = {}) {
+  function openInternal(event, href) {
+    if (!onNavigate) return;
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    onNavigate(href);
+  }
+  const [catalog, setCatalog] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    api.getPackages(controller.signal).then(({ data }) => {
+      if (!Array.isArray(data?.packages)) throw new Error('Invalid catalog');
+      if (!controller.signal.aborted) setCatalog(featuredFirst(data.packages));
+    }).catch(() => {
+      if (!controller.signal.aborted) setFailed(true);
+    });
+    return () => controller.abort();
+  }, [attempt]);
+  function toggleCatalog(event) {
+    const toggleButton = event.currentTarget;
+    setExpanded(!expanded);
+    requestAnimationFrame(() => {
+      if (!toggleButton.isConnected) return;
+      const firstNew = document.querySelector('#catalog article:nth-child(4)');
+      if (firstNew) {
+        firstNew.querySelector('a')?.focus({ preventScroll: true });
+        firstNew.scrollIntoView({ block: 'nearest' });
+      } else {
+        toggleButton.scrollIntoView({ block: 'center' });
+      }
+    });
+  }
+
   const [filter, select] = useState('all');
+  const [hasFiltered, setHasFiltered] = useState(false);
   const [open, toggle] = useState(false);
+  function chooseFilter(id) {
+    if (id === filter) return;
+    setHasFiltered(true);
+    select(id);
+  }
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
+    if (typeof IntersectionObserver === 'undefined') return undefined;
+    const targets = Array.from(
+      document.querySelectorAll('.feast #paket, .feast #cara-skip .wrap, .feast #area .zones, .feast #faq')
+    );
+    const pending = targets.filter((el) => el.getBoundingClientRect().top > window.innerHeight * 0.96);
+    if (!pending.length) return undefined;
+    for (const el of pending) el.dataset.reveal = 'pending';
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          entry.target.dataset.reveal = 'shown';
+          observer.unobserve(entry.target);
+        }
+      },
+      { threshold: 0.08, rootMargin: '0px 0px -24px 0px' },
+    );
+    for (const el of pending) observer.observe(el);
+    return () => {
+      observer.disconnect();
+      for (const el of pending) delete el.dataset.reveal;
+    };
+  }, []);
   useEffect(() => {
     function revealAnswer() {
       const id = window.location.hash.slice(1);
@@ -88,6 +157,9 @@ export function LandingPage() {
       document.removeEventListener('focusin', dismiss);
     };
   }, [open]);
+  const lowestPrice = catalog?.length
+    ? Math.min(...catalog.map((p) => Math.round(p.price_idr / p.meals_included)))
+    : null;
   const dishes = MENU_SHOWCASE_ITEMS.filter((d) => filter === 'all' || d.filter.includes(filter));
   return (
     <div className="feast" id="beranda">
@@ -101,7 +173,7 @@ export function LandingPage() {
               </a>
             ))}
           </nav>
-          <a className="gold" href="/order">
+          <a className="gold" href="/order" onClick={(e) => openInternal(e, '/order')}>
             <CircleUserRound size={19} />
             Portal Pelanggan
           </a>
@@ -116,7 +188,7 @@ export function LandingPage() {
         </div>
         <div className="wrap spread">
           <div className="plate">
-            <img src="/katsu.webp" alt="Bento katsu mentai dengan nasi, sayur, dan sambal" />
+            <img fetchPriority="high" {...photo('katsu', '(max-width: 700px) 122vw, (max-width: 1250px) 80vw, 970px')} alt="Bento katsu mentai dengan nasi, sayur, dan sambal" />
           </div>
           <div className="pitch">
             <h1>
@@ -125,7 +197,8 @@ export function LandingPage() {
               <em>anak IPB.</em>
             </h1>
             <p>
-              Masakan rumahan mulai Rp13.000 per porsi. Kami antar ke kos dan asrama di Dramaga, Senin sampai
+              {lowestPrice ? 'Masakan rumahan mulai ' + price(lowestPrice) + ' per porsi.' : 'Masakan rumahan untuk pagi dan sore.'}{' '}
+              Kami antar ke kos dan asrama di Dramaga, Senin sampai
               Sabtu.
             </p>
             <a className="gold" href="#paket">
@@ -143,22 +216,27 @@ export function LandingPage() {
           </div>
           <div className="categories">
             {filters.map(([id, name, Icon]) => (
-              <button key={id} aria-pressed={filter === id} onClick={() => select(id)}>
+              <button key={id} aria-pressed={filter === id} onClick={() => chooseFilter(id)}>
                 <Icon strokeWidth={1.45} />
                 {name}
               </button>
             ))}
           </div>
           <p className="sr-only" role="status">{dishes.length} menu ditampilkan</p>
-          <div className="dishes" data-count={dishes.length}>
-            {dishes.map((d) => (
-              <a key={d.id} href={'/order?pkg=' + d.pkgCode} className="dish">
-                <img src={ALL_FOOD_BY_ID[d.slotId].src} alt="" />
+          <div key={filter} className={hasFiltered ? 'dishes dishes-swapped' : 'dishes'} data-count={dishes.length}>
+            {dishes.map((d, index) => (
+              <a key={d.id} href="#paket" className="dish">
+                <span className={index === 0 ? 'dish-media-hero' : 'dish-media-cut'}>
+                  <img loading="lazy" decoding="async" {...photo(d.slotId, index === 0
+                    ? '(max-width: 700px) 92vw, (max-width: 1300px) 46vw, 610px'
+                    : '(max-width: 700px) 29vw, (max-width: 1050px) 140px, 170px')} alt="" />
+                </span>
                 <div>
+                  <span className="dish-tag">{d.tag.split(' / ')[0]}</span>
                   <h3>{d.title}</h3>
                   <p>{d.meta}</p>
                   <b>
-                    {LANDING_PACKAGES.find((p) => p.code === d.pkgCode)?.name} <ArrowRight size={16} />
+                    Lihat pilihan paket <ArrowRight size={16} />
                   </b>
                 </div>
               </a>
@@ -169,26 +247,55 @@ export function LandingPage() {
           <h2 id="paket-heading" className="ornate">
             Pilihan <em>Paket</em>
           </h2>
-          <div className="deals">
-            {LANDING_PACKAGES.map((p) => (
+          {!catalog?.length && (
+            <div className="catalog-message" role="status">
+              <p>{failed ? 'Paket gagal dimuat. Periksa koneksimu.' : catalog
+                ? 'Belum ada paket aktif.' : 'Pilih jadwal pagi, sore, atau keduanya. Harga dan kuota mengikuti katalog dapur.'}</p>
+              {failed ? (
+                <button className="gold" onClick={() => { setFailed(false); setAttempt(attempt + 1); }}>
+                  Coba lagi
+                </button>
+              ) : <a className="gold" href="/order" onClick={(e) => openInternal(e, '/order')}>Buka portal pelanggan</a>}
+            </div>
+          )}
+          <div className="deals" id="catalog">
+            {(expanded ? catalog : catalog?.slice(0, 3))?.map((p) => (
               <article key={p.code}>
                 <figure>
-                  <img loading="lazy" src={HERO_FOOD_SLOTS.find((slot) => slot.id === p.photo).src} alt="" />
+                  <img loading="lazy" {...photo(packagePhoto(p), '(max-width: 700px) 33vw, 230px')} alt="" />
                 </figure>
                 <div>
                   <h3>{p.name}</h3>
-                  <strong>{price(p.priceIdr)}</strong>
+                  <strong>{price(p.price_idr)}</strong>
                   <p>
-                    {p.meals} porsi, {price(p.perMealIdr)}/porsi
+                    {p.meals_included} porsi, {price(Math.round(p.price_idr / p.meals_included))}/porsi
                   </p>
-                  <p>{p.sessionsLabel}, Senin–Sabtu</p>
-                  <a className="gold" href={'/order?pkg=' + p.code}>
+                  <p>{p.sessions_allowed.map((s) => s === 'morning' ? 'Pagi' : 'Sore').join(' & ')}, {deliveryDays(p.delivery_days)}</p>
+                  <a
+                    className="gold"
+                    href={'/order?pkg=' + encodeURIComponent(p.code)}
+                    aria-label={'Pilih Paket – ' + p.name}
+                    onClick={(e) => openInternal(e, '/order?pkg=' + encodeURIComponent(p.code))}
+                  >
                     Pilih Paket <ArrowRight size={17} />
                   </a>
                 </div>
               </article>
             ))}
           </div>
+          {catalog?.length > 3 && (
+            <button
+              type="button"
+              className="catalog-toggle"
+              aria-expanded={expanded}
+              aria-controls="catalog"
+              onClick={toggleCatalog}
+            >
+              {expanded ? 'Tampilkan lebih sedikit' : 'Lihat semua paket'}
+              {!expanded && <span>{catalog.length}</span>}
+              <ChevronDown size={19} strokeWidth={2.4} aria-hidden="true" />
+            </button>
+          )}
         </section>
         <section className="guide" id="cara-skip">
           <div className="wrap">
@@ -199,7 +306,7 @@ export function LandingPage() {
                 <em>Kuota tetap aman.</em>
               </h2>
               <p>Pilih sesi di portal dan tekan Skip. Porsi pengganti otomatis masuk di akhir jadwal.</p>
-              <a className="gold" href="/order">
+              <a className="gold" href="/order" onClick={(e) => openInternal(e, '/order')}>
                 Atur Jadwal <CalendarDays size={18} />
               </a>
             </div>
@@ -254,11 +361,20 @@ export function LandingPage() {
       </main>
       <footer className="site-footer">
         <div className="wrap">
+          <div className="footer-strip">
+            <div>
+              <h2>Siap langganan minggu ini?</h2>
+              <p>Daftar pakai nomor WhatsApp aktif. Batas skip WIB: pagi sebelum 00.00, sore sebelum 12.00.</p>
+            </div>
+            <a className="gold" href="/order" onClick={(e) => openInternal(e, '/order')}>
+              Mulai Pesan <ArrowRight size={18} aria-hidden="true" />
+            </a>
+          </div>
           <div className="footer-columns">
             <div className="footer-brand">
               <Brand />
               <p>Katering harian mahasiswa IPB di Dramaga, Bogor. Pengantaran Senin–Sabtu.</p>
-              <a className="footer-portal" href="/order">
+              <a className="footer-portal" href="/order" onClick={(e) => openInternal(e, '/order')}>
                 Portal Pelanggan <ArrowRight size={18} aria-hidden="true" />
               </a>
             </div>

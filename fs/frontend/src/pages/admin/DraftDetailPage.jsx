@@ -1,7 +1,7 @@
 import { AdminHeader } from './AdminHeader.jsx';
 import React, { useState } from 'react';
-import reviewIllustration from '../../assets/illustrations/review-call.png';
-import urgentIllustration from '../../assets/illustrations/urgent-chess.png';
+import reviewIllustration from '../../generated/review-call-300.avif';
+import urgentIllustration from '../../generated/urgent-chess-300.avif';
 import { Avatar } from '../../components/Avatar.jsx';
 import { Modal } from '../../components/Modal.jsx';
 import {

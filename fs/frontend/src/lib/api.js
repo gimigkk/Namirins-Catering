@@ -28,7 +28,7 @@ export function extractApiError(error, fallback = 'Terjadi gangguan saat menghub
 // Public & Health
 export const api = {
   getHealth: () => apiClient.get('/health'),
-  getPackages: () => apiClient.get('/packages'),
+  getPackages: (signal) => apiClient.get('/packages', { signal }),
 
   // Auth
   googleConfig: (signal) => apiClient.get('/auth/google/config', { signal }),
