@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   ArrowUp,
@@ -18,11 +18,12 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import {
-  LANDING_PACKAGES,
   MENU_SHOWCASE_ITEMS,
   DELIVERY_CLUSTERS,
   LANDING_FAQS,
 } from '../../data/landingData';
+import { api } from '../../lib/api';
+import { deliveryDays, featuredFirst, packagePhoto } from '../../lib/catalog';
 import logo from '../../assets/namirims-logo.png';
 import { HERO_FOOD_SLOTS, ALL_FOOD_BY_ID } from '../../lib/foodAssets';
 import '../../styles/landing.css';
@@ -51,6 +52,20 @@ function Brand() {
   );
 }
 export function LandingPage() {
+  const [catalog, setCatalog] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    api.getPackages(controller.signal).then(({ data }) => {
+      if (!Array.isArray(data?.packages)) throw new Error('Invalid catalog');
+      if (!controller.signal.aborted) setCatalog(featuredFirst(data.packages));
+    }).catch(() => {
+      if (!controller.signal.aborted) setFailed(true);
+    });
+    return () => controller.abort();
+  }, [attempt]);
   const [filter, select] = useState('all');
   const [open, toggle] = useState(false);
   useEffect(() => {
@@ -88,6 +103,9 @@ export function LandingPage() {
       document.removeEventListener('focusin', dismiss);
     };
   }, [open]);
+  const lowestPrice = catalog?.length
+    ? Math.min(...catalog.map((p) => Math.round(p.price_idr / p.meals_included)))
+    : null;
   const dishes = MENU_SHOWCASE_ITEMS.filter((d) => filter === 'all' || d.filter.includes(filter));
   return (
     <div className="feast" id="beranda">
@@ -116,7 +134,7 @@ export function LandingPage() {
         </div>
         <div className="wrap spread">
           <div className="plate">
-            <img src="/katsu.webp" alt="Bento katsu mentai dengan nasi, sayur, dan sambal" />
+            <img fetchPriority="high" src="/katsu.webp" alt="Bento katsu mentai dengan nasi, sayur, dan sambal" />
           </div>
           <div className="pitch">
             <h1>
@@ -125,7 +143,8 @@ export function LandingPage() {
               <em>anak IPB.</em>
             </h1>
             <p>
-              Masakan rumahan mulai Rp13.000 per porsi. Kami antar ke kos dan asrama di Dramaga, Senin sampai
+              {lowestPrice ? 'Masakan rumahan mulai ' + price(lowestPrice) + ' per porsi.' : 'Masakan rumahan untuk pagi dan sore.'}{' '}
+              Kami antar ke kos dan asrama di Dramaga, Senin sampai
               Sabtu.
             </p>
             <a className="gold" href="#paket">
@@ -152,13 +171,13 @@ export function LandingPage() {
           <p className="sr-only" role="status">{dishes.length} menu ditampilkan</p>
           <div className="dishes" data-count={dishes.length}>
             {dishes.map((d) => (
-              <a key={d.id} href={'/order?pkg=' + d.pkgCode} className="dish">
-                <img src={ALL_FOOD_BY_ID[d.slotId].src} alt="" />
+              <a key={d.id} href="#paket" className="dish">
+                <img loading="lazy" decoding="async" src={ALL_FOOD_BY_ID[d.slotId].src} alt="" />
                 <div>
                   <h3>{d.title}</h3>
                   <p>{d.meta}</p>
                   <b>
-                    {LANDING_PACKAGES.find((p) => p.code === d.pkgCode)?.name} <ArrowRight size={16} />
+                    Lihat pilihan paket <ArrowRight size={16} />
                   </b>
                 </div>
               </a>
@@ -169,26 +188,43 @@ export function LandingPage() {
           <h2 id="paket-heading" className="ornate">
             Pilihan <em>Paket</em>
           </h2>
-          <div className="deals">
-            {LANDING_PACKAGES.map((p) => (
+          {!catalog?.length && (
+            <div className="catalog-message" role="status">
+              <p>{failed ? 'Paket gagal dimuat. Periksa koneksimu.' : catalog
+                ? 'Belum ada paket aktif.' : 'Pilih jadwal pagi, sore, atau keduanya. Harga dan kuota mengikuti katalog dapur.'}</p>
+              {failed ? (
+                <button className="gold" onClick={() => { setFailed(false); setAttempt(attempt + 1); }}>
+                  Coba lagi
+                </button>
+              ) : <a className="gold" href="/order">Buka portal pelanggan</a>}
+            </div>
+          )}
+          <div className="deals" id="catalog">
+            {(expanded ? catalog : catalog?.slice(0, 3))?.map((p) => (
               <article key={p.code}>
                 <figure>
-                  <img loading="lazy" src={HERO_FOOD_SLOTS.find((slot) => slot.id === p.photo).src} alt="" />
+                  <img loading="lazy" src={HERO_FOOD_SLOTS.find((slot) => slot.id === packagePhoto(p)).src} alt="" />
                 </figure>
                 <div>
                   <h3>{p.name}</h3>
-                  <strong>{price(p.priceIdr)}</strong>
+                  <strong>{price(p.price_idr)}</strong>
                   <p>
-                    {p.meals} porsi · {price(p.perMealIdr)}/porsi
+                    {p.meals_included} porsi · {price(Math.round(p.price_idr / p.meals_included))}/porsi
                   </p>
-                  <p>{p.sessionsLabel} · Senin–Sabtu</p>
-                  <a className="gold" href={'/order?pkg=' + p.code}>
+                  <p>{p.sessions_allowed.map((s) => s === 'morning' ? 'Pagi' : 'Sore').join(' & ')} · {deliveryDays(p.delivery_days)}</p>
+                  <a className="gold" href={'/order?pkg=' + encodeURIComponent(p.code)} aria-label={'Pilih Paket · ' + p.name}>
                     Pilih Paket <ArrowRight size={17} />
                   </a>
                 </div>
               </article>
             ))}
           </div>
+          {catalog?.length > 3 && (
+            <button className="catalog-toggle" aria-expanded={expanded} aria-controls="catalog"
+              onClick={() => setExpanded(!expanded)}>
+              {expanded ? 'Tampilkan lebih sedikit' : 'Lihat semua paket (' + catalog.length + ')'}
+            </button>
+          )}
         </section>
         <section className="guide" id="cara-skip">
           <div className="wrap">

@@ -2,6 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Modal } from '../../components/Modal.jsx';
 import { api, extractApiError, normalizePhone } from '../../lib/api.js';
 
+function customerError(error) {
+  if (!error.response) return 'Tidak bisa terhubung. Periksa koneksi internetmu dan coba lagi.';
+  if (error.response.status === 429) return 'Terlalu banyak percobaan. Tunggu sebentar sebelum mencoba lagi.';
+  if (error.response.status >= 500) return 'Layanan akun sedang terganggu. Coba lagi dalam beberapa menit.';
+  return error.response.data?.error?.message || 'Periksa kembali data yang kamu masukkan.';
+}
+
 export function AuthModal({
   open,
   onClose,
@@ -74,7 +81,7 @@ export function AuthModal({
         otpInput.current?.focus();
       }
     } catch (err) {
-      setErrorMsg(extractApiError(err));
+      setErrorMsg(adminOnly ? extractApiError(err) : customerError(err));
     } finally {
       if (!adminOnly) setSending(false);
       inFlight.current = false;
@@ -85,6 +92,10 @@ export function AuthModal({
   async function handleSubmit(e) {
     e.preventDefault();
     if (!adminOnly && inFlight.current) return;
+    if (!adminOnly && !/^62[0-9]{8,13}$/.test(normalizePhone(phone))) {
+      setErrorMsg('Cek nomor WhatsApp. Gunakan format 08 atau +628 diikuti nomor lengkap.');
+      return;
+    }
     if (!adminOnly) inFlight.current = true;
     setBusy(true);
     setErrorMsg('');
@@ -121,7 +132,7 @@ export function AuthModal({
         setMode('login');
       }
     } catch (err) {
-      setErrorMsg(extractApiError(err));
+      setErrorMsg(adminOnly ? extractApiError(err) : customerError(err));
     } finally {
       inFlight.current = false;
       setBusy(false);

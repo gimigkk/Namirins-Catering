@@ -883,7 +883,7 @@ function Portal({ path, pkgCode, navigate }) {
     );
   }
   if (!isPreviewMode && !currentUser) {
-    return <SignInPage onAuthenticated={handleAuthenticated} onBack={() => navigate('/')} packageCode={pkgCode} />;
+    return <SignInPage onAuthenticated={handleAuthenticated} onBack={() => navigate('/')} packageCode={pkgCode} packages={packages} />;
   }
 
   return (

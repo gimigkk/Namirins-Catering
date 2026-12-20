@@ -1,22 +1,11 @@
 import { Sunrise, Sunset, X, CircleAlert } from 'lucide-react';
 import { HERO_FOOD_SLOTS } from '../../lib/foodAssets';
-import { LANDING_PACKAGES } from '../../data/landingData';
+import { deliveryDays, packagePhoto, selectedFirst } from '../../lib/catalog.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import namirimsLogo from '../../assets/namirims-logo.png';
 import { isBeforeSkipCutoff } from '../../student/skip-cutoff.mjs';
 import { IconArrowLeft, IconCheckCircle } from '../../components/Icons.jsx';
 import { DietaryEditor } from '../../components/DietaryEditor.jsx';
-
-const weekdays = ['', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
-
-function deliveryDays(days) {
-  if (!days?.length) return 'Hari pengantaran belum tersedia';
-  const sorted = [...days].sort((a, b) => a - b);
-  const names = sorted.map((day) => weekdays[day]);
-  return sorted.length > 2 && sorted.at(-1) - sorted[0] === sorted.length - 1
-    ? names[0] + '–' + names.at(-1)
-    : names.join(', ');
-}
 
 export function StudentPortalPage({
   studentData,
@@ -365,8 +354,8 @@ export function StudentPortalPage({
             ) : initialPackageCode && !packages.some((p) => p.code?.toUpperCase() === initialPackageCode.toUpperCase()) && (
               <p className="col-span-full text-center" role="status">Paket pilihanmu tidak tersedia. Silakan pilih paket lain.</p>
             )}
-            {!catalogError && packages.map((pkg) => {
-              const photo = LANDING_PACKAGES.find((p) => p.code === pkg.code)?.photo || 'hero-cutout-1';
+            {!catalogError && selectedFirst(packages, initialPackageCode).map((pkg) => {
+              const photo = packagePhoto(pkg);
               const isPreselected =
                 initialPackageCode &&
                 String(pkg.code || '').toUpperCase() === String(initialPackageCode).toUpperCase();
@@ -380,6 +369,7 @@ export function StudentPortalPage({
                   <div>
                     <img
                       className="package-photo"
+                      loading="lazy"
                       src={HERO_FOOD_SLOTS.find((slot) => slot.id === photo).src}
                       alt=""
                     />

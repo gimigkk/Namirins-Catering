@@ -1,5 +1,4 @@
 import React, { useCallback, useState } from 'react';
-import { LANDING_PACKAGES } from '../../data/landingData';
 import logo from '../../assets/namirims-logo.png';
 import meal from '../../assets/food/hero-2.jpg';
 import { IconArrowLeft } from '../../components/Icons.jsx';
@@ -7,8 +6,8 @@ import { AuthModal } from './AuthModal.jsx';
 import { GoogleSignIn } from './GoogleSignIn.jsx';
 import { WhatsAppLink } from './WhatsAppLink.jsx';
 
-export function SignInPage({ onAuthenticated, onBack, packageCode }) {
-  const selected = LANDING_PACKAGES.find((p) => p.code === packageCode?.toUpperCase());
+export function SignInPage({ onAuthenticated, onBack, packageCode, packages }) {
+  const selected = packageCode && packages.find((p) => p.code?.toUpperCase() === packageCode.toUpperCase());
   const [manual, setManual] = useState(null);
   const [account, setAccount] = useState(null);
   const handleGoogle = useCallback((result) => {
@@ -31,9 +30,9 @@ export function SignInPage({ onAuthenticated, onBack, packageCode }) {
               <WhatsAppLink account={account} onAuthenticated={onAuthenticated} onCancel={() => setAccount(null)} />
             ) : (
               <>
-                <h1 className="text-[28px] font-extrabold tracking-tight">Selamat datang</h1>
+                <h1 className="text-[28px] font-extrabold tracking-tight">{selected ? 'Lanjutkan pesanan' : 'Masuk ke Namirims'}</h1>
                 <p className="mt-2 mb-6 text-sm text-[#73554a]">
-                  {selected ? 'Masuk untuk melanjutkan pesanan ' + selected.name + '.' : 'Masuk untuk memesan paket dan mengatur jadwal makanmu.'}
+                  {selected ? selected.name + ' · Rp' + selected.price_idr.toLocaleString('id-ID') : 'Masuk untuk memesan paket dan mengatur jadwal makanmu.'}
                 </p>
                 {!manual && <GoogleSignIn onResult={handleGoogle} />}
                 <button type="button" onClick={() => setManual('student')} className="btn-primary-blue w-full text-sm">

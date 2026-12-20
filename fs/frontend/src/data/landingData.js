@@ -1,48 +1,6 @@
 // Static verified domain content for the Namirims Catering public landing page
 // Paired 1:1 with the 6 real Namirims kitchen photos in fs/frontend/src/assets/food/
 
-export const LANDING_PACKAGES = [
-  {
-    code: 'HARIAN_HEMAT_10',
-    category: 'pagi',
-    name: 'Paket Hemat Pagi',
-    shortTag: '10 Porsi / Pagi',
-    meals: 10,
-    priceIdr: 130000,
-    perMealIdr: 13000,
-    sessionsLabel: 'Makan Pagi saja',
-    scheduleLabel: 'Senin - Sabtu',
-    photo: 'hero-cutout-4',
-    summary: 'Khusus sesi makan pagi sebelum beraktivitas di kampus. Praktis dan selalu hangat.',
-  },
-  {
-    code: 'HARIAN_NIKMAT_20',
-    category: 'lengkap',
-    name: 'Paket Nikmat Pagi & Sore',
-    shortTag: '20 Porsi / Pagi & Sore',
-    meals: 20,
-    priceIdr: 290000,
-    perMealIdr: 14500,
-    sessionsLabel: 'Makan Pagi & Sore',
-    scheduleLabel: 'Senin - Sabtu',
-    photo: 'hero-cutout-3',
-    summary: 'Dua sesi makan setiap hari kerja hingga Sabtu. Pagi beres, sore tidak perlu keluar kos.',
-  },
-  {
-    code: 'HARIAN_KENYANG_24',
-    category: 'lengkap',
-    name: 'Paket Kenyang Lengkap',
-    shortTag: '24 Porsi / 2 Minggu',
-    meals: 24,
-    priceIdr: 360000,
-    perMealIdr: 15000,
-    sessionsLabel: 'Makan Pagi & Sore',
-    scheduleLabel: 'Senin - Sabtu',
-    photo: 'hero-cutout-2',
-    summary: 'Kuota paling panjang untuk dua minggu penuh praktikum, bebas atur skip sebelum cut-off.',
-  },
-];
-
 export const MENU_SHOWCASE_ITEMS = [
   {
     id: 'menu-katsu-mentai',
@@ -51,7 +9,6 @@ export const MENU_SHOWCASE_ITEMS = [
     title: 'Chicken Katsu Saus Mentai',
     meta: '1 Porsi Bento · Selada & Timun Segar · Saus Sachet',
     slotId: 'hero-1',
-    pkgCode: 'HARIAN_HEMAT_10',
   },
   {
     id: 'menu-ayam-kecap-mie',
@@ -60,7 +17,6 @@ export const MENU_SHOWCASE_ITEMS = [
     title: 'Rice Bowl Ayam Kecap & Mie Pokcoy',
     meta: '1 Porsi Bowl Hangat · Ayam Glaze · Mie & Sayur Pokcoy',
     slotId: 'hero-2',
-    pkgCode: 'HARIAN_NIKMAT_20',
   },
   {
     id: 'menu-teriyaki-bowl',
@@ -69,7 +25,6 @@ export const MENU_SHOWCASE_ITEMS = [
     title: 'Rice Bowl Ayam Teriyaki Mix Sayur',
     meta: 'Jagung, Wortel & Bakso · Taburan Bawang Goreng Renyah',
     slotId: 'hero-3',
-    pkgCode: 'HARIAN_NIKMAT_20',
   },
   {
     id: 'menu-bento-asam-manis',
@@ -78,7 +33,6 @@ export const MENU_SHOWCASE_ITEMS = [
     title: 'Bento Ayam Saus Asam Manis & Buncis',
     meta: 'Nasi Bawang Goreng · Ayam Crispy · Saus Terpisah',
     slotId: 'hero-4',
-    pkgCode: 'HARIAN_KENYANG_24',
   },
   {
     id: 'menu-ceker-mayo',
@@ -87,7 +41,6 @@ export const MENU_SHOWCASE_ITEMS = [
     title: 'Bento Ceker Kecap & Salad Mayo',
     meta: 'Ceker Empuk Bumbu Kecap · Selada & Salad Wortel Mayo',
     slotId: 'menu-5',
-    pkgCode: 'HARIAN_HEMAT_10',
   },
   {
     id: 'menu-kuah-tahu',
@@ -96,7 +49,6 @@ export const MENU_SHOWCASE_ITEMS = [
     title: 'Nasi Kuah Kari & Tahu Goreng Tepung',
     meta: 'Kuah Dikemas Terpisah Anti Tumpah · Tahu Goreng Crispy',
     slotId: 'menu-6',
-    pkgCode: 'HARIAN_KENYANG_24',
   },
 ];
 
