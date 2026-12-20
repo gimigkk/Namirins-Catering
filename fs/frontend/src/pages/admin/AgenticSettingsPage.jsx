@@ -479,7 +479,7 @@ export function AgenticSettingsPage({
                       type="button"
                       onClick={() => handleDeleteRule(rule.id)}
                       aria-label={`Hapus jadwal ${rule.label}`}
-                      className="min-h-[44px] px-2 text-xs font-semibold text-[#73554a] hover:text-[#C42424] rounded-lg"
+                      className="admin-text-action min-h-[44px] px-2 text-xs font-semibold text-[#73554a] hover:text-[#C42424] rounded-lg"
                     >
                       Hapus
                     </button>

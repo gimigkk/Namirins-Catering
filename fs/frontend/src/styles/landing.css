@@ -144,18 +144,6 @@
   margin-top: -38px;
   padding: 35px 0 80px;
 }
-.paper:before {
-  content: '';
-  position: absolute;
-  top: -18px;
-  left: calc(50% - 24px);
-  width: 48px;
-  text-align: center;
-  background: #fff5e8;
-  border-radius: 50%;
-  color: #cb7211;
-  font-size: 30px;
-}
 .feast section {
   scroll-margin: 20px;
 }
@@ -493,11 +481,6 @@
 .pitch p {
   max-width: min(35vw, 390px);
   text-wrap: pretty;
-}
-.paper:before {
-  content: '';
-  height: 48px;
-  background: #fff5e8 url(/kawung.svg) center/58px;
 }
 .feast .ornate:before,
 .feast .ornate:after,

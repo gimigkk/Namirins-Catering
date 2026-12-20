@@ -219,66 +219,70 @@
   display: none;
 }
 
-/* Level 2B: Allergen Safety Card (exact QueuePage crimson DNA) */
-.manifest-safety-card {
-  padding: 15px 18px;
+/* The alert extends the session summary only when dietary notes exist. */
+.manifest-summary-col:has(> .manifest-safety-card) {
+  gap: 0;
   border-radius: 22px;
-  background: linear-gradient(115deg, #dc3020, #ba1c10);
-  color: #ffffff;
-  box-shadow: 0 3px 10px #b423181a;
+  box-shadow: var(--shadow-card);
 }
 
-.manifest-safety-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+.admin-ui .manifest-summary-col:has(> .manifest-safety-card) .manifest-hero {
+  box-shadow: none;
 }
 
-.manifest-safety-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 9px;
-  border-radius: 9999px;
-  background: #ffffff;
-  color: #ba1c10;
-  font-size: 11px;
-  font-weight: 600;
+.manifest-safety-card {
+  min-width: 0;
+  padding: 12px 24px 10px;
+  color: white;
 }
 
-.manifest-safety-count {
-  font-size: 12px;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.9);
-  font-variant-numeric: tabular-nums;
-}
-
-.manifest-safety-list {
-  list-style: none;
-  margin: 10px 0 0;
-  padding: 0;
-  display: grid;
-  gap: 6px;
-}
-
+.manifest-safety-head,
 .manifest-safety-item {
-  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 9px 11px;
-  border: 0;
-  border-radius: 12px;
-  background: rgba(0, 0, 0, 0.16);
-  color: #ffffff;
-  text-align: left;
-  font-size: 13px;
-  transition: background-color 140ms ease;
 }
 
-.manifest-safety-item:hover {
-  background: rgba(0, 0, 0, 0.24);
+.manifest-safety-head {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.manifest-safety-count {
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.manifest-safety-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.manifest-safety-list li {
+  border-top: 1px solid #ffffff40;
+}
+
+.manifest-safety-item {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 0;
+  text-align: left;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.manifest-safety-item .truncate {
+  white-space: normal;
+  color: white;
+}
+
+.manifest-safety-item:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .manifest-safety-card button:focus-visible {

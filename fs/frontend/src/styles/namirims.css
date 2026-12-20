@@ -33,11 +33,9 @@
   --maroon: linear-gradient(125deg, #7e1521f7, #370c10ec), url(/kawung.svg);
   font-family: var(--font-sans);
 }
-body,
-.app-layout.admin-ui {
+body {
   background: linear-gradient(#fff5e8ed, #fff6ebfa), url(/kawung.svg);
 }
-.app-layout.admin-ui::before,
 .hero-blue-card:after,
 .app-layout .hero-blue-card:before,
 .app-layout .manifest-hero:before {
@@ -149,6 +147,7 @@ body .btn-primary-blue:hover:not(:disabled) {
   filter: brightness(1.13);
 }
 .admin-ui .queue-summary,
+.admin-ui .manifest-summary-col:has(> .manifest-safety-card),
 .admin-ui :is(.chat-red-card, .urgent-red-card) {
   background: #a62b1d;
 }
@@ -216,18 +215,6 @@ body .btn-primary-blue:hover:not(:disabled) {
 @media (max-width: 700px) {
   .admin-ui .app-main {
     padding: 14px 15px 110px;
-  }
-  .admin-ui .kitchen-bar {
-    background: var(--maroon);
-    border-radius: 0 0 18px 18px;
-    padding: 12px 18px;
-    margin: -14px -15px 0;
-  }
-  .kitchen-bar button:first-child p {
-    color: #fff4de;
-  }
-  .kitchen-bar button:first-child:hover {
-    background: #ffffff15;
   }
   .student .hero-blue-card {
     padding: 20px 16px;
@@ -502,12 +489,51 @@ body .btn-primary-blue:hover:not(:disabled) {
 }
 @media (max-width: 700px) {
   .admin-ui .kitchen-bar {
-    background:
-      linear-gradient(90deg, #520d14fc 28%, #58091499),
-      url(/batik.webp) right 20% / cover;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #dfbf96;
+  }
+  .admin-ui .kitchen-bar button:first-child {
+    min-height: 44px;
+    margin: 0;
+    gap: 10px;
+    padding-block: 0;
+  }
+  .admin-ui .kitchen-bar img {
+    width: 42px;
+    height: 42px;
+    border: 1px solid #d9ad64;
+  }
+  .admin-ui .kitchen-bar button:first-child > div {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 3px;
+  }
+  .admin-ui .kitchen-bar p:first-child {
+    color: var(--ink-muted);
+    font-weight: 500;
+  }
+  .admin-ui .kitchen-bar p:last-child {
+    margin: 0;
+    font: 680 clamp(17px, 5vw, 20px)/1.15 var(--display);
+    letter-spacing: -0.03em;
+    color: #641420;
+  }
+  .admin-ui .kitchen-bar button:last-child {
+    flex-shrink: 0;
+    background: #fffbf4;
+    color: #641420;
+    border-color: #e2c8a7;
+    box-shadow: none;
+  }
+  .admin-ui .kitchen-bar button:last-child:hover {
+    background: #ffeac8;
+  }
+  .admin-ui .kitchen-intro {
+    padding-inline-end: 0;
   }
   .admin-ui #home-greeting {
-    font-size: 29px;
+    font-size: clamp(25px, 7.5vw, 29px);
+    line-height: 1.1;
   }
   .student .hero-blue-card {
     padding-right: 17%;
@@ -650,3 +676,60 @@ body .btn-primary-blue:hover:not(:disabled) {
   box-shadow: inset 0 0 0 1px #861826;
 }
 .admin-ui .manifest-status-option[aria-pressed='true'] strong { color: #791424; }
+@media (min-width: 640px) {
+  .admin-ui .home-day-summary {
+    margin-top: 16px;
+    padding: 14px 16px;
+    border: 1px solid #edd4b5;
+    border-radius: 16px;
+    font-variant-numeric: tabular-nums;
+  }
+  .admin-ui .home-day-summary .text-right {
+    display: grid;
+    justify-items: end;
+  }
+  .admin-ui .home-day-summary p + p {
+    margin-top: 3px;
+    color: var(--ink-muted);
+  }
+  .admin-ui .load-legend {
+    margin-top: 16px;
+    justify-content: space-evenly;
+    gap: 8px;
+    color: var(--ink-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+  .admin-ui .load-legend > span {
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .admin-ui .home-day-summary + button {
+    margin-top: 4px;
+  }
+  .admin-ui .home-day-summary + button + .load-legend {
+    margin-top: 4px;
+  }
+}
+
+/* Unboxed actions must be identifiable without hover on touch screens. */
+.admin-ui :is(
+  .admin-text-action,
+  .load-heading button,
+  .meal-footer button,
+  .manifest-today-link,
+  .manifest-reset-link,
+  .manifest-copy-link span,
+  .review-add,
+  .review-sheet header > button
+):not(:disabled) {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  text-decoration-skip-ink: auto;
+}
+
+.admin-ui .queue-section-title {
+  font: 700 14px/1.45 var(--font-sans);
+  letter-spacing: normal;
+  color: var(--ink);
+}

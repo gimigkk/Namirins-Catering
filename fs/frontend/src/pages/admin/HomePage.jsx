@@ -397,7 +397,7 @@ export function HomePage({
 
           {isPreviewMode && selectedDay && selectedDate !== PREVIEW_TODAY_ISO && (
             <button type="button" onClick={() => onOpenManifest(selectedDate)}
-              className="w-full min-h-11 text-sm text-blue-700 font-medium">
+              className="admin-text-action w-full min-h-11 text-sm text-blue-700 font-medium">
               Lihat daftar masak {selectedDay.label}
             </button>
           )}
@@ -442,7 +442,7 @@ export function HomePage({
               <button
                 type="button"
                 onClick={onOpenAnalytics}
-                className="min-h-[40px] px-3 rounded-xl text-xs font-semibold text-[#125CE0] hover:bg-[#E8F0FE] transition-colors shrink-0 inline-flex items-center gap-1"
+                className="admin-text-action min-h-[40px] px-3 rounded-xl text-xs font-semibold text-[#125CE0] hover:bg-[#E8F0FE] transition-colors shrink-0 inline-flex items-center gap-1"
               >
                 Buka Prediksi
                 <IconArrowUpRight className="w-3.5 h-3.5" />
