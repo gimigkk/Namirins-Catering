@@ -167,14 +167,7 @@
   border-radius: var(--radius-card);
 }
 
-.chat-blue-card {
-  background: var(--blue);
-  color: #ffffff;
-  border-radius: var(--radius-card);
-}
-
-.chat-red-card {
-  background: var(--red);
+.transcript-card {
   color: #ffffff;
   border-radius: var(--radius-card);
 }
@@ -264,17 +257,6 @@
   color: #ffffff;
 }
 
-.floating-nav-btn[aria-current="page"] {
-  background: var(--lime);
-  color: var(--ink);
-  font-weight: 800;
-}
-
-.floating-nav-btn[aria-current="page"]:hover {
-  background: var(--lime-hover);
-  color: var(--ink);
-}
-
 @media (min-width: 1024px) {
   .floating-nav-wrap {
     display: none;
@@ -331,22 +313,20 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .desktop-rail button,
-  .floating-nav-btn {
+  .desktop-rail button {
     transition: transform 160ms cubic-bezier(0.2, 1.5, 0.4, 1);
   }
 
-  .desktop-rail button:active,
-  .floating-nav-btn:active {
+  .desktop-rail button:active {
     transition: none;
     transform: scale(0.97);
   }
 
-  :is(.rail-nav-btn, .floating-nav-btn) svg {
+  .rail-nav-btn svg {
     transition: transform 200ms cubic-bezier(0.2, 1.6, 0.4, 1);
   }
 
-  :is(.rail-nav-btn, .floating-nav-btn)[aria-current] svg {
+  .rail-nav-btn[aria-current] svg {
     transform: scale(1.12);
   }
 }
@@ -368,7 +348,7 @@
 
 .lime-switch[aria-checked="true"] {
   background: var(--lime);
-  border-color: #9dc82c;
+  border-color: transparent;
 }
 
 .lime-switch-thumb {
@@ -386,21 +366,66 @@
 }
 
 /* Modal / Sheet Backdrop */
-.modal-backdrop {
+html:has(.drawer[open]) { overflow: hidden; }
+.drawer[open], .drawer[open]::backdrop { transition-property: none; }
+.drawer::backdrop { background: rgb(20 12 16 / 40%); }
+@media (max-width: 1023px) {
+  .drawer[open] { transform: translateY(var(--pull, 0px)); }
+  .drawer[open][inert] { transform: translateY(100%); }
+  .drawer[open][inert]::backdrop { opacity: 0; }
+  @starting-style {
+    .drawer[open] { transform: translateY(100%); }
+    .drawer[open]::backdrop { opacity: 0; }
+  }
+}
+@media (max-width: 1023px) and (prefers-reduced-motion: no-preference) {
+  .drawer[open]:not([data-dragging]) { transition: transform 280ms cubic-bezier(.2,.8,.2,1); }
+  .drawer[open]::backdrop { transition: opacity 280ms ease-out; }
+  .drawer[open][inert], .drawer[open][inert]::backdrop {
+    transition-duration: 210ms;
+    transition-timing-function: ease-in;
+  }
+}
+.drawer.modal-panel {
   position: fixed;
   inset: 0;
-  background: rgba(17, 24, 39, 0.52);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 12px;
-  z-index: 60;
+  margin: auto;
+  color: var(--ink);
 }
-
-@media (min-width: 640px) {
-  .modal-backdrop {
-    align-items: center;
-    padding: 24px;
+@media (max-width: 1023px) {
+  .drawer.modal-panel, .drawer.review-sheet {
+    inset: auto 0 0;
+    margin: 0 auto;
+    border-radius: 24px 24px 0 0;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    border: 0;
+  }
+  .drawer.modal-panel { padding-top: 0; }
+  .drawer .drawer-header {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    padding-top: 24px;
+    touch-action: none;
+    user-select: none;
+    cursor: grab;
+  }
+  .modal-panel .drawer-header {
+    margin-inline: -20px;
+    padding-inline: 20px;
+    background: var(--surface);
+  }
+  .drawer-header:active { cursor: grabbing; }
+  .drawer-header::before {
+    content: "";
+    position: absolute;
+    top: 9px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 40px;
+    height: 5px;
+    border-radius: 8px;
+    background: #73554a55;
   }
 }
 
@@ -490,9 +515,9 @@
   background: var(--surface);
   color: var(--ink);
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
+  border-radius: 9999px;
   font-weight: 600;
-  padding: 0 14px;
+  padding: 0 18px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -543,10 +568,7 @@
   transform-origin: top center;
   animation: admin-aurora-drift 18s ease-in-out infinite alternate;
 }
-.admin-ui:has(.chat-red-card) {
-  background-color: #fff4e9;
-}
-.admin-ui:has(.chat-red-card)::before {
+.admin-ui:has(.hitl-review[data-urgent="true"])::before {
   background:
     radial-gradient(ellipse 62% 260px at 18% 8%, #79142466 0%, #a62b1d43 34%, #cd513e1f 66%, transparent 100%),
     radial-gradient(ellipse 64% 250px at 80% 6%, #bc491755 0%, #ffad3840 38%, #ffcf7d1a 70%, transparent 100%),
@@ -573,18 +595,12 @@
 .admin-heading h1 { font-size: clamp(25px, 6.9vw, 34px); line-height: 1.16; font-weight: 600; }
 .admin-heading-sub { margin: 5px 0 0; max-width: 44ch; font-size: 13px; line-height: 1.45; color: var(--ink-muted); }
 .admin-heading img { width: 33%; max-width: 124px; max-height: 105px; object-fit: contain; mix-blend-mode: multiply; }
-.admin-ui .chat-blue-card {
-  background: linear-gradient(115deg, #246aff, #0054d1);
-  box-shadow: 0 3px 8px #005bea12;
-}
-.admin-ui :is(.chat-red-card, .urgent-red-card) {
+.admin-ui .urgent-red-card {
   background: linear-gradient(115deg, #dc3020, #ba1c10);
   box-shadow: 0 3px 8px #b4231812;
 }
 .admin-ui .floating-nav { max-width: 336px; border-radius: 40px; padding: 6px 8px; }
-.admin-ui .floating-nav-btn { flex-direction: row; min-height: 44px; border-radius: 32px; gap: 8px; font-size: 13px; font-weight: 600; }
-.admin-ui .floating-nav-btn[aria-current] { flex: 0 0 36%; gap: 11px; }
-.admin-ui .floating-nav-btn:not([aria-current]) > .truncate { display: none; }
+.admin-ui .floating-nav-btn { flex-direction: row; min-height: 44px; border-radius: 32px; gap: 0; font-size: 13px; font-weight: 600; }
 .admin-ui .draft-actions :is(button, a) { padding-inline: 8px; font-size: 13px; gap: 5px; }
 .admin-ui :is(button, a):focus-visible { outline: 3px solid #337aff; outline-offset: 3px; }
 @media (max-width: 639px) {
@@ -616,7 +632,7 @@
   font-weight: 500;
   font-size: 14px;
 }
-.hitl-review :is(.chat-blue-card, .chat-red-card) { padding-inline: 20px; }
+.hitl-review .transcript-card { padding-inline: 20px; }
 .hitl-messages { font-size: 14px; line-height: 1.38; }
 .hitl-messages > div {
   position: relative;

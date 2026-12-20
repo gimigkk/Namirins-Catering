@@ -167,7 +167,7 @@ test('describeSkipSummary computes daily skip impact on active scheduled days an
   assert.equal(simSkip.activeScheduledDays, 72);
   assert.equal(Math.round(simSkip.avgSkippedPerActiveDay * 10) / 10, 12.8);
   assert.match(simSkip.plainRateSentence, /12,8 porsi per hari aktif/);
-  assert.match(simSkip.advice.text, /Kost – Sore \(120 dari 1\.122 porsi · 10,70%\)/);
+  assert.match(simSkip.advice.text, /Kost – Sore \(120 dari 1\.122 porsi, 10,70%\)/);
   assert.match(simSkip.advice.text, /12\.00 WIB/);
   assert.match(simSkip.advice.text, /12,8 porsi\/hari/);
 });

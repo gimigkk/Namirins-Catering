@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { useAdminHighlight } from './useAdminHighlight.js';
-import namirimsLogo from '../assets/namirims-logo.png';
+import namirimsLogo from '../assets/namirims-emas.png';
 import {
   IconHome,
   IconInbox,
@@ -15,7 +14,7 @@ const NAV_ITEMS = [
   { id: 'queue', label: 'Antrean', icon: IconInbox },
   { id: 'manifest', label: 'Daftar Masak', mobileLabel: 'Masak', icon: IconClipboardList },
   { id: 'customers', label: 'Pelanggan', icon: IconUser },
-  { id: 'settings', label: 'Bot', icon: IconSliders },
+  { id: 'settings', label: 'Konfigurasi', icon: IconSliders },
 ];
 
 export function AppShell({
@@ -28,8 +27,66 @@ export function AppShell({
   children,
 }) {
   const [collapsed, setCollapsed] = useState(false);
-  const railHighlight = useAdminHighlight();
-  const mobileHighlight = useAdminHighlight();
+  const activeIndex = NAV_ITEMS.findIndex((item) => item.id === activeTab);
+
+  const renderRailItems = (masked) => NAV_ITEMS.map((item) => {
+    const Control = masked ? 'span' : 'button';
+    const Icon = item.icon;
+    const isActive = activeTab === item.id;
+    return (
+      <Control
+        key={item.id}
+        type={masked ? undefined : 'button'}
+        onClick={masked ? undefined : () => onSelectTab(item.id)}
+        aria-current={isActive ? 'page' : undefined}
+        aria-label={collapsed ? item.label : undefined}
+        title={collapsed ? item.label : undefined}
+        className={`rail-nav-btn ${collapsed ? 'justify-center px-0' : ''}`}
+      >
+        <span className="relative inline-flex items-center justify-center shrink-0">
+          <Icon className="w-5 h-5" />
+          {item.id === 'queue' && pendingCount > 0 && collapsed && (
+            <span className="absolute -top-1.5 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-[#C42424] text-white text-[10px] font-extrabold inline-flex items-center justify-center">
+              {pendingCount}
+            </span>
+          )}
+        </span>
+        {!collapsed && <span className="truncate">{item.label}</span>}
+        {!collapsed && item.id === 'queue' && pendingCount > 0 && (
+          <span className="ml-auto text-xs font-semibold tabular-nums">{pendingCount}</span>
+        )}
+      </Control>
+    );
+  });
+
+  const renderMobileItems = (masked) => NAV_ITEMS.map((item) => {
+    const Icon = item.icon;
+    const isActive = activeTab === item.id;
+    const Control = masked ? 'span' : 'button';
+    return (
+      <Control
+        key={item.id}
+        type={masked ? undefined : 'button'}
+        onClick={masked ? undefined : () => onSelectTab(item.id)}
+        aria-current={isActive ? 'page' : undefined}
+        aria-label={item.label}
+        className="floating-nav-btn"
+      >
+        <span className="relative inline-flex items-center justify-center">
+          <Icon className="w-5 h-5" />
+          {item.id === 'queue' && pendingCount > 0 && (
+            <span
+              className="absolute -top-2 -right-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#C42424] text-white text-[9px] font-extrabold inline-flex items-center justify-center"
+              aria-label={`${pendingCount} antrean menunggu`}
+            >
+              {pendingCount}
+            </span>
+          )}
+        </span>
+        <span className="truncate max-w-full">{item.mobileLabel || item.label}</span>
+      </Control>
+    );
+  });
 
   return (
     <div className={portalMode === 'admin' ? 'app-layout admin-ui' : 'app-layout'}>
@@ -41,26 +98,16 @@ export function AppShell({
           aria-label="Navigasi utama desktop"
         >
           <div
-            className={`flex ${collapsed ? 'flex-col items-center gap-3' : 'items-center justify-between gap-2'} px-1 pb-5 border-b border-white/10`}
+            className={`flex ${collapsed ? 'flex-col items-center gap-3' : 'items-center justify-between gap-2'} px-1`}
           >
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className={collapsed ? 'w-10 overflow-hidden' : 'min-w-0'}>
               <img
                 src={namirimsLogo}
-                alt="Logo Namirims Catering"
-                width={38}
-                height={38}
-                className="w-[38px] h-[38px] object-contain shrink-0 select-none"
+                alt="Namirims Catering"
+                width={1120}
+                height={312}
+                className={`h-auto max-w-none select-none ${collapsed ? 'w-[180px] -ml-[9px]' : 'w-[112%] -ml-[7%]'}`}
               />
-              {!collapsed && (
-                <div className="min-w-0">
-                  <p className="text-sm font-extrabold text-white tracking-tight truncate">
-                    Namirims
-                  </p>
-                  <p className="text-xs text-[#A5B4C7] truncate">
-                    {isPreviewMode ? 'Pratinjau' : 'Portal Dapur'}
-                  </p>
-                </div>
-              )}
             </div>
             <button
               type="button"
@@ -73,44 +120,17 @@ export function AppShell({
             </button>
           </div>
 
-          <nav className="mt-5 flex-1 flex flex-col gap-1.5" aria-label="Menu Admin">
-            {!collapsed && (
-              <span className="px-3 pb-1 text-[11px] font-bold tracking-wider uppercase text-[#8FA0B5]">
-                Operasional
-              </span>
+          <nav className="rail-menu mt-3 flex-1 flex flex-col gap-1.5" aria-label="Menu Admin">
+            {renderRailItems(false)}
+            {activeIndex >= 0 && (
+              <div className="rail-bubble" aria-hidden="true"
+                style={{ '--position': activeIndex / (NAV_ITEMS.length - 1) }}>
+                <div className="rail-ink flex flex-col gap-1.5">{renderRailItems(true)}</div>
+              </div>
             )}
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onSelectTab(item.id)}
-                  aria-current={isActive ? 'page' : undefined}
-                  aria-label={collapsed ? item.label : undefined}
-                  title={collapsed ? item.label : undefined}
-                  className={`rail-nav-btn ${collapsed ? 'justify-center px-0' : ''}`}
-                >
-                  {isActive && <span ref={railHighlight} className="admin-highlight" aria-hidden="true" />}
-                  <span className="relative inline-flex items-center justify-center shrink-0">
-                    <Icon className="w-5 h-5" />
-                    {item.id === 'queue' && pendingCount > 0 && collapsed && (
-                      <span className="absolute -top-1.5 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-[#C42424] text-white text-[10px] font-extrabold inline-flex items-center justify-center">
-                        {pendingCount}
-                      </span>
-                    )}
-                  </span>
-                  {!collapsed && <span className="truncate">{item.label}</span>}
-                  {!collapsed && item.id === 'queue' && pendingCount > 0 && (
-                    <span className="ml-auto text-xs font-semibold tabular-nums">{pendingCount}</span>
-                  )}
-                </button>
-              );
-            })}
           </nav>
 
-          {isPreviewMode && <div className="pt-4 border-t border-white/10">
+          {isPreviewMode && <div className="pt-4 border-t border-transparent">
             <button
               type="button"
               onClick={onTogglePortalMode}
@@ -132,34 +152,13 @@ export function AppShell({
       {portalMode === 'admin' && (
         <div className="floating-nav-wrap">
           <nav className="floating-nav" aria-label="Navigasi utama">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onSelectTab(item.id)}
-                  aria-current={isActive ? 'page' : undefined}
-                  aria-label={item.label}
-                  className="floating-nav-btn"
-                >
-                  {isActive && <span ref={mobileHighlight} className="admin-highlight" aria-hidden="true" />}
-                  <span className="relative inline-flex items-center justify-center">
-                    <Icon className="w-5 h-5" />
-                    {item.id === 'queue' && pendingCount > 0 && (
-                      <span
-                        className="absolute -top-2 -right-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#C42424] text-white text-[9px] font-extrabold inline-flex items-center justify-center"
-                        aria-label={`${pendingCount} antrean menunggu`}
-                      >
-                        {pendingCount}
-                      </span>
-                    )}
-                  </span>
-                  <span className="truncate max-w-full">{item.mobileLabel || item.label}</span>
-                </button>
-              );
-            })}
+            {renderMobileItems(false)}
+            {activeIndex >= 0 && (
+              <span className="floating-nav-bubble" aria-hidden="true"
+                style={{ '--position': activeIndex / (NAV_ITEMS.length - 1) }}>
+                {renderMobileItems(true)}
+              </span>
+            )}
           </nav>
         </div>
       )}

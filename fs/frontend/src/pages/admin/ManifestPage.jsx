@@ -76,14 +76,14 @@ function formatDietarySummary(row) {
   const parts = [];
   if (row.allergens?.length) parts.push(`Alergi: ${row.allergens.join(', ')}`);
   if (row.dietary_notes?.trim()) parts.push(row.dietary_notes.trim());
-  return parts.join(' · ');
+  return parts.join(', ');
 }
 
 function buildShareText(date, session, rows) {
   const sessionLabel = session === 'morning' ? 'PAGI' : 'SORE';
   const lines = [
     `*DAFTAR MASAK NAMIRIMS (${date})*`,
-    `Sesi: ${sessionLabel} · Total Dimasak: ${rows.length} porsi`,
+    `Sesi: ${sessionLabel}, Total Dimasak: ${rows.length} porsi`,
     '',
   ];
   rows.forEach((r, idx) => {
@@ -92,7 +92,7 @@ function buildShareText(date, session, rows) {
       r.dietary_notes?.trim() || '',
     ]
       .filter(Boolean)
-      .join(' · ');
+      .join(', ');
     lines.push(`${idx + 1}. ${r.full_name} (${r.room_detail})${notes ? ` — [${notes}]` : ''}`);
   });
   return lines.join('\n').trim();
@@ -335,12 +335,12 @@ export function ManifestPage({
     cancelledRows.length > 0 ? `${cancelledRows.length} batal` : '',
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(', ');
 
   const activeMeta =
     clusterFilter !== 'ALL'
       ? `${visibleScheduled.length} porsi`
-      : `${scheduledRows.length} porsi · ${buildingStats.length} gedung`;
+      : `${scheduledRows.length} porsi, ${buildingStats.length} gedung`;
 
   return (
     <div className="manifest-page">
@@ -351,11 +351,11 @@ export function ManifestPage({
           subtitle={
             <>
               {session === 'morning'
-                ? 'Batas skip sesi Pagi · 00.00 WIB (H-1)'
-                : 'Batas skip sesi Sore · 12.00 WIB'}
+                ? 'Batas skip sesi Pagi, 00.00 WIB (H-1)'
+                : 'Batas skip sesi Sore, 12.00 WIB'}
               {date !== todayRef && (
                 <>
-                  {' · '}
+                  {', '}
                   <button
                     type="button"
                     onClick={() => handleDateChange(todayRef)}
@@ -435,8 +435,8 @@ export function ManifestPage({
               <div>
                 <h2>
                   {sessionCompleted
-                    ? `Selesai diantar · ${sessionLabel}`
-                    : `Perlu dimasak · ${sessionLabel}`}
+                    ? `Selesai diantar, ${sessionLabel}`
+                    : `Perlu dimasak, ${sessionLabel}`}
                 </h2>
                 <p className="manifest-hero-total">
                   {sessionCompleted ? deliveredRows.length : scheduledRows.length} porsi
@@ -501,7 +501,7 @@ export function ManifestPage({
                       <span className="min-w-0">
                         <strong className="font-semibold">{formatDietarySummary(row)}</strong>
                         <span className="block text-xs text-white/85 mt-0.5 truncate">
-                          {row.full_name} · {row.room_detail}
+                          {row.full_name}, {row.room_detail}
                         </span>
                       </span>
                       <IconChevronRight className="w-4 h-4 shrink-0 text-white/85" />
@@ -523,7 +523,7 @@ export function ManifestPage({
                 onClick={() => setClusterFilter('ALL')}
                 className="manifest-cluster-pill"
               >
-                Semua · {scheduledRows.length}
+                Semua ({scheduledRows.length})
               </button>
               {buildingStats.map(({ name, count }) => (
                 <button
@@ -533,7 +533,7 @@ export function ManifestPage({
                   onClick={() => setClusterFilter(clusterFilter === name ? 'ALL' : name)}
                   className="manifest-cluster-pill"
                 >
-                  {name} · {count}
+                  {name} ({count})
                 </button>
               ))}
             </div>
@@ -541,10 +541,10 @@ export function ManifestPage({
 
           <section className="manifest-section" aria-label="Daftar pengantaran">
             <div className="manifest-section-head">
-              <h2 className="manifest-section-label">
+              <h2 className="panel-heading">
                 {clusterFilter === 'ALL' ? 'DAFTAR PENGANTARAN' : `GEDUNG ${clusterFilter}`}
               </h2>
-              <span className="manifest-section-meta">
+              <span className="manifest-section-meta panel-meta">
                 {!sessionCompleted && scheduledRows.length > 0 && <span>{activeMeta}</span>}
                 {clusterFilter !== 'ALL' && (
                   <button
@@ -619,14 +619,14 @@ export function ManifestPage({
                         className="manifest-row-btn"
                       >
                         <span className="manifest-row-main">
-                          <Avatar name={row.full_name} size="sm" />
+                          <Avatar name={row.full_name} size="md" />
                           <span className="manifest-row-text">
                             <span className="block manifest-row-name">{row.full_name}</span>
                             <span className="block manifest-row-sub">
                               {row.room_detail}
                               {dietText && (
                                 <>
-                                  {' · '}
+                                  {', '}
                                   <span className="manifest-row-diet">{dietText}</span>
                                 </>
                               )}
@@ -652,8 +652,8 @@ export function ManifestPage({
                 onClick={() => setShowDelivered((v) => !v)}
                 className="manifest-collapse-trigger"
               >
-                <span className="manifest-section-label">SELESAI DIANTAR</span>
-                <span className="manifest-section-meta">
+                <span className="panel-heading">SELESAI DIANTAR</span>
+                <span className="manifest-section-meta panel-meta">
                   <span>{deliveredRows.length} terkirim</span>
                   <IconChevronDown
                     className={`w-4 h-4 transition-transform ${showDelivered ? 'rotate-180' : ''}`}
@@ -671,7 +671,7 @@ export function ManifestPage({
                         className="manifest-row-btn"
                       >
                         <span className="manifest-row-main">
-                          <Avatar name={row.full_name} size="sm" />
+                          <Avatar name={row.full_name} size="md" />
                           <span className="manifest-row-text">
                             <span className="block manifest-row-name">{row.full_name}</span>
                             <span className="block manifest-row-sub">{row.room_detail}</span>
@@ -699,8 +699,8 @@ export function ManifestPage({
                 onClick={() => setShowNotCooked((v) => !v)}
                 className="manifest-collapse-trigger"
               >
-                <span className="manifest-section-label">TIDAK DIMASAK</span>
-                <span className="manifest-section-meta">
+                <span className="panel-heading">TIDAK DIMASAK</span>
+                <span className="manifest-section-meta panel-meta">
                   <span>{notCookedMeta}</span>
                   <IconChevronDown
                     className={`w-4 h-4 transition-transform ${showNotCooked ? 'rotate-180' : ''}`}
@@ -719,7 +719,7 @@ export function ManifestPage({
                         className="manifest-row-btn"
                       >
                         <span className="manifest-row-main">
-                          <Avatar name={row.full_name} size="sm" className="opacity-60" />
+                          <Avatar name={row.full_name} size="md" className="opacity-60" />
                           <span className="manifest-row-text">
                             <span className="block manifest-row-name">{row.full_name}</span>
                             <span className="block manifest-row-sub">{row.room_detail}</span>
@@ -791,7 +791,7 @@ export function ManifestPage({
         open={Boolean(selectedRow)}
         onClose={closeRowSheet}
         title="Ubah status porsi"
-        subtitle={selectedRow ? `${formatShortDate(date)} · Sesi ${sessionLabel}` : ''}
+        subtitle={selectedRow ? `${formatShortDate(date)}, Sesi ${sessionLabel}` : ''}
       >
         {selectedRow && (
           <div className="space-y-4">
@@ -846,7 +846,7 @@ export function ManifestPage({
         open={confirmOpen}
         onClose={() => !finalizing && setConfirmOpen(false)}
         title={`Tandai Sesi ${sessionLabel} Terkirim?`}
-        subtitle={`${formatShortDate(date)} · ${scheduledRows.length} porsi berstatus Dimasak`}
+        subtitle={`${formatShortDate(date)}, ${scheduledRows.length} porsi berstatus Dimasak`}
       >
         <div className="space-y-4">
           <p className="text-sm text-[#56332a]">

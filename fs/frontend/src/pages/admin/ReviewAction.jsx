@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './ReviewAction.css';
+import { Drawer } from '../../components/Drawer.jsx';
 import { IconChevronRight, IconMinus, IconPlus } from '../../components/Icons.jsx';
 import { DietaryEditor } from '../../components/DietaryEditor.jsx';
 import { actionLabels, eligibleMeals, expandedSlots, newAction, resolutions, resolveEscalation } from '../../lib/hitlActions.js';
@@ -10,14 +11,14 @@ export function slotLabel(slot) {
   if (!slot.date) return 'Pilih tanggal';
   return new Date(slot.date).toLocaleDateString('id-ID', {
     timeZone: 'Asia/Jakarta', weekday: 'short', day: 'numeric', month: 'short',
-  }) + (slot.session ? ' · ' + sessions[slot.session] : '');
+  }) + (slot.session ? ', ' + sessions[slot.session] : '');
 }
 
 function describe(item, packages, customer) {
   if (item.target_slots) return [
     ...item.target_slots.map(slotLabel),
     item.compensation_quota && '+' + item.compensation_quota + ' pengganti',
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean).join(', ');
   if (item.allergens) {
     const prior = customer?.allergens || [];
     const notes = customer?.dietary_notes || '';
@@ -25,7 +26,7 @@ function describe(item, packages, customer) {
       notes !== item.dietary_notes && (notes ? notes + ' → ' : '') + (item.dietary_notes || 'Catatan dihapus'),
       ...item.allergens.filter(a => !prior.includes(a)).map(a => 'Alergi: ' + a),
       ...prior.filter(a => !item.allergens.includes(a)).map(a => 'Hapus alergi ' + a),
-    ].filter(Boolean).join(' · ') || 'Tinjau pesan pelanggan';
+    ].filter(Boolean).join(', ') || 'Tinjau pesan pelanggan';
   }
   if (item.package_id) return packages.find(p => p.id === item.package_id)?.name;
   if (item.action === 'RENEW_PACKAGE') return 'Pilih paket';
@@ -60,18 +61,12 @@ export function ReviewAction({ actions, customer, packages, draft, deliveries, n
 }
 
 function Editor({ actions, index, customer, packages, draft, deliveries, now, validate, close, save }) {
-  const dialog = useRef(null);
   const menu = useRef(null);
   const original = actions[index];
   const [item, change] = useState(original || {});
   const [choosing, choose] = useState(!original?.action || original.action === 'QUERY_ONLY' ||
     original.urgent_resolution === 'LOG_ESCALATION_ONLY' ||
     (original?.action === 'ESCALATE_OWNER' && !original.urgent_resolution));
-  useEffect(() => {
-    const node = dialog.current;
-    node.showModal();
-    return () => node.close();
-  }, []);
   const { action, urgent_resolution, target_slots: slots, compensation_quota: count } = item;
   const urgent = action === 'ESCALATE_OWNER';
   const patch = fields => change({ ...item, ...fields });
@@ -89,8 +84,8 @@ function Editor({ actions, index, customer, packages, draft, deliveries, now, va
   const quota = Number(customer?.remaining_quota);
   const delta = urgent ? (count || 0) - 1 : Number(pack?.meals_included || 0);
   return (
-    <dialog ref={dialog} className="review-sheet" aria-label={title} onCancel={e => {
-        if (!menu.current?.open) return close();
+    <Drawer open onClose={close} view={title} className="review-sheet" aria-label={title} onCancel={e => {
+        if (!menu.current?.open) return;
         e.preventDefault();
         menu.current.open = false;
         menu.current.querySelector('summary').focus();
@@ -99,7 +94,7 @@ function Editor({ actions, index, customer, packages, draft, deliveries, now, va
         if (menu.current?.open && !menu.current.contains(e.target)) menu.current.open = false;
       }}
       onKeyDown={e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault(); }}>
-      <header>
+      <header className="drawer-header">
         <button type="button" onClick={close}>Batal</button>
         <h2>{title}</h2>
         {!choosing && (
@@ -178,7 +173,7 @@ function Editor({ actions, index, customer, packages, draft, deliveries, now, va
         </button>
       </footer>
       </>}
-    </dialog>
+    </Drawer>
   );
 }
 
@@ -207,7 +202,7 @@ function MealPicker({ action, selected, deliveries, now, urgent, update }) {
       <div className="flex items-center justify-between mb-1">
         <span className="font-semibold">{urgent ? 'Porsi terdampak' :
           action === 'CANCEL_SKIP' ? 'Porsi yang di-skip' : 'Pilih sesi makan'}</span>
-        {dates.length > 3 && <span className="text-xs text-slate-500">{dates.length} hari · gulir ↓</span>}
+        {dates.length > 3 && <span className="text-xs text-slate-500">{dates.length} hari, gulir ↓</span>}
       </div>
       <div ref={list} className="meal-options relative">
         {dates.map(date => (

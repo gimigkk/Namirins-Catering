@@ -1,0 +1,123 @@
+import React, { createContext, useContext, useId, useLayoutEffect, useRef, useState } from 'react';
+
+const DrawerContext = createContext(null);
+
+export function DrawerProvider({ children }) {
+  const [panel, setPanel] = useState(null);
+  return (
+    <DrawerContext.Provider value={setPanel}>
+      {children}
+      {panel && <DrawerHost {...panel} clear={() => setPanel(null)} />}
+    </DrawerContext.Provider>
+  );
+}
+
+// Keep the last content mounted through exit, even if its source form unmounts.
+export function Drawer({ open, ...content }) {
+  const id = useId();
+  const setPanel = useContext(DrawerContext);
+  useLayoutEffect(() => {
+    if (open) setPanel({ ...content, id, open });
+  });
+  useLayoutEffect(() => {
+    if (!open) return;
+    return () => setPanel(panel => panel?.id === id ? { ...panel, open: false } : panel);
+  }, [id, open, setPanel]);
+  return null;
+}
+
+function DrawerHost({ id, open, clear, onClose, children, className, onCancel, view, ...props }) {
+  const ref = useRef(null);
+  const drag = useRef(null);
+  const previous = useRef(null);
+
+  useLayoutEffect(() => {
+    const node = ref.current;
+    const opener = document.activeElement;
+    node.showModal();
+    if (opener?.closest('.kitchen-bar') &&
+        window.matchMedia('(min-width: 1024px) and (prefers-reduced-motion: no-preference)').matches) {
+      const from = opener.getBoundingClientRect();
+      const to = node.getBoundingClientRect();
+      const x = from.left - to.left + (from.width - to.width) / 2;
+      const y = from.top - to.top + (from.height - to.height) / 2;
+      node.animate([
+        { transform: `translate(${x}px, ${y}px) scale(${from.width / to.width}, ${from.height / to.height})`, borderRadius: '50px' },
+        { transform: 'none', borderRadius: '24px' },
+      ], { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    }
+    return () => node.close();
+  }, []);
+
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!open) {
+      let cancelled = false;
+      const slides = node.getAnimations().filter(a => a.transitionProperty === 'transform');
+      Promise.allSettled(slides.map(a => a.finished)).then(() => {
+        if (!cancelled) clear();
+      });
+      return () => { cancelled = true; };
+    }
+    const last = previous.current;
+    const changed = last && (last.id !== id || last.view !== view);
+    if (changed) {
+      node.getAnimations().filter(a => a.id === 'resize').forEach(a => a.cancel());
+      node.scrollTop = 0;
+      node.focus({ preventScroll: true });
+    }
+    const height = node.offsetHeight;
+    previous.current = { id, view, height };
+    if (changed && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      node.animate([{ height: last.height + 'px' }, { height: height + 'px' }],
+        { id: 'resize', duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      for (const child of node.children) {
+        child.animate([{ opacity: .35, scale: '.98' }, { opacity: 1, scale: '1' }],
+          { duration: 200, easing: 'ease-out' });
+      }
+    }
+  });
+
+  function start(e) {
+    if (!open || !e.isPrimary || e.button !== 0) return;
+    const node = ref.current;
+    if (!e.target.closest('.drawer-header') || e.target.closest('button, a, input, details') ||
+        !window.matchMedia('(max-width: 1023px)').matches) return;
+    const offset = node.getBoundingClientRect().bottom - window.innerHeight;
+    drag.current = { id: e.pointerId, y: e.clientY, offset };
+    node.style.setProperty('--pull', Math.max(0, offset) + 'px');
+    node.dataset.dragging = '';
+    node.setPointerCapture(e.pointerId);
+  }
+
+  function end(e) {
+    if (drag.current?.id !== e.pointerId) return;
+    const distance = e.clientY - drag.current.y;
+    drag.current = null;
+    const node = ref.current;
+    delete node.dataset.dragging;
+    node.style.removeProperty('--pull');
+    if (e.type === 'pointerup' && distance > Math.min(100, node.offsetHeight * .3)) onClose();
+  }
+
+  return (
+    <dialog {...props} ref={ref} className={'drawer ' + className} inert={!open}
+      onCancel={e => {
+        onCancel?.(e);
+        if (!e.defaultPrevented) { e.preventDefault(); onClose(); }
+      }}
+      onClick={e => {
+        if (!open || e.target !== e.currentTarget) return;
+        const r = e.currentTarget.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) onClose();
+      }}
+      onPointerDownCapture={start}
+      onPointerMove={e => {
+        if (drag.current?.id === e.pointerId)
+          ref.current.style.setProperty('--pull', Math.max(0, drag.current.offset + e.clientY - drag.current.y) + 'px');
+      }}
+      onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
+      <React.Fragment key={id}>{children}</React.Fragment>
+    </dialog>
+  );
+}

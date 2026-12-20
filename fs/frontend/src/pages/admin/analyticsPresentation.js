@@ -282,7 +282,7 @@ export function describeAccuracy(metrics) {
 export function describeJobStatus(job, nextAutomaticAt) {
   const nextLabel = formatWibDateTime(nextAutomaticAt);
   if (!job) {
-    return `Diperbarui otomatis setiap 2 minggu · berikutnya ${nextLabel}.`;
+    return `Diperbarui otomatis setiap 2 minggu, berikutnya ${nextLabel}.`;
   }
   if (job.status === 'QUEUED' || job.status === 'RUNNING') {
     return 'Sedang menghitung perkiraan baru… halaman akan ikut terbarui otomatis.';
@@ -309,7 +309,7 @@ export function describeSkipSummary(data) {
   const requested = data.requested_period ?? {};
 
   const periodText = effective.from && effective.to
-    ? `Data ${formatDateRange(effective.from, effective.to)} · ${formatInt(completeDays)} hari tercatat lengkap`
+    ? `Data ${formatDateRange(effective.from, effective.to)}, ${formatInt(completeDays)} hari tercatat lengkap`
     : `${formatInt(completeDays)} hari tercatat lengkap`;
 
   const truncatedPeriodNote = data.source === 'operational'
@@ -353,7 +353,7 @@ export function describeSkipSummary(data) {
     const itemsText = topRows
       .map(
         (row) =>
-          `${row.dorm_cluster} – ${sessionShortLabel(row.session)} (${formatInt(row.skipped_count)} dari ${formatInt(row.scheduled_count)} porsi · ${formatPercent(row.skip_rate)})`,
+          `${row.dorm_cluster} – ${sessionShortLabel(row.session)} (${formatInt(row.skipped_count)} dari ${formatInt(row.scheduled_count)} porsi, ${formatPercent(row.skip_rate)})`,
       )
       .join(', ');
 

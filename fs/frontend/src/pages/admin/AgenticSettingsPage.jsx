@@ -2,7 +2,7 @@ import { AdminHeader } from './AdminHeader.jsx';
 import React, { useEffect, useMemo, useState } from 'react';
 import toolboxIllustration from '../../assets/illustrations/ops-toolbox.png';
 import { Modal } from '../../components/Modal.jsx';
-import { IconPlus } from '../../components/Icons.jsx';
+import { IconPencil, IconPlus, IconTrash } from '../../components/Icons.jsx';
 import { nowWibDayKey } from '../../lib/wib.js';
 
 const BOT_MODES = [
@@ -140,6 +140,7 @@ export function AgenticSettingsPage({
   onRefreshWaStatus,
 }) {
   const [addRuleOpen, setAddRuleOpen] = useState(false);
+  const [editingRuleId, setEditingRuleId] = useState(null);
   const [waTab, setWaTab] = useState('qr'); // 'qr' | 'pair'
   const [pairPhone, setPairPhone] = useState('');
   const [pairCode, setPairCode] = useState('');
@@ -193,6 +194,26 @@ export function AgenticSettingsPage({
     onUpdateConfig({ bot_schedule: next }).catch(() => {});
   }
 
+  function openAddRule() {
+    setEditingRuleId(null);
+    setNewLabel('');
+    setNewStart('12:00');
+    setNewEnd('12:00');
+    setNewDays(['MON', 'TUE', 'WED', 'THU', 'FRI']);
+    setRuleError('');
+    setAddRuleOpen(true);
+  }
+
+  function openEditRule(rule) {
+    setEditingRuleId(rule.id);
+    setNewLabel(rule.label || '');
+    setNewStart(rule.start || '12:00');
+    setNewEnd(rule.end || '12:00');
+    setNewDays(Array.isArray(rule.days) ? rule.days : []);
+    setRuleError('');
+    setAddRuleOpen(true);
+  }
+
   async function handleAddRule(e) {
     e.preventDefault();
     if (!newLabel.trim() || newDays.length === 0) return;
@@ -201,19 +222,28 @@ export function AgenticSettingsPage({
       return;
     }
     setRuleError('');
-    const nextRule = {
-      id: `rule-${Date.now()}`,
-      label: newLabel.trim(),
-      days: newDays,
-      start: newStart,
-      end: newEnd,
-      enabled: true,
-    };
+    const current = config.bot_schedule || [];
+    const nextSchedule = editingRuleId
+      ? current.map((rule) =>
+          rule.id === editingRuleId
+            ? { ...rule, label: newLabel.trim(), days: newDays, start: newStart, end: newEnd }
+            : rule,
+        )
+      : [
+          ...current,
+          {
+            id: `rule-${Date.now()}`,
+            label: newLabel.trim(),
+            days: newDays,
+            start: newStart,
+            end: newEnd,
+            enabled: true,
+          },
+        ];
     try {
-      await onUpdateConfig({
-        bot_schedule: [...(config.bot_schedule || []), nextRule],
-      });
+      await onUpdateConfig({ bot_schedule: nextSchedule });
       setNewLabel('');
+      setEditingRuleId(null);
       setAddRuleOpen(false);
     } catch {
       setRuleError('Gagal menyimpan jadwal baru.');
@@ -274,14 +304,14 @@ export function AgenticSettingsPage({
   const waWorking = config.wa_status?.status === 'WORKING';
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <AdminHeader onBack={onBack} illustration={toolboxIllustration} preview={isPreviewMode}>
         Balasan<br />WhatsApp
       </AdminHeader>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
         {/* Left column on desktop: Mode + Timeline + Schedule Rules */}
-        <div className="lg:col-span-7 space-y-5">
+        <div className="lg:col-span-7 space-y-3">
           {/* Card 1: Mode balasan */}
           <section aria-labelledby="bot-mode-heading" className="surface-card p-5 space-y-3.5">
             <div>
@@ -291,7 +321,7 @@ export function AgenticSettingsPage({
             </div>
 
             <div
-              className="grid grid-cols-3 gap-1.5 p-1.5 rounded-[16px] bg-[#f9ecdc]"
+              className="grid grid-cols-3 gap-1 p-1 rounded-[16px] bg-white border border-[#ebd4b9]"
               role="radiogroup"
               aria-label="Mode operasional bot"
             >
@@ -304,9 +334,9 @@ export function AgenticSettingsPage({
                     role="radio"
                     aria-checked={active}
                     onClick={() => handleModeChange(opt.id)}
-                    className={`min-h-11 rounded-[10px] px-1 py-2 text-center transition-all ${
+                    className={`min-h-11 rounded-[12px] px-1 py-2 text-center transition-all ${
                       active
-                        ? 'bg-white text-[#351513] shadow-[0_2px_8px_rgba(17,24,39,0.08)]'
+                        ? 'bg-[#451013] text-white shadow-sm'
                         : 'text-[#73554a] hover:text-[#351513]'
                     }`}
                   >
@@ -447,10 +477,10 @@ export function AgenticSettingsPage({
           </section>
 
           {/* Section: SETUP JADWAL */}
-          <section aria-labelledby="setup-jadwal-heading" className="space-y-2">
+          <section aria-labelledby="setup-jadwal-heading" className="space-y-2.5">
             <h2
               id="setup-jadwal-heading"
-              className="px-1 text-[11px] font-bold tracking-[0.06em] uppercase text-[#73554a]"
+              className="panel-heading px-1"
             >
               SETUP JADWAL
             </h2>
@@ -474,14 +504,24 @@ export function AgenticSettingsPage({
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => openEditRule(rule)}
+                      aria-label={`Edit jadwal ${rule.label}`}
+                      title={`Edit jadwal ${rule.label}`}
+                      className="w-9 h-9 rounded-full inline-flex items-center justify-center text-[#73554a] hover:bg-[#fff5e8] hover:text-[#351513] transition-colors"
+                    >
+                      <IconPencil className="w-4 h-4" />
+                    </button>
                     <button
                       type="button"
                       onClick={() => handleDeleteRule(rule.id)}
                       aria-label={`Hapus jadwal ${rule.label}`}
-                      className="admin-text-action min-h-[44px] px-2 text-xs font-semibold text-[#73554a] hover:text-[#C42424] rounded-lg"
+                      title={`Hapus jadwal ${rule.label}`}
+                      className="w-9 h-9 rounded-full inline-flex items-center justify-center text-[#73554a] hover:bg-[#fdecec] hover:text-[#C42424] transition-colors"
                     >
-                      Hapus
+                      <IconTrash className="w-4 h-4" />
                     </button>
                     <button
                       type="button"
@@ -489,7 +529,7 @@ export function AgenticSettingsPage({
                       aria-checked={rule.enabled}
                       aria-label={`Aktifkan jadwal ${rule.label}`}
                       onClick={() => handleToggleRule(rule.id)}
-                      className="lime-switch"
+                      className="lime-switch ml-1"
                     >
                       <span className="lime-switch-thumb" />
                     </button>
@@ -499,7 +539,7 @@ export function AgenticSettingsPage({
 
               <button
                 type="button"
-                onClick={() => setAddRuleOpen(true)}
+                onClick={openAddRule}
                 className="w-full min-h-[50px] text-sm font-bold text-[#861826] hover:bg-[#fff8ed] inline-flex items-center justify-center gap-1.5 rounded-b-[22px] transition-colors"
               >
                 <IconPlus className="w-4 h-4" />
@@ -510,7 +550,7 @@ export function AgenticSettingsPage({
         </div>
 
         {/* Right column on desktop: WAHA Connection + Menu & SOP Editor */}
-        <div className="lg:col-span-5 space-y-5">
+        <div className="lg:col-span-5 space-y-3">
           {/* Card 3: Koneksi WhatsApp (WAHA) */}
           <section aria-labelledby="waha-heading" className="surface-card p-5 space-y-4">
             <div className="flex items-start justify-between gap-2">
@@ -524,7 +564,7 @@ export function AgenticSettingsPage({
                   }`}
                 >
                   {waWorking
-                    ? `Terhubung · ${config.wa_status?.me_phone || 'Aktif'}`
+                    ? `Terhubung, ${config.wa_status?.me_phone || 'Aktif'}`
                     : 'Belum terhubung, menunggu scan QR!'}
                 </p>
               </div>
@@ -538,15 +578,13 @@ export function AgenticSettingsPage({
             </div>
 
             {/* Switch between Scan QR (wireframe) and Mobile 8-char Pairing Code (Contract 4) */}
-            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#f9ecdc]" role="tablist">
+            <div className="grid grid-cols-2" role="tablist">
               <button
                 type="button"
                 role="tab"
                 aria-selected={waTab === 'qr'}
                 onClick={() => setWaTab('qr')}
-                className={`min-h-[44px] rounded-[10px] text-xs font-bold transition-colors ${
-                  waTab === 'qr' ? 'bg-white text-[#351513] shadow-xs' : 'text-[#73554a]'
-                }`}
+                className="px-2"
               >
                 Scan QR
               </button>
@@ -555,9 +593,7 @@ export function AgenticSettingsPage({
                 role="tab"
                 aria-selected={waTab === 'pair'}
                 onClick={() => setWaTab('pair')}
-                className={`min-h-[44px] rounded-[10px] text-xs font-bold transition-colors ${
-                  waTab === 'pair' ? 'bg-white text-[#351513] shadow-xs' : 'text-[#73554a]'
-                }`}
+                className="px-2"
               >
                 Kode Pairing (HP)
               </button>
@@ -780,23 +816,22 @@ export function AgenticSettingsPage({
 
           <div>
             <span className="block text-xs font-bold text-[#56332a] mb-2">Hari Berlaku</span>
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-1">
               {DAYS.map((d) => {
                 const active = newDays.includes(d.key);
                 return (
-                  <button
+                  <label
                     key={d.key}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => toggleNewDay(d.key)}
-                    className={`min-h-[44px] min-w-[46px] px-3 rounded-xl text-xs font-bold border transition-colors ${
-                      active
-                        ? 'bg-[#491014] text-white border-[#491014]'
-                        : 'bg-white text-[#56332a] border-[#d7b99e]'
-                    }`}
+                    className="flex items-center gap-2.5 min-h-[38px] cursor-pointer text-sm font-semibold text-[#56332a]"
                   >
-                    {d.label}
-                  </button>
+                    <input
+                      type="checkbox"
+                      checked={active}
+                      onChange={() => toggleNewDay(d.key)}
+                      className="w-4 h-4 accent-[#491014] rounded cursor-pointer"
+                    />
+                    <span>{d.full || d.label}</span>
+                  </label>
                 );
               })}
             </div>

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { AdminHeader } from './AdminHeader.jsx';
 import { AnalyticsDashboard } from './AnalyticsDashboard.jsx';
 import { Avatar } from '../../components/Avatar.jsx';
 import { Modal } from '../../components/Modal.jsx';
@@ -7,6 +8,7 @@ import { DietaryEditor } from '../../components/DietaryEditor.jsx';
 import { DORM_BUILDINGS, formatWibDateTime } from '../../lib/wib.js';
 
 export function CustomersAnalyticsPage({
+  onBack,
   initialSubTab = 'customers',
   customers,
   pendingSubs,
@@ -147,22 +149,14 @@ export function CustomersAnalyticsPage({
 
   return (
     <div className="space-y-5">
-      <header className="flex items-end justify-between gap-3 flex-wrap">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-[24px] sm:text-[32px] font-extrabold text-[#351513] leading-[1.1] tracking-[-0.025em]">
-              Pelanggan &amp; Prediksi
-            </h1>
-            {isPreviewMode && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#E6EDF6] text-[#593931] text-[11px] font-bold">
-                Data Pratinjau
-              </span>
-            )}
-          </div>
-          <p className="mt-1 text-xs font-semibold text-[#73554a]">
-            Direktori pelanggan aktif, persetujuan langganan, dan prediksi porsi dapur.
-          </p>
-        </div>
+      <div className="flex items-end justify-between gap-3 flex-wrap">
+        <AdminHeader
+          onBack={onBack}
+          preview={isPreviewMode}
+          subtitle="Direktori pelanggan aktif, persetujuan langganan, dan prediksi porsi dapur."
+        >
+          Pelanggan &amp; Prediksi
+        </AdminHeader>
 
         {subTab === 'customers' && (
           <button type="button" onClick={openAddModal} className="btn-primary-blue text-xs">
@@ -170,36 +164,30 @@ export function CustomersAnalyticsPage({
             Tambah Pelanggan
           </button>
         )}
-      </header>
-
-      {/* 3-tab Sub Navigation */}
-      <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-[16px] bg-white border border-[#ebd4b9]" role="tablist">
-        {[
-          { id: 'customers', label: `Pelanggan (${customers.length})` },
-          { id: 'subscriptions', label: `Langganan (${pendingSubs.length})` },
-          { id: 'analytics', label: 'Prediksi Dapur' },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={subTab === tab.id}
-            onClick={() => setSubTab(tab.id)}
-            className={`min-h-[44px] px-2 rounded-[12px] text-xs font-extrabold transition-colors ${
-              subTab === tab.id
-                ? 'bg-[#491014] text-white'
-                : 'text-[#73554a] hover:text-[#351513]'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
       </div>
 
-      {/* TAB 1: Customer Directory */}
-      {subTab === 'customers' && (
-        <section className="space-y-3" aria-label="Daftar pelanggan">
-          <div>
+      <div className="flex flex-col gap-1.5 md:flex-row md:items-center md:gap-2">
+        {/* 3-tab Sub Navigation */}
+        <div className="grid grid-cols-3 min-w-0 md:flex-1" role="tablist">
+          {[
+            { id: 'customers', label: `Pelanggan (${customers.length})` },
+            { id: 'subscriptions', label: `Langganan (${pendingSubs.length})` },
+            { id: 'analytics', label: 'Prediksi Dapur' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={subTab === tab.id}
+              onClick={() => setSubTab(tab.id)}
+              className="px-2"
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        {subTab === 'customers' && (
+          <div className="md:w-64 md:shrink-0 lg:w-72">
             <label htmlFor="customer-search" className="sr-only">
               Cari nama, asrama, atau nomor WhatsApp pelanggan
             </label>
@@ -209,16 +197,21 @@ export function CustomersAnalyticsPage({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cari nama, asrama, atau WA"
-              className="w-full min-h-[48px] px-4 rounded-2xl bg-white border border-[#ebd4b9] text-sm"
+              className="w-full min-h-[48px] md:min-h-[54px] px-4 rounded-2xl bg-white border border-[#ebd4b9] text-sm"
             />
           </div>
+        )}
+      </div>
 
+      {/* TAB 1: Customer Directory */}
+      {subTab === 'customers' && (
+        <section className="space-y-3" aria-label="Daftar pelanggan">
           {filteredCustomers.length === 0 ? (
             <div className="surface-card p-6 text-center text-sm text-[#73554a]">
               {query.trim() ? `Tidak ada hasil untuk “${query.trim()}”.` : 'Belum ada pelanggan.'}
             </div>
           ) : (
-            <ul className="grid grid-cols-1 md:grid-cols-2 gap-3 list-none m-0 p-0">
+            <ul className="grid grid-cols-1 md:grid-cols-2 gap-2 list-none m-0 p-0">
               {filteredCustomers.map((cust) => (
                 <li key={cust.id} className="surface-card p-4 space-y-2.5">
                   <div className="flex items-start justify-between gap-3">
@@ -230,7 +223,7 @@ export function CustomersAnalyticsPage({
                         </p>
                         <p className="text-xs text-[#73554a] truncate">
                           {cust.room_detail}
-                          {cust.phone ? ` · ${cust.phone}` : ''}
+                          {cust.phone ? `, ${cust.phone}` : ''}
                         </p>
                       </div>
                     </div>
@@ -251,7 +244,7 @@ export function CustomersAnalyticsPage({
 
                   <p className="text-xs text-[#56332a]">
                     <span className="font-bold">{cust.package_name}</span>
-                    {cust.dietary_notes ? ` · ${cust.dietary_notes}` : ''}
+                    {cust.dietary_notes ? `, ${cust.dietary_notes}` : ''}
                   </p>
 
                   {cust.allergens?.length > 0 && (
@@ -298,7 +291,7 @@ export function CustomersAnalyticsPage({
                         {sub.customer_name}
                       </p>
                       <p className="text-xs text-[#73554a]">
-                        {sub.dorm_cluster} · Mulai {sub.start_date} · {formatWibDateTime(sub.created_at)}
+                        {sub.dorm_cluster}, Mulai {sub.start_date}, {formatWibDateTime(sub.created_at)}
                       </p>
                     </div>
                     <p className="text-sm font-extrabold text-[#861826] tabular-nums shrink-0">
@@ -410,7 +403,7 @@ export function CustomersAnalyticsPage({
               <input
                 id="new-cust-room"
                 type="text"
-                placeholder="Contoh: Lorong 2 · Kamar 22 · Loker 2"
+                placeholder="Contoh: Lorong 2, Kamar 22, Loker 2"
                 value={roomDetail}
                 onChange={(e) => setRoomDetail(e.target.value)}
                 className="w-full min-h-[44px] px-3 rounded-xl border border-[#d7b99e] text-sm"
@@ -454,7 +447,7 @@ export function CustomersAnalyticsPage({
         title="Tolak Pengajuan Langganan?"
         subtitle={
           rejectSubTarget
-            ? `${rejectSubTarget.customer_name} · ${rejectSubTarget.package_name}`
+            ? `${rejectSubTarget.customer_name}, ${rejectSubTarget.package_name}`
             : ''
         }
       >

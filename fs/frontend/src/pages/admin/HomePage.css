@@ -63,7 +63,7 @@
 
 .admin-home, .kitchen-workspace, .kitchen-today {
   display: grid;
-  gap: 18px;
+  gap: 10px;
   grid-template-columns: minmax(0, 1fr);
 }
 .kitchen-bar, .load-heading, .home-day-summary, .load-legend {
@@ -73,7 +73,7 @@
   gap: 8px;
 }
 .kitchen-intro h1 { text-wrap: balance; }
-.kitchen-today { gap: 16px; }
+.kitchen-today { gap: 10px; }
 .queue-summary {
   overflow: hidden;
   border-radius: 24px;
@@ -141,7 +141,7 @@
   flex-wrap: wrap;
 }
 .meal-buildings { display: none; }
-.meal-overview { padding-block: 24px; }
+.meal-overview { padding-block: 24px 12px; }
 .meal-overview h2 { font-size: 14px; font-weight: 500; }
 .meal-total {
   margin-top: 6px;
@@ -159,7 +159,6 @@
 }
 .meal-breakdown dd { text-align: right; font-weight: 600; }
 .meal-footer {
-  border-top: 1px solid #ffffff42;
   padding-block: 9px;
   font-size: 13px;
 }
@@ -175,7 +174,6 @@
 .admin-ui .meal-footer button:focus-visible { outline-color: white; }
 @container (width < 320px) {
   .meal-headcount { gap: 6px; }
-  .meal-headcount > span > span { width: 21px; height: 21px; font-size: 9px; }
   .meal-footer { padding-inline: 14px; }
   .meal-breakdown { column-gap: 14px; }
   .meal-footer { font-size: 12px; gap: 6px; }
@@ -246,17 +244,17 @@
   .admin-home {
     grid-template-columns: 1fr auto;
     align-items: start;
-    gap: 30px;
+    gap: 14px;
   }
   .kitchen-intro { grid-area: 1 / 1; }
   .kitchen-bar { grid-area: 1 / 2; gap: 20px; }
   .kitchen-workspace {
     grid-column: 1 / -1;
     grid-template-columns: minmax(278px, 2fr) minmax(0, 3fr);
-    gap: clamp(18px, 2vw, 30px);
+    gap: 12px;
   }
   .kitchen-workspace { align-items: start; }
-  .kitchen-today { gap: 20px; }
+  .kitchen-today { gap: 12px; }
   .meal-overview { padding-block: 24px; }
   .meal-buildings {
     display: block;

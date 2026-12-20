@@ -94,7 +94,7 @@ export function QueuePage({
               key={draft.id}
               type="button"
               onClick={() => onSelectDraft(draft.id)}
-              className="w-full text-left urgent-red-card p-4 sm:p-5 block hover:bg-[#AD1F1F] transition-colors shadow-[0_8px_22px_rgba(196,36,36,0.22)]"
+              className="w-full text-left urgent-red-card p-4 sm:p-5 block transition-[filter]"
             >
               <div className="flex items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -145,11 +145,11 @@ export function QueuePage({
               <div className="flex items-center justify-between px-1">
                 <h2
                   id="decision-heading"
-                  className="queue-section-title"
+                  className="panel-heading"
                 >
                   Draf menunggu keputusan
                 </h2>
-                <span className="text-xs font-semibold text-[#73554a] tabular-nums">
+                <span className="panel-meta">
                   {decisionDrafts.length} draf
                 </span>
               </div>
@@ -203,11 +203,11 @@ export function QueuePage({
               <div className="flex items-center justify-between px-1">
                 <h2
                   id="followup-heading"
-                  className="queue-section-title"
+                  className="panel-heading"
                 >
                   Perlu tindak lanjut
                 </h2>
-                <span className="text-xs font-semibold text-[#73554a] tabular-nums">
+                <span className="panel-meta">
                   {followupDrafts.length} kasus
                 </span>
               </div>

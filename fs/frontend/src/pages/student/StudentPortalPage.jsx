@@ -148,7 +148,7 @@ export function StudentPortalPage({
           />
           <div>
             <p className="text-xs font-semibold text-[#73554a]">
-              Portal Mahasiswa {isPreviewMode ? '· Pratinjau' : ''}
+              Portal Mahasiswa{isPreviewMode ? ' (Pratinjau)' : ''}
             </p>
             <h1 className="text-lg font-extrabold text-[#351513] leading-tight break-all">
               Halo, {studentData.profile.full_name}!
@@ -267,7 +267,7 @@ export function StudentPortalPage({
                 </button>
               </div>
             )}
-            {days.length > 0 && <p className="skip-info">Batas skip (WIB) · Pagi 00.00 · Sore 12.00</p>}
+            {days.length > 0 && <p className="skip-info">Batas skip (WIB), Pagi 00.00, Sore 12.00</p>}
             <div className="meal-days">
               {days.map(([date, items]) => (
                 <section key={date} className="meal-day">
@@ -300,7 +300,7 @@ export function StudentPortalPage({
                                   CANCELLED: 'Dibatalkan',
                                 }[item.status] || item.status}
                               </strong>
-                              {!canEdit && item.status !== 'DELIVERED' ? ' · Batas skip terlewat' : ''}
+                              {!canEdit && item.status !== 'DELIVERED' ? ', Batas skip terlewat' : ''}
                             </p>
                           </div>
 
@@ -398,7 +398,7 @@ export function StudentPortalPage({
                       Rp{pkg.price_idr.toLocaleString('id-ID')}
                     </p>
                     <p className="mt-1 text-xs text-[#73554a]">
-                      Sesi: {pkg.sessions_allowed.map((s) => (s === 'morning' ? 'Pagi' : 'Sore')).join(' & ')} ·
+                      Sesi: {pkg.sessions_allowed.map((s) => (s === 'morning' ? 'Pagi' : 'Sore')).join(' & ')},
                       {deliveryDays(pkg.delivery_days ?? (isPreviewMode ? [1, 2, 3, 4, 5, 6] : []))}
                     </p>
                   </div>
@@ -418,7 +418,7 @@ export function StudentPortalPage({
                   >
                     <IconCheckCircle className="w-4 h-4" />
                     {pending === 'package-' + pkg.id ? 'Mengirim…' : requested.includes(pkg.id)
-                      ? 'Diajukan · Menunggu pembayaran' : 'Ajukan Langganan'}
+                      ? 'Diajukan, Menunggu pembayaran' : 'Ajukan Langganan'}
                   </button>
                 </div>
               );

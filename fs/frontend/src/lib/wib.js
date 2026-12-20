@@ -89,7 +89,7 @@ export function formatWibHeaderDate(now = new Date()) {
     month: 'short',
     year: 'numeric',
   }).format(now);
-  return `${datePart} · ${nowWibTime(now)} WIB`;
+  return `${datePart}, ${nowWibTime(now)} WIB`;
 }
 
 export function formatWibDateTime(raw) {
@@ -108,7 +108,7 @@ export function formatWibDateTime(raw) {
     minute: '2-digit',
     hourCycle: 'h23',
   }).format(parsed);
-  return `${datePart} · ${timePart} WIB`;
+  return `${datePart}, ${timePart} WIB`;
 }
 
 function formatRemainingMinutes(diffMin) {

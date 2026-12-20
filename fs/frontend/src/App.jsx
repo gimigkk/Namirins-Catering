@@ -9,7 +9,6 @@ import { DraftDetailPage } from './pages/admin/DraftDetailPage.jsx';
 import { AgenticSettingsPage } from './pages/admin/AgenticSettingsPage.jsx';
 import { ManifestPage } from './pages/admin/ManifestPage.jsx';
 import { StudentPortalPage } from './pages/student/StudentPortalPage.jsx';
-import { AuthModal } from './pages/auth/AuthModal.jsx';
 import { SignInPage } from './pages/auth/SignInPage.jsx';
 import { useRoute } from './lib/router.js';
 import {
@@ -85,11 +84,11 @@ export default function App() {
 
   useEffect(() => {
     if (path === '/') {
-      document.title = 'Namirims Catering · Katering Harian Mahasiswa IPB Dramaga';
+      document.title = 'Namirims Catering – Katering Harian Mahasiswa IPB Dramaga';
     } else if (path === '/order') {
-      document.title = 'Portal Pesan & Skip · Namirims Catering';
+      document.title = 'Portal Pesan & Skip – Namirims Catering';
     } else {
-      document.title = 'Portal Dapur · Namirims Catering';
+      document.title = 'Portal Dapur – Namirims Catering';
     }
   }, [path]);
 
@@ -109,7 +108,6 @@ function Portal({ path, pkgCode, navigate }) {
     manifestDateRef.current = manifestDate;
   }, [manifestDate]);
   const [customersSubTab, setCustomersSubTab] = useState('customers');
-  const [authOpen, setAuthOpen] = useState(false);
 
   const [isPreviewMode, setIsPreviewMode] = useState(true);
   const [currentUser, setCurrentUser] = useState(null);
@@ -437,8 +435,8 @@ function Portal({ path, pkgCode, navigate }) {
     setDrafts(prev => prev.filter(d => d.id !== draftId));
     pushAudit(
       targetDraft.ai_action === 'ESCALATE_OWNER' ? 'ESCALATE_RESOLVED' : 'HITL_APPROVE',
-      `Tinjauan · ${custName}`,
-      actions.map(item => [resolutions[item.urgent_resolution] || actionLabels[item.action], item.note].filter(Boolean).join(' · ')).join(', '),
+      `Tinjauan – ${custName}`,
+      actions.map(item => [resolutions[item.urgent_resolution] || actionLabels[item.action], item.note].filter(Boolean).join(' – ')).join(', '),
     );
     setSelectedDraftId(null);
     showToast(`Keputusan untuk ${custName} berhasil disimpan.`, 'success');
@@ -460,7 +458,7 @@ function Portal({ path, pkgCode, navigate }) {
       }
     } else {
       setDrafts((prev) => prev.filter((d) => d.id !== draftId));
-      pushAudit('HITL_REJECT', `Draf Ditolak · ${custName}`, 'Chat diarsipkan tanpa perubahan daftar masak.');
+      pushAudit('HITL_REJECT', `Draf Ditolak – ${custName}`, 'Chat diarsipkan tanpa perubahan daftar masak.');
     }
     setSelectedDraftId(null);
     showToast(`Draf ${custName} diarsipkan tanpa mengubah daftar masak.`, 'info');
@@ -511,7 +509,7 @@ function Portal({ path, pkgCode, navigate }) {
               group: 'decision',
               ai_action: 'APPLY_SKIP',
               action_title: 'Skip Sore (Hasil Parse Ulang)',
-              summary_line: 'Besok sore skip · Siap ditinjau Admin',
+              summary_line: 'Besok sore skip – Siap ditinjau Admin',
               has_retry: false,
             }
           : d,
@@ -604,7 +602,7 @@ function Portal({ path, pkgCode, navigate }) {
         }
         pushAudit(
           'ADMIN_MANUAL',
-          `Override Manifest · ${prevRow.full_name}`,
+          `Override Manifest – ${prevRow.full_name}`,
           `Status sesi ${prevRow.session === 'morning' ? 'Pagi' : 'Sore'} diubah ke ${status}`,
         );
       }
@@ -666,7 +664,7 @@ function Portal({ path, pkgCode, navigate }) {
         },
         ...prev,
       ]);
-      pushAudit('CUSTOMER_ADD', `Pelanggan Baru · ${newCust.full_name}`, `${newCust.dorm_cluster} · ${newCust.room_detail}`);
+      pushAudit('CUSTOMER_ADD', `Pelanggan Baru – ${newCust.full_name}`, `${newCust.dorm_cluster} – ${newCust.room_detail}`);
     }
     showToast(`Pelanggan ${newCust.full_name} berhasil ditambahkan.`, 'success');
   }
@@ -691,7 +689,7 @@ function Portal({ path, pkgCode, navigate }) {
       );
       pushAudit(
         'CUSTOMER_EDIT',
-        `Perbarui Pelanggan · ${patch.full_name || customerId}`,
+        `Perbarui Pelanggan – ${patch.full_name || customerId}`,
         `${patch.dorm_cluster || ''} ${patch.room_detail || ''}`.trim(),
       );
     }
@@ -725,7 +723,7 @@ function Portal({ path, pkgCode, navigate }) {
       );
       pushAudit(
         'SUBSCRIPTION',
-        `Langganan Diaktifkan · ${sub.customer_name}`,
+        `Langganan Diaktifkan – ${sub.customer_name}`,
         `${sub.package_name} (+${sub.total_meals} porsi dijadwalkan)`,
       );
     }
@@ -746,7 +744,7 @@ function Portal({ path, pkgCode, navigate }) {
     } else {
       setPendingSubs((prev) => prev.filter((s) => s.id !== subId));
       if (sub) {
-        pushAudit('SUBSCRIPTION_REJECT', `Pengajuan Ditolak · ${sub.customer_name}`, sub.package_name);
+        pushAudit('SUBSCRIPTION_REJECT', `Pengajuan Ditolak – ${sub.customer_name}`, sub.package_name);
       }
     }
     showToast('Pengajuan langganan ditolak.', 'info');
@@ -958,7 +956,6 @@ function Portal({ path, pkgCode, navigate }) {
             }}
             onOpenLanding={() => navigate('/')}
             onOpenStudentPortal={() => navigate('/order')}
-            onOpenAuth={() => setAuthOpen(true)}
             onLogout={handleLogout}
           />
         ) : activeTab === 'queue' ? (
@@ -994,6 +991,7 @@ function Portal({ path, pkgCode, navigate }) {
             }
           >
             <CustomersAnalyticsPage
+              onBack={() => handleSelectTab('home')}
               key={customersSubTab}
               initialSubTab={customersSubTab}
               customers={customers}
@@ -1019,13 +1017,6 @@ function Portal({ path, pkgCode, navigate }) {
           />
         )}
       </AppShell>
-
-      <AuthModal
-        open={authOpen}
-        onClose={() => setAuthOpen(false)}
-        isPreviewMode={isPreviewMode}
-        onAuthenticated={handleAuthenticated}
-      />
 
       {/* Global Toast Notification */}
       {toast && (

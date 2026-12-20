@@ -81,7 +81,7 @@ function RequestState({ request }) {
       {request.loading && <p role="status" className="text-sm text-[#73554a]">Memuat data…</p>}
       {request.error && (
         <p role="alert" className="text-sm text-[#C42424]">
-          {request.error} {request.data && ' · Menampilkan data terakhir.'}{' '}
+          {request.error} {request.data && ', Menampilkan data terakhir.'}{' '}
           <button type="button" className="underline font-semibold" onClick={request.retry}>
             Coba lagi
           </button>
@@ -193,7 +193,7 @@ function ForecastPanel() {
           <option value="">Perkiraan terbaru</option>
           {history.data?.editions?.map((e) => (
             <option value={e.id} key={e.id}>
-              {formatDateRange(e.cycle_start, e.cycle_end)} · {sourceMeta(e.source).shortLabel}
+              {formatDateRange(e.cycle_start, e.cycle_end)}, {sourceMeta(e.source).shortLabel}
             </option>
           ))}
         </select>
@@ -256,7 +256,7 @@ function ForecastPanel() {
 
           <p className="text-xs font-semibold text-[#593931]">
             Periode tampil: {formatDateRange(edition.cycle_start, edition.cycle_end)}
-            {dorm !== 'all' ? ` · ${dorm}` : ''}
+            {dorm !== 'all' ? `, ${dorm}` : ''}
           </p>
 
           <div className="grid grid-cols-2 gap-2">
@@ -265,7 +265,7 @@ function ForecastPanel() {
               value={summary.hasAnyPrediction ? `${formatInt(summary.totalPortions)} porsi` : '—'}
               subtext={
                 summary.hasAnyPrediction
-                  ? `Pagi ${formatInt(summary.totalMorning)} · Sore ${formatInt(summary.totalAfternoon)}`
+                  ? `Pagi ${formatInt(summary.totalMorning)}, Sore ${formatInt(summary.totalAfternoon)}`
                   : 'Belum ada perkiraan'
               }
             />
@@ -292,14 +292,14 @@ function ForecastPanel() {
               <p className="leading-relaxed">
                 Hari terpadat: <strong>{formatDayWithWeekday(summary.busiestDay.date)} ({formatInt(summary.busiestDay.total)} porsi)</strong>
                 {summary.lightestDay && (
-                  <> · Hari teringan: <strong>{formatDayWithWeekday(summary.lightestDay.date)} ({formatInt(summary.lightestDay.total)} porsi)</strong></>
+                  <>, Hari teringan: <strong>{formatDayWithWeekday(summary.lightestDay.date)} ({formatInt(summary.lightestDay.total)} porsi)</strong></>
                 )}
-                {summary.closedDays > 0 && ` · ${formatInt(summary.closedDays)} hari libur (0 porsi)`}.
+                {summary.closedDays > 0 && `, ${formatInt(summary.closedDays)} hari libur (0 porsi)`}.
               </p>
               {dorm === 'all' && dormTotals.some((d) => d.total > 0) && (
                 <p className="text-[11px] text-[#1E40AF]">
                   Rincian total lokasi:{' '}
-                  {dormTotals.map((d) => `${d.dorm} ${formatInt(d.total)}`).join(' · ')} porsi.
+                  {dormTotals.map((d) => `${d.dorm} ${formatInt(d.total)}`).join(', ')} porsi.
                 </p>
               )}
             </div>
@@ -383,15 +383,15 @@ function ForecastPanel() {
             </summary>
             <div className="mt-2 space-y-1.5 text-[#73554a]">
               <p>
-                Model: <strong className="text-[#351513]">{edition.model_name}</strong> · Sumber:{' '}
-                {edition.source} · Status: {technicalStateLabel[forecast.data.state] ?? forecast.data.state}
+                Model: <strong className="text-[#351513]">{edition.model_name}</strong>, Sumber:{' '}
+                {edition.source}, Status: {technicalStateLabel[forecast.data.state] ?? forecast.data.state}
               </p>
               <p>
-                Siklus: {edition.cycle_start} – {edition.cycle_end} · Origin: {edition.origin} · Cakupan:{' '}
+                Siklus: {edition.cycle_start} – {edition.cycle_end}, Origin: {edition.origin}, Cakupan:{' '}
                 {edition.coverage.published_slots}/{edition.coverage.expected_slots} slot
               </p>
               <p>
-                Terbit: {formatWibDateTime(edition.published_at)} · Data latih:{' '}
+                Terbit: {formatWibDateTime(edition.published_at)}, Data latih:{' '}
                 {edition.training_start ?? '—'} – {edition.training_end ?? '—'}
               </p>
               {edition.comparison?.holdout?.models && (
@@ -399,8 +399,8 @@ function ForecastPanel() {
                   <p className="font-semibold text-[#593931]">Perbandingan holdout model:</p>
                   {Object.entries(edition.comparison.holdout.models).map(([name, report]) => (
                     <p key={name}>
-                      {name}: MAE {formatDecimal(report.total?.mae, 3)} · RMSE{' '}
-                      {formatDecimal(report.total?.rmse, 3)} · MAPE{' '}
+                      {name}: MAE {formatDecimal(report.total?.mae, 3)}, RMSE{' '}
+                      {formatDecimal(report.total?.rmse, 3)}, MAPE{' '}
                       {formatMetricPercent(report.total?.mape_percent)}
                     </p>
                   ))}
@@ -410,8 +410,8 @@ function ForecastPanel() {
                 <div className="pt-1 border-t border-[#efddc8] space-y-0.5">
                   <p className="font-semibold text-[#593931]">Evaluasi aktual edisi ini:</p>
                   <p>
-                    Total: MAE {formatDecimal(metrics.total?.mae, 3)} porsi · RMSE{' '}
-                    {formatDecimal(metrics.total?.rmse, 3)} porsi · MAPE{' '}
+                    Total: MAE {formatDecimal(metrics.total?.mae, 3)} porsi, RMSE{' '}
+                    {formatDecimal(metrics.total?.rmse, 3)} porsi, MAPE{' '}
                     {formatMetricPercent(metrics.total?.mape_percent)}
                   </p>
                   {['week_one', 'week_two'].map((key, i) => (
@@ -434,9 +434,9 @@ function ForecastPanel() {
               )}
               <p className="pt-1 border-t border-[#efddc8]">
                 Job terakhir: {job.data?.job?.status ?? 'Belum ada'}
-                {job.data?.job?.error_code ? ` · ${job.data.job.error_code}` : ''}
+                {job.data?.job?.error_code ? `, ${job.data.job.error_code}` : ''}
                 {activeJob && job.data?.job?.next_attempt_at
-                  ? ` · Coba ulang ${formatWibDateTime(job.data.job.next_attempt_at)}`
+                  ? `, Coba ulang ${formatWibDateTime(job.data.job.next_attempt_at)}`
                   : ''}
               </p>
             </div>
@@ -775,7 +775,7 @@ function SkipPanel() {
                     {breakdown.map((r) => (
                       <tr key={r.dorm_cluster + r.session} className="border-t border-[#ebd4b9]">
                         <td className="py-1.5 pr-2">
-                          {r.dorm_cluster} · {sessionShortLabel(r.session)}
+                          {r.dorm_cluster}, {sessionShortLabel(r.session)}
                         </td>
                         <td className="py-1.5 px-2 text-right tabular-nums">{formatInt(r.skipped_count)}</td>
                         <td className="py-1.5 px-2 text-right tabular-nums">{formatInt(r.scheduled_count)}</td>
@@ -815,7 +815,7 @@ function SkipPanel() {
             </summary>
             <div className="mt-2 space-y-1 text-[#73554a]">
               <p>
-                Sumber: {data.source} · Status: {technicalStateLabel[data.state] ?? data.state}
+                Sumber: {data.source}, Status: {technicalStateLabel[data.state] ?? data.state}
               </p>
               <p>
                 Periode diminta: {data.requested_period.from ?? '—'} – {data.requested_period.to ?? '—'}
@@ -828,7 +828,7 @@ function SkipPanel() {
               </p>
               <p>
                 Pembaruan terakhir: {formatWibDateTime(data.last_refreshed_at)}
-                {data.refresh ? ` · Refresh ${data.refresh.status}` : ''}
+                {data.refresh ? `, Refresh ${data.refresh.status}` : ''}
               </p>
               {data.coverage.missing_dates.length > 0 && (
                 <p>

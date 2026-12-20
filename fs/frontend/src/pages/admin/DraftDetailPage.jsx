@@ -5,7 +5,7 @@ import urgentIllustration from '../../assets/illustrations/urgent-chess.png';
 import { Avatar } from '../../components/Avatar.jsx';
 import { Modal } from '../../components/Modal.jsx';
 import {
-  IconCheckCircle,
+  IconArchive,
   IconWhatsApp,
 } from '../../components/Icons.jsx';
 import { ReviewAction } from './ReviewAction.jsx';
@@ -112,7 +112,7 @@ export function DraftDetailPage({
   const waHref = rawPhoneDigits.length >= 9 ? `https://wa.me/${rawPhoneDigits}` : null;
 
   return (
-    <div className="hitl-review space-y-4">
+    <div className="hitl-review space-y-4" data-urgent={isUrgent}>
       <AdminHeader onBack={onBack} backLabel="Kembali ke Antrean Chat" illustration={isUrgent ? urgentIllustration : reviewIllustration} preview={isPreviewMode}>
         {actions.length > 1 && !isUrgent ? 'Tinjau pesan' : getHeaderPrefix(actions[0].action || draft.ai_action)}<br />{isUrgent ? firstName : displayName}
       </AdminHeader>
@@ -140,10 +140,10 @@ export function DraftDetailPage({
       {/* Responsive Split-Screen on Desktop, Stacked on Mobile (375px) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left Column: Chat Transcript + Customer Dossier */}
-        <div className="lg:col-span-5 min-w-0 space-y-4">
+        <div className={`lg:col-span-5 min-w-0 conversation-card${customer ? ' has-customer' : ''}`}>
           <section
             aria-label="Rekaman percakapan WhatsApp"
-            className={`${isUrgent ? 'chat-red-card' : 'chat-blue-card'} p-4 sm:p-5`}
+            className="transcript-card p-4 sm:p-5"
           >
             <div className="flex items-center justify-between gap-2 pb-3.5">
               <h2 className="text-[15px] font-extrabold text-white">Percakapan</h2>
@@ -162,7 +162,7 @@ export function DraftDetailPage({
                     <span className="sr-only">{isUser ? displayName : 'Dapur'}: </span>
                     {msg.body}
                     <span className="message-time">
-                      {msg.sender_role === 'bot' && 'Bot · '}{msg.time}
+                      {msg.sender_role === 'bot' && 'Bot, '}{msg.time}
                     </span>
                   </div>
                 );
@@ -171,24 +171,29 @@ export function DraftDetailPage({
           </section>
 
           {/* Customer Dossier Card */}
-          <section aria-label="Profil pelanggan" className="surface-card p-4 hitl-profile">
+          <section aria-label="Profil pelanggan" className="hitl-profile px-5 py-4">
             {customer ? (
               <>
                 <div className="flex items-center gap-3">
                   <Avatar name={customer.full_name} size="md" />
-                  <div className="min-w-0">
-                    <h2 className="text-[15px] font-extrabold text-[#351513] truncate">
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-[15px] font-extrabold leading-snug">
                       {customer.full_name}
                     </h2>
-                    <p className="text-xs text-[#73554a] font-medium truncate">
+                    <p className="mt-0.5 text-xs text-white/85 font-medium">
                       {customer.room_detail || customer.dorm_cluster}
                     </p>
                   </div>
+                  <div className="max-w-[42%] text-right">
+                    <p className="text-[14px] font-bold tabular-nums">Sisa {customer.remaining_quota} porsi</p>
+                    <p className="mt-0.5 text-xs text-white/85 font-medium">{customer.package_name}</p>
+                  </div>
                 </div>
-                <p className="mt-3 text-[13px] text-[#56332a] leading-relaxed">
-                  {customer.package_name} · Sisa {customer.remaining_quota} porsi
-                  {customer.dietary_notes && <span className="block">{customer.dietary_notes}</span>}
-                </p>
+                {customer.dietary_notes && (
+                  <p className="mt-3 border-t border-white/20 pt-3 text-[13px] leading-relaxed">
+                    {customer.dietary_notes}
+                  </p>
+                )}
                 {customer.allergens?.length > 0 && (
                   <div className="mt-2.5 flex flex-wrap gap-1.5">
                     {customer.allergens.map((alg) => (
@@ -247,8 +252,8 @@ export function DraftDetailPage({
 
         {/* Right Column: MUTASI MANIFES + RINGKASAN DAMPAK + CTA Pair */}
         <form onSubmit={handleSubmit} className="lg:col-span-7 min-w-0 space-y-4">
-          <section className="space-y-2" aria-label="Tindakan">
-            <h2 className="px-1 text-[17px] font-semibold tracking-tight">Perubahan</h2>
+          <section className="space-y-2.5" aria-label="Tindakan">
+            <h2 className="panel-heading px-1">Tindakan</h2>
             {draft.validation_warnings?.length > 0 && <p className="text-xs text-amber-800" role="status">
               {draft.validation_warnings.map(w => ({
                 UNREGISTERED_PHONE: 'Nomor belum terdaftar.', NO_ACTIVE_SUBSCRIPTION: 'Tidak ada langganan aktif.',
@@ -258,27 +263,33 @@ export function DraftDetailPage({
             </p>}
             <ReviewAction {...{ actions, customer, packages, draft, deliveries, validate, busy }} now={clock()}
               onChange={next => { setActions(next); setErrorMsg(''); }} />
-            {problem ? <p role="status" className="px-1 text-sm text-slate-600">{problem}</p> : (
-              <div className="review-impact" aria-live="polite">
-                {todayChanges.map(({ session, change }) => (
-                  <div key={session} className="flex justify-between px-4 gap-3">
-                    <span>Porsi masak {session === 'morning' ? 'pagi' : 'sore'} hari ini</span>
-                    <span className="font-semibold">{todayStats[session]} → {todayStats[session] + change} porsi</span>
-                  </div>
-                ))}
-                {customer && <div className="flex justify-between px-4 gap-3">
-                  <span>Sisa kuota {firstName}</span>
-                  <span className="font-semibold text-[#861826]">{customer.remaining_quota}
-                    {delta ? ' → ' + (Number(customer.remaining_quota) + delta) : ''} porsi{!delta && ' · tetap'}</span>
-                </div>}
-              </div>
-            )}
-            {held ? <p className="px-1 text-xs text-[#73554a]">Bot tetap dijeda. Tidak ada konfirmasi otomatis.</p> :
-              <label className="flex items-center gap-2 px-1 min-h-11 text-[13px] text-[#56332a]">
-                <input type="checkbox" checked={sendReceipt} onChange={e => setSendReceipt(e.target.checked)}
-                  className="size-4 accent-[#861826]" />
-                Kirim konfirmasi WhatsApp
-              </label>}
+          </section>
+
+          <section className="space-y-2.5" aria-label="Ringkasan">
+            <h2 className="panel-heading px-1">Sebelum disetujui</h2>
+            <div className="surface-card review-summary">
+              {problem ? <p role="status" className="text-[var(--blue)]">{problem}</p> : (
+                <div className="review-impact" aria-live="polite">
+                  {todayChanges.map(({ session, change }) => (
+                    <div key={session} className="flex justify-between gap-3">
+                      <span>Porsi masak {session === 'morning' ? 'pagi' : 'sore'} hari ini</span>
+                      <span className="font-semibold">{todayStats[session]} → {todayStats[session] + change} porsi</span>
+                    </div>
+                  ))}
+                  {customer && <div className="flex justify-between gap-3">
+                    <span>Sisa kuota {firstName}</span>
+                    <span className="font-bold text-[var(--blue)] text-right">{customer.remaining_quota}
+                      {delta ? ' → ' + (Number(customer.remaining_quota) + delta) : ''} porsi{!delta && <span className="block text-xs font-medium text-[var(--ink-muted)]">Tidak berubah</span>}</span>
+                  </div>}
+                </div>
+              )}
+              {held ? <p className="text-[var(--ink-muted)]">Bot tetap dijeda. Tidak ada konfirmasi otomatis.</p> :
+                <label className="flex items-center justify-between gap-3 cursor-pointer">
+                  Kirim konfirmasi WhatsApp
+                  <input type="checkbox" checked={sendReceipt} onChange={e => setSendReceipt(e.target.checked)}
+                    className="size-5 shrink-0 accent-[#861826]" />
+                </label>}
+            </div>
           </section>
 
           {errorMsg && (
@@ -289,6 +300,7 @@ export function DraftDetailPage({
 
           {/* Review actions */}
           <div className="draft-actions">
+            <span className="draft-blur" aria-hidden="true" />
             <div className="grid grid-cols-2 gap-2 max-w-[520px] lg:max-w-none mx-auto">
               {waHref ? (
                 <a
@@ -315,9 +327,8 @@ export function DraftDetailPage({
               <button
                 type="submit"
                 disabled={busy || Boolean(problem)}
-                className={`${isUrgent ? 'btn-primary-red' : 'btn-primary-blue'} text-sm`}
+                className="btn-primary-blue text-sm"
               >
-                <IconCheckCircle className="w-5 h-5 shrink-0" />
                 <span className="truncate">
                   {busy
                     ? 'Menyimpan...'
@@ -334,8 +345,9 @@ export function DraftDetailPage({
               type="button"
               disabled={busy}
               onClick={() => setRejectConfirmOpen(true)}
-              className="admin-text-action min-h-[44px] px-3 text-xs font-bold text-[#73554a] hover:text-[#C42424] rounded-xl transition-colors"
+              className="inline-flex items-center gap-2 min-h-11 px-4 text-sm font-semibold text-[#971f24] hover:bg-red-50 rounded-xl"
             >
+              <IconArchive className="size-4" />
               Tolak dan arsipkan
             </button>
           </div>

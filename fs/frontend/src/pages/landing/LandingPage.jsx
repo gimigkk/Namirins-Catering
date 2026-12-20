@@ -179,9 +179,9 @@ export function LandingPage() {
                   <h3>{p.name}</h3>
                   <strong>{price(p.priceIdr)}</strong>
                   <p>
-                    {p.meals} porsi · {price(p.perMealIdr)}/porsi
+                    {p.meals} porsi, {price(p.perMealIdr)}/porsi
                   </p>
-                  <p>{p.sessionsLabel} · Senin–Sabtu</p>
+                  <p>{p.sessionsLabel}, Senin–Sabtu</p>
                   <a className="gold" href={'/order?pkg=' + p.code}>
                     Pilih Paket <ArrowRight size={17} />
                   </a>

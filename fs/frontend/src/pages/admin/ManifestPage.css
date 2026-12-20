@@ -29,56 +29,27 @@
 .manifest-date-bar {
   display: inline-flex;
   align-items: center;
-  gap: 0;
-  padding: 3px;
-  border-radius: 14px;
-  background: #ffffff;
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-card);
   flex: 1 1 auto;
   min-width: 0;
 }
 
 .manifest-date-step {
-  width: 32px;
-  height: 36px;
-  border-radius: 10px;
-  border: 0;
-  background: transparent;
-  color: #56332a;
+  width: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: background-color 140ms ease, color 140ms ease;
-}
-
-.manifest-date-step:hover {
-  background: #fff5e8;
-  color: #351513;
 }
 
 .manifest-date-trigger {
   flex: 1;
   justify-content: center;
   min-width: 0;
-  min-height: 36px;
-  padding-inline: 4px;
+  padding-inline: 0;
   gap: 4px;
-  background: transparent;
-  border: 0;
-  border-radius: 10px;
-  font-size: 13px;
-  font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
-  box-shadow: none;
-}
-
-.manifest-date-trigger:hover {
-  background: #fff5e8;
 }
 
 .manifest-today-link {
@@ -95,40 +66,14 @@
   text-decoration: underline;
 }
 
-/* Binary Segmented Switch — exact match to Bot & ReviewAction */
 .manifest-session-tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 3px;
-  padding: 4px;
-  border-radius: 14px;
-  background: #e8ecf2;
-  width: auto;
   flex-shrink: 0;
 }
 
 .manifest-session-tab {
-  min-height: 36px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: #73554a;
-  font-size: 12.5px;
-  font-weight: 500;
-  white-space: nowrap;
-  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
-}
-
-.manifest-session-tab:hover {
-  color: #351513;
-}
-
-.manifest-session-tab[aria-selected="true"] {
-  background: #ffffff;
-  color: #351513;
-  font-weight: 600;
-  box-shadow: 0 1px 4px rgba(17, 24, 39, 0.08);
+  padding: 0 clamp(6px, 3vw, 12px);
 }
 
 /* Workspace Grid */
@@ -307,24 +252,11 @@
 
 .manifest-cluster-pill {
   flex-shrink: 0;
-  min-height: 36px;
   padding: 0 12px;
-  border-radius: 9999px;
   border: 1px solid var(--border-strong);
-  background: #ffffff;
-  color: #56332a;
-  font-size: 12.5px;
-  font-weight: 500;
+  background: var(--surface);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
-}
-
-.manifest-cluster-pill[aria-pressed="true"] {
-  background: var(--dark);
-  border-color: var(--dark);
-  color: #ffffff;
-  font-weight: 600;
 }
 
 /* Canvas-level Section Headers */
@@ -341,20 +273,7 @@
   padding-inline: 4px;
 }
 
-.manifest-section-label {
-  margin: 0;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #73554a;
-}
-
 .manifest-section-meta {
-  font-size: 12px;
-  font-weight: 500;
-  color: #73554a;
-  font-variant-numeric: tabular-nums;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -634,11 +553,7 @@
   .manifest-date-bar {
     flex: 0 0 auto;
     width: auto;
-    gap: 2px;
-  }
 
-  .manifest-date-step {
-    width: 36px;
   }
 
   .manifest-date-trigger {
@@ -654,7 +569,6 @@
 
   .manifest-session-tab {
     padding: 0 18px;
-    font-size: 13px;
   }
 
   .manifest-row-btn {

@@ -1,7 +1,6 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import './HomePage.css';
-import { useAdminHighlight } from '../../components/useAdminHighlight.js';
-import namirimsLogo from '../../assets/namirims-logo.png';
+import namirimsLogo from '../../assets/namirims-marun.png';
 import { Avatar } from '../../components/Avatar.jsx';
 import { Modal } from '../../components/Modal.jsx';
 import {
@@ -51,31 +50,12 @@ export function HomePage({
   onOpenAnalytics,
   onOpenLanding,
   onOpenStudentPortal,
-  onOpenAuth,
   onLogout,
 }) {
   const [selectedDate, setSelectedDate] = useState(
     isPreviewMode ? PREVIEW_TODAY_ISO : todayWibIso(),
   );
   const [notifOpen, setNotifOpen] = useState(false);
-  const dayHighlight = useAdminHighlight();
-  const [accountOpen, setAccountOpen] = useState(false);
-  const homeRef = useRef(null);
-  const opener = useRef(null);
-
-  useLayoutEffect(() => {
-    if ((!accountOpen && !notifOpen) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const panel = homeRef.current?.querySelector('.modal-panel');
-    if (!panel || !opener.current?.isConnected) return;
-    const from = opener.current.getBoundingClientRect();
-    const to = panel.getBoundingClientRect();
-    const x = from.left - to.left + (from.width - to.width) / 2;
-    const y = from.top - to.top + (from.height - to.height) / 2;
-    panel.animate([
-      { transform: `translate(${x}px, ${y}px) scale(${from.width / to.width}, ${from.height / to.height})`, borderRadius: '50px' },
-      { transform: 'none', borderRadius: '24px' },
-    ], { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
-  }, [accountOpen, notifOpen]);
   const [nowTick, setNowTick] = useState(() => new Date());
 
   useEffect(() => {
@@ -120,7 +100,7 @@ export function HomePage({
     if (counts.allergy) parts.push(`${counts.allergy} alergi`);
     if (counts.renew) parts.push(`${counts.renew} paket`);
     if (counts.other) parts.push(`${counts.other} tindak lanjut`);
-    return parts.join(' · ');
+    return parts.join(', ');
   }, [drafts]);
 
   const days = weeklyLoad.flatMap((week) => week.days);
@@ -181,45 +161,31 @@ export function HomePage({
     buildings.reduce((sum, row) => sum + row.afternoon, 0) === todayStats.afternoon;
 
   return (
-    <div ref={homeRef} className="admin-home">
+    <div className="admin-home">
       <header className="kitchen-bar">
         <button
           type="button"
-          onClick={(event) => {
-            opener.current = event.currentTarget;
-            setAccountOpen(true);
-          }}
-          aria-label="Buka menu akun dan pindah portal"
-          className="flex items-center gap-3 text-left rounded-2xl py-1 pr-2 -ml-1 hover:bg-white/70 transition-colors"
+          onClick={isPreviewMode ? onOpenStudentPortal : onOpenLanding}
+          aria-label={isPreviewMode ? 'Buka Portal Mahasiswa' : 'Buka halaman utama'}
+          className="lg:hidden min-w-0 h-11 rounded-2xl"
         >
-          <span className="hidden lg:grid place-items-center size-10 rounded-full bg-slate-900 text-white font-semibold">
-            {operatorName.slice(0, 1).toUpperCase()}
-          </span>
           <img
             src={namirimsLogo}
-            alt="Logo Namirims Catering"
-            width={46}
-            height={46}
+            alt="Namirims Catering"
+            width={1120}
+            height={312}
             fetchPriority="high"
-            className="lg:hidden w-[46px] h-[46px] object-contain shrink-0 select-none"
+            className="lg:hidden h-[59px] w-auto -my-[7.5px] -ml-[13px] select-none"
           />
-          <div>
-            <p className="text-xs text-black font-semibold leading-tight">
-              Portal Dapur · {isPreviewMode ? 'Pratinjau' : sseStatus === 'connected' ? 'Online' : 'Sinkron'}
-            </p>
-            <p className="text-sm font-extrabold text-[#111827] leading-tight mt-0.5">
-              <span className="lg:hidden">Namirims Catering</span>
-              <span className="hidden lg:inline">{currentUser?.full_name || operatorName}</span>
-            </p>
-          </div>
         </button>
-
+        {currentUser && !isPreviewMode && (
+          <button type="button" onClick={onLogout} className="ml-auto min-h-11 px-2 text-sm font-semibold text-[var(--blue)]">
+            Keluar
+          </button>
+        )}
         <button
           type="button"
-          onClick={(event) => {
-            opener.current = event.currentTarget;
-            setNotifOpen(true);
-          }}
+          onClick={() => setNotifOpen(true)}
           aria-label="Buka notifikasi operasional"
           className="relative w-11 h-11 rounded-full bg-white border border-[#DFE6EF] text-[#111827] hover:bg-[#EDF2F8] inline-flex items-center justify-center shadow-[0_2px_8px_rgba(17,24,39,0.05)]"
         >
@@ -245,7 +211,7 @@ export function HomePage({
           <span className="tabular-nums">{headerDateText}</span>
         </div>
         {!cutoffStatus.afternoonClosed && (
-          <p className="mt-1 text-[13px] text-slate-600">Batas perubahan sesi sore · 12.00 WIB</p>
+          <p className="mt-1 text-[13px] text-slate-600">Batas perubahan sesi sore, 12.00 WIB</p>
         )}
       </section>
 
@@ -309,13 +275,18 @@ export function HomePage({
             <div className="meal-footer">
               <div className="meal-headcount">
                 {customers.length > 0 && (
-                  <span className="flex -space-x-1.5" aria-hidden="true">
+                  <span className="flex -space-x-2" aria-hidden="true">
                     {customers.slice(0, 3).map((customer) => (
-                      <Avatar key={customer.id} name={customer.full_name} size="xs" className="ring-1 ring-blue-700" />
+                      <Avatar key={customer.id} name={customer.full_name} size="sm" />
                     ))}
+                    {customers.length > 3 && (
+                      <span className="grid size-8 place-items-center rounded-full bg-[#451013] text-xs font-bold text-white">
+                        +{customers.length - 3}
+                      </span>
+                    )}
                   </span>
                 )}
-                {customers.length} pelanggan
+                <span className="sr-only">{customers.length} pelanggan</span>
               </div>
               <button type="button" onClick={() => onOpenManifest(isPreviewMode ? PREVIEW_TODAY_ISO : todayWibIso())}>
                 Daftar Masak <IconChevronRight />
@@ -350,9 +321,9 @@ export function HomePage({
                       aria-pressed={selectedDate === day.date}
                       aria-current={day.date === today ? 'date' : undefined}
                       aria-label={`${day.label}: ${day.total} porsi`}
-                      title={`${day.label} · ${day.total} porsi`}
+                      title={`${day.label}, ${day.total} porsi`}
                     >
-                      {selectedDate === day.date && <span ref={dayHighlight} className="admin-highlight" aria-hidden="true" />}
+
                       <span className="load-date">{Number(day.date.slice(-2))}</span>
                       <span className="load-icon"><KitchenLoadIcon portions={day.total} /></span>
                       <span className="load-count">{day.total} <span>porsi</span></span>
@@ -389,7 +360,7 @@ export function HomePage({
                 <p className="text-xs text-[#526071] font-medium inline-flex items-center gap-1 tabular-nums">
                   <span className="home-value" key={`morning-${selectedDay.morning}`}>Pagi {selectedDay.morning}</span>
                   {selectedDay.morningLocked && <IconLock className="w-3 h-3 text-[#526071]" />}
-                  <span className="home-value" key={`afternoon-${selectedDay.afternoon}`}>· Sore {selectedDay.afternoon}</span>
+                  <span className="home-value" key={`afternoon-${selectedDay.afternoon}`}>Sore {selectedDay.afternoon}</span>
                 </p>
               </div>
             </div>
@@ -464,7 +435,7 @@ export function HomePage({
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F4F7FC] px-3 py-2 text-[#111827]">
                   <div className="min-w-0">
                     <p className="text-[11px] font-semibold">
-                      {analyticsSummary.skipHighlight.label} · {analyticsSummary.skipHighlight.period}
+                      {analyticsSummary.skipHighlight.label}, {analyticsSummary.skipHighlight.period}
                     </p>
                     <p className="text-xs opacity-90">{analyticsSummary.skipHighlight.detail}</p>
                   </div>
@@ -518,8 +489,8 @@ export function HomePage({
                           : `~${formatInt(analyticsSummary.tomorrow.total)} porsi`}
                       </p>
                       <p className="text-[11px] text-[#526071]">
-                        {analyticsSummary.tomorrow.dateLabel} · Pagi{' '}
-                        {analyticsSummary.tomorrow.morning == null ? '—' : formatInt(analyticsSummary.tomorrow.morning)} · Sore{' '}
+                        {analyticsSummary.tomorrow.dateLabel}, Pagi{' '}
+                        {analyticsSummary.tomorrow.morning == null ? '—' : formatInt(analyticsSummary.tomorrow.morning)}, Sore{' '}
                         {analyticsSummary.tomorrow.afternoon == null ? '—' : formatInt(analyticsSummary.tomorrow.afternoon)}
                       </p>
                     </>
@@ -577,11 +548,11 @@ export function HomePage({
               className="w-full text-left p-3.5 rounded-2xl bg-[#FDECEC] border border-[#F5C2C2] hover:bg-[#FADADA] transition-colors"
             >
               <p className="text-xs font-extrabold text-[#C42424] uppercase tracking-wide">
-                Darurat P0 · Perlu Tindakan Segera
+                Darurat P0, Perlu Tindakan Segera
               </p>
               <p className="text-sm font-bold text-[#111827] mt-1">{urgentDrafts[0].title}</p>
               <p className="text-xs text-[#526071] mt-0.5">
-                Pelanggan: {urgentCustomerName} · Klik untuk tangani langsung
+                Pelanggan: {urgentCustomerName}, Klik untuk tangani langsung
               </p>
             </button>
           )}
@@ -597,76 +568,6 @@ export function HomePage({
               <p className="text-xs text-[#526071] mt-1">{log.detail}</p>
             </div>
           ))}
-        </div>
-      </Modal>
-
-      {/* Account & Portal Switcher Modal */}
-      <Modal
-        open={accountOpen}
-        onClose={() => setAccountOpen(false)}
-        title="Portal Dapur Namirims"
-        subtitle="Kelola sesi akun dan kembali ke beranda."
-      >
-        <div className="space-y-3">
-          <div className="p-4 rounded-2xl bg-[#F1F5FA] border border-[#DFE6EF]">
-            <p className="text-xs font-bold text-[#526071] uppercase">Status Koneksi</p>
-            <p className="text-sm font-extrabold text-[#111827] mt-1">
-              {isPreviewMode
-                ? 'Mode Pratinjau Lokal (Backend offline)'
-                : `Terhubung · ${currentUser.full_name} (${currentUser.role})`}
-            </p>
-            <p className="text-xs text-[#526071] mt-1">
-              {isPreviewMode
-                ? 'Semua perubahan di mode pratinjau dapat dicoba langsung tanpa memengaruhi database produksi.'
-                : 'Semua perubahan tersimpan langsung ke PostgreSQL melalui /api/v1.'}
-            </p>
-          </div>
-
-          {isPreviewMode && <button
-            type="button"
-            onClick={() => {
-              setAccountOpen(false);
-              onOpenStudentPortal();
-            }}
-            className="w-full btn-primary-blue"
-          >
-            Buka Portal Mahasiswa
-          </button>}
-
-          <button
-            type="button"
-            onClick={() => {
-              setAccountOpen(false);
-              onOpenLanding?.();
-            }}
-            className="w-full btn-ghost"
-          >
-            Lihat Halaman Utama Publik
-          </button>
-
-          {currentUser && !isPreviewMode ? (
-            <button
-              type="button"
-              onClick={() => {
-                setAccountOpen(false);
-                onLogout?.();
-              }}
-              className="w-full btn-ghost"
-            >
-              Keluar dari Sesi ({currentUser.phone})
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                setAccountOpen(false);
-                onOpenAuth();
-              }}
-              className="w-full btn-ghost"
-            >
-              Masuk / Daftar via OTP WhatsApp
-            </button>
-          )}
         </div>
       </Modal>
     </div>

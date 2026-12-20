@@ -33,6 +33,9 @@
   --maroon: linear-gradient(125deg, #7e1521f7, #370c10ec), url(/kawung.svg);
   font-family: var(--font-sans);
 }
+.app-layout.admin-ui {
+  --bg-canvas: #f8f8f8;
+}
 body {
   background: linear-gradient(#fff5e8ed, #fff6ebfa), url(/kawung.svg);
 }
@@ -51,8 +54,7 @@ body {
   outline-offset: 3px;
 }
 body .surface-card,
-.modal-panel,
-.admin-ui .manifest-date-bar {
+.modal-panel {
   background-color: var(--surface);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-card);
@@ -90,29 +92,21 @@ body .btn-primary-blue:hover:not(:disabled) {
 .entry h1 {
   font-size: 32px;
 }
-.admin-ui .desktop-rail,
-.admin-ui .floating-nav {
+.admin-ui .desktop-rail {
+  overflow: visible;
   background: linear-gradient(180deg, #410e11f9, #5c0f17eb 74%, #380a0de0), url(/kawung.svg);
   color: #ffecd1;
 }
-.desktop-rail img,
-.kitchen-bar img,
 .student header img {
   border-radius: 50%;
   background: #fff7e9;
   border: 2px solid #eabb75;
 }
-.desktop-rail > div:first-child p:first-child {
-  font: 680 21px var(--display);
-}
-.desktop-rail > div:first-child p + p,
-.desktop-rail nav > span {
-  color: #efc593;
-}
-.admin-ui :is(.rail-nav-btn, .floating-nav-btn):not([aria-current]) {
+.admin-ui .rail-nav-btn:not([aria-current]),
+.admin-ui .floating-nav > button {
   color: #fff0d9;
 }
-.admin-ui :is(.rail-nav-btn, .floating-nav-btn)[aria-current] {
+.admin-ui .floating-nav-bubble {
   background: linear-gradient(110deg, #ffd778, #ffb438);
   color: #461010;
 }
@@ -138,25 +132,66 @@ body .btn-primary-blue:hover:not(:disabled) {
 .manifest-hero-total {
   color: #ffc95b;
 }
-.admin-ui :is(.kitchen-today .hero-blue-card, .manifest-hero, .chat-blue-card, .queue-link) {
+.admin-ui :is(.kitchen-today .hero-blue-card, .manifest-hero, .queue-link, .urgent-red-card) {
   background: var(--maroon);
   box-shadow: var(--shadow-card);
 }
-.admin-ui .queue-link:hover {
+.admin-ui :is(.queue-link, .urgent-red-card):hover {
   background-color: #73111c;
   filter: brightness(1.13);
 }
+.conversation-card {
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  background: var(--surface);
+}
+.conversation-card .transcript-card { background: var(--maroon); }
+.conversation-card.has-customer { color: white; }
+.admin-ui .conversation-card.has-customer,
 .admin-ui .queue-summary,
-.admin-ui .manifest-summary-col:has(> .manifest-safety-card),
-.admin-ui :is(.chat-red-card, .urgent-red-card) {
+.admin-ui .manifest-summary-col:has(> .manifest-safety-card) {
   background: #a62b1d;
 }
 .admin-ui .load-grid button:hover:not([aria-pressed='true']) {
   background: #f9e8ce;
 }
-.admin-ui .home-day-summary,
-.admin-ui .manifest-session-tabs {
+.admin-ui .home-day-summary {
   background: #faebd8;
+}
+.admin-ui :is(.manifest-date-bar, [role="tablist"]) {
+  padding: 4px;
+  gap: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 15px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.admin-ui :is(.manifest-date-step, .manifest-date-trigger, [role="tab"], .manifest-cluster-pill) {
+  min-height: 44px;
+  border-radius: 10px;
+  color: var(--ink-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.admin-ui :is([role="tab"], .manifest-date-step, .manifest-date-trigger) {
+  background: transparent;
+  border: 0;
+}
+.admin-ui :is([role="tab"][aria-selected="true"], .manifest-cluster-pill[aria-pressed="true"]) {
+  background: var(--dark);
+  border-color: var(--dark);
+  color: white;
+}
+@media (hover: hover) {
+  .admin-ui :is(.manifest-date-step, .manifest-date-trigger, [role="tab"][aria-selected="false"], .manifest-cluster-pill[aria-pressed="false"], .btn-ghost):hover:not(:disabled) {
+    background: var(--surface-subtle);
+    border-color: var(--border-strong);
+    color: var(--ink);
+  }
+}
+.admin-ui :is(.manifest-date-step, .manifest-date-trigger, [role="tab"], .manifest-cluster-pill, .btn-ghost):active:not(:disabled) {
+  box-shadow: inset 0 0 0 2px var(--border-strong);
 }
 .admin-ui .load-heading h2,
 .admin-ui .surface-card > h2,
@@ -165,7 +200,6 @@ body .btn-primary-blue:hover:not(:disabled) {
   font-weight: 700;
 }
 .admin-ui .admin-heading {
-  border-bottom: 1px solid #dcbf9b;
   padding-bottom: 16px;
 }
 .admin-ui .admin-heading img {
@@ -174,9 +208,6 @@ body .btn-primary-blue:hover:not(:disabled) {
 .admin-ui .admin-heading h1 {
   color: #581217;
   font-weight: 730;
-}
-.admin-ui .kitchen-bar .bg-slate-900 {
-  background: #6a111d;
 }
 .student header h1 {
   font-size: 26px;
@@ -270,6 +301,7 @@ body .btn-primary-blue:hover:not(:disabled) {
 }
 /* Batik frames the navigation and cover images, away from data. */
 .admin-ui .desktop-rail {
+  overflow: visible;
   background:
     linear-gradient(180deg, #3b0b11ea, #590c16cf 65%, #450a10 100%) top/100% 100% no-repeat,
     url(/kawung.svg) top/70px,
@@ -303,11 +335,7 @@ body .btn-primary-blue:hover:not(:disabled) {
   color: #451013;
 }
 .admin-ui .kitchen-today .hero-blue-card {
-  background: #fffbf3;
   border: 1px solid #e6c8a6;
-  color: #42120f;
-}
-.admin-ui .meal-overview {
   background: linear-gradient(90deg, #fbe2b8, #ffefd5dd), url(/kawung.svg);
   color: #49131a;
 }
@@ -318,9 +346,12 @@ body .btn-primary-blue:hover:not(:disabled) {
 .admin-ui .meal-buildings thead th {
   color: #804430;
 }
-.admin-ui .meal-buildings,
-.admin-ui .meal-footer {
+.admin-ui .meal-buildings {
   border-color: #e7ceb2;
+}
+.admin-ui .meal-headcount > span > :is(span, img) {
+  border: 0;
+  box-shadow: 0 0 0 2px #fce5bf;
 }
 .admin-ui .meal-footer button {
   color: #791623;
@@ -342,7 +373,51 @@ body .btn-primary-blue:hover:not(:disabled) {
   color: #7d1220;
 }
 .admin-ui .floating-nav {
+  --pill: clamp(108px, 31vw, 124px);
+  position: relative;
+  gap: 0;
+  background: linear-gradient(165deg, #580b16ee, #490610e8 55%, #310209ed);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
   border: 1px solid #ffde9f70;
+  box-shadow: inset 0 1px 1px #fff5dc55, 0 8px 24px #410e112b;
+}
+@property --nav-lead {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --nav-trail {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+/* Clip the dark copy and gold fill together. The slower edge trails in either direction. */
+.floating-nav-bubble {
+  position: absolute;
+  inset: 6px 0;
+  padding-inline: 8px;
+  transition-property: none;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  --nav-lead: var(--position);
+  --nav-trail: var(--position);
+  --travel: calc(100% - 16px - var(--pill));
+  clip-path: inset(0
+    calc(8px + var(--travel) * (1 - max(var(--nav-lead), var(--nav-trail)))) 0
+    calc(8px + var(--travel) * min(var(--nav-lead), var(--nav-trail))) round 32px);
+}
+.floating-nav-bubble .floating-nav-btn {
+  color: inherit;
+  background: transparent;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rail-bubble,
+  .floating-nav-bubble {
+    transition: --nav-lead 390ms cubic-bezier(.2, 1.22, .4, 1),
+                --nav-trail 510ms cubic-bezier(.35, 1.25, .5, 1);
+  }
 }
 .entry {
   background:
@@ -490,33 +565,6 @@ body .btn-primary-blue:hover:not(:disabled) {
 @media (max-width: 700px) {
   .admin-ui .kitchen-bar {
     padding-bottom: 12px;
-    border-bottom: 1px solid #dfbf96;
-  }
-  .admin-ui .kitchen-bar button:first-child {
-    min-height: 44px;
-    margin: 0;
-    gap: 10px;
-    padding-block: 0;
-  }
-  .admin-ui .kitchen-bar img {
-    width: 42px;
-    height: 42px;
-    border: 1px solid #d9ad64;
-  }
-  .admin-ui .kitchen-bar button:first-child > div {
-    display: flex;
-    flex-direction: column-reverse;
-    gap: 3px;
-  }
-  .admin-ui .kitchen-bar p:first-child {
-    color: var(--ink-muted);
-    font-weight: 500;
-  }
-  .admin-ui .kitchen-bar p:last-child {
-    margin: 0;
-    font: 680 clamp(17px, 5vw, 20px)/1.15 var(--display);
-    letter-spacing: -0.03em;
-    color: #641420;
   }
   .admin-ui .kitchen-bar button:last-child {
     flex-shrink: 0;
@@ -606,13 +654,29 @@ body .btn-primary-blue:hover:not(:disabled) {
   margin-top: 3px;
   font-variant-numeric: tabular-nums;
 }
+.admin-ui .floating-nav-btn {
+  flex: 0 1 calc((100% - var(--pill)) / 4);
+  padding-inline: 0;
+}
 .admin-ui .floating-nav-btn[aria-current] {
-  flex-basis: max-content;
-  padding-inline: 10px;
+  flex-basis: var(--pill);
+  background: transparent;
   gap: 6px;
 }
-.admin-ui .floating-nav-btn[aria-current] .truncate {
-  overflow: visible;
+.admin-ui .floating-nav-btn > .truncate {
+  max-width: 0;
+  text-overflow: clip;
+}
+.admin-ui .floating-nav-btn[aria-current] > .truncate {
+  max-width: 6em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .admin-ui .floating-nav-btn {
+    transition: flex-basis 340ms cubic-bezier(.22, 1, .36, 1), gap 340ms ease-out;
+  }
+  .admin-ui .floating-nav-btn > .truncate {
+    transition: max-width 340ms cubic-bezier(.22, 1, .36, 1);
+  }
 }
 .admin-ui :is(h1, h2, h3, p), .modal-panel, .student {
   overflow-wrap: anywhere;
@@ -627,7 +691,7 @@ body .btn-primary-blue:hover:not(:disabled) {
 @media (max-width: 380px) {
   .admin-ui li.surface-card:has(button[aria-label^='Edit ']) { padding: 12px; }
   .admin-ui li.surface-card .flex.gap-3 { gap: 6px; }
-  .admin-ui .floating-nav-btn[aria-current] { padding-inline: 6px; font-size: 12px; }
+  .admin-ui .floating-nav-btn { font-size: 12px; }
 }
 @media (max-width: 768px) {
   :is(.admin-ui, .student, .modal-panel) :is(input, select, textarea) {
@@ -713,23 +777,74 @@ body .btn-primary-blue:hover:not(:disabled) {
 
 /* Unboxed actions must be identifiable without hover on touch screens. */
 .admin-ui :is(
-  .admin-text-action,
-  .load-heading button,
-  .meal-footer button,
   .manifest-today-link,
   .manifest-reset-link,
-  .manifest-copy-link span,
-  .review-add,
-  .review-sheet header > button
-):not(:disabled) {
+  .manifest-copy-link span
+):not(:disabled),
+.review-sheet header > button:not(:disabled) {
   text-decoration-line: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.22em;
   text-decoration-skip-ink: auto;
 }
 
-.admin-ui .queue-section-title {
-  font: 700 14px/1.45 var(--font-sans);
-  letter-spacing: normal;
-  color: var(--ink);
+.admin-ui .panel-heading {
+  font: 700 12px/1.5 var(--font-sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #73554a;
+}
+.admin-ui .panel-meta {
+  font: 500 12px/1.5 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  color: #73554a;
+  white-space: nowrap;
+}
+
+/* Only the dark text copy is clipped. The gold fill can overshoot both ends. */
+.admin-ui .rail-menu {
+  position: relative;
+  overflow: visible;
+  flex: 0 0 auto;
+  --row-height: 48px;
+}
+.admin-ui .rail-menu > .rail-nav-btn[aria-current] {
+  background: transparent;
+  color: #fff0d9;
+}
+.rail-bubble {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+  --nav-lead: var(--position);
+  --nav-trail: var(--position);
+  --travel: calc(100% - var(--row-height));
+  --start: calc(var(--travel) * min(var(--nav-lead), var(--nav-trail)));
+  --end: calc(var(--travel) * (1 - max(var(--nav-lead), var(--nav-trail))));
+}
+.rail-bubble::before {
+  content: "";
+  position: absolute;
+  inset: var(--start) 0 var(--end);
+  border-radius: 14px;
+  background: linear-gradient(110deg, #ffd778, #ffb438);
+}
+.rail-ink {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(var(--start) 0 var(--end) round 14px);
+}
+.admin-ui .rail-ink .rail-nav-btn {
+  color: #461010;
+  background: transparent;
+}
+
+/* Keep motion confined to drawers and the primary navigation. */
+*:not(:where(.drawer, .drawer *, .desktop-rail, .desktop-rail *, .floating-nav-wrap, .floating-nav-wrap *)),
+*:not(:where(.drawer, .drawer *, .desktop-rail, .desktop-rail *, .floating-nav-wrap, .floating-nav-wrap *))::before,
+*:not(:where(.drawer, .drawer *, .desktop-rail, .desktop-rail *, .floating-nav-wrap, .floating-nav-wrap *))::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
 }

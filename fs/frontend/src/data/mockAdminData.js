@@ -37,7 +37,7 @@ const drafts = [0, 2, 3].map((i, index) => ({
   ai_action: index === 1 ? 'ESCALATE_OWNER' : 'APPLY_SKIP',
   group: index === 1 ? 'urgent' : 'decision', status: 'DRAFT_PENDING', owner_takeover: index === 1, approved_actions: [], version: 1, last_turn_id: index === 2 ? 3 : 4,
   action_title: index === 1 ? 'Laporan pelanggan' : 'Skip makan sore',
-  summary_line: 'Senin, 21 Desember · 1 porsi',
+  summary_line: 'Senin, 21 Desember, 1 porsi',
   title: 'Dugaan alergen pada makanan',
   subtitle: 'Nadia melaporkan ada udang dalam makanannya. Periksa pesanan dan hubungi Nadia.', received_time: index === 2 ? '09:15' : '09:16',
   date_label: '19 Des 2026', tags: [], package_id: 'pkg-1',
