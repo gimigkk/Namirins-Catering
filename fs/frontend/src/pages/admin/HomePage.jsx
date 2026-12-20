@@ -489,7 +489,7 @@ export function HomePage({
             }}
             className="w-full btn-primary-brand"
           >
-            Buka Portal Mahasiswa (/order)
+            Buka Portal Mahasiswa
           </button>
 
           <button
@@ -500,7 +500,7 @@ export function HomePage({
             }}
             className="w-full btn-ghost"
           >
-            Lihat Halaman Utama Publik (/)
+            Lihat Halaman Utama Publik
           </button>
 
           {currentUser && !isPreviewMode ? (

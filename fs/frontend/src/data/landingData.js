@@ -106,7 +106,7 @@ export const SKIP_FEATURE_TABS = [
     label: 'CUT-OFF WIB',
     headline: 'Batas skip jelas: 08:30 WIB untuk Makan Siang dan 15:00 WIB untuk Makan Malam.',
     body: 'Selama diajukan sebelum jam cut-off hari yang sama, dapur langsung menyesuaikan jumlah masak. Tidak ada lagi skip yang lupa dicatat di jam sibuk.',
-    ctaLabel: 'ATUR JADWAL DI /ORDER',
+    ctaLabel: 'ATUR JADWAL MAKAN',
     ctaHref: '/order',
     stampType: 'clock',
   },
@@ -122,9 +122,9 @@ export const SKIP_FEATURE_TABS = [
   {
     id: 'twodoor',
     label: 'WEB & WHATSAPP',
-    headline: 'Dua pintu masuk yang saling sinkron: Kalender Web /order dan Chat WhatsApp.',
+    headline: 'Dua pintu masuk yang saling sinkron: Kalender Web Portal dan Chat WhatsApp.',
     body: 'Bisa pilih tanggal langsung dari kalender web, atau cukup chat santai ke WhatsApp dapur ("Min besok siang skip ya") untuk masuk antrean konfirmasi Admin.',
-    ctaLabel: 'BUKA PORTAL /ORDER',
+    ctaLabel: 'BUKA PORTAL MAHASISWA',
     ctaHref: '/order',
     stampType: 'channels',
   },
@@ -186,7 +186,7 @@ export const LANDING_FAQS = [
     id: 'faq-cancel-skip',
     question: 'Bagaimana cara batal skip kalau jadwal kuliah berubah?',
     answer:
-      'Selama belum lewat cut-off sesi yang sama, klik Batalkan Skip di halaman /order atau kirim chat ke WhatsApp Namirims. Jadwal makanmu langsung dikembalikan tanpa mengubah total kuota.',
+      'Selama belum lewat cut-off sesi yang sama, klik Batalkan Skip di Portal Mahasiswa atau kirim chat ke WhatsApp Namirims. Jadwal makanmu langsung dikembalikan tanpa mengubah total kuota.',
   },
   {
     id: 'faq-sunday',
@@ -198,6 +198,6 @@ export const LANDING_FAQS = [
     id: 'faq-payment',
     question: 'Bagaimana cara bayar dan aktivasi paket langganan?',
     answer:
-      'Pilih paket di halaman /order memakai nomor WhatsApp aktif, lalu konfirmasi transfer ke Admin Dapur. Setelah diverifikasi Admin, seluruh jadwal makanmu aktif otomatis.',
+      'Pilih paket di Portal Mahasiswa memakai nomor WhatsApp aktif, lalu konfirmasi transfer ke Admin Dapur. Setelah diverifikasi Admin, seluruh jadwal makanmu aktif otomatis.',
   },
 ];

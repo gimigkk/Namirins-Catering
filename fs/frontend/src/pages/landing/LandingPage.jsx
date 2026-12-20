@@ -141,7 +141,7 @@ function FeatureStampGraphic({ type }) {
         <div className="space-y-2.5 py-2 text-center">
           <div className="rounded-xl bg-[#1C0301] p-3 text-left">
             <p className="text-[10px] font-semibold uppercase text-[#FFE896]">Pintu 1 / Web</p>
-            <p className="lp-ui-caps text-sm text-[#FCE130] mt-1">/ORDER KALENDER</p>
+            <p className="lp-ui-caps text-sm text-[#FCE130] mt-1">KALENDER WEB</p>
           </div>
           <p className="lp-ui-caps text-[11px] text-white">SINKRON REAL-TIME</p>
           <div className="rounded-xl bg-[#FCE130] text-[#240905] p-3 text-left">
@@ -222,9 +222,8 @@ function DramagaClusterMapSvg() {
 
 export function LandingPage({ onNavigate }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [pkgCategory, setPkgCategory] = useState('all'); // 'all' | 'siang' | 'lengkap'
   const [activeCarouselIdx, setActiveCarouselIdx] = useState(0);
-  const [menuFilter, setMenuFilter] = useState('favorit'); // 'favorit' | 'bento' | 'ricebowl'
+  const [isDraggingSlider, setIsDraggingSlider] = useState(false);
   const [activeSkipTab, setActiveSkipTab] = useState(SKIP_FEATURE_TABS[0].id);
   const [openFaqs, setOpenFaqs] = useState(() => new Set());
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -238,16 +237,7 @@ export function LandingPage({ onNavigate }) {
   const menuTriggerRef = useRef(null);
   const drawerPanelRef = useRef(null);
   const carouselRef = useRef(null);
-
-  const visiblePackages = useMemo(() => {
-    if (pkgCategory === 'all') return LANDING_PACKAGES;
-    return LANDING_PACKAGES.filter((p) => p.category === pkgCategory);
-  }, [pkgCategory]);
-
-  const visibleDishes = useMemo(
-    () => MENU_SHOWCASE_ITEMS.filter((item) => item.filter.includes(menuFilter)),
-    [menuFilter],
-  );
+  const sliderDragRef = useRef({ active: false, startX: 0, startScrollLeft: 0 });
 
   const currentSkipFeature = useMemo(
     () => SKIP_FEATURE_TABS.find((t) => t.id === activeSkipTab) || SKIP_FEATURE_TABS[0],
@@ -263,7 +253,7 @@ export function LandingPage({ onNavigate }) {
     return () => mq.removeEventListener?.('change', sync);
   }, []);
 
-  // Collect [data-parallax-speed] nodes whenever the filtered menu gallery remounts
+  // Collect [data-parallax-speed] nodes once on mount
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
@@ -274,7 +264,7 @@ export function LandingPage({ onNavigate }) {
         lastPy: null,
       }),
     );
-  }, [menuFilter]);
+  }, []);
 
   // Scoped Lenis smooth scroll + single GPU rAF loop updating CSS custom properties (0 React re-renders)
   useEffect(() => {
@@ -447,16 +437,60 @@ export function LandingPage({ onNavigate }) {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
-  function stepCarousel(direction) {
-    const count = visiblePackages.length;
-    if (count <= 1) return;
-    const nextIdx = (activeCarouselIdx + direction + count) % count;
-    setActiveCarouselIdx(nextIdx);
+  function scrollToPackage(idx) {
+    setActiveCarouselIdx(idx);
     const el = carouselRef.current;
-    if (el) {
-      const cardWidth = el.firstElementChild?.getBoundingClientRect().width || 320;
-      el.scrollTo({ left: nextIdx * (cardWidth + 20), behavior: reducedMotion ? 'auto' : 'smooth' });
+    const card = el?.children?.[idx];
+    if (!el || !card) return;
+    const targetLeft = card.offsetLeft - (el.clientWidth - card.clientWidth) / 2;
+    el.scrollTo({ left: Math.max(0, targetLeft), behavior: reducedMotion ? 'auto' : 'smooth' });
+  }
+
+  function handleSliderScroll() {
+    const el = carouselRef.current;
+    if (!el || !el.children.length) return;
+    const center = el.scrollLeft + el.clientWidth / 2;
+    let closestIdx = 0;
+    let closestDist = Infinity;
+    for (let i = 0; i < el.children.length; i += 1) {
+      const child = el.children[i];
+      const childCenter = child.offsetLeft + child.clientWidth / 2;
+      const dist = Math.abs(childCenter - center);
+      if (dist < closestDist) {
+        closestDist = dist;
+        closestIdx = i;
+      }
     }
+    setActiveCarouselIdx(closestIdx);
+  }
+
+  function handleSliderPointerDown(e) {
+    if (e.pointerType !== 'mouse') return;
+    if (e.target.closest('a, button')) return;
+    const el = carouselRef.current;
+    if (!el) return;
+    sliderDragRef.current = {
+      active: true,
+      startX: e.clientX,
+      startScrollLeft: el.scrollLeft,
+    };
+    setIsDraggingSlider(true);
+    el.setPointerCapture?.(e.pointerId);
+  }
+
+  function handleSliderPointerMove(e) {
+    if (!sliderDragRef.current.active) return;
+    const el = carouselRef.current;
+    if (!el) return;
+    const dx = e.clientX - sliderDragRef.current.startX;
+    el.scrollLeft = sliderDragRef.current.startScrollLeft - dx;
+  }
+
+  function handleSliderPointerEnd(e) {
+    if (!sliderDragRef.current.active) return;
+    sliderDragRef.current.active = false;
+    setIsDraggingSlider(false);
+    carouselRef.current?.releasePointerCapture?.(e.pointerId);
   }
 
   function toggleFaq(id) {
@@ -723,95 +757,50 @@ export function LandingPage({ onNavigate }) {
           </section>
         </div>
 
-        {/* SECTION 2: CATEGORY TABS + STAGGERED WAVY-BACKDROP CAROUSEL (WARM CREAM RISING SHEET) */}
+        {/* SECTION 2: PACKAGE SLIDER (WARM CREAM FULL-BLEED BAND) */}
         <section
           id="paket"
-          className="lp-band-paket relative z-20 lg:-mt-28 pt-14 lg:pt-16 pb-16 sm:pb-24 px-4 sm:px-6"
+          className="lp-band-paket relative z-20 lg:-mt-28 py-14 sm:py-20 px-4 sm:px-6"
           aria-labelledby="paket-heading"
         >
           <div className="max-w-[1240px] mx-auto">
-            <RevealBlock className="text-center space-y-5">
-              <p className="text-sm sm:text-base text-[#5C3A2E] font-medium lp-stagger" style={{ transitionDelay: '0ms' }}>
-                Pilihan Paket Harian Untuk Kuliahmu...
-              </p>
+            <h2 id="paket-heading" className="sr-only">
+              Pilihan Paket Katering Harian
+            </h2>
 
-              <div
-                id="paket-heading"
-                className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-8 md:gap-10 lp-stagger"
-                style={{ transitionDelay: '110ms' }}
-                role="tablist"
-                aria-label="Filter kategori paket katering"
-              >
-                {[
-                  { id: 'all', label: 'SEMUA PAKET' },
-                  { id: 'siang', label: 'SIANG SAJA' },
-                  { id: 'lengkap', label: 'SIANG & MALAM' },
-                ].map((tab) => {
-                  const active = pkgCategory === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => {
-                        setPkgCategory(tab.id);
-                        setActiveCarouselIdx(0);
-                      }}
-                      className={`min-h-[40px] sm:min-h-[44px] pb-1.5 sm:pb-2 inline-flex items-center lp-ui-caps text-xs sm:text-sm md:text-base border-b-2 transition-colors ${
-                        active
-                          ? 'text-[#C81D08] border-[#C81D08] font-bold'
-                          : 'text-[#5C3A2E] border-transparent hover:text-[#240905]'
-                      }`}
-                    >
-                      <span>{tab.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </RevealBlock>
-
-            {/* Staggered Cascade Product Cards: compact 2-column grid on mobile, 3-column on desktop */}
-            <RevealBlock className="mt-7 sm:mt-10 relative flex items-center" threshold={0.14}>
-              {visiblePackages.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => stepCarousel(-1)}
-                  aria-label="Paket sebelumnya"
-                  className="hidden md:inline-flex items-center justify-center w-11 h-11 rounded-full bg-[#C81D08] hover:bg-[#A91605] text-white font-black text-lg shrink-0 -ml-2 mr-3 z-10"
-                >
-                  ◂
-                </button>
-              )}
-
+            {/* Touch-Swipe & Drag Horizontal Package Slider (Zero Arrows) */}
+            <RevealBlock threshold={0.14}>
               <div
                 ref={carouselRef}
-                key={pkgCategory}
-                className="flex-1 grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-5 md:gap-6 overflow-visible lp-fade-swap"
+                onScroll={handleSliderScroll}
+                onPointerDown={handleSliderPointerDown}
+                onPointerMove={handleSliderPointerMove}
+                onPointerUp={handleSliderPointerEnd}
+                onPointerCancel={handleSliderPointerEnd}
+                className={`lp-pkg-slider lp-no-scrollbar ${isDraggingSlider ? 'is-dragging' : ''}`}
+                role="region"
+                aria-label="Slider pilihan paket katering"
               >
-                {visiblePackages.map((pkg, idx) => {
+                {LANDING_PACKAGES.map((pkg, idx) => {
                   const slot = ALL_FOOD_BY_ID[pkg.slotId];
-                  const isOddLastOnMobile =
-                    visiblePackages.length % 2 === 1 && idx === visiblePackages.length - 1;
                   return (
                     <article
                       key={pkg.code}
                       onMouseEnter={() => setActiveCarouselIdx(idx)}
-                      style={{ transitionDelay: `${60 + idx * 120}ms` }}
-                      className={`lp-stagger lp-product-card snap-start flex flex-col justify-between text-center ${
-                        isOddLastOnMobile ? 'col-span-2 max-w-[260px] mx-auto w-full md:col-span-1 md:max-w-none' : ''
-                      }`}
+                      style={{ transitionDelay: `${60 + idx * 110}ms` }}
+                      className="lp-stagger lp-product-card lp-pkg-slide flex flex-col justify-between text-center"
                     >
-                      {/* Irregular Wavy Warm Butter-Cream Backing + Real Kitchen Photo */}
-                      <div className="lp-product-frame p-2.5 sm:p-5 md:p-6 relative">
-                        <div className="overflow-hidden rounded-[10px] sm:rounded-[14px] aspect-[4/3.4] sm:aspect-[4/3.6] bg-[#FFF8EB]">
+                      {/* Irregular Wavy Crisp White Backing + Real Kitchen Photo */}
+                      <div className="lp-product-frame p-3.5 sm:p-5 md:p-6 relative">
+                        <div className="overflow-hidden rounded-[12px] sm:rounded-[14px] aspect-[4/3.5] bg-[#FFF8EB]">
                           {slot?.src ? (
                             <img
                               src={slot.src}
                               alt={pkg.name}
-                              width={320}
-                              height={288}
-                              className="lp-product-photo w-full h-full object-cover block"
+                              width={360}
+                              height={315}
+                              draggable={false}
+                              className="lp-product-photo w-full h-full object-cover block select-none"
                             />
                           ) : (
                             <img
@@ -819,33 +808,34 @@ export function LandingPage({ onNavigate }) {
                               alt={pkg.name}
                               width={120}
                               height={120}
-                              className="w-20 h-20 sm:w-28 sm:h-28 mx-auto my-5 sm:my-8 object-contain"
+                              draggable={false}
+                              className="w-24 h-24 sm:w-28 sm:h-28 mx-auto my-6 sm:my-8 object-contain select-none"
                             />
                           )}
                         </div>
-                        <span className="inline-block mt-2 sm:mt-3 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-[8px] sm:rounded-[10px] bg-[#C81D08] text-white lp-ui-caps text-[10px] sm:text-[11px] tabular-nums">
+                        <span className="inline-block mt-2.5 sm:mt-3 px-3 py-1 rounded-[10px] bg-[#C81D08] text-white lp-ui-caps text-[10px] sm:text-[11px] tabular-nums">
                           {pkg.shortTag}
                         </span>
                       </div>
 
-                      {/* Clean Title, Red Price & Dual CTAs directly on White Canvas */}
-                      <div className="pt-2.5 sm:pt-4 px-1 sm:px-2 flex-1 flex flex-col justify-between gap-2.5 sm:gap-4">
+                      {/* Clean Title, Red Price & Dual CTAs */}
+                      <div className="pt-3.5 sm:pt-4 px-1.5 sm:px-2 flex-1 flex flex-col justify-between gap-3 sm:gap-4">
                         <div>
-                          <h3 className="lp-display text-lg sm:text-[1.6rem] text-[#240905] leading-tight">
+                          <h3 className="lp-display text-2xl sm:text-[1.7rem] text-[#240905] leading-tight">
                             {pkg.name}
                           </h3>
-                          <p className="mt-1 text-sm sm:text-xl font-bold text-[#C81D08] tabular-nums leading-tight">
+                          <p className="mt-1 text-base sm:text-xl font-bold text-[#C81D08] tabular-nums leading-tight">
                             Rp{pkg.priceIdr.toLocaleString('id-ID')}{' '}
-                            <span className="block sm:inline text-[10px] sm:text-xs font-medium text-[#5C3A2E]">
+                            <span className="text-xs font-medium text-[#5C3A2E]">
                               (Rp{pkg.perMealIdr.toLocaleString('id-ID')}/porsi)
                             </span>
                           </p>
-                          <p className="mt-1 sm:mt-1.5 text-[11px] sm:text-xs text-[#5C3A2E] leading-snug sm:leading-relaxed line-clamp-3">
+                          <p className="mt-1.5 text-xs text-[#5C3A2E] leading-relaxed line-clamp-3">
                             {pkg.summary}
                           </p>
                         </div>
 
-                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-1.5 sm:gap-2 pt-0.5 sm:pt-1">
+                        <div className="flex items-center justify-center gap-2 pt-1">
                           <LabelSlideButton
                             variant="red"
                             size="compact"
@@ -858,7 +848,7 @@ export function LandingPage({ onNavigate }) {
                           <a
                             href="#cara-skip"
                             onClick={(e) => handleAnchorClick(e, '#cara-skip')}
-                            className="lp-btn-ghost !min-h-[36px] sm:!min-h-[44px] !py-1.5 !px-2.5 sm:!px-4 !text-[11px] sm:!text-xs flex-1"
+                            className="lp-btn-ghost !min-h-[38px] sm:!min-h-[44px] !py-1.5 !px-3 sm:!px-4 !text-[11px] sm:!text-xs flex-1"
                           >
                             Aturan Skip
                           </a>
@@ -868,95 +858,46 @@ export function LandingPage({ onNavigate }) {
                   );
                 })}
               </div>
-
-              {visiblePackages.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => stepCarousel(1)}
-                  aria-label="Paket berikutnya"
-                  className="hidden md:inline-flex items-center justify-center w-11 h-11 rounded-full bg-[#C81D08] hover:bg-[#A91605] text-white font-black text-lg shrink-0 ml-3 -mr-2 z-10"
-                >
-                  ▸
-                </button>
-              )}
             </RevealBlock>
 
-            {visiblePackages.length > 1 && (
-              <div className="mt-6 flex items-center justify-center gap-2" aria-label="Indikator paket">
-                {visiblePackages.map((pkg, idx) => (
-                  <button
-                    key={pkg.code}
-                    type="button"
-                    aria-label={`Sorot ${pkg.name}`}
-                    aria-pressed={activeCarouselIdx === idx}
-                    onClick={() => setActiveCarouselIdx(idx)}
-                    className={`h-2.5 rounded-full transition-all ${
-                      activeCarouselIdx === idx
-                        ? 'w-7 bg-[#C81D08]'
-                        : 'w-2.5 bg-[#E8D6B5] hover:bg-[#C81D08]/60'
-                    }`}
-                  />
-                ))}
-              </div>
-            )}
+            <div className="mt-7 flex items-center justify-center gap-2" aria-label="Indikator slide paket">
+              {LANDING_PACKAGES.map((pkg, idx) => (
+                <button
+                  key={pkg.code}
+                  type="button"
+                  aria-label={`Geser ke ${pkg.name}`}
+                  aria-pressed={activeCarouselIdx === idx}
+                  onClick={() => scrollToPackage(idx)}
+                  className={`h-2.5 rounded-full transition-all ${
+                    activeCarouselIdx === idx
+                      ? 'w-8 bg-[#C81D08]'
+                      : 'w-2.5 bg-[#E8D6B5] hover:bg-[#C81D08]/60'
+                  }`}
+                />
+              ))}
+            </div>
           </div>
         </section>
 
-        {/* SECTION 3: FILTER PILLS + MASKED GIANT DISPLAY + 40/60 ASYMMETRIC FOOD PHOTOS (00:05-00:08) */}
+        {/* SECTION 3: MASKED GIANT DISPLAY + 40/60 ASYMMETRIC FOOD PHOTOS */}
         <section
           id="menu"
           className="py-16 sm:py-24 px-4 sm:px-6"
           aria-labelledby="menu-heading"
         >
           <div className="max-w-[1200px] mx-auto space-y-12">
-            <RevealBlock className="text-center space-y-5">
-              <p className="text-sm sm:text-base text-[#5C3A2E] font-medium lp-stagger" style={{ transitionDelay: '0ms' }}>
-                Penasaran Lauk Aslinya? Semua Dimasak Pagi dari Dapur Namirims.
-              </p>
-
-              {/* 3 Centered 15px Filter Pills */}
-              <div
-                className="inline-flex flex-wrap items-center justify-center gap-2 lp-stagger"
-                style={{ transitionDelay: '90ms' }}
-                role="tablist"
-                aria-label="Filter galeri menu asli"
-              >
-                {[
-                  { id: 'favorit', label: 'FAVORIT' },
-                  { id: 'bento', label: 'BENTO BOX' },
-                  { id: 'ricebowl', label: 'RICE BOWL' },
-                ].map((pill) => {
-                  const active = menuFilter === pill.id;
-                  return (
-                    <button
-                      key={pill.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setMenuFilter(pill.id)}
-                      className={`min-h-[42px] px-4 sm:px-5 rounded-[14px] lp-ui-caps text-xs sm:text-[13px] border transition-colors ${
-                        active
-                          ? 'bg-[#FCE130] text-[#240905] border-[#240905]/15 font-bold'
-                          : 'bg-[#FFF8EB] text-[#5C3A2E] border-[#E8D6B5] hover:border-[#C81D08] hover:text-[#C81D08]'
-                      }`}
-                    >
-                      {pill.label}
-                    </button>
-                  );
-                })}
-              </div>
-
+            <RevealBlock className="text-center">
               {/* Masked Slide-Up Editorial Display Opener */}
-              <div className="pt-2">
+              <div>
                 <span className="lp-mask-wrap">
-                  <span className="lp-mask-line lp-eyebrow" style={{ transitionDelay: '160ms' }}>
+                  <span className="lp-mask-line lp-eyebrow" style={{ transitionDelay: '0ms' }}>
                     Masak Segar Setiap Hari
                   </span>
                 </span>
                 <h2 id="menu-heading" className="lp-mask-wrap mt-1">
                   <span
                     className="lp-mask-line lp-display text-[3.4rem] sm:text-[5.5rem] text-[#C81D08]"
-                    style={{ transitionDelay: '240ms' }}
+                    style={{ transitionDelay: '110ms' }}
                   >
                     Menu Harian
                   </span>
@@ -965,9 +906,9 @@ export function LandingPage({ onNavigate }) {
             </RevealBlock>
 
             {/* Asymmetric Editorial Food Grid: compact 2-column on mobile, 40/60 asymmetric on desktop */}
-            <div key={menuFilter} className="lp-fade-swap max-w-[920px] mx-auto space-y-6 md:space-y-10">
-              {visibleDishes.reduce((rows, dish, idx) => {
-                if (idx % 2 === 0) rows.push(visibleDishes.slice(idx, idx + 2));
+            <div className="max-w-[920px] mx-auto space-y-6 md:space-y-10">
+              {MENU_SHOWCASE_ITEMS.reduce((rows, dish, idx) => {
+                if (idx % 2 === 0) rows.push(MENU_SHOWCASE_ITEMS.slice(idx, idx + 2));
                 return rows;
               }, []).map((pair, rowIdx) => (
                 <RevealBlock
@@ -1046,7 +987,7 @@ export function LandingPage({ onNavigate }) {
                 href="/order"
                 onClick={(e) => handleRouteClick(e, '/order')}
               >
-                Lihat Semua Paket Di /Order
+                Lihat Semua Paket
               </LabelSlideButton>
             </div>
           </div>
@@ -1092,9 +1033,9 @@ export function LandingPage({ onNavigate }) {
             <RevealBlock threshold={0.14}>
               <div className="lp-mission-stage lp-dark-focus rounded-t-[26px]">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-                  {/* Left: 4 Vertical Pill Tabs */}
+                  {/* Left: 2x2 Grid on Mobile (all 4 options visible), 4 Vertical Pill Tabs on Desktop */}
                   <div
-                    className="lg:col-span-3 flex lg:flex-col gap-2 overflow-x-auto lp-no-scrollbar pb-1 lg:pb-0"
+                    className="lg:col-span-3 grid grid-cols-2 lg:flex lg:flex-col gap-2"
                     role="tablist"
                     aria-label="Keunggulan aturan operasional Namirims"
                   >
@@ -1108,10 +1049,10 @@ export function LandingPage({ onNavigate }) {
                           aria-selected={active}
                           style={{ transitionDelay: `${60 + idx * 95}ms` }}
                           onClick={() => setActiveSkipTab(tab.id)}
-                          className={`lp-stagger-left min-h-[44px] px-4 rounded-[12px] lp-ui-caps text-xs text-left shrink-0 flex items-center justify-between gap-2 transition-colors ${
+                          className={`lp-stagger-left min-h-[44px] px-3 py-2 lg:px-4 rounded-[12px] lp-ui-caps text-[11px] sm:text-xs leading-tight text-center lg:text-left flex items-center justify-center lg:justify-between gap-2 transition-colors ${
                             active
                               ? 'bg-[#FCE130] text-[#240905] font-bold'
-                              : 'bg-white/10 text-white hover:bg-[#A91605]'
+                              : 'bg-white/12 text-white hover:bg-[#A91605]'
                           }`}
                         >
                           <span>{tab.label}</span>
@@ -1300,16 +1241,11 @@ export function LandingPage({ onNavigate }) {
         >
           <div className="max-w-[920px] mx-auto space-y-12">
             <RevealBlock className="text-center space-y-4">
-              <span className="lp-mask-wrap">
-                <span className="lp-mask-line lp-eyebrow" style={{ transitionDelay: '0ms' }}>
-                  Masih Bingung?
-                </span>
-              </span>
               <h2>
                 <span className="lp-mask-wrap">
                   <span
                     className="lp-mask-line lp-display text-[3.2rem] sm:text-[5rem] text-[#240905]"
-                    style={{ transitionDelay: '90ms' }}
+                    style={{ transitionDelay: '0ms' }}
                   >
                     Ada Pertanyaan?
                   </span>
@@ -1341,7 +1277,7 @@ export function LandingPage({ onNavigate }) {
                     href="/order"
                     onClick={(e) => handleRouteClick(e, '/order')}
                   >
-                    Buka Portal /Order
+                    Buka Portal Mahasiswa
                   </LabelSlideButton>
                 )}
               </div>
@@ -1398,7 +1334,7 @@ export function LandingPage({ onNavigate }) {
                         href="/order"
                         onClick={(e) => handleRouteClick(e, '/order')}
                       >
-                        Mulai Pesan Di /Order
+                        Mulai Pesan Sekarang
                       </LabelSlideButton>
                     </div>
                   </div>
@@ -1433,7 +1369,7 @@ export function LandingPage({ onNavigate }) {
                 href="/order"
                 onClick={(e) => handleRouteClick(e, '/order')}
               >
-                Mulai Pesan (/Order)
+                Mulai Pesan
               </LabelSlideButton>
               <LabelSlideButton
                 variant="dark-outline"
@@ -1517,7 +1453,7 @@ export function LandingPage({ onNavigate }) {
                       onClick={(e) => handleRouteClick(e, '/order')}
                       className="lp-ui-caps text-xs text-[#FCE130] hover:underline no-underline inline-flex items-center min-h-[34px]"
                     >
-                      Portal Mahasiswa (/Order) ▸
+                      Portal Mahasiswa ▸
                     </a>
                   </li>
                   <li>
@@ -1526,7 +1462,7 @@ export function LandingPage({ onNavigate }) {
                       onClick={(e) => handleRouteClick(e, '/admin')}
                       className="lp-ui-caps text-xs text-white hover:text-[#FCE130] no-underline inline-flex items-center min-h-[34px]"
                     >
-                      Portal Dapur (/Admin) ▸
+                      Portal Dapur ▸
                     </a>
                   </li>
                   <li>
