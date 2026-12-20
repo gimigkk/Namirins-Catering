@@ -74,6 +74,33 @@ export const mockAdminData = {
       return { date, label: (start + d) + ' Desember', total, morning, afternoon: total - morning };
     }),
   })),
+  analytics_overview: {
+    forecast: {
+      state: 'ready',
+      edition: { source: 'operational', cycle_start: '2026-12-20', cycle_end: '2026-12-26' },
+      rows: [
+        { forecast_date: '2026-12-20', morning: 38, afternoon: 42 },
+        { forecast_date: '2026-12-21', morning: 44, afternoon: 48 },
+        { forecast_date: '2026-12-22', morning: 40, afternoon: 46 },
+        { forecast_date: '2026-12-23', morning: 42, afternoon: 45 },
+        { forecast_date: '2026-12-24', morning: 36, afternoon: 40 },
+        { forecast_date: '2026-12-25', morning: 28, afternoon: 32 },
+        { forecast_date: '2026-12-26', morning: 34, afternoon: 36 },
+      ],
+    },
+    job: { operational_history_days: 84, next_automatic_at: '2026-12-27T19:00:00.000Z' },
+    skips: {
+      source: 'operational',
+      effective_period: { from: '2026-12-13', to: '2026-12-19' },
+      coverage: { complete_days: 7, expected_days: 7, missing_dates: [] },
+      totals: { scheduled_count: 140, skipped_count: 14, skip_rate: 0.1 },
+      trend: [],
+      breakdown: [
+        { dorm_cluster: 'C1', session: 'afternoon', scheduled_count: 30, skipped_count: 6, skip_rate: 0.2 },
+      ],
+      recommendation_eligible: true,
+    },
+  },
 };
 export { drafts as mockDrafts };
 

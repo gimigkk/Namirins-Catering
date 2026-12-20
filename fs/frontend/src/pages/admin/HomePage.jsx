@@ -166,14 +166,14 @@ export function HomePage({
 
   const totalToday = todayStats.morning + todayStats.afternoon;
   const analyticsSummary = useMemo(
-    () => (isPreviewMode
-      ? null
-      : buildHomeAnalyticsSummary({
+    () => (analyticsOverview
+      ? buildHomeAnalyticsSummary({
           forecast: analyticsOverview?.forecast ?? null,
           job: analyticsOverview?.job ?? null,
           skips: analyticsOverview?.skips ?? null,
-          todayIso: todayWibIso(nowTick),
-        })),
+          todayIso: isPreviewMode ? PREVIEW_TODAY_ISO : todayWibIso(nowTick),
+        })
+      : null),
     [isPreviewMode, analyticsOverview, nowTick],
   );
   const showBuildings = totalToday > 0 &&
@@ -450,7 +450,7 @@ export function HomePage({
             )}
           </div>
 
-          {isPreviewMode ? (
+          {isPreviewMode && !analyticsSummary ? (
             <p className="text-xs text-[#526071]">
               Masuk dengan akun Admin untuk melihat ringkasan perkiraan porsi dan pola skip dapur secara langsung.
             </p>

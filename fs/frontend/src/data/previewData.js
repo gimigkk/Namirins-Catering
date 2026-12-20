@@ -32,6 +32,8 @@ export const INITIAL_CUSTOMERS = excel?.customers || [];
 
 export const INITIAL_WEEKLY_LOAD = excel?.weekly_load || [];
 
+export const INITIAL_ANALYTICS_OVERVIEW = MOCK_MODE ? mockAdminData.analytics_overview : null;
+
 export const INITIAL_HITL_DRAFTS = MOCK_MODE ? mockDrafts : [];
 
 export const INITIAL_MANIFEST_DELIVERIES = excel?.deliveries || [];

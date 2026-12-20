@@ -27,6 +27,7 @@ const CustomersAnalyticsPage = lazy(() =>
 import { api, extractApiError, normalizePhone, subscribeAdminStream } from './lib/api.js';
 import {
   MOCK_MODE,
+  INITIAL_ANALYTICS_OVERVIEW,
   INITIAL_AUDIT_LOGS,
   INITIAL_CONFIG,
   INITIAL_CUSTOMERS,
@@ -931,7 +932,7 @@ function Portal({ path, pkgCode, navigate }) {
             buildings={(previewStats ?? todayStats).buildings}
             todayStats={todayStats}
             auditLogs={auditLogs}
-            analyticsOverview={isPreviewMode ? null : analyticsOverview}
+            analyticsOverview={isPreviewMode ? INITIAL_ANALYTICS_OVERVIEW : analyticsOverview}
             isPreviewMode={isPreviewMode}
             currentUser={currentUser}
             sseStatus={sseStatus}
