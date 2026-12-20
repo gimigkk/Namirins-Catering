@@ -50,11 +50,11 @@ Namirims-Catering/
 ├── .gitignore                          # Abaikan .env, **/models/, *.gguf, node_modules/, *.xlsx
 ├── .dockerignore                       # Kecualikan **/models/, .venv/, node_modules/ dari build Docker
 ├── docker-compose.yml                  # Stack lokal/VPS mandiri (postgres, fs-api, caddy)
-├── docker-compose.coolify.yml          # Stack production FS di Coolify (namirims-db, migrate, fs-api, caddy)
+├── docker-compose.coolify.yml          # PostgreSQL produksi di Coolify (namirims-db)
 ├── docker-compose.ae.coolify.yml       # Stack production AE di Coolify (llama-server, waha, ae-api)
 ├── .github/
 │   ├── CODEOWNERS                      # Kepemilikan 1-to-1 per track (/fs/, /ae/, /ds/, /infra/)
-│   └── workflows/deploy.yml            # CI/CD otomatis build image ARM64 & deploy Coolify pada push main
+│   └── workflows/deploy.yml            # CI/CD ARM64 dan verifikasi rilis blue-green dari main
 │
 ├── fs/                                 # [FS] Full-Stack (100% milik tim FS)
 │   ├── frontend/                       # React 19 + Vite 6 + Tailwind 4 + Recharts (mobile-first 375px)
@@ -126,7 +126,16 @@ Namirims-Catering/
 
 ### 3.1 Status Live Production & CI/CD (`https://namirims.raftfeed.dev` — 20 Desember 2026)
 
-Aplikasi production berjalan pada VPS **Oracle Cloud Ampere A1 (ARM64)** melalui **Coolify** dengan dua stack Compose (`docker-compose.coolify.yml` untuk `namirims-db`, `migrate`, `fs-api`, `caddy` dan `docker-compose.ae.coolify.yml` untuk `llama-server`, `waha`, `ae-api`) serta pipeline CI/CD ARM64 otomatis di `.github/workflows/deploy.yml` pada setiap push ke `main`. Traefik Coolify menangani TLS/HTTPS (DNS Cloudflare proxied + sertifikat origin Let's Encrypt), sementara Caddy mengelola routing SPA, `/api/v1/*`, `/ai/docs`, `/ai/v1/*`, dan memblokir `/internal/*` dengan `404`.
+Di VPS ARM64, Coolify mengelola PostgreSQL (`docker-compose.coolify.yml`), AE (`docker-compose.ae.coolify.yml`), dan Traefik. Traefik Coolify menangani TLS/HTTPS (DNS Cloudflare proxied + sertifikat origin Let's Encrypt), sementara Caddy mengelola routing SPA, `/api/v1/*`, `/ai/docs`, `/ai/v1/*`, dan memblokir `/internal/*` dengan `404`.
+
+### Rilis blue-green
+
+Setelah pengujian di `main` lulus, GitHub Actions menerbitkan `namirims-web:production` dengan label SHA commit dan digest image API. Timer `namirims-rollout.timer` memeriksa GHCR setiap 90 detik. Host menjalankan migrasi, menguji API dan Caddy di slot cadangan, lalu mengganti rute Traefik secara atomik. Aset rilis sebelumnya tetap tersedia. Proxy privat mempertahankan alamat `fs-api:4000` untuk AE. Perubahan AE diproses terpisah oleh Coolify.
+
+- **Prasyarat host** — Docker dengan akses baca GHCR, Bash, curl, jq, flock, jaringan `namirims-net` dan `coolify`, serta direktori dinamis Traefik di `/data/coolify/proxy/dynamic`. Pertahankan volume PostgreSQL yang ada. Cadangkan DB sebelum migrasi dan pastikan skema baru masih kompatibel dengan API sebelumnya.
+- **Konfigurasi** — Pasang `infra/rollout.sh` di `/opt/namirims/rollout/` (root, mode 700) dan kedua unit `infra/namirims-rollout.*` di `/etc/systemd/system/`. Sinkronkan perubahan skrip/unit secara manual setelah ditinjau. File `api.env` di direktori rollout (root, mode 600) menyimpan konfigurasi API produksi yang sebelumnya dikelola Coolify. Perbarui file ini saat merotasi kredensial. Jangan masukkan ke Git.
+- **Operasi** — Dari direktori rollout, gunakan `./rollout.sh --bootstrap <SHA>` hanya untuk pemasangan pertama dengan image bertag SHA. Jalankan `systemctl daemon-reload && systemctl enable --now namirims-rollout.timer`. Pantau dengan `journalctl -u namirims-rollout.service` dan periksa `X-Namirims-Release` pada `/api/v1/health`.
+- **Rollback** — Jalankan `./rollout.sh --rollback` sebagai root untuk mengaktifkan pasangan image sebelumnya dan menahan promosi otomatis. Skema DB tidak dikembalikan. Setelah versi pengganti siap, jalankan `rm -f hold && systemctl start namirims-rollout.service` dari direktori rollout. Restart manual PostgreSQL atau AE tetap memerlukan perencanaan terpisah.
 
 - **Endpoint publik terverifikasi:**
   - `GET /` → `200 OK` (Landing Page & SPA React+Vite)
@@ -181,7 +190,7 @@ npm run db:seed:analytics
 npm start
 ```
 
-- **Aturan migrasi:** Cadangkan database sebelum upgrade dan jalankan migrasi **sebelum** menyalakan backend baru. Database kosong menjalankan `001`–`003` dalam satu transaksi (`17` tabel); database 12 tabel menjalankan `002` & `003`; database versi `002` menjalankan `003`. Layanan `migrate` pada Compose Coolify otomatis melewati skema yang sudah mutakhir.
+- **Aturan migrasi:** Cadangkan database sebelum upgrade dan jalankan migrasi **sebelum** menyalakan backend baru. Database kosong menjalankan `001`–`003` dalam satu transaksi (`17` tabel); database 12 tabel menjalankan `002` & `003`; database versi `002` menjalankan `003`. Skrip rollout menjalankan `ensure-schema.js` dan melewati skema yang sudah mutakhir.
 - **Health check:** `GET http://localhost:4000/api/v1/health` mengembalikan `200 OK` saat PostgreSQL terhubung, atau `503` saat DB tidak tersedia. `DEV_OTP_BYPASS=true` selalu ditolak ketika `NODE_ENV=production`.
 - **Pengujian & build image:**
   ```bash

@@ -1,0 +1,10 @@
+[Unit]
+Description=Stage and promote the Namirims production release
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/opt/namirims/rollout/rollout.sh
+TimeoutStartSec=10min

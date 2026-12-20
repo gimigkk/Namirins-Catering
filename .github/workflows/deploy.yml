@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: namirims-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   verify:
@@ -72,9 +72,24 @@ jobs:
 
   build-and-deploy:
     needs: verify
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check rollout script and identify AE changes since the live release
+        id: changes
+        run: |
+          bash -n infra/rollout.sh
+          live=$(curl -fsS --max-time 15 -D - -o /dev/null https://namirims.raftfeed.dev/api/v1/health |
+            tr -d '\r' | awk 'tolower($1)=="x-namirims-release:" {print $2}')
+          if [[ "$live" =~ ^[0-9a-f]{40}$ ]] && git diff --quiet "$live" HEAD -- ae ds/allergens .dockerignore; then
+            echo "ae=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ae=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: docker/setup-buildx-action@v3
 
@@ -86,6 +101,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push API image
+        id: api
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -97,17 +113,22 @@ jobs:
             ghcr.io/gimigkk/namirims-api:${{ github.sha }}
 
       - name: Build and push web image
+        id: web
         uses: docker/build-push-action@v6
         with:
           context: .
           file: infra/Dockerfile
           platforms: linux/arm64
           push: true
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+            dev.raftfeed.namirims.api=${{ steps.api.outputs.digest }}
           tags: |
             ghcr.io/gimigkk/namirims-web:latest
             ghcr.io/gimigkk/namirims-web:${{ github.sha }}
 
       - name: Build and push AE image
+        if: steps.changes.outputs.ae == 'true'
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -118,13 +139,8 @@ jobs:
             ghcr.io/gimigkk/namirims-ae:latest
             ghcr.io/gimigkk/namirims-ae:${{ github.sha }}
 
-      - name: Trigger Coolify deployment
-        run: |
-          curl -fsS -X POST \
-            -H "Authorization: Bearer ${{ secrets.COOLIFY_API_TOKEN }}" \
-            "${{ secrets.COOLIFY_DEPLOY_URL }}"
-
       - name: Trigger Coolify AE deployment
+        if: steps.changes.outputs.ae == 'true'
         env:
           COOLIFY_AE_DEPLOY_URL: ${{ secrets.COOLIFY_AE_DEPLOY_URL }}
         run: |
@@ -133,3 +149,35 @@ jobs:
               -H "Authorization: Bearer ${{ secrets.COOLIFY_API_TOKEN }}" \
               "$COOLIFY_AE_DEPLOY_URL"
           fi
+
+      - name: Promote the tested web and API pair
+        run: |
+          image=ghcr.io/gimigkk/namirims-web
+          docker buildx imagetools create --tag "$image:production" "$image@${{ steps.web.outputs.digest }}"
+
+      - name: Verify continuous availability and the new revision
+        timeout-minutes: 12
+        run: |
+          failures=0
+          ready=0
+          for attempt in {1..300}; do
+            ok=true
+            for path in / /api/v1/health; do
+              code=$(curl -sS --max-time 5 -D headers -o body -w '%{http_code}' "https://namirims.raftfeed.dev$path") || code=000
+              if [[ "$code" != 200 ]] || { [[ "$path" == / ]] && ! grep -qi '<html' body; } ||
+                 { [[ "$path" != / ]] && ! jq -e '.status == "ok"' body >/dev/null; }; then
+                echo "::error::$(date -u +%T) $path returned $code or invalid content"
+                failures=$((failures+1))
+                ok=false
+              fi
+              tr -d '\r' < headers | grep -iqx "x-namirims-release: $GITHUB_SHA" || ok=false
+            done
+            if $ok; then ready=$((ready+1)); else ready=0; fi
+            if (( ready >= 12 )); then
+              echo "$attempt paired checks; $failures failed requests"
+              exit "$((failures > 0))"
+            fi
+            sleep 2
+          done
+          echo "::error::Release did not become ready"
+          exit 1
