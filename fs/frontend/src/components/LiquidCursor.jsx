@@ -16,7 +16,7 @@ function pickCursorColor(target) {
   if (!target || typeof target.closest !== 'function') return COLOR_RED;
   if (
     target.closest(
-      '.lp-nav-bar, .lp-mission-stage, footer, .lp-dob-red, .lp-lsb-red, .lp-dob-dark, .lp-lsb-dark, .lp-lsb-dark-nav',
+      '.lp-nav-wrap, .lp-nav-bar, .lp-band-dark, .lp-mission-stage, footer, .lp-dob-red, .lp-lsb-red, .lp-dob-dark, .lp-lsb-dark, .lp-lsb-dark-nav',
     )
   ) {
     return COLOR_YELLOW;

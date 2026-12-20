@@ -5,8 +5,8 @@ export const LANDING_PACKAGES = [
   {
     code: 'HARIAN_HEMAT_10',
     category: 'pagi',
-    name: 'PAKET HEMAT PAGI',
-    shortTag: '10 PORSI · PAGI',
+    name: 'Paket Hemat Pagi',
+    shortTag: '10 Porsi / Pagi',
     meals: 10,
     priceIdr: 130000,
     perMealIdr: 13000,
@@ -18,8 +18,8 @@ export const LANDING_PACKAGES = [
   {
     code: 'HARIAN_NIKMAT_20',
     category: 'lengkap',
-    name: 'PAKET NIKMAT PAGI & SORE',
-    shortTag: '20 PORSI · PAGI & SORE',
+    name: 'Paket Nikmat Pagi & Sore',
+    shortTag: '20 Porsi / Pagi & Sore',
     meals: 20,
     priceIdr: 290000,
     perMealIdr: 14500,
@@ -47,8 +47,8 @@ export const MENU_SHOWCASE_ITEMS = [
   {
     id: 'menu-katsu-mentai',
     filter: ['favorit', 'bento'],
-    tag: 'BENTO FAVORIT · CUT-OFF 00:00',
-    title: 'CHICKEN KATSU SAUS MENTAI',
+    tag: 'Bento Favorit / Cut-off 00:00',
+    title: 'Chicken Katsu Saus Mentai',
     meta: '1 Porsi Bento · Selada & Timun Segar · Saus Sachet',
     slotId: 'hero-1',
     pkgCode: 'HARIAN_HEMAT_10',
@@ -56,8 +56,8 @@ export const MENU_SHOWCASE_ITEMS = [
   {
     id: 'menu-ayam-kecap-mie',
     filter: ['favorit', 'ricebowl'],
-    tag: 'RICE BOWL · PAGI & SORE',
-    title: 'RICE BOWL AYAM KECAP & MIE POKCOY',
+    tag: 'Rice Bowl / Pagi & Sore',
+    title: 'Rice Bowl Ayam Kecap & Mie Pokcoy',
     meta: '1 Porsi Bowl Hangat · Ayam Glaze · Mie & Sayur Pokcoy',
     slotId: 'hero-2',
     pkgCode: 'HARIAN_NIKMAT_20',
@@ -106,7 +106,7 @@ export const SKIP_FEATURE_TABS = [
     label: 'CUT-OFF WIB',
     headline: 'Batas skip jelas: 00:00 WIB (H-1) untuk Makan Pagi dan 12:00 WIB untuk Makan Sore.',
     body: 'Selama diajukan sebelum jam cut-off hari yang sama, dapur langsung menyesuaikan jumlah masak. Tidak ada lagi skip yang lupa dicatat di jam sibuk.',
-    ctaLabel: 'ATUR JADWAL DI /ORDER',
+    ctaLabel: 'ATUR JADWAL MAKAN',
     ctaHref: '/order',
     stampType: 'clock',
   },
@@ -122,9 +122,9 @@ export const SKIP_FEATURE_TABS = [
   {
     id: 'twodoor',
     label: 'WEB & WHATSAPP',
-    headline: 'Dua pintu masuk yang saling sinkron: Kalender Web /order dan Chat WhatsApp.',
+    headline: 'Dua pintu masuk yang saling sinkron: Kalender Web Portal dan Chat WhatsApp.',
     body: 'Bisa pilih tanggal langsung dari kalender web, atau cukup chat santai ke WhatsApp dapur ("Min besok pagi skip ya") untuk masuk antrean konfirmasi Admin.',
-    ctaLabel: 'BUKA PORTAL /ORDER',
+    ctaLabel: 'BUKA PORTAL MAHASISWA',
     ctaHref: '/order',
     stampType: 'channels',
   },
@@ -186,7 +186,7 @@ export const LANDING_FAQS = [
     id: 'faq-cancel-skip',
     question: 'Bagaimana cara batal skip kalau jadwal kuliah berubah?',
     answer:
-      'Selama belum lewat cut-off sesi yang sama, klik Batalkan Skip di halaman /order atau kirim chat ke WhatsApp Namirims. Jadwal makanmu langsung dikembalikan tanpa mengubah total kuota.',
+      'Selama belum lewat cut-off sesi yang sama, klik Batalkan Skip di Portal Mahasiswa atau kirim chat ke WhatsApp Namirims. Jadwal makanmu langsung dikembalikan tanpa mengubah total kuota.',
   },
   {
     id: 'faq-sunday',
@@ -198,6 +198,6 @@ export const LANDING_FAQS = [
     id: 'faq-payment',
     question: 'Bagaimana cara bayar dan aktivasi paket langganan?',
     answer:
-      'Pilih paket di halaman /order memakai nomor WhatsApp aktif, lalu konfirmasi transfer ke Admin Dapur. Setelah diverifikasi Admin, seluruh jadwal makanmu aktif otomatis.',
+      'Pilih paket di Portal Mahasiswa memakai nomor WhatsApp aktif, lalu konfirmasi transfer ke Admin Dapur. Setelah diverifikasi Admin, seluruh jadwal makanmu aktif otomatis.',
   },
 ];

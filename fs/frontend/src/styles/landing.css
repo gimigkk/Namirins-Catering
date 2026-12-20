@@ -7,6 +7,10 @@
 .lp-root {
   --lp-canvas: #ffffff;
   --lp-surface: #fff8eb;
+  --lp-band-cream: #fff6e3;
+  --lp-band-ferea: #faf3e3;
+  --lp-pill-sand: #efe5d2;
+  --lp-pill-sand-hover: #e7dac1;
   --lp-frame: #fff4d2;
   --lp-border: #e8d6b5;
   --lp-ink: #240905;
@@ -49,7 +53,7 @@
 .lp-display {
   font-family: var(--lp-font-display);
   font-weight: 700;
-  line-height: 0.96;
+  line-height: 1.06;
   letter-spacing: -0.015em;
 }
 
@@ -60,16 +64,17 @@
   letter-spacing: 0.05em;
 }
 
-/* Masked Line-Up Text Reveal (00:06 THE POTLUCK, 00:12 BROWSE OUR FAQS, 00:17 LOCATOR) */
+/* Masked Line-Up Text Reveal (generous descender room for Cormorant Garamond q/y/g/p/Q) */
 .lp-mask-wrap {
   display: block;
   overflow: hidden;
-  padding-top: 0.06em;
-  padding-bottom: 0.08em;
+  padding-top: 2px;
+  padding-bottom: 4px;
 }
 
 .lp-mask-line {
   display: inline-block;
+  padding-bottom: 0.12em;
   transform: translateY(112%);
   opacity: 0;
   transition: transform 1100ms var(--lp-ease-out-expo), opacity 760ms ease;
@@ -151,34 +156,33 @@
   color: var(--lp-red);
 }
 
-/* Sticky Red Floating Navbar */
+/* Full-Bleed Sticky Solid Red Navbar */
 .lp-nav-wrap {
   position: sticky;
   top: 0;
   z-index: 45;
-  padding: 10px 12px 0;
-  pointer-events: none;
-}
-
-@media (min-width: 768px) {
-  .lp-nav-wrap {
-    padding: 12px 18px 0;
-  }
+  width: 100%;
+  padding: 0;
+  background-color: var(--lp-red);
+  border-bottom: 1px solid rgba(36, 9, 5, 0.14);
+  box-shadow: 0 6px 24px rgba(36, 9, 5, 0.12);
 }
 
 .lp-nav-bar {
-  pointer-events: auto;
-  max-width: 1400px;
+  max-width: 1440px;
   margin: 0 auto;
-  background-color: var(--lp-red);
   color: var(--lp-white);
-  border-radius: 15px;
-  padding: 6px 8px 6px 14px;
+  padding: 8px 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  box-shadow: 0 10px 28px rgba(36, 9, 5, 0.14);
+}
+
+@media (min-width: 768px) {
+  .lp-nav-bar {
+    padding: 9px 24px;
+  }
 }
 
 .lp-nav-link {
@@ -643,6 +647,55 @@
   color: var(--lp-yellow);
 }
 
+/* Originkit Click Effects (sniper reticle lines + 8 radial square sparks) */
+@keyframes lpCeLineOut {
+  0% {
+    transform: translate3d(5px, -50%, 0) scaleX(1);
+    opacity: 1;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(calc(5px + var(--ce-travel)), -50%, 0) scaleX(0);
+    opacity: 0;
+  }
+}
+
+@keyframes lpCeSparkOut {
+  0% {
+    transform: translate(-50%, -50%) translate3d(0px, 0px, 0) scale(1);
+    opacity: 1;
+  }
+  60% {
+    opacity: 1;
+    transform: translate(-50%, -50%) translate3d(calc(var(--ce-tx) * 0.86), calc(var(--ce-ty) * 0.86), 0) scale(1);
+  }
+  100% {
+    transform: translate(-50%, -50%) translate3d(var(--ce-tx), var(--ce-ty), 0) scale(0);
+    opacity: 0;
+  }
+}
+
+.lp-ce-line {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background-color: var(--ce-color, var(--lp-red));
+  transform-origin: 100% 50%;
+  will-change: transform, opacity;
+  animation: lpCeLineOut var(--ce-dur, 320ms) cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+}
+
+.lp-ce-spark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background-color: var(--ce-color, var(--lp-red));
+  will-change: transform, opacity;
+  animation: lpCeSparkOut var(--ce-dur, 320ms) cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+}
+
 /* Ghost outline button on Light White/Cream surfaces */
 .lp-btn-ghost {
   min-height: 44px;
@@ -717,6 +770,13 @@
   align-items: center;
   padding: 28px 16px 44px;
   overflow: hidden;
+  background-color: var(--lp-canvas);
+  background-image: radial-gradient(
+    ellipse 72% 58% at 50% 45%,
+    rgba(252, 225, 48, 0.14) 0%,
+    rgba(255, 246, 227, 0.44) 44%,
+    rgba(255, 255, 255, 0) 76%
+  );
 }
 
 .lp-hero-exit-up {
@@ -745,8 +805,8 @@
 
   .lp-hero {
     position: sticky;
-    top: 66px;
-    height: calc(100dvh - 66px);
+    top: 60px;
+    height: calc(100dvh - 60px);
     min-height: 560px;
     padding: 24px 16px 36px;
   }
@@ -906,9 +966,9 @@
   );
 }
 
-/* Irregular Wavy Warm Butter-Cream Product Backdrop Frame */
+/* Irregular Wavy Crisp White Product Backdrop Frame (pops against Warm Cream #paket band) */
 .lp-product-frame {
-  background-color: var(--lp-frame);
+  background-color: var(--lp-white);
   border: 1px solid var(--lp-border);
   border-radius: 24px;
   clip-path: polygon(
@@ -917,7 +977,76 @@
     68% 100%, 32% 97%, 2% 99%,
     0% 68%, 2% 30%
   );
+  box-shadow: 0 8px 22px rgba(36, 9, 5, 0.06);
   transition: transform 320ms var(--lp-ease-out-expo);
+}
+
+/* Alternating Editorial Section Bands (Zero Adjacent White-on-White Sections) */
+.lp-band-paket {
+  background-color: var(--lp-band-cream);
+  border-top: 1px solid var(--lp-border);
+  border-bottom: 1px solid var(--lp-border);
+  box-shadow: 0 -10px 28px rgba(36, 9, 5, 0.05);
+}
+
+/* Touch-Swipe & Drag Horizontal Package Slider */
+.lp-pkg-slider {
+  display: flex;
+  gap: 18px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  padding: 6px 4px 12px;
+  cursor: grab;
+  user-select: none;
+}
+
+.lp-pkg-slider.is-dragging {
+  cursor: grabbing;
+  scroll-snap-type: none;
+}
+
+.lp-pkg-slide {
+  flex: 0 0 min(82vw, 340px);
+  scroll-snap-align: center;
+}
+
+@media (min-width: 640px) {
+  .lp-pkg-slider {
+    gap: 24px;
+  }
+
+  .lp-pkg-slide {
+    flex: 0 0 370px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .lp-pkg-slide {
+    flex: 0 0 420px;
+  }
+}
+
+.lp-band-dark {
+  background-color: var(--lp-deep);
+  background-image: radial-gradient(rgba(252, 225, 48, 0.085) 1px, transparent 1px);
+  background-size: 28px 28px;
+  color: var(--lp-white);
+}
+
+.lp-band-ferea {
+  background-color: var(--lp-band-ferea);
+  border-top: 1px solid var(--lp-border);
+  border-bottom: 1px solid var(--lp-border);
+}
+
+.lp-band-area {
+  background-color: var(--lp-canvas);
+  background-image: radial-gradient(
+    ellipse 64% 38% at 50% 14%,
+    rgba(255, 244, 210, 0.55) 0%,
+    rgba(255, 255, 255, 0) 72%
+  );
 }
 
 .lp-product-card:hover .lp-product-frame {
@@ -1018,29 +1147,74 @@
   display: none;
 }
 
-/* Mobile Horizontal Snap Strip (< 1024px) */
-.lp-mobile-strip {
+/* Mobile Infinite Auto-Scrolling Marquee Slider (< 1024px, Aven Coffee style) */
+@keyframes lpMarqueeScroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.lp-marquee-viewport {
+  overflow: hidden;
+  width: calc(100% + 32px);
+  margin-left: -16px;
+  padding: 4px 0 8px;
+}
+
+.lp-marquee-track {
   display: flex;
-  gap: 14px;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  padding: 6px 4px 12px;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  width: max-content;
+  will-change: transform;
+  animation: lpMarqueeScroll 26s linear infinite;
 }
 
-.lp-mobile-strip::-webkit-scrollbar {
-  display: none;
+.lp-marquee-viewport:hover .lp-marquee-track,
+.lp-marquee-viewport:active .lp-marquee-track {
+  animation-play-state: paused;
 }
 
-.lp-mobile-strip > * {
-  scroll-snap-align: start;
-  flex: 0 0 200px;
+.lp-marquee-group {
+  display: flex;
+  gap: 10px;
+  padding-right: 10px;
+  flex-shrink: 0;
+}
+
+.lp-marquee-card {
+  position: relative;
+  flex: 0 0 228px;
+  height: 196px;
+  border-radius: 16px;
+  overflow: hidden;
+  background-color: var(--lp-deep);
+  border: 1px solid var(--lp-border);
+  box-shadow: 0 8px 20px rgba(36, 9, 5, 0.1);
+}
+
+.lp-marquee-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(36, 9, 5, 0) 34%,
+    rgba(36, 9, 5, 0.56) 68%,
+    rgba(36, 9, 5, 0.92) 100%
+  );
+  pointer-events: none;
+}
+
+@media (min-width: 640px) {
+  .lp-marquee-card {
+    flex: 0 0 264px;
+    height: 220px;
+  }
 }
 
 @media (min-width: 1024px) {
-  .lp-mobile-strip {
+  .lp-marquee-viewport {
     display: none;
   }
 }
@@ -1182,8 +1356,15 @@
   .lp-float-1,
   .lp-float-2,
   .lp-float-3,
-  .lp-fade-swap {
+  .lp-fade-swap,
+  .lp-marquee-track {
     animation: none !important;
+  }
+
+  .lp-marquee-viewport {
+    overflow-x: auto !important;
+    padding-left: 16px !important;
+    padding-right: 16px !important;
   }
 
   .lp-mask-line,
