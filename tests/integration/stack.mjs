@@ -93,6 +93,26 @@ async function startDatabaseProxy(target) {
   };
 }
 
+/** HTTP proxy that keeps every exchange between two services for contract validation. */
+async function startRecorder(target) {
+  const exchanges = [];
+  const server = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const raw = Buffer.concat(chunks);
+    try {
+      const { host: _host, connection: _connection, 'content-length': _length, ...headers } = req.headers;
+      const upstream = await fetch(target + req.url, { method: req.method, headers, body: raw.length ? raw : undefined });
+      const text = await upstream.text();
+      exchanges.push({ route: `${req.method} ${req.url}`, key: req.headers['x-internal-api-key'], status: upstream.status, request: raw.length ? JSON.parse(raw) : null, response: JSON.parse(text) });
+      res.writeHead(upstream.status, { 'Content-Type': 'application/json' }).end(text);
+    } catch { req.socket.destroy(); }
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  return { exchanges, url: `http://127.0.0.1:${server.address().port}`, close() { server.closeAllConnections(); server.close(); } };
+}
+
 /** A decision as llama-server returns it: compact JSON plus token log-probabilities. */
 export const completion = (decision, logprob = -0.01) => ({
   content: JSON.stringify({ a: 'QUERY_ONLY', d: [], s: 'unspecified', k: 'unspecified', u: 0, r: 0, ...decision }),
@@ -102,7 +122,7 @@ export const chatCompletion = (content) => ({
   choices: [{ finish_reason: 'stop', message: { content: typeof content === 'string' ? content : JSON.stringify(content) } }],
 });
 
-export async function startStack({ withAe = true, env = {}, aeEnv = {}, dist = path.join(ROOT, 'fs/frontend/dist') } = {}) {
+export async function startStack({ withAe = true, record = false, env = {}, aeEnv = {}, dist = path.join(ROOT, 'fs/frontend/dist') } = {}) {
   if (!process.env.DATABASE_URL) throw new Error('Set DATABASE_URL to a disposable PostgreSQL 16 server with CREATEDB permission.');
   if (!existsSync(path.join(dist, 'index.html'))) throw new Error(`Build the frontend first: ${dist}/index.html is missing.`);
   const cleanups = [];
@@ -190,18 +210,26 @@ export async function startStack({ withAe = true, env = {}, aeEnv = {}, dist = p
     stack.fsUrl = `http://127.0.0.1:${ports.fs}`;
     stack.aeUrl = `http://127.0.0.1:${ports.ae}`;
     stack.base = `http://127.0.0.1:${ports.caddy}`;
+    // Optionally record both directions of the ae-api <-> fs-api contract.
+    let [fsForAe, aeForFs] = [stack.fsUrl, stack.aeUrl];
+    if (record) {
+      const recorders = [await startRecorder(stack.fsUrl), await startRecorder(stack.aeUrl)];
+      for (const recorder of recorders) cleanups.push(() => recorder.close());
+      [fsForAe, aeForFs] = recorders.map((recorder) => recorder.url);
+      stack.exchanges = () => recorders.flatMap((recorder) => recorder.exchanges);
+    }
     stack.start = async (name) => {
       if (name === 'fs-api') {
         launch(name, process.execPath, ['src/server.js'], { cwd: BACKEND, env: {
           ...process.env, NODE_ENV: 'production', DEV_OTP_BYPASS: 'false', PORT: ports.fs, DATABASE_URL: proxiedUrl.toString(),
-          JWT_SECRET, INTERNAL_API_KEY: INTERNAL_KEY, AE_API_URL: stack.aeUrl, GOOGLE_CLIENT_ID: '', WAHA_BUSINESS_PHONE: '', ...env,
+          JWT_SECRET, INTERNAL_API_KEY: INTERNAL_KEY, AE_API_URL: aeForFs, GOOGLE_CLIENT_ID: '', WAHA_BUSINESS_PHONE: '', ...env,
         } });
         await ready(name, `${stack.fsUrl}/api/v1/health`);
       } else if (name === 'ae-api') {
         launch(name, PYTHON, ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', String(ports.ae), '--workers', '1', '--log-level', 'warning'], {
           cwd: path.join(ROOT, 'ae'), env: {
             ...process.env, PYTHONPATH: [path.join(ROOT, 'ae'), ROOT].join(path.delimiter), PYTHONDONTWRITEBYTECODE: '1',
-            INTERNAL_API_KEY: INTERNAL_KEY, WHATSAPP_HOOK_HMAC_KEY: HMAC_KEY, FS_API_URL: stack.fsUrl,
+            INTERNAL_API_KEY: INTERNAL_KEY, WHATSAPP_HOOK_HMAC_KEY: HMAC_KEY, FS_API_URL: fsForAe,
             LLAMA_SERVER_URL: stack.llama.url, WAHA_API_URL: stack.waha.url, WAHA_API_KEY: 'integration-waha-key', WAHA_DRY_RUN: 'false',
             WAHA_DEV_ALLOWLIST: '', LLM_BASE_URL: stack.router.url, LLM_API_KEY: 'integration-llm-key', LLM_MODEL: 'stub-model',
             LIVING_BUFFER_DEBOUNCE_SEC: '0.2', AGENT_BOT_TIMEOUT_SEC: '2', NO_PROXY: '*', ...aeEnv,
@@ -257,6 +285,22 @@ export async function startStack({ withAe = true, env = {}, aeEnv = {}, dist = p
       `INSERT INTO ${table} (${keys.join(',')}) VALUES (${keys.map((_, i) => `$${i + 1}`).join(',')}) RETURNING *`, Object.values(row));
     return rows[0];
   };
+  stack.config = (values) => Promise.all(Object.entries(values).map(([key, value]) => stack.db.query(
+    'INSERT INTO app_config (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value', [key, JSON.stringify(value)])));
+  /** A student with an active package and one scheduled meal per given [days from today WIB, session]. */
+  stack.student = async (phone, meals = []) => {
+    const user = await stack.insert('users', { role: 'STUDENT', phone, full_name: 'Siswa Sintetis', password_hash: 'x', dorm_cluster: 'Asrama IPB', room_detail: 'C1', phone_verified: true });
+    const pack = await stack.insert('packages', { code: `P${phone.slice(-8)}`, name: 'Paket Uji', tier: 'hemat', meals_included: 10, price_idr: 1, delivery_days: [1, 2, 3, 4, 5, 6, 7] });
+    const sub = await stack.insert('subscriptions', { customer_id: user.id, package_id: pack.id, status: 'ACTIVE', total_meals: Math.max(1, meals.length), start_date: stack.day(0) });
+    for (const [offset, session] of meals) {
+      await stack.insert('catering_deliveries', { subscription_id: sub.id, customer_id: user.id, delivery_date: stack.day(offset), session });
+    }
+    return { user, pack, sub };
+  };
+  stack.admin = () => stack.insert('users', { role: 'ADMIN', phone: `62899${Math.floor(Math.random() * 1e8)}`.padEnd(13, '0'), full_name: 'Admin Uji', password_hash: 'x' });
+  stack.day = (offset) => new Date(Date.now() + 7 * 3_600_000 + offset * 86_400_000).toISOString().slice(0, 10);
+  stack.meals = async (user) => (await stack.db.query(
+    `SELECT id, delivery_date::text AS date, session, status FROM catering_deliveries WHERE customer_id = $1 ORDER BY delivery_date, session DESC`, [user.id])).rows;
   /** Post a WhatsApp event to ae-api exactly as WAHA does. */
   stack.webhook = async (payload, { event = 'message.any', key = HMAC_KEY } = {}) => {
     const raw = JSON.stringify({ event, session: 'default', me: { id: '628110000000@c.us' }, payload });
