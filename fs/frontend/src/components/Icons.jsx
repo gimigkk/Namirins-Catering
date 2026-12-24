@@ -203,9 +203,13 @@ export function IconTrash({ className = 'w-4 h-4' }) {
 // Kitchen Load Tier Icons (custom editorial cookware illustrations for "Beban dapur")
 export function KitchenLoadIcon({ portions, className = 'w-5 h-5' }) {
   let src = loadEmptyIcon;
+  let extra = '';
   if (portions > 85) src = loadPeakIcon;
   else if (portions > 65) src = loadHighIcon;
-  else if (portions > 40) src = loadMediumIcon;
+  else if (portions > 40) {
+    src = loadMediumIcon;
+    extra = 'translate-x-[11.7%]';
+  }
   else if (portions > 0) src = loadLightIcon;
   return (
     <img
@@ -215,7 +219,7 @@ export function KitchenLoadIcon({ portions, className = 'w-5 h-5' }) {
       draggable={false}
       width={128}
       height={128}
-      className={`${className} object-contain select-none`}
+      className={`${className} ${extra} object-contain select-none`}
     />
   );
 }

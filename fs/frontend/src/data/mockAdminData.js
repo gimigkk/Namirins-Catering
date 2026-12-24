@@ -65,13 +65,18 @@ export const mockAdminData = {
     { id: 'lunch', label: 'Istirahat siang', start: '12:00', end: '14:00', enabled: true,
       days: ['MON', 'TUE', 'WED', 'THU', 'FRI'] },
   ],
-  weekly_load: [7, 14, 21].map((start) => ({
-    weekLabel: start + ' Des',
+  weekly_load: [7, 14, 21, 28, 35].map((start) => ({
+    weekLabel: new Intl.DateTimeFormat('id-ID', {
+      day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta',
+    }).format(new Date(dateAt(start - 19))),
     days: Array.from({ length: 7 }, (_, d) => {
       const date = dateAt(start + d - 19);
-      const total = date === mockDate ? 11 : d === 6 ? 0 : 18 + ((d * 13 + start) % 65);
+      const total = date === mockDate ? 11 : d === 6 ? 0 : start === 28 && d === 2 ? 92 : 18 + ((d * 13 + start) % 65);
       const morning = Math.floor(total / 2);
-      return { date, label: (start + d) + ' Desember', total, morning, afternoon: total - morning };
+      const label = new Intl.DateTimeFormat('id-ID', {
+        day: 'numeric', month: 'long', timeZone: 'Asia/Jakarta',
+      }).format(new Date(date));
+      return { date, label, total, morning, afternoon: total - morning };
     }),
   })),
   analytics_overview: {

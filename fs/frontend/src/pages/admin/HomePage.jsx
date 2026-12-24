@@ -1,11 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './HomePage.css';
 import namirimsLogo from '../../assets/namirims-marun.png';
+import stampBatikCrest from '../../generated/stamp-batik-crest-720.avif';
+import { LogOut, Menu, X } from 'lucide-react';
 import { Avatar } from '../../components/Avatar.jsx';
-import { Modal } from '../../components/Modal.jsx';
 import {
   IconArrowUpRight,
-  IconBell,
   IconChevronRight,
   IconInbox,
   IconLock,
@@ -13,8 +13,6 @@ import {
 } from '../../components/Icons.jsx';
 import {
   PREVIEW_TODAY_ISO,
-  formatWibHeaderDate,
-  getCutoffStatus,
   getWibGreeting,
   todayWibIso,
 } from '../../lib/wib.js';
@@ -29,6 +27,42 @@ function getLoadDescription(total) {
   if (total <= 65) return 'Beban sedang';
   if (total <= 85) return 'Beban tinggi';
   return 'Beban sangat tinggi';
+}
+
+function buildStampPath(w, h, r = 4.5, pitch = 14, minTab = 5) {
+  if (!w || !h || w < r * 4 || h < r * 4) return '';
+  const calc = (len) => {
+    const avail = len - 2 * minTab;
+    const count = Math.max(1, Math.floor((avail + (pitch - 2 * r)) / pitch));
+    const used = (count - 1) * pitch + 2 * r;
+    const start = (len - used) / 2;
+    return { count, start };
+  };
+  const hx = calc(w);
+  const vy = calc(h);
+  const f = (n) => Number(n.toFixed(2));
+  const parts = ['M 0 0'];
+  for (let i = 0; i < hx.count; i += 1) {
+    const x1 = hx.start + i * pitch;
+    parts.push(`L ${f(x1)} 0 A ${r} ${r} 0 0 0 ${f(x1 + 2 * r)} 0`);
+  }
+  parts.push(`L ${f(w)} 0`);
+  for (let i = 0; i < vy.count; i += 1) {
+    const y1 = vy.start + i * pitch;
+    parts.push(`L ${f(w)} ${f(y1)} A ${r} ${r} 0 0 0 ${f(w)} ${f(y1 + 2 * r)}`);
+  }
+  parts.push(`L ${f(w)} ${f(h)}`);
+  for (let i = 0; i < hx.count; i += 1) {
+    const x1 = w - (hx.start + i * pitch);
+    parts.push(`L ${f(x1)} ${f(h)} A ${r} ${r} 0 0 0 ${f(x1 - 2 * r)} ${f(h)}`);
+  }
+  parts.push(`L 0 ${f(h)}`);
+  for (let i = 0; i < vy.count; i += 1) {
+    const y1 = h - (vy.start + i * pitch);
+    parts.push(`L 0 ${f(y1)} A ${r} ${r} 0 0 0 0 ${f(y1 - 2 * r)}`);
+  }
+  parts.push('Z');
+  return parts.join(' ');
 }
 
 export function HomePage({
@@ -59,8 +93,47 @@ export function HomePage({
     isPreviewMode ? PREVIEW_TODAY_ISO : todayWibIso(),
   );
   const proofCount = pendingSubs.filter((s) => s.payment_status === 'SUBMITTED' && s.has_proof).length;
-  const [notifOpen, setNotifOpen] = useState(false);
   const [nowTick, setNowTick] = useState(() => new Date());
+  const [accountOpen, setAccountOpen] = useState(false);
+  const accountRef = useRef(null);
+  const stampRef = useRef(null);
+  const [stampSize, setStampSize] = useState({ w: 0, h: 0 });
+
+  useEffect(() => {
+    const el = stampRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const update = () => {
+      const rect = el.getBoundingClientRect();
+      const w = Number(rect.width.toFixed(2));
+      const h = Number(rect.height.toFixed(2));
+      setStampSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [uiState]);
+
+  const stampPath = useMemo(
+    () => buildStampPath(stampSize.w, stampSize.h),
+    [stampSize.w, stampSize.h],
+  );
+
+  useEffect(() => {
+    if (!accountOpen) return undefined;
+    const onPointerDown = (e) => {
+      if (accountRef.current && !accountRef.current.contains(e.target)) setAccountOpen(false);
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setAccountOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [accountOpen]);
 
   useEffect(() => {
     const id = window.setInterval(() => setNowTick(new Date()), 30000);
@@ -73,10 +146,6 @@ export function HomePage({
 
   const greetingWord = getWibGreeting(nowTick);
   const operatorName = (currentUser?.full_name || 'Admin').split(' ')[0];
-  const headerDateText = isPreviewMode
-    ? new Date(PREVIEW_TODAY_ISO).toLocaleDateString('id-ID', { dateStyle: 'full', timeZone: 'Asia/Jakarta' })
-    : formatWibHeaderDate(nowTick);
-  const cutoffStatus = useMemo(() => getCutoffStatus(nowTick), [nowTick]);
 
   const urgentDrafts = useMemo(
     () => drafts.filter((d) => d.ai_action === 'ESCALATE_OWNER'),
@@ -110,9 +179,12 @@ export function HomePage({
   const days = weeklyLoad.flatMap((week) => week.days);
   const selectedDay = days.find((day) => day.date === selectedDate);
   const today = isPreviewMode ? PREVIEW_TODAY_ISO : todayWibIso();
-  const period = days.length ? new Intl.DateTimeFormat('id-ID', {
+  const periodFmt = new Intl.DateTimeFormat('id-ID', {
     day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta',
-  }).formatRange(new Date(days[0].date), new Date(days.at(-1).date)) : '';
+  });
+  const period = days.length ? periodFmt.formatRange(new Date(days[0].date), new Date(days.at(-1).date)) : '';
+  const mobileDays = weeklyLoad.slice(0, 3).flatMap((week) => week.days);
+  const mobilePeriod = mobileDays.length ? periodFmt.formatRange(new Date(mobileDays[0].date), new Date(mobileDays.at(-1).date)) : '';
 
   const urgentCustomerName = useMemo(() => {
     if (urgentDrafts.length === 0) return '';
@@ -126,7 +198,7 @@ export function HomePage({
         <div className="h-12 w-52 rounded-2xl bg-[#E2E9F3] animate-pulse" />
         <div className="h-24 w-full rounded-[22px] bg-[#E2E9F3] animate-pulse" />
         <div className="h-48 w-full rounded-[22px] bg-[#D8E5F8] animate-pulse" />
-        <div className="h-64 w-full rounded-[22px] bg-white border border-[#DFE6EF] animate-pulse" />
+        <div className="h-64 w-full rounded-[22px] bg-white animate-pulse" />
         <p className="text-sm text-[#526071] font-medium" role="status">
           Memuat daftar masak dan antrean HITL hari ini...
         </p>
@@ -171,7 +243,7 @@ export function HomePage({
           type="button"
           onClick={isPreviewMode ? onOpenStudentPortal : onOpenLanding}
           aria-label={isPreviewMode ? 'Buka Portal Mahasiswa' : 'Buka halaman utama'}
-          className="lg:hidden min-w-0 h-11 rounded-2xl"
+          className="lg:hidden shrink-0 inline-flex items-center h-11 rounded-2xl"
         >
           <img
             src={namirimsLogo}
@@ -179,31 +251,69 @@ export function HomePage({
             width={1120}
             height={312}
             fetchPriority="high"
-            className="lg:hidden h-[59px] w-auto -my-[7.5px] -ml-[13px] select-none"
+            className="h-[52px] w-auto max-w-none -ml-[11px] object-contain select-none"
           />
         </button>
-        {currentUser && !isPreviewMode && (
-          <button type="button" onClick={onLogout} className="ml-auto min-h-11 px-2 text-sm font-semibold text-[var(--blue)]">
-            Keluar
+        <div ref={accountRef} className="relative ml-auto shrink-0 flex items-center">
+          <button
+            type="button"
+            onClick={() => setAccountOpen((open) => !open)}
+            aria-label="Menu akun admin"
+            aria-haspopup="menu"
+            aria-expanded={accountOpen}
+            className="relative w-8 h-8 -translate-y-px rounded-[10px] lg:w-9 lg:h-9 lg:translate-y-0 lg:rounded-[var(--radius-control)] bg-white text-[#361413] hover:bg-[#faecdc] shadow-[0_2px_10px_rgba(54,20,19,0.08)] flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#821422] focus-visible:ring-offset-2 after:content-[''] after:absolute after:-inset-1.5 lg:after:hidden"
+          >
+            {accountOpen
+              ? <X className="w-4 h-4 lg:w-[18px] lg:h-[18px]" aria-hidden="true" />
+              : <Menu className="w-4 h-4 lg:w-[18px] lg:h-[18px]" aria-hidden="true" />}
           </button>
-        )}
-        <button
-          type="button"
-          onClick={() => setNotifOpen(true)}
-          aria-label="Buka notifikasi operasional"
-          className="relative w-11 h-11 rounded-full bg-white border border-[#DFE6EF] text-[#111827] hover:bg-[#EDF2F8] inline-flex items-center justify-center shadow-[0_2px_8px_rgba(17,24,39,0.05)]"
-        >
-          <IconBell className="w-5 h-5" />
-          {urgentDrafts.length > 0 && (
-            <span
-              className="absolute top-2.5 right-2.5 w-2.5 h-2.5 rounded-full bg-[#C42424] ring-2 ring-white"
-              aria-hidden="true"
-            />
+          {accountOpen && (
+            <div
+              role="menu"
+              aria-label="Akun admin"
+              className="absolute right-0 top-[calc(100%+8px)] z-40 w-60 rounded-[var(--radius-card)] bg-white p-1.5 text-left shadow-[0_12px_32px_rgba(54,20,19,0.16)]"
+            >
+              <div className="flex items-center gap-2.5 px-3 py-2.5">
+                <Avatar name={currentUser?.full_name || 'Admin'} size="sm" dark />
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-[#361413] truncate">
+                    {currentUser?.full_name || 'Admin'}
+                  </p>
+                  <p className="text-xs text-[#755347] truncate">
+                    {isPreviewMode ? 'Mode Pratinjau' : (currentUser?.email || currentUser?.phone || 'Admin Dapur')}
+                  </p>
+                </div>
+              </div>
+              <div className="my-1 h-px bg-[#f0e4d6]" role="separator" />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setAccountOpen(false);
+                  onOpenStudentPortal?.();
+                }}
+                className="w-full flex items-center gap-2 rounded-[var(--radius-inner)] px-3 py-2.5 text-sm font-medium text-[#361413] hover:bg-[#faecdc] transition-colors"
+              >
+                Portal Mahasiswa
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setAccountOpen(false);
+                  onLogout?.();
+                }}
+                className="w-full flex items-center gap-2 rounded-[var(--radius-inner)] px-3 py-2.5 text-sm font-semibold text-[#821422] hover:bg-[#fdecec] transition-colors"
+              >
+                <LogOut className="w-4 h-4" aria-hidden="true" />
+                Keluar
+              </button>
+            </div>
           )}
-        </button>
+        </div>
       </header>
 
-      <section className="kitchen-intro" aria-labelledby="home-greeting">
+      <section className="kitchen-intro hidden sm:block" aria-labelledby="home-greeting">
         <h1
           id="home-greeting"
           className="text-[26px] sm:text-[34px] font-extrabold text-[#111827] leading-[1.12] tracking-[-0.025em]"
@@ -211,12 +321,6 @@ export function HomePage({
           {greetingWord}, {operatorName}!
           <br />{' '}Daftar masak hari ini.
         </h1>
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-[#526071] font-medium">
-          <span className="tabular-nums">{headerDateText}</span>
-        </div>
-        {!cutoffStatus.afternoonClosed && (
-          <p className="mt-1 text-[13px] text-slate-600">Batas perubahan sesi sore, 12.00 WIB</p>
-        )}
       </section>
 
       <div className="kitchen-workspace">
@@ -261,67 +365,108 @@ export function HomePage({
             </button>
           )}
 
-          <section aria-label="Total porsi disetujui hari ini" className="home-card hero-blue-card">
-            <div className="meal-overview">
-              <div>
-                <h2>Disetujui hari ini</h2>
-                <p className="meal-total">{totalToday} porsi</p>
+          <div className="meal-stamp-wrap home-card">
+            <section
+              ref={stampRef}
+              aria-label="Total porsi disetujui hari ini"
+              className="hero-blue-card meal-stamp"
+              style={stampPath ? { clipPath: `path("${stampPath}")` } : undefined}
+            >
+              {stampPath && (
+                <svg
+                  className="meal-stamp-stroke"
+                  viewBox={`0 0 ${stampSize.w} ${stampSize.h}`}
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d={stampPath}
+                    fill="none"
+                    stroke="#821422"
+                    strokeWidth={2}
+                    strokeLinejoin="miter"
+                    shapeRendering="geometricPrecision"
+                  />
+                </svg>
+              )}
+              <div className="meal-overview">
+                <div>
+                  <h2>Disetujui hari ini</h2>
+                  <p className="meal-total">{totalToday} porsi</p>
+                </div>
+                <dl className="meal-breakdown">
+                  <dt>Pagi</dt><dd>{todayStats.morning}</dd>
+                  <dt>Sore</dt><dd>{todayStats.afternoon}</dd>
+                  <dt>Skip</dt><dd>{todayStats.skipsApproved}</dd>
+                </dl>
               </div>
-              <dl className="meal-breakdown">
-                <dt>Pagi</dt><dd>{todayStats.morning}</dd>
-                <dt>Sore</dt><dd>{todayStats.afternoon}</dd>
-                <dt>Skip</dt><dd>{todayStats.skipsApproved}</dd>
-              </dl>
-            </div>
-            {showBuildings && (
-              <div className="meal-buildings">
-                <table aria-label="Porsi terjadwal per gedung hari ini">
-                  <thead>
-                    <tr><th>Gedung</th><th>Pagi</th><th>Sore</th><th>Total</th></tr>
-                  </thead>
-                  <tbody>
-                    {buildings.map(({ name, morning, afternoon }) => (
-                      <tr key={name}>
-                        <th scope="row">{name}</th>
-                        <td>{morning || '–'}</td>
-                        <td>{afternoon || '–'}</td>
-                        <td>{morning + afternoon}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            <div className="meal-footer">
-              <div className="meal-headcount">
-                {customers.length > 0 && (
-                  <span className="flex -space-x-2" aria-hidden="true">
-                    {customers.slice(0, 3).map((customer) => (
-                      <Avatar key={customer.id} name={customer.full_name} size="sm" />
-                    ))}
-                    {customers.length > 3 && (
-                      <span className="grid size-8 place-items-center rounded-full bg-[#451013] text-xs font-bold text-white">
-                        +{customers.length - 3}
+              <div className="meal-stamp-body">
+                <img
+                  src={stampBatikCrest}
+                  alt=""
+                  aria-hidden="true"
+                  width={864}
+                  height={874}
+                  className="meal-stamp-art"
+                />
+                <div className="meal-stamp-blur" aria-hidden="true">
+                  <span /><span /><span /><span /><span />
+                </div>
+                {showBuildings && (
+                  <div className="meal-buildings">
+                    <table aria-label="Porsi terjadwal per gedung hari ini">
+                      <thead>
+                        <tr><th>Gedung</th><th>Pagi</th><th>Sore</th><th>Total</th></tr>
+                      </thead>
+                      <tbody>
+                        {buildings.map(({ name, morning, afternoon }) => (
+                          <tr key={name}>
+                            <th scope="row">{name}</th>
+                            <td>{morning || '–'}</td>
+                            <td>{afternoon || '–'}</td>
+                            <td>{morning + afternoon}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                <div className="meal-footer">
+                  <div className="meal-headcount">
+                    {customers.length > 0 && (
+                      <span className="flex -space-x-2" aria-hidden="true">
+                        {customers.slice(0, 3).map((customer) => (
+                          <Avatar key={customer.id} name={customer.full_name} size="sm" />
+                        ))}
+                        {customers.length > 3 && (
+                          <span className="grid size-8 place-items-center rounded-full bg-[#5b1019] text-xs font-bold text-white">
+                            +{customers.length - 3}
+                          </span>
+                        )}
                       </span>
                     )}
-                  </span>
-                )}
-                <span className="sr-only">{customers.length} pelanggan</span>
+                    <span className="sr-only">{customers.length} pelanggan</span>
+                  </div>
+                  <button type="button" onClick={() => onOpenManifest(isPreviewMode ? PREVIEW_TODAY_ISO : todayWibIso())}>
+                    Daftar Masak <IconChevronRight />
+                  </button>
+                </div>
               </div>
-              <button type="button" onClick={() => onOpenManifest(isPreviewMode ? PREVIEW_TODAY_ISO : todayWibIso())}>
-                Daftar Masak <IconChevronRight />
-              </button>
-            </div>
-          </section>
+            </section>
+          </div>
         </div>
 
         <section aria-labelledby="beban-dapur-title" className="home-card surface-card kitchen-load">
           <div className="load-heading">
-            <div>
-              <h2 id="beban-dapur-title">Beban dapur</h2>
-              <p className={period ? 'hidden sm:block' : undefined}>{period || 'Jadwal mingguan belum tersedia'}</p>
-            </div>
-            <button type="button" onClick={onOpenAnalytics}>Prediksi 14 hari</button>
+            <h2 id="beban-dapur-title">Beban dapur</h2>
+            <p className="load-period">
+              {period ? (
+                <>
+                  <span className="sm:hidden">{mobilePeriod}</span>
+                  <span className="hidden sm:inline">{period}</span>
+                </>
+              ) : 'Jadwal mingguan belum tersedia'}
+            </p>
           </div>
 
           {days.length > 0 && (
@@ -330,9 +475,9 @@ export function HomePage({
               {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((label) => (
                 <span key={label}>{label}</span>
               ))}
-              {weeklyLoad.map((week) => (
+              {weeklyLoad.map((week, weekIdx) => (
                 <React.Fragment key={week.weekLabel}>
-                  <span className="load-week">{week.weekLabel}</span>
+                  <span className={weekIdx >= 3 ? 'load-week load-week-extra' : 'load-week'}>{week.weekLabel}</span>
                   {week.days.map((day) => (
                     <button
                       key={day.date}
@@ -342,6 +487,7 @@ export function HomePage({
                       aria-current={day.date === today ? 'date' : undefined}
                       aria-label={`${day.label}: ${day.total} porsi`}
                       title={`${day.label}, ${day.total} porsi`}
+                      className={weekIdx >= 3 ? 'load-week-extra' : undefined}
                     >
                       <span className="load-icon"><KitchenLoadIcon portions={day.total} /></span>
                       <span className="load-count">{day.total} <span>porsi</span></span>
@@ -356,8 +502,8 @@ export function HomePage({
           {selectedDay && (
             <div aria-live="polite" aria-atomic="true" className="home-day-summary">
               <div className="flex items-center gap-3 min-w-0">
-                <span className="load-summary-icon w-11 h-11 rounded-[12px] inline-flex items-center justify-center shrink-0">
-                  <KitchenLoadIcon portions={selectedDay.total} className="w-8 h-8" />
+                <span className="load-summary-icon inline-flex items-center justify-center shrink-0">
+                  <KitchenLoadIcon portions={selectedDay.total} className="w-11 h-11" />
                 </span>
                 <div className="min-w-0">
                   <p key={selectedDay.date} className="home-value text-sm font-extrabold text-[#111827] truncate">
@@ -450,7 +596,7 @@ export function HomePage({
               )}
 
               {analyticsSummary.progress && (
-                <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3 space-y-1.5 text-xs text-[#92400E]">
+                <div className="rounded-xl bg-[#FFFBEB] p-3 space-y-1.5 text-xs text-[#92400E]">
                   <div className="flex items-center justify-between gap-2 font-semibold">
                     <span>Catatan dapur asli menuju prediksi otomatis</span>
                     <span className="tabular-nums">
@@ -521,7 +667,7 @@ export function HomePage({
               </div>
 
               {analyticsSummary.skipWarning && (
-                <p className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-2 text-xs text-[#1E3A8A] leading-relaxed">
+                <p className="rounded-xl bg-[#EFF6FF] px-3 py-2 text-xs text-[#1E3A8A] leading-relaxed">
                   {analyticsSummary.skipWarning.text}
                 </p>
               )}
@@ -529,51 +675,6 @@ export function HomePage({
           )}
         </section>
       </div>
-
-      {/* Notifications Drawer Modal */}
-      <Modal
-        open={notifOpen}
-        onClose={() => setNotifOpen(false)}
-        title="Notifikasi Operasional"
-        subtitle={
-          isPreviewMode
-            ? 'Ringkasan aktivitas terbaru pada data pratinjau.'
-            : `Status realtime SSE: ${sseStatus}`
-        }
-      >
-        <div className="space-y-3">
-          {urgentDrafts.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setNotifOpen(false);
-                onOpenDraft(urgentDrafts[0].id);
-              }}
-              className="w-full text-left p-3.5 rounded-2xl bg-[#FDECEC] border border-[#F5C2C2] hover:bg-[#FADADA] transition-colors"
-            >
-              <p className="text-xs font-extrabold text-[#C42424] uppercase tracking-wide">
-                Darurat P0, Perlu Tindakan Segera
-              </p>
-              <p className="text-sm font-bold text-[#111827] mt-1">{urgentDrafts[0].title}</p>
-              <p className="text-xs text-[#526071] mt-0.5">
-                Pelanggan: {urgentCustomerName}, Klik untuk tangani langsung
-              </p>
-            </button>
-          )}
-
-          {auditLogs.slice(0, 5).map((log) => (
-            <div key={log.id} className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#DFE6EF]">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-bold text-[#111827]">{log.title}</p>
-                <span className="text-[11px] font-semibold text-[#526071] shrink-0">
-                  {log.timestamp}
-                </span>
-              </div>
-              <p className="text-xs text-[#526071] mt-1">{log.detail}</p>
-            </div>
-          ))}
-        </div>
-      </Modal>
     </div>
   );
 }
