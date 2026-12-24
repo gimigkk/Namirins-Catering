@@ -178,6 +178,8 @@ test('PostgreSQL 16 foundation', async (t) => {
       for(let time=Date.parse(payload.origin);time<=Date.parse(payload.cycle_end);time+=86400000)for(const session of ['morning','afternoon'])for(const dorm_cluster of ['Asrama IPB','Asrama Cifor','Kost'])predictions.push({forecast_date:new Date(time).toISOString().slice(0,10),session,dorm_cluster,predicted_portions:5});
       return {job_id:payload.job_id,issue_date:payload.origin,source:payload.source,model_name:'LightGBM',model_version:'a'.repeat(64),training_start:'2026-09-14',training_end:'2026-12-06',comparison:{winner:'LightGBM'},predictions};
     };
+    // The DS seed is stamped with the real NOW(); keep it older than the mocked clock on any calendar day.
+    await database.query("UPDATE ds_forecast_editions SET published_at='2026-12-20' WHERE source_reason='historical_seed'");
     const monday=new Date('2026-12-21T09:00:00+07:00');await scheduleForecast(database,monday);await scheduleForecast(database,monday);
     assert.equal(await runNextForecast(database,{worker,clock:()=>monday}),true);
     const first=(await database.query("SELECT * FROM ds_forecast_editions WHERE source_reason='cold_start' ORDER BY published_at DESC LIMIT 1")).rows[0];assert.equal(first.published_slots,81);
