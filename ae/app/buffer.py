@@ -22,6 +22,16 @@ from .agent_bot import AgentBotClient, should_reply_agent
 
 log = logging.getLogger(__name__)
 
+# Covers a blue/green switch or container restart of fs-api, about 30 seconds in total.
+FS_RETRY_DELAYS = (1.0, 2.0, 4.0, 8.0, 15.0)
+
+
+def _never_applied(exc: httpx.HTTPError) -> bool:
+    """A timeout or dropped response may hide a committed ingest, so only these are safe to replay."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        return exc.response.status_code in (500, 502, 503)
+    return isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout))
+
 
 def _parse_raw_json(raw_output: Any) -> Dict[str, Any]:
     text = str(raw_output or "").strip()
@@ -273,7 +283,16 @@ class LivingBuffer:
             "agent_reply_text": agent_reply_text,
             "deescalation_attempted": clarified,
         }
-        return await self.fs.ingest_hitl(ingest_payload)
+        for delay in (*FS_RETRY_DELAYS, None):
+            try:
+                return await self.fs.ingest_hitl(ingest_payload)
+            except httpx.HTTPError as exc:
+                if delay is None or not _never_applied(exc):
+                    raise
+                log.warning("fs-api ingest failed for turn %s (%s), retrying in %gs", ctx["last_turn_id"], type(exc).__name__, delay)
+            await asyncio.sleep(delay)
+            if self._epochs.get(chat_key) != epoch:
+                return None
 
     async def recover_pending_episodes(self) -> int:
         """Startup orphan recovery via GET /internal/chat/pending-episodes (Failure-Mode #11)."""

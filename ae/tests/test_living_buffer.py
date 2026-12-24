@@ -71,3 +71,55 @@ def test_older_turn_finishing_last_does_not_replace_the_newest_message():
         assert late["queued"] is False
         assert rig.log[0] == ("palipi", 2.5, "eh yang sore"), "A late older turn must not restart the timer either"
     run_virtual(run())
+
+
+def outage(*codes, then=200):
+    return [*codes, then]
+
+
+REFUSED = httpx.ConnectError("connection refused")
+
+
+@pytest.mark.parametrize("fs", [
+    outage(REFUSED), outage(httpx.ConnectTimeout("no route")), outage(500), outage(502), outage(503), outage(REFUSED, 502, REFUSED, 503),
+], ids=["refused", "connect-timeout", "500", "502", "503", "mixed"])
+def test_draft_survives_a_short_fs_outage_during_a_deploy(fs):
+    async def run():
+        rig = Rig(fs=fs)
+        await rig.turn(1)
+        await rig.buf.drain()
+        assert rig.turn_ids() == [1], f"The episode was lost after a transient failure: {rig.log}"
+        assert len(rig.times("palipi")) == 1, "Only the ingest is retried, never the inference"
+    run_virtual(run())
+
+
+@pytest.mark.parametrize("failure", [
+    httpx.ReadTimeout("slow"), httpx.ReadError("reset"), httpx.RemoteProtocolError("closed"), httpx.WriteError("reset"), 504, 400, 401, 422,
+], ids=lambda f: type(f).__name__ if isinstance(f, Exception) else str(f))
+def test_ingest_that_may_have_been_applied_or_is_rejected_is_not_replayed(failure):
+    async def run():
+        rig = Rig(fs=[failure])
+        await rig.turn(1)
+        await rig.buf.drain()
+        assert len(rig.times("ingest")) == 1, "A replay can enqueue the same WhatsApp reply twice"
+    run_virtual(run())
+
+
+def test_long_fs_outage_gives_up_after_bounded_backoff():
+    async def run():
+        rig = Rig(fs=[REFUSED] * 50)
+        await rig.turn(1)
+        await rig.buf.drain()
+        assert rig.times("ingest") == [2.5, 3.5, 5.5, 9.5, 17.5, 32.5], "Expected waits of 1, 2, 4, 8 and 15 seconds, then stop"
+    run_virtual(run())
+
+
+def test_newer_message_during_an_outage_replaces_the_retry():
+    async def run():
+        rig = Rig(fs=[REFUSED, REFUSED])
+        await rig.turn(1)
+        await asyncio.sleep(4)  # first try at 2.5 s, second at 3.5 s, third planned at 5.5 s
+        await rig.turn(2)
+        await rig.buf.drain()
+        assert rig.turn_ids() == [2] and rig.times("ingest") == [2.5, 3.5, 6.5], rig.log
+    run_virtual(run())
