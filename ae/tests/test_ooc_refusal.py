@@ -24,8 +24,8 @@ CUSTOMER_DOSSIER = {
 
 CONTEXT_DOC = {
     "today_menu": {
-        "lunch": "Ayam Bakar + Sayur Asem",
-        "dinner": "Telur Balado + Capcay",
+        "morning": "Ayam Bakar + Sayur Asem",
+        "afternoon": "Telur Balado + Capcay",
     },
     "sop_faq": (
         "Paket Harian Rp12.000-16.000/porsi. "
