@@ -169,12 +169,12 @@ export async function startAe(t, reply = () => ({ wamid: randomUUID(), dry_run: 
   });
   const { base } = await listen(t, app);
   /** Resolves with the first `count` requests once they have arrived. */
-  async function received(count) {
-    const deadline = globalThis.AbortSignal.timeout(5000);
+  async function received(count, ms = 5000) {
+    const deadline = globalThis.AbortSignal.timeout(ms);
     while (requests.length < count) {
       await new Promise((resolve, reject) => {
         waiting.push(resolve);
-        deadline.addEventListener('abort', () => reject(new Error(`ae-api received ${requests.length} of ${count} expected requests in 5s`)), { once: true });
+        deadline.addEventListener('abort', () => reject(new Error(`ae-api received ${requests.length} of ${count} expected requests in ${ms} ms`)), { once: true });
       });
     }
     return requests.slice(0, count);

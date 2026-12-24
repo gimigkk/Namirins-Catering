@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createOutboxWorker } from '../src/services/outbox.js';
-import { createDatabase } from '../test-support/harness.js';
+import { createDatabase, within } from '../test-support/harness.js';
 
 const NOW = Date.parse('2027-03-01T03:00:00Z');
 
@@ -232,4 +232,18 @@ test('only replies flagged as bot turns enter the conversation memory', async (t
   await worker.runOnce();
   const { rows } = await db.query('SELECT chat_key, wa_chat_id, wamid, sender_role, body FROM chat_messages');
   assert.deepEqual(rows, [{ chat_key: 'chat-reply', wa_chat_id: 'chat-reply@c.us', wamid: 'wamid-1', sender_role: 'bot', body: 'reply' }]);
+});
+
+test('a poll that fails because the database does not answer is followed by the next one, which sends the message once', async (t) => {
+  const arrived = gate();
+  const context = await setup(t, () => { arrived.open(); return {}; });
+  await context.queue('halo');
+  let failures = 2;
+  const db = { connect: () => ((failures -= 1) >= 0 ? Promise.reject(new Error('timeout exceeded when trying to connect')) : context.db.connect()), query: (...args) => context.db.query(...args) };
+  const worker = createOutboxWorker({ db, ae: context.ae, logger: context.logger });
+  worker.start(10);
+  await within(arrived.opened, 'the worker gave up after a failed poll');
+  await worker.stop();
+  assert.equal(context.warnings.length, 2, 'each failed poll must be logged');
+  assert.deepEqual([context.sent, await context.statuses()], [['halo'], { halo: 'SENT' }]);
 });

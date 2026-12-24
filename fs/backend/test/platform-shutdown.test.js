@@ -55,7 +55,8 @@ test('a deploy finishes running requests and messages, closes live streams and e
   const port = await freePort();
   const server = launch(t, { DATABASE_URL: url, PORT: String(port), AE_API_URL: ae.url });
   await server.listening();
-  await ae.received(1); // the outbox is in the middle of sending
+  // The outbox is now in the middle of sending. It polls every 5 s, and on a busy machine the first poll may time out.
+  await ae.received(1, 15_000);
   await db.query("INSERT INTO outbox_messages (chat_key, wa_chat_id, body, kind) VALUES ('6282', '6282@c.us', 'antre', 'ADMIN_MANUAL')");
 
   const as = (user) => ({ Cookie: `namirims_session=${jwt.sign({}, JWT_SECRET, { subject: user.id, expiresIn: 60 })}` });
