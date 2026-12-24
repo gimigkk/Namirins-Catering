@@ -17,6 +17,7 @@ venv/
 # Node / Frontend
 node_modules
 fs/frontend/dist/
+fs/backend/coverage/
 npm-debug.log*
 
 # Large model weights & archives (host on Drive / HF Hub)
