@@ -47,3 +47,15 @@ def test_unusable_model_output_goes_to_human_review_and_never_skips_a_meal(conte
 def test_valid_json_is_used_despite_text_around_it(content):
     got = decide(content)
     assert got["action"] == "APPLY_SKIP" and got["arguments"]["slots"] == [{"date": TOMORROW, "session": "morning"}]
+
+
+@pytest.mark.parametrize("handler, status", [
+    (lambda r: httpx.Response(503), 503), (lambda r: httpx.Response(200, text="<html>"), 503), (lambda r: httpx.Response(200, json={}), 200),
+], ids=["model-down", "not-json", "empty-completion"])
+def test_public_decision_api_reports_model_failures(monkeypatch, handler, status):
+    monkeypatch.setattr(serve_api.engine, "_async_client", http(handler))
+    body = {"clock": f"{TODAY} 07:45:00", "turns": [{"role": "user", "content": "x"}]}
+    response = TestClient(serve_api.app).post("/v1/decision", json=body, headers={"X-Internal-Api-Key": "test-internal-key"})
+    assert response.status_code == status, response.text
+    if status == 200:
+        assert response.json()["action"] == "NEEDS_REVIEW_CLARIFY"

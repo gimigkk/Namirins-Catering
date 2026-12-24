@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 import hmac
+import json
 import os
 from typing import Any, Dict, List, Literal, Optional
 
@@ -92,6 +93,8 @@ async def decide(req: DecisionRequest) -> Dict[str, Any]:
             turns=[t.model_dump() for t in req.turns],
             confidence_threshold=req.confidence_threshold,
         )
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=503, detail="llama-server returned invalid JSON") from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception as exc:
