@@ -150,6 +150,8 @@ async def waha_webhook(
 
     try:
         body = json.loads(raw_body.decode("utf-8"))
+        if not isinstance(body, dict):
+            raise ValueError("payload must be an object")
     except Exception as exc:
         raise HTTPException(status_code=400, detail="Invalid JSON payload") from exc
 

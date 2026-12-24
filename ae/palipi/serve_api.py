@@ -24,7 +24,7 @@ api_key_header = APIKeyHeader(name="X-Internal-Api-Key", auto_error=False)
 
 def verify_internal_api_key(api_key: Optional[str] = Security(api_key_header)) -> None:
     expected = os.environ.get("INTERNAL_API_KEY", "").strip()
-    if not expected or not api_key or not hmac.compare_digest(api_key, expected):
+    if not expected or not api_key or not hmac.compare_digest(api_key.encode("utf-8"), expected.encode("utf-8")):
         raise HTTPException(status_code=401, detail="Invalid or missing X-Internal-Api-Key")
 
 

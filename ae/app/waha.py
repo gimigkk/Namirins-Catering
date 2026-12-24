@@ -23,7 +23,8 @@ def verify_waha_hmac(raw_body: bytes, header_sig: Optional[str], secret: str) ->
     if not secret or not header_sig:
         return False
     expected = hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha512).hexdigest()
-    return hmac.compare_digest(header_sig.strip().lower(), expected.lower())
+    # Bytes, because compare_digest raises on non-ASCII text.
+    return hmac.compare_digest(header_sig.strip().lower().encode("utf-8"), expected.encode("ascii"))
 
 
 def normalize_phone(raw: str) -> str:
