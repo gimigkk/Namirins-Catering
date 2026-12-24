@@ -1,11 +1,7 @@
 import express from 'express';
+import { normalizePhone } from '../services/phone.js';
 
 const PHONE_PATTERN = /^[0-9]{10,15}$/;
-
-function normalizePhone(raw) {
-  const digits = String(raw ?? '').replace(/\D/g, '');
-  return digits.startsWith('0') ? `62${digits.slice(1)}` : digits;
-}
 
 function sendAeUnavailable(res) {
   return res.status(503).json({

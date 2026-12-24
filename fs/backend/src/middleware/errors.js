@@ -2,7 +2,9 @@
 const INPUT_SQLSTATES = new Set(['22021', '22P05', '22003', '22007', '22008']);
 
 // PostgreSQL adds this context only when a value we bound is unreadable. Overflows in our own SQL lack it and stay 500.
-const isUnreadableInput = (error) => INPUT_SQLSTATES.has(error?.code) && /portal parameter \$\d+/.test(error.where ?? '');
+// 22P02 is also what an id we forgot to validate raises, so it counts only for text inside JSON, such as half an emoji.
+const isUnreadableInput = (error) => (INPUT_SQLSTATES.has(error?.code) || (error?.code === '22P02' && /^JSON data/.test(error.where ?? '')))
+  && /portal parameter \$\d+/.test(error.where ?? '');
 
 export function errorHandler(error, _req, res, next) {
   if (res.headersSent) return next(error);

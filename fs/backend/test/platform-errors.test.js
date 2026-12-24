@@ -57,6 +57,7 @@ test('malformed requests are answered as client errors on the real application',
       ['customer name', 'PATCH', `/api/v1/admin/customers/${student.id}`, admin, { full_name: `Budi${NUL}` }],
       ['menu', 'PUT', '/api/v1/admin/config', admin, { today_menu: { morning: `Ayam${NUL}` } }],
       ['SOP', 'PUT', '/api/v1/admin/config', admin, { sop_faq: `Buka${NUL}` }],
+      ['menu ending in half an emoji', 'PUT', '/api/v1/admin/config', admin, { today_menu: { morning: `Ayam ${'🍗'.slice(0, 1)}` } }],
     ]) {
       const response = await call(method, path, { as, body });
       assert.equal(response.status, 400, `${label}: got ${response.status} ${response.text}`);
@@ -90,6 +91,7 @@ test('the error handler separates bad input from server faults', async (t) => {
     ['NUL in text', 'SELECT $1::text', [NUL], '22021'],
     ['NUL in an array', 'SELECT $1::text[]', [[NUL]], '22021'],
     ['NUL in JSON', 'SELECT $1::jsonb', [JSON.stringify({ a: NUL })], '22P05'],
+    ['half an emoji in JSON', 'SELECT $1::jsonb', [JSON.stringify({ a: '😀'.slice(0, 1) })], '22P02'],
     ['integer too large', 'SELECT $1::int', ['99999999999'], '22003'],
     ['date out of range', 'SELECT $1::date', ['2027-02-31'], '22008'],
     ['not a date', 'SELECT $1::date', ['besok'], '22007'],

@@ -120,7 +120,7 @@ test('WhatsApp pairing passes through ae-api and degrades to 503 when it is down
   for (const [method, path, body, expected] of calls) assert.deepEqual((await act(method, path, body)).json, expected);
   assert.deepEqual(ae.requests[0].body, { phone_number: '6281234567890' });
   assert.ok(ae.requests.every(({ key }) => key === config.internalApiKey));
-  for (const phone_number of [undefined, '12345', '1'.repeat(16)]) {
+  for (const phone_number of [undefined, '12345', '1'.repeat(16), { toString: 'x' }, ['081234567890']]) {
     assertErrorEnvelope(await act('POST', '/wa/pair-code', { phone_number }), 400, 'VALIDATION_ERROR');
   }
   down = true;
