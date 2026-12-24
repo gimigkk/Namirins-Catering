@@ -11,8 +11,15 @@ import {
   describeJobStatus,
   describeSkipSummary,
   formatDateRange,
+  formatDayWithWeekday,
+  formatDecimal,
+  formatFullDate,
   formatInt,
+  formatMetricPercent,
   formatPercent,
+  formatShortDate,
+  formatWibDateTime,
+  sourceMeta,
   summarizeForecastByDorm,
   summarizeForecastRows,
 } from '../src/pages/admin/analyticsPresentation.js';
@@ -319,4 +326,58 @@ test('HomePage SSR renders adaptive analytics summary card for collecting and op
   assert.ok(operationalHtml.includes('aria-label="Buka Prediksi"'));
   assert.ok(!operationalHtml.includes('Data Asli Dapur'));
   assert.ok(operationalHtml.includes('209 porsi'));
+});
+
+test('missing or broken numbers and dates show a dash, never NaN or Invalid Date', () => {
+  for (const format of [formatDecimal, formatMetricPercent, formatInt, formatPercent]) {
+    for (const value of [null, undefined, 'abc', NaN]) assert.equal(format(value), '—', `${format.name}(${value})`);
+  }
+  for (const format of [formatShortDate, formatFullDate, formatDayWithWeekday, formatWibDateTime]) {
+    for (const value of [null, '', 'kemarin']) assert.equal(format(value), '—', `${format.name}(${value})`);
+  }
+  assert.equal(formatDateRange('2026-12-07', null), '—');
+  assert.deepEqual([formatMetricPercent(0), formatMetricPercent(12.5), formatDecimal(1.257)], ['0%', '12,50%', '1,26']);
+});
+
+test('chart dates stay on the service date and job times stay in WIB for a browser in New York', (t) => {
+  const original = process.env.TZ;
+  t.after(() => { if (original === undefined) delete process.env.TZ; else process.env.TZ = original; });
+  process.env.TZ = 'America/New_York';
+  assert.deepEqual([formatShortDate('2027-01-01'), formatFullDate('2027-01-01'), formatDayWithWeekday('2027-01-01')], ['1 Jan', '1 Jan 2027', 'Jum, 1 Jan']);
+  assert.equal(formatDateRange('2027-01-01', '2027-01-01'), '1 Jan 2027');
+  assert.equal(formatWibDateTime('2026-12-31T17:00:00Z'), '1 Jan 2027, 00.00 WIB');
+});
+
+test('simulated and real data can never carry the same label', () => {
+  assert.deepEqual([sourceMeta('synthetic').label, sourceMeta('synthetic').tone], ['Data Contoh (Simulasi)', 'amber']);
+  assert.deepEqual([sourceMeta('operational').label, sourceMeta('operational').tone], ['Data Asli Dapur', 'teal']);
+});
+
+test('an expired operational forecast tells the kitchen when the next one arrives', () => {
+  const banner = describeForecastBanner({ source: 'operational' }, 'stale', 84, '2027-01-17T19:00:00Z');
+  assert.match(banner.title, /periode sudah lewat/);
+  assert.match(banner.body, /18 Jan 2027, 02\.00 WIB/);
+  assert.equal(describeForecastBanner(null, 'empty'), null);
+  assert.match(describeForecastBanner({ source: 'synthetic' }, 'ready', null).body, /pakai tab Manifes/);
+});
+
+test('every forecast job state explains what happens next', () => {
+  const next = '2027-01-17T19:00:00Z';
+  for (const [job, text] of [
+    [{ status: 'QUEUED' }, /Sedang menghitung/], [{ status: 'RETRY_WAIT', next_attempt_at: '2027-01-04T03:30:00Z' }, /4 Jan 2027, 10\.30 WIB/],
+    [{ status: 'SUCCEEDED' }, /selesai.*18 Jan 2027/], [{ status: 'FAILED' }, /belum berhasil.*18 Jan 2027/],
+  ]) assert.match(describeJobStatus(job, next), text, job.status);
+});
+
+test('the home summary falls back to the next cooking day, and never to a day of an expired period', () => {
+  const forecast = { state: 'ready', edition: { source: 'operational', cycle_start: '2027-01-04', cycle_end: '2027-01-17' }, rows: [
+    { forecast_date: '2027-01-10', morning: 0, afternoon: 0 }, { forecast_date: '2027-01-11', morning: 30, afternoon: null },
+  ] };
+  const onSunday = buildHomeAnalyticsSummary({ forecast, todayIso: '2027-01-09' }).tomorrow;
+  assert.deepEqual([onSunday.isExactTomorrow, onSunday.isClosedOrZero], [true, true], 'a closed tomorrow must be announced as closed');
+  const later = buildHomeAnalyticsSummary({ forecast, todayIso: '2027-01-05' }).tomorrow;
+  assert.deepEqual([later.isExactTomorrow, later.dateLabel, later.total, later.afternoon], [false, 'Sen, 11 Jan', 30, null]);
+  const stale = buildHomeAnalyticsSummary({ forecast: { ...forecast, state: 'stale' }, job: { next_automatic_at: '2027-01-17T19:00:00Z' }, todayIso: '2027-01-20' });
+  assert.equal(stale.tomorrow, null);
+  assert.match(stale.staleNote, /18 Jan 2027/);
 });
