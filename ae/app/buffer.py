@@ -8,7 +8,7 @@ import logging
 from pathlib import Path
 import sys
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 import httpx
 
@@ -179,9 +179,9 @@ class LivingBuffer:
         """Queue debounced inference; short-circuit immediately on duplicate wamid."""
         if turn_resp.get("duplicate"):
             return {"queued": False, "duplicate": True}
-        # persist_turn calls can finish out of order. The newer snapshot already contains the older turn.
+        # persist_turn calls and startup recovery can finish out of order. The newest snapshot contains older turns.
         newest = self._contexts.get(chat_key)
-        if newest and turn_resp["turn_id"] < newest["last_turn_id"]:
+        if newest and turn_resp["turn_id"] <= newest["last_turn_id"]:
             return {"queued": False, "duplicate": False}
 
         epoch = self._epochs[chat_key] = next(self._epoch_counter)
@@ -289,21 +289,26 @@ class LivingBuffer:
             "agent_reply_text": agent_reply_text,
             "deescalation_attempted": clarified,
         }
+        return await self._when_reachable(
+            lambda: self.fs.ingest_hitl(ingest_payload), wanted=lambda: self._epochs.get(chat_key) == epoch)
+
+    async def _when_reachable(self, call: Callable[[], Awaitable[Any]], wanted: Callable[[], bool] = lambda: True) -> Any:
+        """Retry only while fs-api cannot have applied the request and its result is still wanted."""
         for delay in (*FS_RETRY_DELAYS, None):
             try:
-                return await self.fs.ingest_hitl(ingest_payload)
+                return await call()
             except httpx.HTTPError as exc:
                 if delay is None or not _never_applied(exc):
                     raise
-                log.warning("fs-api ingest failed for turn %s (%s), retrying in %gs", ctx["last_turn_id"], type(exc).__name__, delay)
+                log.warning("fs-api unreachable (%s), retrying in %gs", exc, delay)
             await asyncio.sleep(delay)
-            if self._epochs.get(chat_key) != epoch:
+            if not wanted():
                 return None
 
     async def recover_pending_episodes(self) -> int:
         """Startup orphan recovery via GET /internal/chat/pending-episodes (Failure-Mode #11)."""
         try:
-            episodes = await self.fs.fetch_pending_episodes()
+            episodes = await self._when_reachable(self.fs.fetch_pending_episodes)
         except Exception as exc:
             log.warning("Startup orphan recovery skipped (fs-api unreachable): %s", exc)
             return 0

@@ -1,6 +1,7 @@
 """FastAPI production entrypoint for ae-api (--workers 1, Contract 2 & 3)."""
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
 import json
 import logging
@@ -67,17 +68,27 @@ living_buffer = LivingBuffer(
 )
 
 
+async def _recover() -> None:
+    try:
+        recovered = await living_buffer.recover_pending_episodes()
+        if recovered:
+            log.info("Recovered %d pending chat episodes on startup", recovered)
+    except Exception:
+        log.exception("Startup orphan recovery failed")
+
+
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
     if os.environ.get("PALIPI_SKIP_WARMUP", "0") != "1":
         await palipi_engine.warmup()
-    if os.environ.get("AE_SKIP_RECOVERY", "0") != "1":
-        recovered = await living_buffer.recover_pending_episodes()
-        if recovered:
-            log.info("Recovered %d pending chat episodes on startup", recovered)
+    # Recovery may wait for fs-api after a reboot. New webhooks must not wait with it.
+    recovery = asyncio.create_task(_recover()) if os.environ.get("AE_SKIP_RECOVERY", "0") != "1" else None
     try:
         yield
     finally:
+        if recovery:
+            recovery.cancel()
+            await asyncio.gather(recovery, return_exceptions=True)
         await living_buffer.shutdown()
         await palipi_engine.aclose()
         await waha_client.aclose()

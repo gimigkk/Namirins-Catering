@@ -147,3 +147,47 @@ def test_replaced_timer_does_not_erase_the_newer_turn():
         await rig.buf.drain()
         assert rig.turn_ids() == [2] and rig.times("ingest") == [3.5]
     run_virtual(run())
+
+
+def episode(turn_id, chat=CHAT, **changes):
+    """One item of GET /internal/chat/pending-episodes. Unlike a turn response it has no duplicate or bot_schedule key."""
+    item = {**fs_turn(turn_id, **changes), "chat_key": chat, "wa_chat_id": f"{chat}@c.us"}
+    return {key: value for key, value in item.items() if key not in ("duplicate", "bot_schedule")}
+
+
+def test_restart_recovers_every_pending_chat_at_once():
+    async def run():
+        rig = Rig(episodes=[episode(5, "628111"), episode(9, "628222"), {"chat_key": "", "turn_id": 1}, {"chat_key": "628333"}])
+        assert await rig.buf.recover_pending_episodes() == 2, "Items without a chat or turn cannot be recovered"
+        await rig.buf.drain()
+        assert sorted(rig.turn_ids()) == [5, 9] and rig.times("palipi") == [0, 0], "Recovered chats already waited, no new debounce"
+    run_virtual(run())
+
+
+def test_recovery_waits_for_fs_api_when_the_whole_server_reboots():
+    async def run():
+        rig = Rig(fs=[REFUSED, 502], episodes=[episode(5)])
+        assert await rig.buf.recover_pending_episodes() == 1, f"Pending chats stay lost until the next ae-api restart: {rig.log}"
+        await rig.buf.drain()
+        assert rig.turn_ids() == [5] and rig.times("pending-episodes") == [0, 1, 3]
+    run_virtual(run())
+
+
+@pytest.mark.parametrize("fs, tries", [([401], 1), ([REFUSED] * 50, 6)], ids=["rejected", "still-down"])
+def test_recovery_gives_up_quietly_so_ae_api_still_starts(fs, tries):
+    async def run():
+        rig = Rig(fs=fs)
+        assert await rig.buf.recover_pending_episodes() == 0
+        assert len(rig.times("pending-episodes")) == tries
+    run_virtual(run())
+
+
+def test_recovery_does_not_restart_a_turn_that_is_already_in_progress():
+    async def run():
+        rig = Rig(infer=10, episodes=[episode(5)])
+        await rig.turn(5)
+        await asyncio.sleep(6)
+        assert await rig.buf.recover_pending_episodes() == 0
+        await rig.buf.drain()
+        assert len(rig.times("palipi")) == 1 and rig.turn_ids() == [5], rig.log
+    run_virtual(run())
