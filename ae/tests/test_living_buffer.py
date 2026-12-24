@@ -362,3 +362,18 @@ def test_fs_client_sends_the_internal_key_and_tolerates_unexpected_recovery_bodi
         await client.aclose()
         await client.aclose()
     run_virtual(run())
+
+
+@pytest.mark.parametrize("text, allergens", [
+    ("Saya alergi berat kacang", ["kacang"]), ("aku alergi kacang, menu hari ini aman ga?", ["kacang"]), ("ada alergi udang kak", ["udang"]),
+    ("teman saya alergi ikan", []), (None, None),
+])
+def test_allergy_in_a_passive_chat_opens_a_review_even_if_the_model_misses_it(text, allergens):
+    async def run():
+        rig = Rig(result=decision("QUERY_ONLY"))
+        await rig.turn(1, turns=[*user("halo"), {"role": "user", "content": text}, {"role": "admin", "content": "saya alergi susu"}])
+        await rig.buf.drain()
+        got = rig.ingests[0]["decision"]
+        assert got["action"] == ("QUERY_ONLY" if text is None else "UPDATE_DIETARY"), "fs-api drops PASSIVE + QUERY_ONLY without a draft"
+        assert (got["dietary_notes"] is None) is (text is None) and got["allergens"] == (allergens or [])
+    run_virtual(run())
