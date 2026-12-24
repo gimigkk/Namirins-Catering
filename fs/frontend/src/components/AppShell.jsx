@@ -39,7 +39,7 @@ export function AppShell({
         type={masked ? undefined : 'button'}
         onClick={masked ? undefined : () => onSelectTab(item.id)}
         aria-current={isActive ? 'page' : undefined}
-        aria-label={collapsed ? item.label : undefined}
+        aria-label={!collapsed ? undefined : item.id === 'queue' && pendingCount > 0 ? `${pendingCount} menunggu, ${item.label}` : item.label}
         title={collapsed ? item.label : undefined}
         className={`rail-nav-btn ${collapsed ? 'justify-center px-0' : ''}`}
       >
@@ -69,7 +69,7 @@ export function AppShell({
         type={masked ? undefined : 'button'}
         onClick={masked ? undefined : () => onSelectTab(item.id)}
         aria-current={isActive ? 'page' : undefined}
-        aria-label={item.label}
+        aria-label={item.mobileLabel && item.label} // only where the visible text is shortened: a label would hide the badge
         className="floating-nav-btn"
       >
         <span className="relative inline-flex items-center justify-center">
@@ -77,9 +77,8 @@ export function AppShell({
           {item.id === 'queue' && pendingCount > 0 && (
             <span
               className="absolute -top-2 -right-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#C42424] text-white text-[9px] font-extrabold inline-flex items-center justify-center"
-              aria-label={`${pendingCount} antrean menunggu`}
             >
-              {pendingCount}
+              {pendingCount}<span className="sr-only"> menunggu, </span>
             </span>
           )}
         </span>
