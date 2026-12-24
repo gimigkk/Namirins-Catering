@@ -1,7 +1,7 @@
 import express from 'express';
 import { randomUUID } from 'node:crypto';
 import Joi from 'joi';
-import { scheduleSubscriptionDeliveries } from '../services/deliveries.js';
+import { lockCustomer, scheduleSubscriptionDeliveries } from '../services/deliveries.js';
 import { resolveMenuLabels } from '../services/menu-options.js';
 import { todayWib } from '../services/wib.js';
 
@@ -13,6 +13,18 @@ const rejectSchema = Joi.object({
 
 function httpError(status, code, message, details = {}) {
   return Object.assign(new Error(message), { status, code, details });
+}
+
+// Every order flow takes the customer lock before the order row. The reverse order deadlocks with
+// a student reopening the same order, whose payment row references the locked subscription.
+async function lockSubscription(client, id) {
+  const { rows: [owner] } = await client.query('SELECT customer_id FROM subscriptions WHERE id = $1', [id]);
+  if (!owner) throw httpError(404, 'SUBSCRIPTION_NOT_FOUND', 'Langganan tidak ditemukan.', {});
+  await lockCustomer(client, owner.customer_id);
+  const { rows: [sub] } = await client.query(
+    'SELECT id, customer_id, package_id, status FROM subscriptions WHERE id = $1 FOR UPDATE', [id],
+  );
+  return sub;
 }
 
 export function createAdminSubsRouter({
@@ -94,22 +106,13 @@ export function createAdminSubsRouter({
     let subscription;
     try {
       await client.query('BEGIN');
-      const subResult = await client.query(
-        `SELECT id, customer_id, package_id, status
-         FROM subscriptions WHERE id = $1 FOR UPDATE`,
-        [id],
-      );
-      const sub = subResult.rows[0];
-      if (!sub) {
-        throw httpError(404, 'SUBSCRIPTION_NOT_FOUND', 'Langganan tidak ditemukan.', {});
-      }
+      const sub = await lockSubscription(client, id);
       if (sub.status !== 'PENDING_PAYMENT') {
         throw httpError(409, 'SUBSCRIPTION_NOT_PENDING', 'Hanya langganan PENDING_PAYMENT yang dapat disetujui.', {
           status: sub.status,
         });
       }
 
-      await client.query(`SELECT pg_advisory_xact_lock(hashtext('cust:' || $1::text))`, [sub.customer_id]);
       await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [sub.customer_id]);
       const pkgResult = await client.query('SELECT * FROM packages WHERE id = $1', [sub.package_id]);
       const packageRow = pkgResult.rows[0];
@@ -184,14 +187,7 @@ export function createAdminSubsRouter({
     let subscription;
     try {
       await client.query('BEGIN');
-      const subResult = await client.query(
-        'SELECT id, status FROM subscriptions WHERE id = $1 FOR UPDATE',
-        [id],
-      );
-      const sub = subResult.rows[0];
-      if (!sub) {
-        throw httpError(404, 'SUBSCRIPTION_NOT_FOUND', 'Langganan tidak ditemukan.', {});
-      }
+      const sub = await lockSubscription(client, id);
       if (sub.status !== 'PENDING_PAYMENT') {
         throw httpError(409, 'SUBSCRIPTION_NOT_PENDING', 'Hanya langganan PENDING_PAYMENT yang dapat ditolak.', {
           status: sub.status,

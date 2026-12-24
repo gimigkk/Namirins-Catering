@@ -370,6 +370,7 @@ export function createStudentRouter({ db, config, guards, sse, now = () => new D
     const { customerId } = res.locals;
 
     const checkout = await inTransaction(db, async (client) => {
+      await lockCustomer(client, customerId);
       const { rows: [sub] } = await client.query(`
         SELECT s.id, s.status, p.price_idr
         FROM subscriptions s
@@ -435,6 +436,7 @@ export function createStudentRouter({ db, config, guards, sse, now = () => new D
 
     const { customerId } = res.locals;
     const payment = await inTransaction(db, async (client) => {
+      await lockCustomer(client, customerId);
       const { rows: [sub] } = await client.query(`
         SELECT s.id, s.status, p.price_idr
         FROM subscriptions s
@@ -506,6 +508,7 @@ export function createStudentRouter({ db, config, guards, sse, now = () => new D
     const id = assertUuid(req.params.id);
     const { customerId } = res.locals;
     const subscription = await inTransaction(db, async (client) => {
+      await lockCustomer(client, customerId);
       const { rows: [sub] } = await client.query(`
         SELECT id, status FROM subscriptions WHERE id = $1 AND customer_id = $2 FOR UPDATE
       `, [id, customerId]);
