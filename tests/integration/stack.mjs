@@ -150,6 +150,7 @@ export async function startStack({ withAe = true, record = false, env = {}, aeEn
       throw new Error(`${error.message}\n--- ${name} log ---\n${stack.logs[name]}`, { cause: error });
     }
   }
+  stack.pid = (name) => processes.get(name).pid;
   stack.kill = async (name) => {
     const child = processes.get(name);
     if (!child || child.exitCode !== null || child.signalCode) return;
