@@ -106,33 +106,39 @@ export function createOutboxWorker({ db, ae, logger } = {}) {
     }
   }
 
-  async function deliver(client, row) {
-    if (row.kind !== 'ADMIN_MANUAL' && !await mayReply(client, row)) {
-      await client.query(
-        'UPDATE outbox_messages SET attempts = attempts - 1, last_error = NULL, next_retry_at = NOW() WHERE id = $1',
-        [row.id],
-      );
-      return false;
-    }
-    const paymentAlert = row.kind === 'ADMIN_MANUAL' && row.chat_key.startsWith('payment:');
-    const chatId = paymentAlert ? await paymentDestination(client, ae, row) : row.wa_chat_id;
-    if (paymentAlert && !chatId) {
-      await client.query(
-        "UPDATE outbox_messages SET status = 'FAILED', last_error = 'PROOF_SUPERSEDED' WHERE id = $1",
-        [row.id],
-      );
+  /** Returns false when the message must wait, true once its outcome is recorded. */
+  async function deliver(row) {
+    let deliveredTo = null;
+    try {
+      return await withTransaction(db, async (client) => {
+        if (row.kind !== 'ADMIN_MANUAL' && !await mayReply(client, row)) {
+          await client.query(
+            'UPDATE outbox_messages SET attempts = attempts - 1, last_error = NULL, next_retry_at = NOW() WHERE id = $1',
+            [row.id],
+          );
+          return false;
+        }
+        const paymentAlert = row.kind === 'ADMIN_MANUAL' && row.chat_key.startsWith('payment:');
+        const chatId = paymentAlert ? await paymentDestination(client, ae, row) : row.wa_chat_id;
+        if (paymentAlert && !chatId) {
+          await client.query(
+            "UPDATE outbox_messages SET status = 'FAILED', last_error = 'PROOF_SUPERSEDED' WHERE id = $1",
+            [row.id],
+          );
+          return true;
+        }
+        const result = await ae.sendWaMessage({ chatId, text: row.body, sendSeen: !paymentAlert });
+        deliveredTo = chatId;
+        await recordSent(client, row, chatId, result?.wamid ?? null);
+        return true;
+      });
+    } catch (error) {
+      if (deliveredTo === null) throw error;
+      // The customer already has this message: record that on its own, even without a storable receipt.
+      const note = `RECEIPT_NOT_STORED: ${error?.message || error}`.slice(0, 1000);
+      await withTransaction(db, (client) => recordSent(client, row, deliveredTo, null, note));
       return true;
     }
-    const result = await ae.sendWaMessage({ chatId, text: row.body, sendSeen: !paymentAlert });
-    await client.query('SAVEPOINT delivered');
-    try {
-      await recordSent(client, row, chatId, result?.wamid ?? null);
-    } catch (error) {
-      // The customer already has this message: keep it SENT even when its receipt cannot be stored.
-      await client.query('ROLLBACK TO SAVEPOINT delivered');
-      await recordSent(client, row, chatId, null, `RECEIPT_NOT_STORED: ${error?.message || error}`.slice(0, 1000));
-    }
-    return true;
   }
 
   async function drain() {
@@ -144,7 +150,7 @@ export function createOutboxWorker({ db, ae, logger } = {}) {
       lastId = row.id;
       if (row.exhausted) continue;
       try {
-        if (await withTransaction(db, (client) => deliver(client, row))) processed += 1;
+        if (await deliver(row)) processed += 1;
       } catch (error) {
         processed += 1;
         await recordFailure(db, row, error);
