@@ -1,3 +1,3 @@
 export function normalizePhone(phone) {
-  return phone.replace(/\D/g, '').replace(/^0/, '62');
+  return typeof phone === 'string' ? phone.replace(/\D/g, '').replace(/^0/, '62') : '';
 }
