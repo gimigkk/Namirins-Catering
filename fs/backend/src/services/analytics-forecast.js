@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { inTransaction } from './deliveries.js';
-import { todayWib, isBeforeCutoff } from './wib.js';
+import { todayWib, isBeforeCutoff, isCalendarDate } from './wib.js';
 import { CLUSTERS, SESSIONS, verifiedMetrics } from './analytics-snapshots.js';
 
 const ANCHOR = '2026-12-21';
@@ -10,12 +10,6 @@ const DAY_MS = 86400000;
 const WEEK_MS = DAY_MS * 14;
 const RETRY_MS = 30 * 60000;
 const TIMEOUT = 120000;
-const FORMAT = /^\d{4}-\d{2}-\d{2}$/;
-export function isDate(value) {
-  if (typeof value !== 'string' || !FORMAT.test(value)) return false;
-  const time = Date.parse(value + 'T00:00:00Z');
-  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
-}
 export function shiftDate(date, offset) { return new Date(Date.parse(date + 'T00:00:00Z') + offset * DAY_MS).toISOString().slice(0, 10); }
 export function currentCycle(now = new Date()) {
   const today = todayWib(now);
@@ -118,7 +112,7 @@ async function sourceFor(db, job, now) {
 export function validateForecast(job, payload, source) {
   if (!payload || payload.job_id !== job.id || payload.issue_date !== job.origin || payload.source !== source
       || !['LightGBM','Seasonal Naive lag 7'].includes(payload.model_name) || !/^[a-f0-9]{64}$/.test(payload.model_version)
-      || !isDate(payload.training_start) || !isDate(payload.training_end) || payload.training_start > payload.training_end
+      || !isCalendarDate(payload.training_start) || !isCalendarDate(payload.training_end) || payload.training_start > payload.training_end
       || payload.training_end >= job.origin || payload.comparison?.winner !== payload.model_name || !Array.isArray(payload.predictions)) throw new Error('DS_INVALID_OUTPUT');
   const expected = new Set();
   for (let day = job.origin; day <= job.cycle_end; day = shiftDate(day,1)) {

@@ -13,7 +13,7 @@ import {
   loadPaymentInfo,
 } from '../services/payment-proof.js';
 import { MENU_OPTIONS, MENU_OPTION_IDS, loadTodayMenu, resolveMenuLabels } from '../services/menu-options.js';
-import { isBeforeCutoff, todayWib } from '../services/wib.js';
+import { isBeforeCutoff, isCalendarDate, todayWib } from '../services/wib.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_START_DAYS_AHEAD = 30;
@@ -25,11 +25,7 @@ const profileSchema = Joi.object({
   dietary_notes: Joi.string().trim().max(2000).allow(''),
   allergens: Joi.array().items(Joi.string().trim().max(64)),
 }).min(1);
-const dateString = Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).custom((date, helpers) => {
-  const parsed = new Date(date);
-  return date.startsWith('0000') || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date
-    ? helpers.error('any.invalid') : date;
-});
+const dateString = Joi.string().custom((date, helpers) => (isCalendarDate(date) ? date : helpers.error('any.invalid')));
 const subscriptionSchema = Joi.object({
   package_id: Joi.string().guid().required(),
   start_date: dateString,

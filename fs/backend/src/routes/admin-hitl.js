@@ -8,6 +8,7 @@ import {
   todayWibDate,
   wibParts,
 } from '../services/hitl.js';
+import { isCalendarDate } from '../services/wib.js';
 
 const OPEN_STATUSES = new Set(['DRAFT_PENDING', 'PROCESSING_DEGRADED']);
 const executionOrder = ['ESCALATE_OWNER', 'CANCEL_SKIP', 'APPLY_SKIP', 'UPDATE_DIETARY', 'RENEW_PACKAGE', 'QUERY_ONLY'];
@@ -43,12 +44,7 @@ const idParamsSchema = Joi.object({
 });
 
 const slotSchema = Joi.object({
-  date: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).custom((value, helpers) => {
-    const parsed = new Date(`${value}T00:00:00Z`);
-    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
-      ? value
-      : helpers.error('any.invalid');
-  }).required(),
+  date: Joi.string().custom((value, helpers) => (isCalendarDate(value) ? value : helpers.error('any.invalid'))).required(),
   session: Joi.string().valid('morning', 'afternoon', 'both').required(),
 });
 
@@ -132,15 +128,16 @@ function parse(schema, value) {
 
 function sendError(res, error) {
   if (res.headersSent) return;
-  let status = Number.isInteger(error?.status) ? error.status : 500;
-  if (status === 500 && error?.code === '22P02') status = 400;
-  const safe = status < 500;
+  const ours = Number.isInteger(error?.status);
+  // SQLSTATE class 22: PostgreSQL could not read a value of the request. Never show its own code or text.
+  const status = ours ? error.status : (/^22/.test(error?.code) ? 400 : 500);
+  const safe = ours && status < 500;
   const code = safe && typeof error?.code === 'string'
     ? error.code
     : (status === 400 ? 'INVALID_IDENTIFIER' : 'INTERNAL_ERROR');
   const message = safe && typeof error?.message === 'string' && error.message
     ? error.message
-    : 'Terjadi kesalahan pada server.';
+    : (status === 400 ? 'Data permintaan tidak valid.' : 'Terjadi kesalahan pada server.');
   const envelope = code === 'STALE_DRAFT'
     ? { code, message }
     : { code, message, details: error?.details && typeof error.details === 'object' ? error.details : {} };

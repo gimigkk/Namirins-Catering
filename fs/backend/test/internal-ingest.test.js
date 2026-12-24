@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test, { after } from 'node:test';
 import {
-  createDatabase, makeAdmin, makeUser, nextPhone, startApp,
+  createDatabase, makeAdmin, makeDelivery, makePackage, makeSubscription, makeUser, nextPhone, startApp,
 } from '../test-support/harness.js';
 
 const { db } = await createDatabase({ after });
@@ -98,4 +98,23 @@ test('a chat linked to a student by the admin stays linked when the customer wri
   assert.equal(linked.json?.draft.customer_id, student.id, linked.text);
   await ingest(chat, (await say(chat)).turn_id);
   assert.equal((await footprint(chat)).drafts[0].customer_id, student.id, 'the admin has to link the same customer again');
+});
+
+test('impossible slot dates from the model become warnings, never a server error', async () => {
+  const student = await makeUser(db);
+  const sub = await makeSubscription(db, { customer: student, pack: await makePackage(db), status: 'ACTIVE' });
+  await makeDelivery(db, { sub, date: '2099-01-05' });
+  const chat = newChat(student.phone);
+  const slot = (date, session = 'morning') => ({ date, session });
+  for (const [dates, warnings] of [
+    [[slot('0000-01-01')], []],
+    [[slot('2026-02-30')], []],
+    [[slot('0001-01-01')], ['NO_DELIVERY_ON_DATE', 'CUTOFF_MISSED']],
+    [[slot('9999-12-31')], ['NO_DELIVERY_ON_DATE']],
+    [[slot('2099-01-05')], []],
+    [[slot('2099-01-05'), slot('0001-01-01')], ['NO_DELIVERY_ON_DATE', 'PARTIAL_CUTOFF']],
+  ]) {
+    const result = await ingest(chat, (await say(chat)).turn_id, { decision: { target_slots: dates } });
+    assert.deepEqual(result.validation_warnings, warnings, JSON.stringify(dates));
+  }
 });

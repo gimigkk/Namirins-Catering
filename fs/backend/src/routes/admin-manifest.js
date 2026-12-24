@@ -1,20 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { finalizeSession, markExhaustedIfDone, lockCustomer } from '../services/deliveries.js';
-import { todayWib } from '../services/wib.js';
+import { isCalendarDate, todayWib } from '../services/wib.js';
 
 const STATUSES = new Set(['SCHEDULED', 'SKIPPED', 'DELIVERED', 'CANCELLED']);
 const SESSIONS = new Set(['morning', 'afternoon']);
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_BIGINT = 9223372036854775807n;
 
 function requestError(status, code, message) {
   return Object.assign(new Error(message), { status, code, details: {} });
-}
-
-function isDate(value) {
-  if (typeof value !== 'string' || !DATE_PATTERN.test(value)) return false;
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
 export function createAdminManifestRouter({
@@ -39,7 +33,7 @@ export function createAdminManifestRouter({
   router.get('/manifest', async (req, res) => {
     const requested = req.query.date;
     const date = requested === undefined || requested === '' ? currentDate() : requested;
-    if (!isDate(date)) {
+    if (!isCalendarDate(date)) {
       throw requestError(400, 'INVALID_DATE', 'Tanggal manifest harus berformat YYYY-MM-DD.');
     }
     const { rows } = await db.query(
@@ -58,7 +52,7 @@ export function createAdminManifestRouter({
 
   router.patch('/deliveries/:id', async (req, res) => {
     const id = req.params.id;
-    if (!/^[1-9]\d*$/.test(id)) {
+    if (!/^[1-9]\d{0,18}$/.test(id) || BigInt(id) > MAX_BIGINT) {
       throw requestError(400, 'INVALID_DELIVERY_ID', 'ID pengantaran tidak valid.');
     }
     const status = req.body?.status;
@@ -102,7 +96,7 @@ export function createAdminManifestRouter({
 
   router.post('/deliveries/finalize-session', async (req, res) => {
     const { date, session } = req.body ?? {};
-    if (!isDate(date)) {
+    if (!isCalendarDate(date)) {
       throw requestError(400, 'INVALID_DATE', 'Tanggal harus berformat YYYY-MM-DD.');
     }
     if (!SESSIONS.has(session)) {
