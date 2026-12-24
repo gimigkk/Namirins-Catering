@@ -7,7 +7,8 @@
     "test": "node --test",
     "build": "vite build && vite build --ssr src/pages/landing/LandingPage.jsx --outDir node_modules/.prerender --emptyOutDir && node prerender.mjs",
     "preview": "vite preview",
-    "dev:mock": "vite --mode mock"
+    "dev:mock": "vite --mode mock",
+    "test:e2e": "npm run build && playwright test"
   },
   "dependencies": {
     "axios": "^1.8.4",
@@ -17,6 +18,8 @@
     "recharts": "^2.15.2"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.1.4",
     "@vitejs/plugin-react": "^4.4.1",
     "sharp": "^0.34.5",
