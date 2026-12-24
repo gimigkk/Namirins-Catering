@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import express from 'express';
 import Joi from 'joi';
 import bcrypt from 'bcrypt';
@@ -6,6 +7,9 @@ import { normalizePhone } from '../services/phone.js';
 import { createIpLimiter, requestOtp, withVerifiedOtp } from '../services/otp.js';
 import { cookieOptions, setSession } from '../services/tokens.js';
 import { createGoogleRouter, clearGoogleCookies } from './google.js';
+
+// Compared against when an account has no usable password, so a login takes equally long for every number.
+const UNUSABLE_HASH = bcrypt.hashSync(randomUUID(), 10);
 
 const phone = Joi.string().custom((value, helpers) => {
   const normalized = normalizePhone(value);
@@ -93,7 +97,8 @@ export function createAuthRouter(services) {
   router.post('/login', limitLoginIp, limitLoginPair, async (req, res) => {
     const data = validate(loginSchema, req.body);
     const { rows: [user] } = await db.query('SELECT * FROM users WHERE phone = $1', [data.phone]);
-    if (!user?.is_active || !user.password_hash || !await bcrypt.compare(data.password, user.password_hash)) {
+    const matches = await bcrypt.compare(data.password, user?.password_hash ?? UNUSABLE_HASH);
+    if (!matches || !user?.is_active || !user.password_hash) {
       throw Object.assign(new Error('Nomor atau kata sandi salah.'), { status: 401, code: 'INVALID_CREDENTIALS' });
     }
     setSession(res, config, user);
