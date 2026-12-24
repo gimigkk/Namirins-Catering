@@ -55,6 +55,7 @@ test('only a real JPG, PNG or WebP up to exactly 3 MiB is stored, whatever its n
     assert.equal(served.status, 200);
     assert.deepEqual(['content-type', 'x-content-type-options', 'cache-control'].map((name) => served.headers.get(name)), ['image/png', 'nosniff', 'private, no-store']);
   }
+  assertErrorEnvelope(await call('GET', `/api/v1/student/subscriptions/${target.id}/proof`, { as: await makeUser(db) }), 404, 'PROOF_NOT_FOUND');
 });
 
 test('uploading the same proof again alerts once, a different one alerts again and withdraws the first alert', async (t) => {
