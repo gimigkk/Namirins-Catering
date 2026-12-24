@@ -121,7 +121,7 @@ export function createAdminSubsRouter({
         `UPDATE subscriptions
          SET status = 'ACTIVE', approved_by = $2, approved_at = NOW()
          WHERE id = $1 AND status = 'PENDING_PAYMENT'
-         RETURNING *`,
+         RETURNING *, start_date::text AS start_date`,
         [id, adminId],
       );
       subscription = updatedResult.rows[0];
@@ -198,13 +198,13 @@ export function createAdminSubsRouter({
         });
       }
       if (allowReupload) {
-        const currentResult = await client.query('SELECT * FROM subscriptions WHERE id = $1', [id]);
+        const currentResult = await client.query('SELECT *, start_date::text AS start_date FROM subscriptions WHERE id = $1', [id]);
         subscription = currentResult.rows[0];
       } else {
         const updatedResult = await client.query(
           `UPDATE subscriptions SET status = 'CANCELLED'
            WHERE id = $1 AND status = 'PENDING_PAYMENT'
-           RETURNING *`,
+           RETURNING *, start_date::text AS start_date`,
           [id],
         );
         subscription = updatedResult.rows[0];

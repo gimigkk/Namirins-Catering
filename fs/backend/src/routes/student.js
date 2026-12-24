@@ -198,7 +198,7 @@ async function changeSkip(client, customerId, id, cancel, now) {
   if (!cancel) {
     await appendMeals(client, {
       subscriptionId: target.subscription_id, customerId, packageRow: target,
-      startDate: target.delivery_date, afterSession: target.session, source: 'WEB_PORTAL', count: 1,
+      startDate: target.delivery_date, afterSession: target.session, source: 'WEB_PORTAL', count: 1, now: now(),
     });
   }
   return delivery;

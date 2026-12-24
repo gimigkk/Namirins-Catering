@@ -1,4 +1,4 @@
-import { todayWib } from './wib.js';
+import { isBeforeCutoff, todayWib } from './wib.js';
 
 export async function getRemainingQuota(client, customerId) {
   const { rows } = await client.query(`
@@ -14,7 +14,7 @@ export async function lockCustomer(client, customerId) {
 
 // Call inside the customer transaction. A skipped last meal must still anchor its replacement.
 export async function appendMeals(client, {
-  subscriptionId, customerId, packageRow, startDate, source, count, afterSession,
+  subscriptionId, customerId, packageRow, startDate, source, count, afterSession, now = new Date(),
 }) {
   const days = new Set(packageRow.delivery_days.filter(day => day >= 1 && day <= 7));
   const sessions = ['morning', 'afternoon'].filter(s => packageRow.sessions_allowed.includes(s));
@@ -47,7 +47,7 @@ export async function appendMeals(client, {
     if (days.has(cursor.getUTCDay() || 7)) {
       for (const session of sessions) {
         const key = slot(date, session);
-        if (key <= last || occupied.has(key)) continue;
+        if (key <= last || occupied.has(key) || !isBeforeCutoff(session, date, now)) continue;
         dates.push(date);
         meals.push(session);
         if (dates.length === count) break;
@@ -67,7 +67,7 @@ export async function scheduleSubscriptionDeliveries(client, {
 }) {
   await lockCustomer(client, customerId);
   const { rows: [sub] } = await client.query(`
-    SELECT start_date::text AS start_date FROM subscriptions WHERE id = $1 AND customer_id = $2
+    SELECT start_date::text AS start_date, total_meals FROM subscriptions WHERE id = $1 AND customer_id = $2
   `, [subscriptionId, customerId]);
   if (!sub) {
     throw Object.assign(new Error('Langganan tidak ditemukan.'), {
@@ -76,7 +76,7 @@ export async function scheduleSubscriptionDeliveries(client, {
   }
   const first = [todayWib(), sub.start_date, startDate].filter(Boolean).sort().at(-1);
   return appendMeals(client, {
-    subscriptionId, customerId, packageRow, startDate: first, source, count: packageRow.meals_included,
+    subscriptionId, customerId, packageRow, startDate: first, source, count: sub.total_meals,
   });
 }
 
