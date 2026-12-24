@@ -122,3 +122,15 @@ test('Google sign-in accepts only a fresh token that Google signed for this site
   const closed = await browser();
   assertErrorEnvelope(await signIn(idToken({ nonce: closed.nonce, sub: 'google-9' }), closed.Cookie), 409, 'GOOGLE_LINK_CONFLICT');
 });
+
+test('checking a session never parses the secret again, which was the largest cost of every signed-in request', async (t) => {
+  const user = await makeUser(db);
+  const seen = [];
+  const { verify } = jwt;
+  t.mock.method(jwt, 'verify', (token, key, options) => { seen.push(key); return verify(token, key, options); });
+  const cookie = `${name}=${jwt.sign({}, secret, { subject: user.id, expiresIn: 60 })}`;
+  assert.deepEqual([(await me(cookie)).status, (await me(cookie)).status], [200, 200]);
+  assert.equal(seen.length, 2);
+  assert.equal(seen[0]?.type, 'secret', 'jsonwebtoken got plain text and tries to read it as a public key first');
+  assert.equal(seen[0], seen[1], 'the key is built again for every request');
+});
