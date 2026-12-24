@@ -5,6 +5,7 @@ import toolboxIllustration from '../../generated/ops-toolbox-300.avif';
 import { Modal } from '../../components/Modal.jsx';
 import { IconPencil, IconPlus, IconTrash } from '../../components/Icons.jsx';
 import { nowWibDayKey } from '../../lib/wib.js';
+import { DAYS, buildWeeklySegments } from '../../lib/botSchedule.js';
 
 function PaymentRecipient({ saved, onSave, botPhone }) {
   const [draft, setDraft] = useState(null);
@@ -63,22 +64,7 @@ const BOT_MODES = [
   { id: 'AUTO', title: 'Terjadwal', description: 'Bot membalas sesuai jadwal mingguan.' },
 ];
 
-const DAYS = [
-  { key: 'MON', label: 'Sen' },
-  { key: 'TUE', label: 'Sel' },
-  { key: 'WED', label: 'Rab' },
-  { key: 'THU', label: 'Kam' },
-  { key: 'FRI', label: 'Jum' },
-  { key: 'SAT', label: 'Sab' },
-  { key: 'SUN', label: 'Min' },
-];
-
 const HOURS_AXIS = ['00:00', '04:00', '08:00', '12:00', '16:00', '20:00', '24:00'];
-
-function parseMinutes(hhmm) {
-  const [h, m] = String(hhmm || '00:00').split(':').map(Number);
-  return (h || 0) * 60 + (m || 0);
-}
 
 function formatHour(minutes) {
   const clamped = Math.max(0, Math.min(1440, minutes));
@@ -103,43 +89,6 @@ function formatDaysIndonesian(dayKeys) {
     SUN: 'Minggu',
   };
   return dayKeys.map((k) => map[k] || k).join(', ');
-}
-
-// Compute merged active [startMin, endMin] segments for each day from enabled rules
-function buildWeeklySegments(rules) {
-  const byDay = Object.fromEntries(DAYS.map((d) => [d.key, []]));
-
-  rules
-    .filter((r) => r.enabled)
-    .forEach((rule) => {
-      const start = parseMinutes(rule.start);
-      const end = parseMinutes(rule.end);
-      rule.days.forEach((dayKey) => {
-        if (!byDay[dayKey]) return;
-        if (start < end) {
-          byDay[dayKey].push([start, end]);
-        } else if (start > end) {
-          // Overnight wrap (e.g. 21:00 -> 08:00): [0, end] and [start, 1440]
-          byDay[dayKey].push([0, end]);
-          byDay[dayKey].push([start, 1440]);
-        }
-      });
-    });
-
-  DAYS.forEach(({ key }) => {
-    const sorted = byDay[key].sort((a, b) => a[0] - b[0]);
-    const merged = [];
-    sorted.forEach(([s, e]) => {
-      if (!merged.length || s > merged[merged.length - 1][1]) {
-        merged.push([s, e]);
-      } else {
-        merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], e);
-      }
-    });
-    byDay[key] = merged;
-  });
-
-  return byDay;
 }
 
 // Crisp deterministic SVG QR matrix for preview mode (replaced by real WAHA base64 PNG when live)
