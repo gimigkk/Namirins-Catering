@@ -2,6 +2,7 @@ import express from 'express';
 import Joi from 'joi';
 import bcrypt from 'bcrypt';
 import { randomUUID } from 'node:crypto';
+import { normalizePhone } from '../services/phone.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CUSTOMER_COLUMNS =
@@ -12,7 +13,7 @@ const profileFields = {
   phone: Joi.string().trim().min(1),
   email: Joi.string().trim().email({ tlds: { allow: false } }).max(160).allow('', null),
   dorm_cluster: Joi.string().trim().min(1).max(64),
-  room_detail: Joi.string().trim().max(64).allow('', null),
+  room_detail: Joi.string().trim().max(255).allow('', null),
   dietary_notes: Joi.string().trim().max(2000).allow(''),
   allergens: Joi.array().items(Joi.string().trim().min(1).max(64)),
 };
@@ -25,7 +26,7 @@ const createSchema = Joi.object({
   room_detail: profileFields.room_detail.default(null),
   dietary_notes: profileFields.dietary_notes.default(''),
   allergens: profileFields.allergens.default([]),
-  password: Joi.string().min(8).max(72),
+  password: Joi.string().min(8).max(72, 'utf8'),
 });
 
 const updateSchema = Joi.object(profileFields).min(1);
@@ -43,10 +44,10 @@ function validate(schema, body) {
   return value;
 }
 
-function normalizePhone(input) {
-  const digits = String(input).replace(/\D/g, '');
-  const normalized = digits.startsWith('0') ? `62${digits.slice(1)}` : digits;
-  if (!/^[0-9]{10,15}$/.test(normalized)) {
+// Same rule as login and registration: any other number would create an account nobody can enter.
+function customerPhone(input) {
+  const normalized = normalizePhone(input);
+  if (!/^62[0-9]{8,13}$/.test(normalized)) {
     throw httpError(400, 'INVALID_PHONE', 'Nomor WhatsApp tidak valid.', {});
   }
   return normalized;
@@ -103,7 +104,7 @@ export function createAdminCustomersRouter({ db, guards }) {
 
   router.post('/customers', async (req, res) => {
     const value = validate(createSchema, req.body);
-    const phone = normalizePhone(value.phone);
+    const phone = customerPhone(value.phone);
     const email = emptyToNull(value.email);
     const passwordHash = value.password
       ? await bcrypt.hash(value.password, 10)
@@ -145,7 +146,7 @@ export function createAdminCustomersRouter({ db, guards }) {
     let phoneGuard = '';
     for (const [field, raw] of Object.entries(value)) {
       let next = raw;
-      if (field === 'phone') next = normalizePhone(raw);
+      if (field === 'phone') next = customerPhone(raw);
       if (field === 'email') next = emptyToNull(raw);
       params.push(next);
       if (field === 'phone') phoneGuard = ` AND (google_sub IS NULL OR phone = $${params.length})`;

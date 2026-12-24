@@ -213,7 +213,7 @@ test('shutdown waits for the message being sent and leaves the rest queued for t
   context.worker.start();
   await started.opened;
   const stopped = context.worker.stop();
-  const early = await Promise.race([Promise.resolve(stopped).then(() => 'stopped'), new Promise(setImmediate).then(() => 'waiting')]);
+  const early = await Promise.race([Promise.resolve(stopped).then(() => 'stopped'), new Promise(globalThis.setImmediate).then(() => 'waiting')]);
   release.open();
   await stopped;
   assert.equal(early, 'waiting', 'stop() must not resolve while a message is still being sent');

@@ -1,6 +1,7 @@
 // Shared fixtures for the PostgreSQL-backed suites. Lives outside test/ so `node --test` never runs it as a suite.
 import assert from 'node:assert/strict';
 import { randomInt, randomUUID } from 'node:crypto';
+import express from 'express';
 import jwt from 'jsonwebtoken';
 import pg from 'pg';
 import { createApp } from '../src/app.js';
@@ -151,4 +152,41 @@ export function seededRandom(seed) {
     return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
   };
   return { next, int: (max) => Math.floor(next() * max), pick: (items) => items[Math.floor(next() * items.length)] };
+}
+
+/** Stand-in for ae-api over real HTTP. `reply(path, body)` may return a payload, `{ httpStatus }` or a promise that never settles. */
+export async function startAe(t, reply = () => ({ wamid: randomUUID(), dry_run: false })) {
+  const app = express();
+  const requests = [];
+  const waiting = [];
+  app.use(express.json());
+  app.use(async (req, res) => {
+    const entry = { method: req.method, path: req.path, body: req.body, key: req.get('X-Internal-Api-Key') };
+    requests.push(entry);
+    waiting.splice(0).forEach((resolve) => resolve());
+    const { httpStatus = 200, ...payload } = await reply(req.path, req.body, requests.length) ?? {};
+    res.status(httpStatus).json(payload);
+  });
+  const { base } = await listen(t, app);
+  /** Resolves with the first `count` requests once they have arrived. */
+  async function received(count) {
+    const deadline = globalThis.AbortSignal.timeout(5000);
+    while (requests.length < count) {
+      await new Promise((resolve, reject) => {
+        waiting.push(resolve);
+        deadline.addEventListener('abort', () => reject(new Error(`ae-api received ${requests.length} of ${count} expected requests in 5s`)), { once: true });
+      });
+    }
+    return requests.slice(0, count);
+  }
+  const lastCode = () => requests.findLast(({ body }) => /\b\d{6}\b/.test(body?.text ?? ''))?.body.text.match(/\b\d{6}\b/)[0];
+  return { url: base, requests, received, lastCode };
+}
+
+/** Fail with a readable message instead of hanging. Works while setTimeout is mocked. */
+export function within(promise, message, ms = 10_000) {
+  const deadline = globalThis.AbortSignal.timeout(ms);
+  return Promise.race([promise, new Promise((_, reject) => {
+    deadline.addEventListener('abort', () => reject(new Error(`${message} (waited ${ms} ms)`)), { once: true });
+  })]);
 }

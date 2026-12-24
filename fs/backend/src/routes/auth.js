@@ -21,7 +21,7 @@ const registerSchema = Joi.object({
   full_name: Joi.string().trim().max(120).required(),
   email: Joi.string().trim().email({ tlds: { allow: false } }).max(160).empty('').default(null).allow(null),
   dorm_cluster: Joi.string().trim().max(64).empty('').default('UNASSIGNED'),
-  room_detail: Joi.string().trim().max(64).empty('').default(null).allow(null),
+  room_detail: Joi.string().trim().max(255).empty('').default(null).allow(null),
   dietary_notes: Joi.string().trim().allow('').default(''),
   allergens: Joi.array().items(Joi.string().trim()).default([]),
 });
