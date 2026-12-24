@@ -123,3 +123,27 @@ def test_newer_message_during_an_outage_replaces_the_retry():
         await rig.buf.drain()
         assert rig.turn_ids() == [2] and rig.times("ingest") == [2.5, 3.5, 6.5], rig.log
     run_virtual(run())
+
+
+def test_finished_chats_do_not_stay_in_memory():
+    async def run():
+        rig = Rig()
+        for n in range(50):
+            await rig.turn(n + 1, chat=f"62800{n}", owner_takeover=n % 2 == 0)
+        await rig.buf.drain()
+        kept = {name: len(value) for name, value in vars(rig.buf).items() if isinstance(value, dict) and value}
+        assert not kept, f"Messages and dossiers of finished chats are kept until restart: {kept}"
+    run_virtual(run())
+
+
+def test_replaced_timer_does_not_erase_the_newer_turn():
+    async def run():
+        rig = Rig()
+        await rig.turn(1)
+        await asyncio.sleep(1)
+        await rig.turn(2)
+        await asyncio.sleep(0.5)
+        assert rig.buf._contexts[CHAT]["last_turn_id"] == 2
+        await rig.buf.drain()
+        assert rig.turn_ids() == [2] and rig.times("ingest") == [3.5]
+    run_virtual(run())

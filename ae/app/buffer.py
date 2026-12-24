@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import itertools
 import json
 import logging
 from pathlib import Path
@@ -164,6 +165,7 @@ class LivingBuffer:
         self.debounce_seconds = float(debounce_seconds)
         self.model_name = model_name
         self._epochs: Dict[str, int] = {}
+        self._epoch_counter = itertools.count(1)
         self._tasks: Dict[str, asyncio.Task[Any]] = {}
         self._contexts: Dict[str, Dict[str, Any]] = {}
 
@@ -182,8 +184,7 @@ class LivingBuffer:
         if newest and turn_resp["turn_id"] < newest["last_turn_id"]:
             return {"queued": False, "duplicate": False}
 
-        epoch = self._epochs.get(chat_key, 0) + 1
-        self._epochs[chat_key] = epoch
+        epoch = self._epochs[chat_key] = next(self._epoch_counter)
         self._contexts[chat_key] = {
             "deescalation_attempted": turn_resp.get("deescalation_attempted") is True,
             "owner_takeover": turn_resp.get("owner_takeover"),
@@ -221,6 +222,11 @@ class LivingBuffer:
             return
         except Exception as exc:
             log.exception("LivingBuffer flush error for chat_key=%s: %s", chat_key, exc)
+        finally:
+            # A newer turn owns the entry once it has replaced this epoch.
+            if self._epochs.get(chat_key) == epoch:
+                for state in (self._epochs, self._contexts, self._tasks):
+                    state.pop(chat_key, None)
 
     async def _process_episode(self, chat_key: str, epoch: int, ctx: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         # FS persists inbound messages and owns the hold across restarts.
