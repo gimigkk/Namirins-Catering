@@ -16,6 +16,9 @@ from palipi.common import WIB
 log = logging.getLogger(__name__)
 
 _IGNORED_JID_SUFFIXES = ("@g.us", "@broadcast", "@newsletter")
+_MIN_SENT_AT = 1_577_836_800  # 2020-01-01 UTC
+_MAX_CLOCK_SKEW_SEC = 300
+_MEDIA_MIME_MAX = 64  # Contract 1 chat_messages.media_mime
 
 
 def verify_waha_hmac(raw_body: bytes, header_sig: Optional[str], secret: str) -> bool:
@@ -50,7 +53,7 @@ def extract_chat_jid(event_body: Dict[str, Any]) -> Optional[str]:
     payload = event_body.get("payload") or {}
     raw_jid = str(payload.get("from") or "").strip()
     if payload.get("fromMe"):
-        me = event_body.get("me") or {}
+        me = event_body.get("me") if isinstance(event_body.get("me"), dict) else {}
         me_ids = {str(me.get("id") or "").strip(), str(me.get("lid") or "").strip()} - {""}
         to_jid = str(payload.get("to") or "").strip()
         if raw_jid in me_ids and to_jid:
@@ -58,25 +61,30 @@ def extract_chat_jid(event_body: Dict[str, Any]) -> Optional[str]:
     return raw_jid or None
 
 
+def _storable(text: Any) -> str:
+    """PostgreSQL rejects NUL and UTF-8 has no lone surrogates. Either one would lose the whole message."""
+    return str(text or "").replace("\x00", "").encode("utf-8", "replace").decode("utf-8").strip()
+
+
 def extract_message_body(payload: Dict[str, Any]) -> Tuple[str, Optional[str]]:
     """Extract text body and optional media caption tag [MEDIA:<mime>]."""
-    text = str(payload.get("body") or "").strip()
+    text = _storable(payload.get("body"))
     media = payload.get("media") if isinstance(payload.get("media"), dict) else None
     has_media = bool(payload.get("hasMedia")) or bool(media)
-    mime = str((media or {}).get("mimetype") or payload.get("mimetype") or "").strip() or None
+    mime = _storable((media or {}).get("mimetype") or payload.get("mimetype")) or None
     if has_media:
         mime = mime or "application/octet-stream"
         tag = f"[MEDIA:{mime}]"
-        return (f"{tag} {text}" if text else tag), mime
+        return (f"{tag} {text}" if text else tag), mime[:_MEDIA_MIME_MAX]
     return text, None
 
 
 def extract_sent_at_iso(payload: Dict[str, Any]) -> str:
-    """Convert WAHA Unix epoch seconds to Asia/Jakarta ISO-8601 timestamp."""
-    ts = payload.get("timestamp")
-    if isinstance(ts, (int, float)) and ts > 0:
+    """Convert WAHA Unix epoch seconds to Asia/Jakarta ISO-8601. Implausible values become the arrival time."""
+    ts, now = payload.get("timestamp"), datetime.now(tz=WIB)
+    if isinstance(ts, (int, float)) and _MIN_SENT_AT <= ts <= now.timestamp() + _MAX_CLOCK_SKEW_SEC:
         return datetime.fromtimestamp(float(ts), tz=WIB).isoformat()
-    return datetime.now(tz=WIB).isoformat()
+    return now.isoformat()
 
 
 def is_allowed_by_dev_allowlist(chat_key: str, allowlist_raw: str) -> bool:

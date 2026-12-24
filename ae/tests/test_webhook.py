@@ -82,3 +82,44 @@ def test_signed_body_that_is_not_a_json_object_is_rejected_without_retries(rig, 
     response = rig.raw(body)
     assert response.status_code == 400, f"WAHA retries a {response.status_code} eight times"
     assert response.json() == {"detail": "Invalid JSON payload"} and not rig.persisted
+
+
+NOW = datetime(2026, 11, 28, 7, 45, tzinfo=WIB)
+
+
+@pytest.mark.parametrize("stamp", [
+    NOW.timestamp() * 1000, -1, 0, True, 1, float("inf"), float("-inf"), float("nan"), 10**400, None, "1764290700", [],
+    (NOW + timedelta(minutes=6)).timestamp(),
+], ids=lambda value: str(value)[:12])
+def test_absurd_timestamp_falls_back_to_arrival_time(stamp, monkeypatch):
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return NOW
+
+    monkeypatch.setattr("app.waha.datetime", Clock)
+    assert extract_sent_at_iso({"timestamp": stamp}) == NOW.isoformat(), "A wrong time drops the message from the 12h window or misjudges cutoffs"
+
+
+@pytest.mark.parametrize("sent, stored", [("skip\x00 besok", "skip besok"), ("halo \ud83d", "halo ?"), ("nasi 🍚", "nasi 🍚")],
+                         ids=["nul", "half-emoji", "emoji"])
+def test_text_postgres_cannot_store_does_not_lose_the_message(rig, sent, stored):
+    assert rig.message(body=sent).json()["queued"], "fs-api or httpx fails and the message is lost after 8 retries"
+    assert rig.persisted[0]["body"] == stored
+
+
+def test_message_with_only_nul_characters_is_empty(rig):
+    assert rig.message(body="\x00\x00").json()["reason"] == "empty_body"
+
+
+def test_office_document_with_a_long_mime_type_is_accepted_by_fs_api(rig):
+    docx = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    assert rig.message(body="daftar menu", hasMedia=True, media={"mimetype": docx}).json()["queued"]
+    assert rig.persisted[0]["media_mime"] == docx[:64], "Contract 1 stores VARCHAR(64) and fs-api answers 400 for more"
+    assert rig.persisted[0]["body"] == f"[MEDIA:{docx}] daftar menu"
+
+
+@pytest.mark.parametrize("me", ["628111@c.us", ["628111@c.us"], 5])
+def test_unexpected_me_shape_does_not_lose_an_admin_message(rig, me):
+    assert rig.message(me=me, fromMe=True).json()["queued"]
+    assert rig.persisted[0]["sender_role"] == "admin"
