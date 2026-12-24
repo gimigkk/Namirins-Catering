@@ -382,9 +382,6 @@ body .btn-primary-blue:hover:not(:disabled) {
     linear-gradient(100deg, #6c1019fd 5%, #580a11f2 56%, #480910a8),
     var(--batik) right center/cover;
 }
-.admin-home .load-summary-icon {
-  background: #771626;
-}
 .admin-home .load-heading button,
 .admin-home .home-day-summary .text-right p:first-child span {
   color: #7d1220;

@@ -326,13 +326,13 @@ export function HomePage({
 
           {days.length > 0 && (
             <div className="load-grid">
-              <span className="sm:hidden" aria-hidden="true" />
+              <span aria-hidden="true" />
               {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((label) => (
                 <span key={label}>{label}</span>
               ))}
               {weeklyLoad.map((week) => (
                 <React.Fragment key={week.weekLabel}>
-                  <span className="load-week sm:hidden">{week.weekLabel}</span>
+                  <span className="load-week">{week.weekLabel}</span>
                   {week.days.map((day) => (
                     <button
                       key={day.date}
@@ -343,8 +343,6 @@ export function HomePage({
                       aria-label={`${day.label}: ${day.total} porsi`}
                       title={`${day.label}, ${day.total} porsi`}
                     >
-
-                      <span className="load-date">{Number(day.date.slice(-2))}</span>
                       <span className="load-icon"><KitchenLoadIcon portions={day.total} /></span>
                       <span className="load-count">{day.total} <span>porsi</span></span>
                     </button>
@@ -358,8 +356,8 @@ export function HomePage({
           {selectedDay && (
             <div aria-live="polite" aria-atomic="true" className="home-day-summary">
               <div className="flex items-center gap-3 min-w-0">
-                <span className="load-summary-icon w-10 h-10 rounded-[12px] bg-[#125CE0] text-white inline-flex items-center justify-center shrink-0">
-                  <KitchenLoadIcon portions={selectedDay.total} className="w-5 h-5" />
+                <span className="load-summary-icon w-11 h-11 rounded-[12px] inline-flex items-center justify-center shrink-0">
+                  <KitchenLoadIcon portions={selectedDay.total} className="w-8 h-8" />
                 </span>
                 <div className="min-w-0">
                   <p key={selectedDay.date} className="home-value text-sm font-extrabold text-[#111827] truncate">
@@ -396,7 +394,7 @@ export function HomePage({
           {days.length > 0 && (
             <div className="load-legend" aria-label="Rentang jumlah porsi">
               {[[0, 'Kosong'], [20, '1–40'], [55, '41–65'], [75, '66–85'], [90, '86+']].map(([value, label]) => (
-                <span key={value}><KitchenLoadIcon portions={value} className="size-4" />{label}</span>
+                <span key={value}><KitchenLoadIcon portions={value} className="size-5" />{label}</span>
               ))}
             </div>
           )}
