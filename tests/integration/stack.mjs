@@ -119,7 +119,8 @@ export const chatCompletion = (content) => ({
   choices: [{ finish_reason: 'stop', message: { content: typeof content === 'string' ? content : JSON.stringify(content) } }],
 });
 
-export async function startStack({ withAe = true, record = false, env = {}, aeEnv = {}, dist = path.join(ROOT, 'fs/frontend/dist') } = {}) {
+/** `directDatabase` skips the proxy that lets a test cut the database: it runs in this process and would distort load results. */
+export async function startStack({ withAe = true, record = false, directDatabase = false, env = {}, aeEnv = {}, dist = path.join(ROOT, 'fs/frontend/dist') } = {}) {
   if (!process.env.DATABASE_URL) throw new Error('Set DATABASE_URL to a disposable PostgreSQL 16 server with CREATEDB permission.');
   if (!existsSync(path.join(dist, 'index.html'))) throw new Error(`Build the frontend first: ${dist}/index.html is missing.`);
   const cleanups = [];
@@ -220,7 +221,7 @@ export async function startStack({ withAe = true, record = false, env = {}, aeEn
     stack.start = async (name) => {
       if (name === 'fs-api') {
         launch(name, process.execPath, ['src/server.js'], { cwd: BACKEND, env: {
-          ...process.env, NODE_ENV: 'production', DEV_OTP_BYPASS: 'false', PORT: ports.fs, DATABASE_URL: proxiedUrl.toString(),
+          ...process.env, NODE_ENV: 'production', DEV_OTP_BYPASS: 'false', PORT: ports.fs, DATABASE_URL: (directDatabase ? directUrl : proxiedUrl).toString(),
           JWT_SECRET, INTERNAL_API_KEY: INTERNAL_KEY, AE_API_URL: aeForFs, GOOGLE_CLIENT_ID: '', WAHA_BUSINESS_PHONE: '', ...env,
         } });
         await ready(name, `${stack.fsUrl}/api/v1/health`);
