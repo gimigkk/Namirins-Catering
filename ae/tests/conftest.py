@@ -1,6 +1,11 @@
 import os
+import sys
+from pathlib import Path
 
 import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "ae"), str(ROOT)]
 
 # app.main reads these at import time, before any fixture runs.
 TEST_ENV = {
