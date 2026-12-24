@@ -31,11 +31,11 @@ try {
     stopping = true;
     const timeout = setTimeout(() => process.exit(1), 10000);
     timeout.unref();
-    outbox.stop();
+    const outboxIdle = outbox.stop();
     cron?.stop();
     sse.close();
     await new Promise((resolve) => server.close(resolve));
-    await analytics?.stop();
+    await Promise.all([outboxIdle, analytics?.stop()]);
     await pool.end();
     clearTimeout(timeout);
   }
