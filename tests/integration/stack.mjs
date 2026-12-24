@@ -185,7 +185,8 @@ export async function startStack({ withAe = true, record = false, env = {}, aeEn
     const migration = launch('migrate', process.execPath, ['src/db/ensure-schema.js'], {
       cwd: BACKEND, env: { ...process.env, DATABASE_URL: stack.databaseUrl, NODE_ENV: 'test' },
     });
-    const [code] = await once(migration, 'exit');
+    // 'close', not 'exit': only then has all of its error output arrived.
+    const [code] = await once(migration, 'close');
     if (code !== 0) throw new Error(`Migration failed:\n${stack.logs.migrate}`);
     stack.pgProxy = await startDatabaseProxy(adminUrl);
     cleanups.push(() => stack.pgProxy.close());
@@ -275,7 +276,9 @@ export async function startStack({ withAe = true, record = false, env = {}, aeEn
       method, redirect: 'manual', body: body === undefined ? undefined : JSON.stringify(body),
       headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(as ? { Cookie: stack.cookie(as) } : {}), ...headers },
     });
-    const text = await response.text();
+    // The live stream never ends: its status and headers are the whole answer.
+    const streaming = response.headers.get('content-type')?.startsWith('text/event-stream');
+    const text = streaming ? (await response.body.cancel(), '') : await response.text();
     let json = null;
     try { json = JSON.parse(text); } catch { /* HTML or empty body */ }
     return { status: response.status, headers: response.headers, text, json };
