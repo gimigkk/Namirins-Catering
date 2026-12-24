@@ -125,3 +125,34 @@ def test_explicit_declaration_is_suggested_completely(text, allergens):
 ])
 def test_ambiguous_words_never_add_or_remove_a_label(text, allergens):
     assert extract_dietary_allergens(text)["allergens"] == allergens
+
+
+HOSTILE = {
+    "repeated-word": "alergi " * 50_000, "auxiliary": "saya " + "ada " * 50_000, "list": "alergi " + "udang, " * 50_000,
+    "safe-clause": "alergi " + ", a aman b" * 50_000, "correction": "bukan " + "a tapi " * 50_000, "spaces": "alergi" + " " * 100_000 + "x",
+    "severity": "alergi " + "parah " * 50_000, "greeting": "halo " * 50_000, "addition": "tambah " * 50_000 + "ke alergi", "question": "saya alergi " * 50_000 + "?",
+}
+
+
+@pytest.mark.parametrize("text", HOSTILE.values(), ids=HOSTILE)
+def test_very_long_message_cannot_freeze_ae_api(text):
+    from time import perf_counter
+
+    from ds.allergens.allergen_ner import review_dietary
+    start = perf_counter()
+    extract_dietary_allergens(text)
+    review_dietary(text)
+    assert perf_counter() - start < 10, "Expected well under a second, so a pattern backtracks more than linearly"
+
+
+@pytest.mark.parametrize("value", [None, 5, ["alergi udang"]])
+def test_non_text_input_is_an_error_not_an_empty_allergy_list(value):
+    from ds.allergens.allergen_ner import review_dietary
+    for function in (extract_dietary_allergens, review_dietary):
+        with pytest.raises((TypeError, AttributeError)):
+            function(value)
+
+
+def test_corrections_apply_in_the_order_they_were_written():
+    chat = "Saya alergi udang dan telur\nRalat, bukan udang, tapi ikan\nEh saya tidak alergi telur\nSaya alergi telur"
+    assert extract_dietary_allergens(chat)["allergens"] == ["ikan", "telur"]
