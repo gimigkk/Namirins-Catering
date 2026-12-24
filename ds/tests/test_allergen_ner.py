@@ -76,3 +76,52 @@ def test_extract_dietary_allergens(turns, allergens):
 def test_review_dietary(text, notes, labels):
     from ds.allergens.allergen_ner import review_dietary
     assert review_dietary(text) == {"dietary_notes": notes, "allergens": labels}
+
+
+@pytest.mark.parametrize("text, notes, labels", [
+    ("Saya alergi kacang, menu hari ini aman ga?", "Saya alergi kacang", ["kacang"]),
+    ("Aku alergi kacang menu hari ini aman ga?", "Aku alergi kacang menu hari ini aman ga", []),
+    ("Boleh tanpa udang ga, saya alergi udang", "Boleh tanpa udang ga\nsaya alergi udang", ["udang"]),
+    ("Kak saya alergi telur, bisa diganti?", "Kak saya alergi telur", ["telur"]),
+    ("Ada alergi kacang kak", "Ada alergi kacang kak", ["kacang"]),
+    ("Alergiku kacang", "Alergiku kacang", []),
+    ("Gue allergy seafood", "Gue allergy seafood", []),
+    ("Saya nggak boleh makan udang", "Saya nggak boleh makan udang", []),
+    ("Saya intoleran laktosa", "Saya intoleran laktosa", []),
+])
+def test_allergy_told_in_everyday_words_reaches_the_admin(text, notes, labels):
+    from ds.allergens.allergen_ner import review_dietary
+    assert review_dietary(text) == {"dietary_notes": notes, "allergens": labels}, "Without evidence a passive chat never opens a review"
+
+
+@pytest.mark.parametrize("text", [
+    "Ada menu tanpa udang?", "Apakah saya alergi telur, udang?", "Ada alergi telur?", "Ada alergi apa aja di menu ini?", "Menu hari ini ada kacang",
+    "Boleh skip besok?", "Besok skip ya", "Saya makan siang dulu", "🙏", "", "   ", "???", "...",
+])
+def test_plain_questions_and_small_talk_do_not_open_a_dietary_review(text):
+    from ds.allergens.allergen_ner import review_dietary
+    assert review_dietary(text) == {"dietary_notes": None, "allergens": []}
+
+
+@pytest.mark.parametrize("text, allergens", [
+    ("Saya alergi berat kacang", ["kacang"]), ("Alergi parah udang", ["udang"]), ("Alergi: kacang", ["kacang"]), ("ALERGI:KACANG", ["kacang"]),
+    ("Saya alergi kacang parah", ["kacang"]), ("Saya alergi banget sama kacang", ["kacang"]), ("Saya sangat alergi kacang", ["kacang"]),
+    ("Saya alergi kacang (parah banget)", ["kacang"]), ("Saya alergi kacang ya kak", ["kacang"]), ("Halo kak, saya alergi udang", ["udang"]),
+    ("Saya ada alergi udang", ["udang"]), ("Aku punya alergi seafood", ["seafood"]), ("Saya memang alergi susu", ["susu"]),
+    ("Saya alergi udang sama telur", ["udang", "telur"]), ("Alergi udang, telur sama kacang", ["udang", "telur", "kacang"]),
+    ("Alergi udang/cumi", ["udang", "cumi"]), ("Alergi udang + telur & susu", ["udang", "telur", "susu"]),
+    ('Saya alergi "kacang" 🥜', ["kacang"]), ("  SaYa   aLeRgI\tUdAnG  ,  TELUR !!!", ["udang", "telur"]),
+])
+def test_explicit_declaration_is_suggested_completely(text, allergens):
+    assert extract_dietary_allergens(text)["allergens"] == allergens, "The admin sees a missing or partial allergen list"
+
+
+@pytest.mark.parametrize("text, allergens", [
+    ("Alergi kacang. Saya tidak alergi berat kacang", ["kacang"]), ("Alergi kacang. Saya tidak sangat alergi kacang", ["kacang"]),
+    ("Alergi kacang. Saya ga alergi kacang parah", ["kacang"]), ("Alergi kacang. Saya ga ada alergi kacang kok", []),
+    ("Alergi udang. Saya ga alergi udang mentah", ["udang"]), ("Tolong tanpa kacang", []), ("Saya alergi susu sapi", []),
+    ("Saya alergi udang, kacang aman ga", ["udang"]), ("Saya alergi udang sama telur aman", ["udang"]),
+    ("Alergi udang atau telur", []), ("Budi alergi udang", []), ("Kak Budi alergi udang", []),
+])
+def test_ambiguous_words_never_add_or_remove_a_label(text, allergens):
+    assert extract_dietary_allergens(text)["allergens"] == allergens
