@@ -150,11 +150,13 @@ PY
 
 Jadikan temuan sebagai regresi permanen. Reproduksi dulu, tambahkan tes lawan yang harus tetap lulus, perbaiki lapisan penyebab, lalu ulangi kasus fokus dan seluruh suite. Jangan mengganti rubrik setelah melihat hasil. Jika aturan bisnis berubah, tandai baseline baru. Simpan hasil yang gagal dan yang lulus.
 
-Jalankan regresi offline secara terpisah. Suite OOC live sudah ada di [test_ooc_refusal.py](tests/test_ooc_refusal.py). Tes live yang dilewati tidak dihitung lulus.
+Jalankan regresi offline secara terpisah. Suite OOC live sudah ada di [test_ooc_refusal.py](tests/test_ooc_refusal.py). Tes itu bertanda `eval` dan hanya berjalan bila diminta.
 
 ```bash
+.venv/bin/pip install -r ae/requirements-dev.txt
 .venv/bin/python ae/tests/test_pipeline.py
-env -u LLM_BASE_URL -u LLM_API_KEY python3 -m pytest -q ae/tests/
+.venv/bin/python -m pytest -q ae/tests/
+.venv/bin/python -m pytest -q -m eval ae/tests/test_ooc_refusal.py  # butuh LLM_BASE_URL dan LLM_API_KEY
 git diff --check
 git status --short
 ```

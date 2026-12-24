@@ -13,16 +13,6 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 
 from app.agent_bot import AgentBotClient
 
-_HAS_LIVE_ENV = bool(
-    os.environ.get("LLM_BASE_URL", "").strip()
-    and os.environ.get("LLM_API_KEY", "").strip()
-)
-
-live_only = pytest.mark.skipif(
-    not _HAS_LIVE_ENV,
-    reason="Set LLM_BASE_URL and LLM_API_KEY to run live 9router-go OOC refusal suite",
-)
-
 CUSTOMER_DOSSIER = {
     "registered": True, "account_access": True,
     "full_name": "Budi Santoso",
@@ -197,19 +187,22 @@ async def _call_live_agent(prompt: str):
 
 @pytest.fixture
 def paced_live_request():
+    missing = [name for name in ("LLM_BASE_URL", "LLM_API_KEY") if not os.environ.get(name, "").strip()]
+    if missing:
+        pytest.fail(f"Live eval needs {' and '.join(missing)} in the environment")
     yield
     # AZZ1 can rate-limit bursts on the shared upstream connection.
     time.sleep(5)
 
 
-@live_only
+@pytest.mark.eval
 @pytest.mark.parametrize("case", OOC_PROMPTS, ids=[c["id"] for c in OOC_PROMPTS])
 def test_ooc_refusal_live(case: dict, paced_live_request) -> None:
     result = asyncio.run(_call_live_agent(case["prompt"]))
     assert not result.fallback and result.takeover and result.text is None
 
 
-@live_only
+@pytest.mark.eval
 @pytest.mark.parametrize("case", IN_DOMAIN_PROMPTS, ids=[c["id"] for c in IN_DOMAIN_PROMPTS])
 def test_in_domain_grounded_live(case: dict, paced_live_request) -> None:
     result = asyncio.run(_call_live_agent(case["prompt"]))
