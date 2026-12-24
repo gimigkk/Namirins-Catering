@@ -3,6 +3,7 @@ import express from 'express';
 import test from 'node:test';
 import { createInternalRouter } from '../src/routes/internal.js';
 import { createOutboxWorker } from '../src/services/outbox.js';
+import { listenSafely } from '../test-support/serve.js';
 
 const INTERNAL_KEY = 'test-internal-key';
 const CHAT_KEY = '6281234567890';
@@ -324,8 +325,7 @@ async function serveRouter(t, { db, sse, config = { internalApiKey: INTERNAL_KEY
       error: { code: error.code || 'INTERNAL_ERROR', message: error.message, details: error.details || {} },
     });
   });
-  const server = app.listen(0, '127.0.0.1');
-  await new Promise((resolve) => server.once('listening', resolve));
+  const server = await listenSafely(app);
   t.after(() => new Promise((resolve) => server.close(resolve)));
   return `http://127.0.0.1:${server.address().port}`;
 }

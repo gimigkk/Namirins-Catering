@@ -4,6 +4,7 @@ import express from 'express';
 import { createAdminSubsRouter } from '../src/routes/admin-subs.js';
 import { createAdminCustomersRouter } from '../src/routes/admin-customers.js';
 import { createAdminAuditRouter } from '../src/routes/admin-audit.js';
+import { listenSafely } from '../test-support/serve.js';
 
 const ADMIN_ID = '11111111-1111-4111-8111-111111111111';
 const SUB_ID = '22222222-2222-4222-8222-222222222222';
@@ -32,8 +33,7 @@ function createTestApp(router) {
 }
 
 async function serve(t, app) {
-  const server = app.listen(0, '127.0.0.1');
-  await new Promise((resolve) => server.once('listening', resolve));
+  const server = await listenSafely(app);
   t.after(() => new Promise((resolve) => server.close(resolve)));
   return `http://127.0.0.1:${server.address().port}`;
 }

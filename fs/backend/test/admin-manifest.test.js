@@ -4,6 +4,7 @@ import { setImmediate as flush } from 'node:timers/promises';
 import express from 'express';
 import { createAdminManifestRouter } from '../src/routes/admin-manifest.js';
 import { msUntilNextMidnightWib, startMidnightCron } from '../src/services/manifest.js';
+import { listenSafely } from '../test-support/serve.js';
 
 const passGuards = {
   requireAuth: (_req, _res, next) => next(),
@@ -69,8 +70,7 @@ function createTestApp(options) {
 }
 
 async function serve(t, app) {
-  const server = app.listen(0, '127.0.0.1');
-  await new Promise((resolve) => server.once('listening', resolve));
+  const server = await listenSafely(app);
   t.after(() => new Promise((resolve) => server.close(resolve)));
   return `http://127.0.0.1:${server.address().port}`;
 }

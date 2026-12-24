@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { listenSafely } from '../../fs/backend/test-support/serve.js';
 
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const BACKEND = path.join(ROOT, 'fs/backend');
@@ -40,8 +41,7 @@ export async function waitFor(description, probe, { timeout = 15_000, interval =
 }
 
 async function freePort() {
-  const server = net.createServer().listen(0, '127.0.0.1');
-  await once(server, 'listening');
+  const server = await listenSafely(net.createServer());
   const { port } = server.address();
   server.close();
   await once(server, 'close');
@@ -63,8 +63,7 @@ async function startStub(name, reply) {
     res.writeHead(status, { 'Content-Type': 'application/json', ...headers });
     return res.end(typeof body === 'string' ? body : JSON.stringify(body ?? {}));
   });
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
+  await listenSafely(server);
   stub.url = `http://127.0.0.1:${server.address().port}`;
   stub.close = () => { server.closeAllConnections(); server.close(); };
   return stub;
@@ -83,8 +82,7 @@ async function startDatabaseProxy(target) {
     }
     return client.pipe(upstream).pipe(client);
   });
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
+  await listenSafely(server);
   return {
     port: server.address().port,
     cut() { up = false; for (const socket of sockets) socket.destroy(); },
@@ -108,8 +106,7 @@ async function startRecorder(target) {
       res.writeHead(upstream.status, { 'Content-Type': 'application/json' }).end(text);
     } catch { req.socket.destroy(); }
   });
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
+  await listenSafely(server);
   return { exchanges, url: `http://127.0.0.1:${server.address().port}`, close() { server.closeAllConnections(); server.close(); } };
 }
 

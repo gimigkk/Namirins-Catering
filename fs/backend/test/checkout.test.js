@@ -10,6 +10,7 @@ import { createPool } from '../src/db/pool.js';
 import { migrate } from '../src/db/migrate.js';
 import { detectImageMime, generateReferenceCode } from '../src/services/payment-proof.js';
 import { todayWib } from '../src/services/wib.js';
+import { listenSafely } from '../test-support/serve.js';
 
 const JPEG_BYTES = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0xff, 0xd9]);
 const PNG_BYTES = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52]);
@@ -80,8 +81,7 @@ test('checkout payment lifecycle end-to-end on PostgreSQL 16', async (t) => {
   `);
 
   const app = createApp(database, testConfig);
-  server = app.listen(0, '127.0.0.1');
-  await new Promise((resolve) => server.once('listening', resolve));
+  server = await listenSafely(app);
   const base = `http://127.0.0.1:${server.address().port}/api/v1`;
   const cookieFor = (user) => {
     const token = jwt.sign({}, testConfig.jwtSecret, { subject: user.id, algorithm: 'HS256', expiresIn: 3600 });

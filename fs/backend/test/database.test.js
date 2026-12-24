@@ -18,6 +18,7 @@ import { seed } from '../src/db/seed.js';
 import { inTransaction, finalizeSession } from '../src/services/deliveries.js';
 import { reconcileAnalytics, enqueueFinalization, refreshNextSnapshot, enqueueSnapshotRevision } from '../src/services/analytics-snapshots.js';
 import { operationalHistoryDays, scheduleForecast, runNextForecast, enqueueManualForecast } from '../src/services/analytics-forecast.js';
+import { listenSafely } from '../test-support/serve.js';
 
 const tables = ['ai_decision_logs', 'app_config', 'catering_deliveries', 'chat_messages', 'ds_actual_snapshots', 'ds_analytics_refresh_jobs', 'ds_demand_forecasts', 'ds_forecast_editions', 'ds_forecast_evaluations', 'ds_forecast_jobs', 'ds_skip_metrics', 'hitl_drafts', 'outbox_messages', 'packages', 'phone_otps', 'subscription_payments', 'subscriptions', 'users'];
 const input = {
@@ -476,8 +477,7 @@ test('PostgreSQL 16 foundation', async (t) => {
       db: database, guards: { requireAdmin(req, res, next) { req.user = admin; next(); } },
       sse: { publish: type => events.push(type) },
     }));
-    const server = app.listen(0, '127.0.0.1');
-    await new Promise(resolve => server.once('listening', resolve));
+    const server = await listenSafely(app);
     t.after(() => new Promise(resolve => server.close(resolve)));
     const post = async (path, body) => fetch('http://127.0.0.1:' + server.address().port + path, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Internal-Api-Key': 'test' },
@@ -570,8 +570,7 @@ test('PostgreSQL 16 foundation', async (t) => {
   });
 
   await t.test('health checks the real database and reports its later failure', async () => {
-    const server = createApp(database).listen(0, '127.0.0.1');
-    await new Promise((resolve) => server.once('listening', resolve));
+    const server = await listenSafely(createApp(database));
     try {
       const healthUrl = `http://127.0.0.1:${server.address().port}/api/v1/health`;
       assert.equal((await fetch(healthUrl)).status, 200);

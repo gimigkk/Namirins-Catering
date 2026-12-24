@@ -8,6 +8,7 @@ import { createApp } from '../src/app.js';
 import { testConfig } from '../src/config.js';
 import { migrate } from '../src/db/migrate.js';
 import { createPool } from '../src/db/pool.js';
+import { listenSafely } from './serve.js';
 
 export const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
 
@@ -32,8 +33,7 @@ export async function createDatabase(t, { migrated = true } = {}) {
 
 /** Serve an Express app on an ephemeral port. */
 export async function listen(t, app) {
-  const server = app.listen(0, '127.0.0.1');
-  await new Promise((resolve, reject) => server.once('listening', resolve).once('error', reject));
+  const server = await listenSafely(app);
   t.after(async () => {
     app.locals?.sse?.close();
     server.closeAllConnections();

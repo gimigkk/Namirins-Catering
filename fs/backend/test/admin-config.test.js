@@ -4,6 +4,7 @@ import test from 'node:test';
 import { createAdminConfigRouter } from '../src/routes/admin-config.js';
 import { createAdminWaRouter } from '../src/routes/admin-wa.js';
 import { createAeClient } from '../src/services/ae-client.js';
+import { listenSafely } from '../test-support/serve.js';
 
 const allow = (_req, _res, next) => next();
 const guards = { requireAuth: allow, requireAdmin: allow };
@@ -43,8 +44,7 @@ async function serve(t, router) {
       },
     });
   });
-  const server = app.listen(0, '127.0.0.1');
-  await new Promise((resolve) => server.once('listening', resolve));
+  const server = await listenSafely(app);
   t.after(() => new Promise((resolve) => server.close(resolve)));
   return `http://127.0.0.1:${server.address().port}`;
 }
