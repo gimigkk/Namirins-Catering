@@ -51,7 +51,8 @@ e2e() { database; bundle; (cd fs/frontend && npx playwright test); }
 security() {
   (cd fs/backend && npm audit --audit-level=high)
   (cd fs/frontend && npm audit --audit-level=high)
-  "$python" -m pip_audit --progress-spinner off -r ae/requirements.txt -r ds/forecasting/requirements.txt
+  # No fixed LightGBM exists. The flaw needs a hostile model file, and tests/security/static.test.mjs keeps us from loading any.
+  "$python" -m pip_audit --progress-spinner off --ignore-vuln CVE-2026-92786 -r ae/requirements.txt -r ds/forecasting/requirements.txt
   if command -v gitleaks >/dev/null; then gitleaks git --no-banner --redact .
   elif [[ -z ${CI:-} ]]; then echo 'NOT RUN: gitleaks is not installed (CI runs it in a container)' >&2; fi
   database; bundle

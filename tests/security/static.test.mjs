@@ -25,6 +25,12 @@ test('only fs-api can reach PostgreSQL', () => {
   assert.doesNotMatch(read('ds/allergens/allergen_ner.py'), /^\s*(import|from)\s+(?!re\b)/m);
 });
 
+test('the forecast never loads a LightGBM model from a file or text (CVE-2026-92786 has no fixed release)', () => {
+  const sources = tracked.filter((file) => /^(ds|ae)\/.*\.py$/.test(file)).map(read).join('\n');
+  assert.match(sources, /lgb\.train\(/, 'the forecast no longer uses LightGBM: drop this test and the audit exception');
+  assert.doesNotMatch(sources, /model_file\s*=|model_str\s*=|model_from_string|init_model\s*=|pred_contrib/);
+});
+
 test('production services publish no host ports and hard-disable the OTP bypass', () => {
   for (const file of ['docker-compose.yml', 'docker-compose.coolify.yml', 'docker-compose.ae.coolify.yml']) assert.doesNotMatch(read(file), /^\s+ports:/m, `${file} exposes a private service`);
   assert.match(read('docker-compose.yml'), /DEV_OTP_BYPASS: 'false'/);
