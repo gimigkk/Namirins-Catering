@@ -401,6 +401,12 @@ export function createInternalRouter({ db, config, sse } = {}) {
       );
       const maxTurnId = watermark?.max_id == null ? 0 : Number(watermark.max_id);
       if (lastTurnId !== maxTurnId) return { ignored_stale: true };
+      // Every processed turn leaves a decision log, so a second ingest of it is an AE retry.
+      const { rows: processed } = await client.query(
+        'SELECT 1 FROM ai_decision_logs WHERE chat_key = $1 AND last_turn_id >= $2 LIMIT 1',
+        [chatKey, lastTurnId],
+      );
+      if (processed.length) return { ignored_stale: true };
 
       const { rows: [customer] } = await client.query('SELECT id FROM users WHERE phone = $1', [chatKey]);
       const customerId = customer?.id ?? null;
@@ -456,7 +462,7 @@ export function createInternalRouter({ db, config, sse } = {}) {
         if (openDraft) {
           const { rows: [updated] } = await client.query(
             `UPDATE hitl_drafts
-             SET wa_chat_id = $1, customer_id = $2, status = $3, version = version + 1,
+             SET wa_chat_id = $1, customer_id = COALESCE($2, customer_id), status = $3, version = version + 1,
                  last_turn_id = $4, ai_action = $5, target_slots = $6::jsonb, rejected_slots = $7::jsonb,
                  target_session = $8, package_tier = $9, dietary_notes = $10, allergens = $11::text[],
                  risk_flag = $12, confidence = $13, retraction_hint = FALSE,
