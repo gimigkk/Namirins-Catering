@@ -1,0 +1,84 @@
+# Disposable test services. Default: only PostgreSQL 16 in memory, on an ephemeral port.
+# Profile "images": the production images behind the unmodified infra/Caddyfile.
+name: namirims-test
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    command: [postgres, -c, fsync=off, -c, synchronous_commit=off, -c, max_connections=200]
+    environment:
+      POSTGRES_USER: namirims
+      POSTGRES_DB: namirims
+      POSTGRES_PASSWORD: ci-test-password
+    ports: ['127.0.0.1::5432']
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U namirims -d namirims']
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    profiles: [images]
+    build: &fs-image
+      context: .
+      dockerfile: fs/backend/Dockerfile
+    command: [node, src/db/ensure-schema.js]
+    environment: &fs-env
+      NODE_ENV: production
+      DATABASE_URL: postgresql://namirims:ci-test-password@postgres:5432/namirims
+      JWT_SECRET: compose-test-secret-of-32-characters
+      INTERNAL_API_KEY: compose-test-internal-key
+      AE_API_URL: http://ae-api:8000
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  fs-api:
+    profiles: [images]
+    build: *fs-image
+    environment: *fs-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: [CMD, node, -e, 'fetch("http://127.0.0.1:4000/api/v1/health").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))']
+      interval: 2s
+      retries: 30
+    mem_limit: 1g
+
+  ae-api:
+    profiles: [images]
+    build:
+      context: .
+      dockerfile: ae/Dockerfile
+    environment:
+      INTERNAL_API_KEY: compose-test-internal-key
+      FS_API_URL: http://fs-api:4000
+      WHATSAPP_HOOK_HMAC_KEY: compose-test-hmac-key
+      WAHA_DRY_RUN: 'true'
+      # Unreachable on purpose: the site must work with the model and the LLM offline.
+      LLAMA_SERVER_URL: http://127.0.0.1:9
+      LLM_BASE_URL: http://127.0.0.1:9
+      LLM_API_KEY: compose-test-llm-key
+    depends_on:
+      fs-api: { condition: service_healthy }
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 2s
+      timeout: 8s
+      retries: 30
+    mem_limit: 512m
+
+  caddy:
+    profiles: [images]
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
+    ports: ['127.0.0.1::80']
+    depends_on:
+      fs-api: { condition: service_healthy }
+      ae-api: { condition: service_healthy }
+    healthcheck:
+      test: [CMD, wget, -qO-, 'http://127.0.0.1/api/v1/health']
+      interval: 2s
+      retries: 30
+    mem_limit: 128m
