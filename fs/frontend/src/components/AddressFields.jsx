@@ -93,14 +93,15 @@ export function AddressFields({
         {isOther ? (
           <div>
             <label htmlFor={`${idPrefix}-custom-cluster`} className="block text-xs font-bold text-[#56332a] mb-1">
-              Nama Area / Tempat {required ? <span className="text-[#741422]">*</span> : null}
+              Nama Area / Tempat <span className="text-[#741422]">*</span>
             </label>
             <input
               ref={customClusterRef}
               id={`${idPrefix}-custom-cluster`}
               type="text"
               maxLength={64}
-              required={required}
+              required
+              pattern=".*\S.*"
               value={customCluster}
               onChange={(e) => set({ customCluster: e.target.value })}
               placeholder="Contoh: Apartemen, Perumahan, Kantor"

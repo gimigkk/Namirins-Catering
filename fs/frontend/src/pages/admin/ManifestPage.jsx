@@ -26,10 +26,10 @@ const STATUS_LABELS = {
 };
 
 const SOURCE_LABELS = {
+  SYSTEM: 'Sistem',
   WEB_PORTAL: 'Portal Mahasiswa',
-  HITL_APPROVED: 'Antrean WhatsApp',
+  HITL_WA: 'Antrean WhatsApp',
   ADMIN_MANUAL: 'Ubah manual Admin',
-  SYSTEM_CRON: 'Otomatis sistem',
 };
 
 function defaultSessionForNow() {
@@ -119,6 +119,7 @@ export function ManifestPage({
   deliveries,
   isPreviewMode,
   uiState = 'ready',
+  dayState = 'ready',
   onBack,
   onRetryLoad,
   onChangeDate,
@@ -133,6 +134,7 @@ export function ManifestPage({
   const [statusError, setStatusError] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [finalizing, setFinalizing] = useState(false);
+  const [finalizeError, setFinalizeError] = useState('');
   const [copied, setCopied] = useState(false);
   const [showDelivered, setShowDelivered] = useState(false);
   const [showNotCooked, setShowNotCooked] = useState(false);
@@ -281,9 +283,12 @@ export function ManifestPage({
 
   async function handleFinalize() {
     setFinalizing(true);
+    setFinalizeError('');
     try {
       await onFinalizeSession(date, session);
       setConfirmOpen(false);
+    } catch (err) {
+      setFinalizeError(err.message);
     } finally {
       setFinalizing(false);
     }
@@ -314,21 +319,20 @@ export function ManifestPage({
     );
   }
 
-  if (uiState === 'error') {
-    return (
-      <div className="surface-card p-6 space-y-3" role="alert">
-        <h1 className="text-lg font-semibold text-[#351513]">Daftar masak gagal dimuat</h1>
-        <p className="text-sm text-[#73554a]">
-          Gagal mengambil daftar porsi dari server. Periksa koneksi lalu coba muat ulang.
-        </p>
-        {onRetryLoad && (
-          <button type="button" onClick={onRetryLoad} className="btn-primary-blue">
-            Muat Ulang
-          </button>
-        )}
-      </div>
-    );
-  }
+  const loadError = (
+    <div className="surface-card p-6 space-y-3" role="alert">
+      <h2 className="text-lg font-semibold text-[#351513]">Daftar masak gagal dimuat</h2>
+      <p className="text-sm text-[#73554a]">
+        Gagal mengambil daftar porsi dari server. Periksa koneksi lalu coba muat ulang.
+      </p>
+      {onRetryLoad && (
+        <button type="button" onClick={onRetryLoad} className="btn-primary-blue">
+          Muat Ulang
+        </button>
+      )}
+    </div>
+  );
+  if (uiState === 'error') return loadError;
 
   const notCookedMeta = [
     skippedRows.length > 0 ? `${skippedRows.length} skip` : '',
@@ -424,7 +428,10 @@ export function ManifestPage({
         </div>
       </div>
 
-      <div className="manifest-workspace">
+      {/* Never present an unknown day as a day without cooking. */}
+      {dayState === 'error' ? loadError : dayState === 'loading' ? (
+        <p className="surface-card p-6 text-sm text-[#73554a]" role="status">Memuat daftar masak...</p>
+      ) : <div className="manifest-workspace">
         {/* Level 2: Prep Summary & Allergen Safety */}
         <div className="manifest-summary-col">
           <section
@@ -762,7 +769,7 @@ export function ManifestPage({
               <button
                 type="button"
                 disabled={finalizing || scheduledRows.length === 0}
-                onClick={() => setConfirmOpen(true)}
+                onClick={() => { setFinalizeError(''); setConfirmOpen(true); }}
                 className="btn-primary-blue text-sm"
               >
                 <IconCheckCircle className="w-5 h-5 shrink-0" />
@@ -784,7 +791,7 @@ export function ManifestPage({
             )}
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* Row Status Override Modal */}
       <Modal
@@ -854,6 +861,7 @@ export function ManifestPage({
             <strong>Terkirim</strong> dan langganan yang kuotanya habis otomatis ditandai selesai.
             Aksi ini tidak bisa dibatalkan sekaligus.
           </p>
+          {finalizeError && <p role="alert" className="text-sm font-semibold text-[#C42424]">{finalizeError}</p>}
           <div className="flex justify-end gap-2">
             <button
               type="button"

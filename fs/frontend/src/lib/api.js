@@ -28,6 +28,15 @@ export function extractApiError(error, fallback = 'Terjadi gangguan saat menghub
   return error?.message || fallback;
 }
 
+// Signing in and the session check answer 401 by design. Anywhere else it means the session has ended.
+export function onSessionExpired(callback) {
+  const id = apiClient.interceptors.response.use(undefined, (error) => {
+    if (error.response?.status === 401 && !error.config?.url?.startsWith('/auth/')) callback();
+    return Promise.reject(error);
+  });
+  return () => apiClient.interceptors.response.eject(id);
+}
+
 // Public & Health
 export const api = {
   getHealth: () => apiClient.get('/health'),

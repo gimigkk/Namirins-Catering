@@ -93,17 +93,23 @@ export function CustomersAnalyticsPage({
     if (!editingCustomer && !phone.trim()) return;
     setSavingCustomer(true);
     setCustomerFormError('');
-    const payload = {
+    let payload = {
       full_name: fullName.trim(),
       phone: phone.trim(),
       dorm_cluster: dormCluster,
-      room_detail: roomDetail.trim() || dormCluster,
+      room_detail: roomDetail.trim(),
       dietary_notes: dietaryNotes.trim(),
       allergens,
     };
+    // Send only what the admin changed, so an address the customer just updated is not put back.
+    if (editingCustomer) {
+      payload = Object.fromEntries(Object.entries(payload)
+        .filter(([key, value]) => String(value) !== String(editingCustomer[key] ?? '')));
+    }
+    if (payload.room_detail === '') payload.room_detail = dormCluster;
     try {
       if (editingCustomer) {
-        await onEditCustomer(editingCustomer.id, payload);
+        if (Object.keys(payload).length) await onEditCustomer(editingCustomer.id, payload);
       } else {
         await onAddCustomer(payload);
       }
