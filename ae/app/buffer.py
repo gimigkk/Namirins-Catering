@@ -167,6 +167,10 @@ class LivingBuffer:
         """Queue debounced inference; short-circuit immediately on duplicate wamid."""
         if turn_resp.get("duplicate"):
             return {"queued": False, "duplicate": True}
+        # persist_turn calls can finish out of order. The newer snapshot already contains the older turn.
+        newest = self._contexts.get(chat_key)
+        if newest and turn_resp["turn_id"] < newest["last_turn_id"]:
+            return {"queued": False, "duplicate": False}
 
         epoch = self._epochs.get(chat_key, 0) + 1
         self._epochs[chat_key] = epoch
