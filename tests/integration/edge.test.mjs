@@ -39,6 +39,14 @@ test('Caddy edge', async (t) => {
     assert.deepEqual(stack.sentTexts(), [], 'a request through the edge sent a WhatsApp message');
   });
 
+  await t.test('an explicit rule blocks the private API, so a new proxy rule cannot expose it by accident', async () => {
+    for (const target of ['/internal', '/internal/', '/internal/chat/turns', '/INTERNAL/chat/turns', '/%69nternal/chat/turns', '//internal/chat/turns', '/api/v1/../../internal/chat/turns']) {
+      const { status, text } = await raw(target);
+      // Without the rule the web root would answer with the 404 page.
+      assert.deepEqual([status, text], [404, ''], `${target} fell through to the rules below the block`);
+    }
+  });
+
   await t.test('AI routes: docs are public, inference needs the key, everything else is hidden', async () => {
     assert.equal((await raw('/ai/docs')).status, 200);
     const spec = JSON.parse((await raw('/ai/openapi.json')).text);
