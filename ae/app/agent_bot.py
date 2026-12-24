@@ -6,6 +6,7 @@ from dataclasses import replace
 from datetime import datetime, time as dt_time
 import json
 import logging
+import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 import httpx
@@ -104,12 +105,9 @@ def _parse_hhmm(raw: Any) -> Optional[dt_time]:
     text = str(raw or "").strip()
     if text == "24:00":
         return dt_time(23, 59, 59, 999999)
-    parts = text.split(":")
-    if len(parts) < 2:
-        return None
+    match = re.fullmatch(r"([0-9]{1,2}):([0-9]{2})", text)
     try:
-        hour, minute = int(parts[0]), int(parts[1])
-        return dt_time(hour, minute)
+        return dt_time(int(match[1]), int(match[2])) if match else None
     except ValueError:
         return None
 
@@ -126,7 +124,7 @@ def _parse_days(raw_days: Any) -> set[int]:
 
 
 def _rule_matches_wib(dt: datetime, rule: Dict[str, Any]) -> bool:
-    if not rule.get("enabled", True):
+    if rule.get("enabled") is False:
         return False
     days = _parse_days(rule.get("days"))
     if not days:
