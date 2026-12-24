@@ -76,12 +76,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: '3.13', cache: pip, cache-dependency-path: ds/requirements.txt }
+        with: { python-version: '3.13', cache: pip, cache-dependency-path: 'ds/requirements*.txt' }
       - uses: actions/setup-node@v4
         with: { node-version: '20', cache: npm, cache-dependency-path: fs/backend/package-lock.json }
       - run: npm ci
         working-directory: fs/backend
-      - run: pip install -r ds/requirements.txt
+      - run: pip install -r ds/requirements-dev.txt
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends postgresql-client-16
       - run: scripts/test-all.sh ds
 
   integration-contracts:

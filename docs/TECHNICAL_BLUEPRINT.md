@@ -902,7 +902,7 @@ namirims-catering/                  # Private GitHub Monorepo (~15-20 MB zipped;
 │   ├── DATA_DICTIONARY.md          # Dataset schema, synthetic generation notes & limitations
 │   ├── allergens/
 │   │   └── allergen_ner.py         # Pure-Python stdlib Contract 5 extractor (imported directly by ae-api)
-│   ├── requirements.txt            # Isolated notebook and test dependencies
+│   ├── requirements.txt            # Isolated notebook dependencies (tests: requirements-dev.txt)
 │   ├── seed_analytics.sql          # Idempotent upsert into ds_demand_forecasts & ds_skip_metrics
 │   ├── data_privat/               # Local client workbook and raw CSV excluded from Git
 │   ├── data_public/

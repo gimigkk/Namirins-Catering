@@ -15,7 +15,7 @@ Usage: scripts/test-all.sh SUITE...
   images       build the production images and run the acceptance script against them (Docker)
   all          everything above except images
 Set DATABASE_URL to a disposable PostgreSQL 16 server (CREATEDB). Without it, Docker starts a temporary one.
-AE_PYTHON selects the Python that has ae/requirements-dev.txt and ds/requirements.txt installed.
+AE_PYTHON selects the Python that has ae/requirements-dev.txt and ds/requirements-dev.txt installed.
 TEXT
   exit 2
 }
