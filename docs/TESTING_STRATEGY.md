@@ -18,6 +18,8 @@ What is tested, where, and what testing cannot protect. Run everything with [`sc
 
 Rules: PostgreSQL is always real, because locks, partial indexes and constraints carry the business rules. Only WhatsApp, llama-server, 9router and Google are stubbed. Time is injected, never waited for. Components are tested in Playwright and not in a second jsdom stack: the risks here are focus, layout, cookies and SSE, which jsdom does not reproduce.
 
+`npm run test:coverage --prefix fs/backend` fails below 90% lines and branches in `services` and `middleware`, or below 85% in all of `src`. `ae` fails below 90% in `ae/app`. On a busy machine set `TEST_CONCURRENCY=1`. Random meal histories print their seed: repeat one with `MEALS_SEED=<seed>`.
+
 ## 2. fs-api route matrix
 
 Every route also returns `400` for malformed JSON, `413` above 32 KiB (3 MiB for proofs) and the Contract 4 envelope for every error. `/api/v1/admin/*` answers `401` without a session and `403` to a student. `/api/v1/student/*` answers `401` without a session and `403` to an admin. `/internal/*` answers `401` without the key and is `404` through Caddy. `tests/security` fails if a route exists in code but not here.
@@ -121,6 +123,10 @@ Found by running the Blueprint DDL and the migrations side by side (`tests/integ
 | Outbox polls every 2 s | 5 s | Replies start up to 3 s later |
 | `infra/Dockerfile.caddy`, `infra/backup_pg.sh` | `infra/Dockerfile`, `scripts/backup-db.sh` | |
 | Private repository | Public on GitHub | Playbook compliance |
+| `PATCH /admin/deliveries/:id` may set any status | Undefined: skipping the last scheduled meal by hand leaves an `ACTIVE` order without meals, and rescheduling a meal of an `EXHAUSTED` order creates one the student cannot skip | The order looks wrong to student and admin until edited again |
+| `otp/request` allows 10 requests per 15 min per IP, proof upload 20 | Works as written, but a whole dormitory can share one public IP | An evening rush can lock out new students on dorm Wi-Fi |
+
+One Blueprint sentence was changed together with its fix and needs the same sign-off: a password reset no longer waits for the WhatsApp send, because the waiting time revealed which numbers have an account.
 
 ## 6. What testing cannot prevent
 
