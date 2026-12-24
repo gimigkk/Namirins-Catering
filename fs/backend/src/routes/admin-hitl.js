@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import bcrypt from 'bcrypt';
 import express from 'express';
 import Joi from 'joi';
+import { markExhaustedIfDone } from '../services/deliveries.js';
 import {
   isSlotBeforeCutoff,
   normalizeTargetSlots,
@@ -512,6 +513,7 @@ async function applyBatch(client, draft, actions, adminId) {
             count: item.compensation_quota, excludedSlot, source: 'HITL_WA',
           });
         }
+        await markExhaustedIfDone(client, row.subscription_id);
       }
     }
     if (item.action === 'UPDATE_DIETARY') await updateDietary(client, customerId, item);
