@@ -11,7 +11,9 @@ export async function listenSafely(app) {
       const server = app.listen(0, '127.0.0.1');
       await once(server, 'listening');
       if (server.address().port > 10080) return server;
-      refused.push(server); // stays open until the end, so the next attempt gets another port
+      // Keep the port taken, so that the next attempt gets another one. A bare server has to let go of it first.
+      if (server === app) await new Promise((resolve) => server.close(resolve));
+      else refused.push(server);
     }
   } finally {
     for (const server of refused) server.close();

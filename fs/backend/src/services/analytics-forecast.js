@@ -44,15 +44,15 @@ export async function enqueueManualForecast(db, requestKey, now = new Date()) {
   });
 }
 
-export function runDs(command, payload) {
+export function runDs(command, payload, { signal, start = spawn } = {}) {
   const dockerPython = '/opt/ds-venv/bin/python';
   const inImage = existsSync(dockerPython);
   const root = fileURLToPath(new URL(inImage ? '../../' : '../../../../', import.meta.url));
   const localVenvPython = fileURLToPath(new URL('../../../../.venv/bin/python', import.meta.url));
   const pythonBin = inImage ? dockerPython : (existsSync(localVenvPython) ? localVenvPython : 'python3');
   return new Promise((resolve, reject) => {
-    const child = spawn(pythonBin, ['-m', 'ds.forecasting.runner', command], {
-      cwd: root, env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: '/tmp', MPLCONFIGDIR: '/tmp' }, stdio: ['pipe', 'pipe', 'pipe'],
+    const child = start(pythonBin, ['-m', 'ds.forecasting.runner', command], {
+      cwd: root, env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: '/tmp', MPLCONFIGDIR: '/tmp' }, stdio: ['pipe', 'pipe', 'pipe'], signal, killSignal: 'SIGKILL',
     });
     let output = '', settled = false;
     const finish = (error, result) => {
