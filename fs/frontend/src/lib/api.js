@@ -107,6 +107,7 @@ export const api = {
     apiClient.post('/admin/wa/pair-code', { phone_number: normalizePhone(phoneNumber) }),
   getWaQr: () => apiClient.get('/admin/wa/qr'),
   getWaStatus: () => apiClient.get('/admin/wa/status'),
+  logoutWa: () => apiClient.post('/admin/wa/logout'),
 
   // Admin DS Analytics
   getDemandForecast: (params = {}) => apiClient.get('/admin/analytics/forecast', { params }),

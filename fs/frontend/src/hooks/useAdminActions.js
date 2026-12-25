@@ -221,17 +221,32 @@ export function useAdminActions({
 
   async function handleRefreshWaStatus() {
     if (!isPreviewMode) {
-      const [st, qr] = await Promise.allSettled([api.getWaStatus(), api.getWaQr()]);
-      setWaQrData(qr.status === 'fulfilled' && qr.value.data?.data ? qr.value.data : null);
-      setWaUnavailable(st.status !== 'fulfilled');
-      if (st.status === 'fulfilled') {
-        setConfig((prev) => ({ ...prev, wa_status: st.value.data }));
+      try {
+        const st = await api.getWaStatus();
+        const nextStatus = st.data;
+        setWaUnavailable(false);
+        setConfig((prev) => ({ ...prev, wa_status: nextStatus }));
+        if (nextStatus?.status === 'WORKING') {
+          setWaQrData(null);
+        } else if (nextStatus?.status === 'SCAN_QR_CODE') {
+          try {
+            const qr = await api.getWaQr();
+            setWaQrData(qr.data?.data ? qr.data : null);
+          } catch {
+            setWaQrData(null);
+          }
+        } else {
+          setWaQrData(null);
+        }
         showToast('Status WAHA diperbarui.', 'info');
-      } else {
-        showToast(extractApiError(st.reason, 'Status WhatsApp gagal dimuat.'), 'error');
+      } catch (err) {
+        setWaQrData(null);
+        setWaUnavailable(true);
+        showToast(extractApiError(err, 'Status WhatsApp gagal dimuat.'), 'error');
       }
       return;
     }
+    setWaQrData(null);
     setConfig((prev) => ({
       ...prev,
       wa_status:
@@ -240,6 +255,38 @@ export function useAdminActions({
           : { status: 'WORKING', me_phone: '6281200001234' },
     }));
     showToast('Status WAHA diperbarui (simulasi pratinjau).', 'info');
+  }
+
+  async function handleRefreshWaQr() {
+    if (isPreviewMode) return false;
+    try {
+      const qr = await api.getWaQr();
+      setWaQrData(qr.data?.data ? qr.data : null);
+      return Boolean(qr.data?.data);
+    } catch {
+      setWaQrData(null);
+      return false;
+    }
+  }
+
+  async function handleLogoutWa() {
+    if (!isPreviewMode) {
+      try {
+        const { data } = await api.logoutWa();
+        setWaQrData(null);
+        setWaUnavailable(false);
+        setConfig((prev) => ({ ...prev, wa_status: { status: data?.status || 'STOPPED', me_phone: null } }));
+        showToast('Koneksi WhatsApp Dapur diputuskan.', 'info');
+      } catch (err) {
+        const msg = extractApiError(err, 'Gagal memutuskan koneksi WhatsApp.');
+        showToast(msg, 'error');
+        throw new Error(msg);
+      }
+      return;
+    }
+    setWaQrData(null);
+    setConfig((prev) => ({ ...prev, wa_status: { status: 'STOPPED', me_phone: null } }));
+    showToast('Koneksi WhatsApp Dapur diputuskan (simulasi).', 'info');
   }
 
   async function handleChangeDeliveryStatus(deliveryId, status) {
@@ -388,6 +435,8 @@ export function useAdminActions({
     handleUpdateConfig,
     handleRequestPairCode,
     handleRefreshWaStatus,
+    handleRefreshWaQr,
+    handleLogoutWa,
     handleChangeDeliveryStatus,
     handleFinalizeSession,
     handleAddCustomer,

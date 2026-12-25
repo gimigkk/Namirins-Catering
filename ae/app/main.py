@@ -259,3 +259,11 @@ async def wa_status() -> Dict[str, Any]:
         return await waha_client.get_status()
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"WAHA status failed: {exc}") from exc
+
+
+@app.post("/internal/wa/logout", dependencies=[Depends(verify_internal_api_key)], include_in_schema=False)
+async def wa_logout() -> Dict[str, Any]:
+    try:
+        return await waha_client.logout()
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"WAHA logout failed: {exc}") from exc

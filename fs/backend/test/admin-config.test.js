@@ -197,8 +197,19 @@ test('admin WA proxy normalizes phone and passes through AE payloads', async (t)
     async getStatus() {
       return { status: 'WORKING', me_phone: '628123456789', ignored: true };
     },
+    async logout() {
+      calls.push('logout');
+      return { status: 'STOPPED', me_phone: null };
+    },
   };
-  const base = await serve(t, createAdminWaRouter({ guards, ae }));
+  const dbQueries = [];
+  const sseEvents = [];
+  const base = await serve(t, createAdminWaRouter({
+    guards,
+    ae,
+    db: { query: async (sql, params) => { dbQueries.push({ sql, params }); } },
+    sse: { publish: (type, payload) => { sseEvents.push({ type, payload }); } },
+  }));
 
   const pair = await send(`${base}/api/v1/admin/wa/pair-code`, 'POST', {
     phone_number: '0812-3456-7890',
@@ -221,19 +232,28 @@ test('admin WA proxy normalizes phone and passes through AE payloads', async (t)
   const status = await fetch(`${base}/api/v1/admin/wa/status`);
   assert.equal(status.status, 200);
   assert.deepEqual(await status.json(), { status: 'WORKING', me_phone: '628123456789' });
+
+  const logout = await send(`${base}/api/v1/admin/wa/logout`, 'POST');
+  assert.equal(logout.status, 200);
+  assert.deepEqual(await logout.json(), { status: 'STOPPED', me_phone: null });
+  assert.deepEqual(calls, ['6281234567890', 'logout']);
+  assert.equal(dbQueries.length, 1);
+  assert.equal(sseEvents.length, 1);
+  assert.equal(sseEvents[0].type, 'wa.status');
 });
 
 test('admin WA proxy maps AE unavailability to a stable 503 error', async (t) => {
   const unavailable = async () => {
     throw Object.assign(new Error('down'), { status: 503, code: 'AE_UNAVAILABLE', details: {} });
   };
-  const ae = { requestPairCode: unavailable, getQr: unavailable, getStatus: unavailable };
+  const ae = { requestPairCode: unavailable, getQr: unavailable, getStatus: unavailable, logout: unavailable };
   const base = await serve(t, createAdminWaRouter({ guards, ae }));
 
   for (const [path, method, body] of [
     ['/wa/pair-code', 'POST', { phone_number: '08123456789' }],
     ['/wa/qr', 'GET'],
     ['/wa/status', 'GET'],
+    ['/wa/logout', 'POST'],
   ]) {
     const response = await send(`${base}/api/v1/admin${path}`, method, body);
     assert.equal(response.status, 503);
@@ -266,6 +286,7 @@ test('AE client sends contract requests with internal key and parses JSON', asyn
     '/internal/wa/pair-code': { code: 'ABCD-ABCD' },
     '/internal/wa/qr': { mimetype: 'image/png', data: 'abc' },
     '/internal/wa/status': { status: 'WORKING', me_phone: '628111111111' },
+    '/internal/wa/logout': { status: 'STOPPED', me_phone: null },
     '/health': { status: 'ok', llama_ok: true, waha_status: 'WORKING' },
   };
   const originalFetch = globalThis.fetch;
@@ -288,8 +309,9 @@ test('AE client sends contract requests with internal key and parses JSON', asyn
   assert.deepEqual(await client.requestPairCode('628111111111'), payloads['/internal/wa/pair-code']);
   assert.deepEqual(await client.getQr(), payloads['/internal/wa/qr']);
   assert.deepEqual(await client.getStatus(), payloads['/internal/wa/status']);
+  assert.deepEqual(await client.logout(), payloads['/internal/wa/logout']);
   assert.deepEqual(await client.health(), payloads['/health']);
-  assert.equal(calls.length, 5);
+  assert.equal(calls.length, 6);
 
   assert.equal(calls[0].url, 'http://ae-api:8000/internal/wa/send');
   assert.equal(calls[0].options.method, 'POST');
@@ -304,7 +326,9 @@ test('AE client sends contract requests with internal key and parses JSON', asyn
   assert.equal(calls[2].url, 'http://ae-api:8000/internal/wa/qr');
   assert.equal(calls[2].options.method, 'GET');
   assert.equal(calls[3].url, 'http://ae-api:8000/internal/wa/status');
-  assert.equal(calls[4].url, 'http://ae-api:8000/health');
+  assert.equal(calls[4].url, 'http://ae-api:8000/internal/wa/logout');
+  assert.equal(calls[4].options.method, 'POST');
+  assert.equal(calls[5].url, 'http://ae-api:8000/health');
 });
 
 test('AE client maps network, timeout, HTTP and JSON failures to AE_UNAVAILABLE', async (t) => {

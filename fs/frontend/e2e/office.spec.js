@@ -181,18 +181,18 @@ test.describe('bot settings', () => {
 
   test('a connected WhatsApp shows its number, and a real QR code only when the server sent one', async ({ page, admin, control }) => {
     await open(page);
-    const card = page.getByRole('region', { name: 'Koneksi WhatsApp (WAHA)' });
+    const card = page.getByRole('region', { name: 'WhatsApp Dapur' });
     await expect(card.getByRole('img')).toHaveCount(0);
-    await card.getByRole('button', { name: 'Segarkan' }).click();
-    await expect(card).toContainText('Terhubung, 6281299990000');
+    await card.getByRole('button', { name: 'Cek status' }).click();
+    await expect(card).toContainText('6281299990000');
     await control('whatsapp', { status: 'SCAN_QR_CODE', me_phone: null });
     try {
-      await card.getByRole('button', { name: 'Segarkan' }).click();
-      await expect(card.getByAltText('Kode QR WhatsApp WAHA')).toBeVisible();
-      await card.getByRole('tab', { name: 'Kode Pairing (HP)' }).click();
+      await card.getByRole('button', { name: 'Cek status' }).click();
       await card.getByLabel(/^Nomor WhatsApp Dapur/).fill('081299990000');
-      await card.getByRole('button', { name: 'Minta Kode Pairing 8 Karakter' }).click();
+      await card.getByRole('button', { name: 'Minta Kode Tautan' }).click();
       await expect(card.getByText('E2E1-CODE')).toBeVisible();
+      await card.getByRole('tab', { name: 'Scan QR' }).click();
+      await expect(card.getByAltText('Kode QR WhatsApp WAHA')).toBeVisible();
     } finally {
       await control('whatsapp', { status: 'WORKING', me_phone: '6281299990000' });
     }
@@ -220,15 +220,14 @@ test('with the AI service down the kitchen keeps working by hand, and the WhatsA
     await expect(dialog(page)).toHaveCount(0);
     expect((await eater.current())[0].status).toBe('SKIPPED');
 
-    await nav('Konfigurasi').click();
-    const card = page.getByRole('region', { name: 'Koneksi WhatsApp (WAHA)' });
-    await card.getByRole('button', { name: 'Segarkan' }).click();
+    await nav('Pengaturan').click();
+    const card = page.getByRole('region', { name: 'WhatsApp Dapur' });
+    await card.getByRole('button', { name: 'Cek status' }).click();
     await expect(page.getByText('Layanan AE tidak tersedia.').first()).toBeVisible();
     await expect(page.getByText('Status WAHA diperbarui.')).toHaveCount(0);
     await expect(card.getByRole('img'), 'never show a QR code that cannot be scanned').toHaveCount(0);
-    await card.getByRole('tab', { name: 'Kode Pairing (HP)' }).click();
     await card.getByLabel(/^Nomor WhatsApp Dapur/).fill('081299990000');
-    await card.getByRole('button', { name: 'Minta Kode Pairing 8 Karakter' }).click();
+    await card.getByRole('button', { name: 'Minta Kode Tautan' }).click();
     await expect(card.getByRole('alert')).toHaveText('Layanan AE tidak tersedia.');
   } finally {
     await control('ae', { up: true });

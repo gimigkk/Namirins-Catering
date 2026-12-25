@@ -18,23 +18,22 @@ export function AgenticSettingsPage({
   onUpdateConfig,
   onRequestPairCode,
   onRefreshWaStatus,
+  onRefreshWaQr,
+  onLogoutWa,
 }) {
   const [addRuleOpen, setAddRuleOpen] = useState(false);
   const [editingRuleId, setEditingRuleId] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [confirmAlwaysOnOpen, setConfirmAlwaysOnOpen] = useState(false);
   const [highlightedRuleId, setHighlightedRuleId] = useState(null);
-  const [waMode, setWaMode] = useState('qr'); // 'qr' | 'pair'
+  const [waMode, setWaMode] = useState('pair'); // 'pair' primary (ADR-05) | 'qr' fallback
+  const [qrLoading, setQrLoading] = useState(false);
+  const [logoutLoading, setLogoutLoading] = useState(false);
   const [pairPhone, setPairPhone] = useState('');
   const [pairCode, setPairCode] = useState('');
   const [pairError, setPairError] = useState('');
   const [pairLoading, setPairLoading] = useState(false);
   const [pairCopied, setPairCopied] = useState(false);
-
-  // Mobile collapsible states (all stay expanded on desktop >= 1024px)
-  const [openMenu, setOpenMenu] = useState(true);
-  const [openWa, setOpenWa] = useState(false);
-  const [openPayment, setOpenPayment] = useState(false);
 
   // Add / Edit schedule form state
   const [newLabel, setNewLabel] = useState('');
@@ -233,6 +232,46 @@ export function AgenticSettingsPage({
 
   const waWorking = !waUnavailable && config.wa_status?.status === 'WORKING';
 
+  useEffect(() => {
+    if (!waWorking) return;
+    setPairCode('');
+    setPairError('');
+  }, [waWorking]);
+
+  useEffect(() => {
+    if (isPreviewMode || waWorking || waUnavailable || waMode !== 'qr' || !onRefreshWaQr) {
+      return undefined;
+    }
+    let alive = true;
+    const fetchQr = async () => {
+      if (alive) setQrLoading(true);
+      try {
+        await onRefreshWaQr();
+      } finally {
+        if (alive) setQrLoading(false);
+      }
+    };
+    fetchQr();
+    const id = window.setInterval(fetchQr, 15000);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPreviewMode, waWorking, waUnavailable, waMode]);
+
+  async function handleLogoutWaClick() {
+    if (!onLogoutWa) return;
+    setLogoutLoading(true);
+    try {
+      await onLogoutWa();
+      setPairCode('');
+      setPairError('');
+    } finally {
+      setLogoutLoading(false);
+    }
+  }
+
   return (
     <div className="settings-page">
       {/* Header: single-line title left, compact Mode switch right */}
@@ -258,33 +297,33 @@ export function AgenticSettingsPage({
       <div className="settings-layout">
         {/* LEFT COLUMN: Unified Schedule Graph + Rule Rows, then Menu Hari Ini */}
         <div className="settings-main settings-enter">
-          <WeeklySchedulePanel
-            rules={rules}
-            enabledRules={enabledRules}
-            weeklySegments={weeklySegments}
-            botMode={botMode}
-            schedulePaused={schedulePaused}
-            todayKey={todayKey}
-            currentPct={currentPct}
-            currentClockLabel={currentClockLabel}
-            highlightedRuleId={highlightedRuleId}
-            setHighlightedRuleId={setHighlightedRuleId}
-            onAddRule={openAddRule}
-            onEditRule={openEditRule}
-            onToggleRule={handleToggleRule}
-            onDeleteRule={setDeleteTarget}
-          />
+          <div className="settings-slot-schedule">
+            <WeeklySchedulePanel
+              rules={rules}
+              enabledRules={enabledRules}
+              weeklySegments={weeklySegments}
+              botMode={botMode}
+              schedulePaused={schedulePaused}
+              todayKey={todayKey}
+              currentPct={currentPct}
+              currentClockLabel={currentClockLabel}
+              highlightedRuleId={highlightedRuleId}
+              setHighlightedRuleId={setHighlightedRuleId}
+              onAddRule={openAddRule}
+              onEditRule={openEditRule}
+              onToggleRule={handleToggleRule}
+              onDeleteRule={setDeleteTarget}
+            />
+          </div>
 
           {/* Promoted daily operational form: Menu Hari Ini & Aturan Dapur */}
-          <Panel
-            headingId="menu-aturan-heading"
-            title="Menu Hari Ini & Aturan Dapur"
-            collapsible
-            open={openMenu}
-            onToggle={() => setOpenMenu((v) => !v)}
-            meta={menuDirty ? 'Belum disimpan' : menuSaved ? 'Tersimpan' : 'Rujukan bot'}
-            metaTone={menuDirty ? 'warn' : menuSaved ? 'ok' : undefined}
-          >
+          <div className="settings-slot-menu">
+            <Panel
+              headingId="menu-aturan-heading"
+              title="Menu Hari Ini & Aturan Dapur"
+              meta={menuDirty ? 'Belum disimpan' : menuSaved ? 'Tersimpan' : 'Rujukan bot'}
+              metaTone={menuDirty ? 'warn' : menuSaved ? 'ok' : undefined}
+            >
             <form onSubmit={handleSaveMenuSop} className="settings-tray-card-body">
               <div className="settings-menu-row">
                 <div>
@@ -362,38 +401,56 @@ export function AgenticSettingsPage({
                 </button>
               </div>
             </form>
-          </Panel>
+            </Panel>
+          </div>
         </div>
 
         {/* RIGHT STICKY RAIL: Connection (WhatsApp Dapur) then Alerts (Notifikasi Bayar) */}
         <aside className="settings-rail settings-enter">
-          <WhatsAppPanel
-            config={config}
-            waQrData={waQrData}
-            waWorking={waWorking}
-            isPreviewMode={isPreviewMode}
-            waMode={waMode}
-            setWaMode={setWaMode}
-            pairPhone={pairPhone}
-            setPairPhone={setPairPhone}
-            pairCode={pairCode}
-            pairError={pairError}
-            pairLoading={pairLoading}
-            pairCopied={pairCopied}
-            openWa={openWa}
-            onToggleWa={() => setOpenWa((v) => !v)}
-            onRefreshWaStatus={onRefreshWaStatus}
-            onSubmitPairCode={handlePairSubmit}
-            onCopyPairCode={handleCopyCode}
-          />
+          <div className="settings-slot-wa">
+            <WhatsAppPanel
+              config={config}
+              waQrData={waQrData}
+              waWorking={waWorking}
+              waUnavailable={waUnavailable}
+              isPreviewMode={isPreviewMode}
+              waMode={waMode}
+              setWaMode={setWaMode}
+              qrLoading={qrLoading}
+              logoutLoading={logoutLoading}
+              pairPhone={pairPhone}
+              setPairPhone={setPairPhone}
+              pairCode={pairCode}
+              pairError={pairError}
+              pairLoading={pairLoading}
+              pairCopied={pairCopied}
+              onRefreshWaStatus={onRefreshWaStatus}
+              onRefreshWaQr={async () => {
+                if (!onRefreshWaQr) return;
+                setQrLoading(true);
+                try {
+                  await onRefreshWaQr();
+                } finally {
+                  setQrLoading(false);
+                }
+              }}
+              onLogoutWa={handleLogoutWaClick}
+              onSubmitPairCode={handlePairSubmit}
+              onResetPairCode={() => {
+                setPairCode('');
+                setPairError('');
+              }}
+              onCopyPairCode={handleCopyCode}
+            />
+          </div>
 
-          <PaymentRecipientPanel
-            saved={config.payment_notification_phone ?? (isPreviewMode ? '' : undefined)}
-            onSave={onUpdateConfig}
-            botPhone={config.wa_status?.me_phone}
-            open={openPayment}
-            onToggle={() => setOpenPayment((v) => !v)}
-          />
+          <div className="settings-slot-payment">
+            <PaymentRecipientPanel
+              saved={config.payment_notification_phone ?? (isPreviewMode ? '' : undefined)}
+              onSave={onUpdateConfig}
+              botPhone={config.wa_status?.me_phone}
+            />
+          </div>
         </aside>
       </div>
 

@@ -42,13 +42,6 @@ export const DAYS = [
   { key: 'SUN', label: 'Min', full: 'Minggu' },
 ];
 
-export const WA_STATUS_TEXT = {
-  SCAN_QR_CODE: 'Belum terhubung, menunggu scan QR',
-  STARTING: 'Sedang menghubungkan',
-  STOPPED: 'Belum terhubung, sesi WhatsApp berhenti',
-  FAILED: 'Koneksi gagal, tautkan ulang perangkat',
-};
-
 export const HOURS_AXIS = [0, 4, 8, 12, 16, 20, 24];
 
 export function formatDaysIndonesian(dayKeys) {

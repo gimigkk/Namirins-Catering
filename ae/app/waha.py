@@ -188,6 +188,12 @@ class WahaClient:
         resp.raise_for_status()
         return {"wamid": _extract_wamid(resp.json()), "dry_run": False}
 
+    async def _ensure_started(self) -> None:
+        try:
+            await self._http().post(f"{self.base_url}/api/sessions/{self.session}/start")
+        except Exception as exc:
+            log.debug("WAHA session start attempt ignored for %s: %s", self.session, exc)
+
     async def request_pair_code(self, phone_number: str) -> Dict[str, Any]:
         digits = normalize_phone(phone_number)
         if not digits:
@@ -195,10 +201,7 @@ class WahaClient:
         if self.dry_run:
             return {"code": "DRY0-CODE"}
         # Never set custom config.client.deviceName (breaks WAHA GOWS pairing code auth)
-        try:
-            await self._http().post(f"{self.base_url}/api/sessions/{self.session}/start")
-        except Exception:
-            pass
+        await self._ensure_started()
         resp = await self._http().post(
             f"{self.base_url}/api/{self.session}/auth/request-code",
             json={"phoneNumber": digits},
@@ -210,16 +213,28 @@ class WahaClient:
     async def get_qr(self) -> Dict[str, Any]:
         if self.dry_run:
             return {"mimetype": "image/png", "data": ""}
-        resp = await self._http().get(
-            f"{self.base_url}/api/{self.session}/auth/qr",
-            headers={"Accept": "application/json"},
-        )
+        url = f"{self.base_url}/api/{self.session}/auth/qr"
+        resp = await self._http().get(url, headers={"Accept": "application/json"})
+        if resp.status_code in (404, 422):
+            # Session may be STOPPED/unstarted; boot it and retry once before reporting empty QR.
+            await self._ensure_started()
+            resp = await self._http().get(url, headers={"Accept": "application/json"})
+            if resp.status_code in (404, 422):
+                return {"mimetype": "image/png", "data": ""}
         resp.raise_for_status()
         data = resp.json() or {}
         return {
             "mimetype": str(data.get("mimetype") or "image/png"),
             "data": str(data.get("data") or ""),
         }
+
+    async def logout(self) -> Dict[str, Any]:
+        if self.dry_run:
+            return {"status": "STOPPED", "me_phone": None}
+        resp = await self._http().post(f"{self.base_url}/api/sessions/{self.session}/logout")
+        if resp.status_code not in (404, 422):
+            resp.raise_for_status()
+        return {"status": "STOPPED", "me_phone": None}
 
     async def get_status(self) -> Dict[str, Any]:
         if self.dry_run:

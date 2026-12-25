@@ -7,7 +7,7 @@ import './Panel.css';
  * - Slots: header (custom node or title/icon/meta shorthand), toolbar (on tray above inner card),
  *   children (wrapped in #ffffff inner card when nested=true, direct on tray when nested=false),
  *   footer (on tray below inner card).
- * - Variants: tone ('default' | 'danger'), nested (true | false).
+ * - Variants: tone ('default' | 'ok' | 'danger'), nested (true | false).
  * - Optional accordion: collapsible + collapseMode ('mobile' | 'always') + open + onToggle.
  */
 export function Panel({

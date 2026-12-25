@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { normalizePhone } from '../../../lib/api.js';
 import { Panel } from '../../../components/Panel.jsx';
 
-export function PaymentRecipientPanel({ saved, onSave, botPhone, open, onToggle }) {
+export function PaymentRecipientPanel({ saved, onSave, botPhone }) {
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -36,9 +36,6 @@ export function PaymentRecipientPanel({ saved, onSave, botPhone, open, onToggle 
     <Panel
       headingId="payment-heading"
       title="Notifikasi Bayar"
-      collapsible
-      open={open}
-      onToggle={onToggle}
       meta={saved ? 'Terpasang' : 'Bawaan'}
       metaTone={saved ? 'ok' : undefined}
     >

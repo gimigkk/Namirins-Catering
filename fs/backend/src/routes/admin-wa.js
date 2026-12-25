@@ -13,7 +13,7 @@ function sendAeUnavailable(res) {
   });
 }
 
-export function createAdminWaRouter({ guards, ae }) {
+export function createAdminWaRouter({ guards, ae, db, sse }) {
   const router = express.Router();
   router.use(guards.requireAuth, guards.requireAdmin);
 
@@ -51,6 +51,26 @@ export function createAdminWaRouter({ guards, ae }) {
     try {
       const result = await ae.getStatus();
       return res.json({ status: result?.status, me_phone: result?.me_phone ?? null });
+    } catch (error) {
+      if (error?.code === 'AE_UNAVAILABLE') return sendAeUnavailable(res);
+      return next(error);
+    }
+  });
+
+  router.post('/wa/logout', async (_req, res, next) => {
+    try {
+      await ae.logout();
+      const payload = { status: 'STOPPED', me_phone: null, detail: null };
+      if (db?.query) {
+        await db.query(
+          `INSERT INTO app_config (key, value, updated_at)
+           VALUES ('wa_status', $1::jsonb, NOW())
+           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
+          [JSON.stringify(payload)],
+        );
+      }
+      sse?.publish?.('wa.status', { id: payload.status, ts: new Date().toISOString() });
+      return res.json({ status: payload.status, me_phone: null });
     } catch (error) {
       if (error?.code === 'AE_UNAVAILABLE') return sendAeUnavailable(res);
       return next(error);

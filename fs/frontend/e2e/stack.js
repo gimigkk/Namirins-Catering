@@ -48,6 +48,10 @@ function createAeStub(key) {
     'GET /internal/wa/status': () => state.status,
     'GET /internal/wa/qr': () => ({ mimetype: 'image/png', data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' }),
     'POST /internal/wa/pair-code': () => ({ code: 'E2E1-CODE' }),
+    'POST /internal/wa/logout': () => {
+      state.status = { status: 'STOPPED', me_phone: null };
+      return state.status;
+    },
     'POST /internal/wa/send': (body) => {
       state.sent.push(body);
       return { wamid: `e2e-out-${state.sent.length}`, dry_run: false };

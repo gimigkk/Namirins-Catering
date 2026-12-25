@@ -1,179 +1,293 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { Check, Copy, QrCode, RefreshCw } from 'lucide-react';
+import namirimsLogo from '../../../generated/namirims-logo-216.avif';
+import { Modal } from '../../../components/Modal.jsx';
 import { Panel } from '../../../components/Panel.jsx';
+import { SegmentedControl } from '../../../components/SegmentedControl.jsx';
 
-function PreviewQrSvg() {
-  const size = 21;
-  const cells = [];
-  for (let r = 0; r < size; r += 1) {
-    for (let c = 0; c < size; c += 1) {
-      const inTL = r < 7 && c < 7;
-      const inTR = r < 7 && c >= size - 7;
-      const inBL = r >= size - 7 && c < 7;
-      let fill = false;
-      if (inTL || inTR || inBL) {
-        const lr = inBL ? r - (size - 7) : r;
-        const lc = inTR ? c - (size - 7) : c;
-        fill =
-          lr === 0
-          || lr === 6
-          || lc === 0
-          || lc === 6
-          || (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4);
-      } else {
-        fill = ((r * 17 + c * 31 + r * c * 7) % 11) < 5;
-      }
-      if (fill) cells.push(<rect key={`${r}-${c}`} x={c} y={r} width={1} height={1} fill="#361413" />);
-    }
-  }
-  return (
-    <svg
-      viewBox={`0 0 ${size} ${size}`}
-      width={144}
-      height={144}
-      className="wa-qr-svg"
-      role="img"
-      aria-label="Kode QR tautan WhatsApp Dapur"
-    >
-      <rect width={size} height={size} fill="#ffffff" />
-      {cells}
-    </svg>
-  );
-}
+const WA_STATUS_BADGE = {
+  SCAN_QR_CODE: '[Menunggu QR]',
+  STARTING: '[Menyalakan…]',
+  STOPPED: '[Belum terhubung]',
+  FAILED: '[Koneksi gagal]',
+};
 
 export function WhatsAppPanel({
   config,
   waQrData,
   waWorking,
+  waUnavailable,
   isPreviewMode,
   waMode,
   setWaMode,
+  qrLoading,
+  logoutLoading,
   pairPhone,
   setPairPhone,
   pairCode,
   pairError,
   pairLoading,
   pairCopied,
-  openWa,
-  onToggleWa,
   onRefreshWaStatus,
+  onRefreshWaQr,
+  onLogoutWa,
   onSubmitPairCode,
+  onResetPairCode,
   onCopyPairCode,
 }) {
+  const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false);
+
+  const rawStatus = waUnavailable ? 'UNAVAILABLE' : (config.wa_status?.status || 'STOPPED');
+  const isStarting = rawStatus === 'STARTING';
+  const isPasskey =
+    rawStatus === 'PASSKEY_REQUIRED' || rawStatus === 'PASSKEY_CONFIRMATION_REQUIRED';
+  const metaLabel = waUnavailable
+    ? '[Tidak terjangkau]'
+    : waWorking
+      ? '[Terhubung]'
+      : isPasskey
+        ? '[Butuh Passkey]'
+        : WA_STATUS_BADGE[rawStatus] || '[Belum terhubung]';
+  const metaTone = waWorking ? 'ok' : isStarting ? 'warn' : 'danger';
+  const panelTone = waWorking ? 'ok' : isStarting ? 'default' : 'danger';
+
+  const modeToolbar = !waWorking && !isStarting ? (
+    <SegmentedControl
+      mode="tabs"
+      size="sm"
+      ariaLabel="Metode tautan WhatsApp"
+      value={waMode}
+      onChange={setWaMode}
+      className="wa-mode-tabs"
+      options={[
+        { id: 'pair', label: 'Kode HP' },
+        { id: 'qr', label: 'Scan QR' },
+      ]}
+    />
+  ) : null;
+
+  const trayFooter = (
+    <div className="wa-tray-footer">
+      <button
+        type="button"
+        onClick={onRefreshWaStatus}
+        className="wa-tray-refresh"
+      >
+        <RefreshCw className="w-3 h-3 shrink-0" aria-hidden="true" />
+        <span>Cek status</span>
+      </button>
+    </div>
+  );
+
   return (
-          <Panel
-            headingId="waha-heading"
-            title="WhatsApp Dapur"
-            collapsible
-            open={openWa}
-            onToggle={onToggleWa}
-            meta={waWorking ? 'Terhubung' : 'Belum terhubung'}
-            metaTone={waWorking ? 'ok' : 'danger'}
-            tone={waWorking ? 'default' : 'danger'}
-          >
-            <div className="settings-tray-card-body">
-              <div className="wa-status-row">
-                <p className={`text-xs font-semibold ${waWorking ? 'text-[#2f6849]' : 'text-[#821422]'}`}>
-                  {waWorking
-                    ? `Aktif · ${config.wa_status?.me_phone || 'Nomor terhubung'}`
-                    : 'Pindai QR untuk menautkan bot.'}
+    <>
+      <Panel
+        headingId="waha-heading"
+        title="WhatsApp Dapur"
+        meta={metaLabel}
+        metaTone={metaTone}
+        tone={panelTone}
+        toolbar={modeToolbar}
+        footer={trayFooter}
+      >
+        {waWorking ? (
+          <div className="wa-panel-stack">
+            <div className="wa-connected-body">
+              <img
+                src={namirimsLogo}
+                alt=""
+                width={44}
+                height={44}
+                aria-hidden="true"
+                className="wa-connected-avatar"
+              />
+              <div className="wa-connected-meta">
+                <p className="wa-connected-phone">
+                  {config.wa_status?.me_phone || 'Perangkat tertaut'}
                 </p>
-                <button
-                  type="button"
-                  onClick={onRefreshWaStatus}
-                  className="wa-check-btn"
-                >
-                  Cek status
-                </button>
+                <p className="wa-hint">
+                  Bot aktif menerima dan membalas pesan.
+                </p>
               </div>
+            </div>
+            <button
+              type="button"
+              disabled={logoutLoading}
+              onClick={() => setConfirmLogoutOpen(true)}
+              className="wa-card-action wa-card-action-danger"
+            >
+              {logoutLoading ? 'Memutuskan…' : 'Putuskan perangkat'}
+            </button>
+          </div>
+        ) : isStarting ? (
+          <div className="wa-body">
+            <p className="wa-connected-phone">Menyalakan sesi…</p>
+            <p className="wa-hint">Status diperbarui otomatis saat siap.</p>
+          </div>
+        ) : (
+          <div className="wa-panel-stack">
+            {isPasskey && (
+              <p className="wa-passkey-banner" role="alert">
+                Konfirmasi Passkey di ponsel, lalu tekan Cek status.
+              </p>
+            )}
 
-              {waMode === 'qr' ? (
-                <div className="space-y-3">
-                  <div className="wa-qr-box">
-                    {waQrData ? (
-                      <img
-                        src={`data:${waQrData.mimetype || 'image/png'};base64,${waQrData.data}`}
-                        alt="Kode QR tautan WhatsApp Dapur"
-                        width={144}
-                        height={144}
-                        className="wa-qr-svg"
-                      />
-                    ) : (
-                      <PreviewQrSvg />
+            {waMode === 'pair' ? (
+              pairCode ? (
+                <div className="wa-code-view">
+                  <p className="wa-code-step">
+                    Perangkat Tertaut &rarr; Nomor telepon
+                  </p>
+                  <p className="wa-code-value">{pairCode}</p>
+                  {isPreviewMode && (
+                    <p className="wa-preview-tag">Kode contoh (pratinjau)</p>
+                  )}
+                  <div className="wa-code-actions">
+                    <button
+                      type="button"
+                      onClick={onCopyPairCode}
+                      className="btn-primary-blue wa-copy-btn"
+                    >
+                      {pairCopied
+                        ? <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        : <Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+                      <span>{pairCopied ? 'Tersalin' : 'Salin kode'}</span>
+                    </button>
+                    {onResetPairCode && (
+                      <button
+                        type="button"
+                        onClick={onResetPairCode}
+                        className="wa-text-link"
+                      >
+                        Ganti nomor
+                      </button>
                     )}
-                    <p className="text-[11.5px] text-[#735f54] text-center leading-snug">
-                      {isPreviewMode
-                        ? 'Pratinjau QR — sambungkan server WA untuk QR aktif.'
-                        : 'WhatsApp > Perangkat Tertaut > Tautkan Perangkat'}
-                    </p>
                   </div>
-
-                  <div className="wa-divider">atau</div>
-                  <button
-                    type="button"
-                    onClick={() => setWaMode('pair')}
-                    className="wa-switch-link"
-                  >
-                    Tautkan dengan kode nomor HP
-                  </button>
                 </div>
               ) : (
-                <form onSubmit={onSubmitPairCode} className="space-y-3">
-                  <p className="text-xs text-[#735f54] leading-relaxed">
-                    Tautkan langsung dari 1 ponsel tanpa kamera dengan kode 8 karakter.
-                  </p>
+                <form onSubmit={onSubmitPairCode} className="wa-body">
                   <div>
                     <label htmlFor="wa-pair-phone" className="settings-field-label">
                       Nomor WhatsApp Dapur
                     </label>
-                    <input
-                      id="wa-pair-phone"
-                      type="tel"
-                      required
-                      placeholder="0812xxxxxxxx"
-                      value={pairPhone}
-                      onChange={(e) => setPairPhone(e.target.value)}
-                      className="settings-input"
-                    />
+                    <div className="settings-inline-form">
+                      <input
+                        id="wa-pair-phone"
+                        type="tel"
+                        required
+                        placeholder="0812xxxxxxxx"
+                        aria-describedby="wa-pair-hint"
+                        value={pairPhone}
+                        onChange={(e) => setPairPhone(e.target.value)}
+                        className="settings-input"
+                      />
+                      <button
+                        type="submit"
+                        disabled={pairLoading}
+                        aria-label="Minta Kode Tautan"
+                        className="btn-primary-blue settings-save-compact text-xs"
+                      >
+                        {pairLoading ? 'Meminta…' : 'Minta Kode'}
+                      </button>
+                    </div>
+                    <p id="wa-pair-hint" className="wa-hint wa-hint-spaced">
+                      Kode 8 karakter untuk 1 ponsel tanpa kamera kedua.
+                    </p>
                   </div>
-                  <button type="submit" disabled={pairLoading} className="w-full btn-primary-blue text-sm min-h-[44px]">
-                    {pairLoading ? 'Meminta kode…' : 'Minta Kode Tautan'}
-                  </button>
 
                   {pairError && (
-                    <p className="text-xs font-bold text-[#b42318]" role="alert">
+                    <p className="wa-error" role="alert">
                       {pairError}
                     </p>
                   )}
-
-                  {pairCode && (
-                    <div className="p-3.5 rounded-xl bg-[#f5f5f5] border border-[#e5e5e5] text-center space-y-2">
-                      <p className="text-xs text-[#735f54]">
-                        Masukkan kode di WhatsApp &gt; Perangkat Tertaut
+                </form>
+              )
+            ) : (
+              <div className="wa-panel-stack">
+                <div className="wa-qr-view">
+                  {waQrData?.data ? (
+                    <img
+                      src={`data:${waQrData.mimetype || 'image/png'};base64,${waQrData.data}`}
+                      alt="Kode QR WhatsApp WAHA"
+                      width={168}
+                      height={168}
+                      className="wa-qr-img"
+                    />
+                  ) : (
+                    <div className="wa-qr-placeholder" role="status">
+                      <QrCode className="w-8 h-8 text-[#a39288]" aria-hidden="true" />
+                      <p className="wa-qr-empty-text">
+                        {isPreviewMode
+                          ? 'QR asli muncul saat WAHA aktif.'
+                          : waUnavailable
+                            ? 'Server WhatsApp tidak terjangkau.'
+                            : qrLoading
+                              ? 'Menyiapkan kode QR…'
+                              : 'QR belum tersedia.'}
                       </p>
-                      <p className="text-xl font-extrabold tracking-[0.14em] text-[#361413] tabular-nums">
-                        {pairCode}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={onCopyPairCode}
-                        className="btn-ghost text-xs min-h-[40px]"
-                      >
-                        {pairCopied ? 'Kode Tersalin' : 'Salin Kode'}
-                      </button>
                     </div>
                   )}
+                  <p className="wa-hint wa-qr-caption">
+                    {waQrData?.data
+                      ? 'Pindai dari Perangkat Tertaut (15 dtk).'
+                      : 'Atau pilih Kode HP untuk 1 ponsel.'}
+                  </p>
+                </div>
 
-                  <div className="wa-divider">atau</div>
+                {!isPreviewMode && (
                   <button
                     type="button"
-                    onClick={() => setWaMode('qr')}
-                    className="wa-switch-link"
+                    disabled={qrLoading || waUnavailable}
+                    onClick={onRefreshWaQr}
+                    className="wa-card-action"
                   >
-                    Kembali ke Scan QR
+                    <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${qrLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
+                    <span>{qrLoading ? 'Memuat QR…' : 'Muat ulang QR'}</span>
                   </button>
-                </form>
-              )}
-            </div>
-          </Panel>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </Panel>
+
+      <Modal
+        open={confirmLogoutOpen}
+        onClose={() => !logoutLoading && setConfirmLogoutOpen(false)}
+        title="Putuskan WhatsApp Dapur?"
+        subtitle="Bot tidak akan menerima atau mengirim pesan sampai ditautkan ulang."
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-[#563127] m-0">
+            Sesi perangkat <strong>{config.wa_status?.me_phone || 'saat ini'}</strong> akan dikeluarkan dari server WAHA.
+          </p>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={logoutLoading}
+              onClick={() => setConfirmLogoutOpen(false)}
+              className="btn-ghost min-h-[44px]"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={logoutLoading}
+              onClick={async () => {
+                try {
+                  await onLogoutWa();
+                  setConfirmLogoutOpen(false);
+                } catch {
+                  // Toast error already displayed by action handler.
+                }
+              }}
+              className="min-h-[44px] px-4 rounded-xl bg-[#b42318] hover:bg-[#912018] text-white text-sm font-bold disabled:opacity-60"
+            >
+              {logoutLoading ? 'Memutuskan…' : 'Ya, Putuskan'}
+            </button>
+          </div>
+        </div>
+      </Modal>
+    </>
   );
 }

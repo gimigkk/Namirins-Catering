@@ -27,16 +27,38 @@
 
 .settings-main,
 .settings-rail {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: contents;
+}
+
+.settings-slot-schedule,
+.settings-slot-wa,
+.settings-slot-menu,
+.settings-slot-payment {
   min-width: 0;
+}
+
+.settings-slot-schedule {
+  order: 1;
+}
+
+.settings-slot-wa {
+  order: 2;
+}
+
+.settings-slot-menu {
+  order: 3;
+}
+
+.settings-slot-payment {
+  order: 4;
 }
 
 .settings-tray-card-body {
   padding: 16px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
+  min-width: 0;
 }
 
 /* Mode override notice inside schedule card */
@@ -59,7 +81,9 @@
 .schedule-graph-wrap {
   padding: 14px 16px 12px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
+  min-width: 0;
 }
 
 .schedule-graph-wrap[data-paused="true"] .schedule-bar-btn {
@@ -132,7 +156,9 @@
 .schedule-rows {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
+  min-width: 0;
 }
 
 .schedule-day-row {
@@ -477,82 +503,293 @@
   white-space: nowrap;
 }
 
-/* Compact WhatsApp Pairing Card */
-.wa-qr-box {
-  padding: 12px;
-  border-radius: 14px;
-  border: 1px solid #e5e5e5;
-  background: #ffffff;
+/* WhatsApp Pairing Card — single-surface IA, tabs on outer tray, single [status] in header */
+.wa-mode-tabs {
+  width: 100%;
+  display: flex;
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(54, 20, 19, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.wa-mode-tabs .seg-btn {
+  flex: 1;
+}
+
+.wa-panel-stack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.wa-body {
+  padding: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+}
+
+.wa-connected-body {
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.wa-connected-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  corner-shape: round;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.wa-connected-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wa-connected-phone {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #241715;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wa-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #735f54;
+}
+
+.wa-hint-spaced {
+  margin-top: 8px;
+}
+
+.wa-error {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #b42318;
+}
+
+.wa-passkey-banner {
+  margin: 0;
+  padding: 10px 16px;
+  border-bottom: 1px solid rgba(200, 138, 34, 0.25);
+  background: #fdf7eb;
+  color: #70460b;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* Pair code hero state — sits directly on white card (zero nested boxes) */
+.wa-code-view {
+  padding: 20px 16px 18px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  text-align: center;
+  min-width: 0;
 }
 
-.wa-qr-svg {
-  width: 144px;
-  height: 144px;
-  border-radius: 8px;
+.wa-code-step {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #735f54;
+}
+
+.wa-code-value {
+  margin: 10px 0 0;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.14em;
+  padding-left: 0.14em;
+  color: #361413;
+  font-variant-numeric: tabular-nums;
+}
+
+.wa-preview-tag {
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: #826f65;
+}
+
+.wa-code-actions {
+  margin-top: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.wa-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 16px;
+  font-size: 12.5px;
+}
+
+.wa-text-link {
+  border: 0;
+  background: transparent;
+  padding: 6px 4px;
+  min-height: 36px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #6d594e;
+  cursor: pointer;
+  transition: color 140ms ease;
+}
+
+.wa-text-link:hover {
+  color: #361413;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.wa-text-link:focus-visible {
+  outline: 2px solid #7b1e2b;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* QR view — sits directly on white card (zero nested boxes) */
+.wa-qr-view {
+  padding: 20px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  min-width: 0;
+}
+
+.wa-qr-img {
+  width: 168px;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  border-radius: 6px;
   display: block;
 }
 
-.wa-divider {
+.wa-qr-placeholder {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 10px;
-  font-size: 11px;
+  justify-content: center;
+  gap: 8px;
+  padding: 20px 12px;
+}
+
+.wa-qr-empty-text {
+  margin: 0;
+  font-size: 12.5px;
   font-weight: 600;
-  color: #8a7266;
+  line-height: 1.4;
+  color: #5c4338;
+  max-width: 24ch;
 }
 
-.wa-divider::before,
-.wa-divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: #e5e5e5;
+.wa-qr-caption {
+  max-width: 34ch;
 }
 
-.wa-switch-link {
-  min-height: 40px;
+/* Full-bleed hairline row actions inside card (matches .schedule-add-btn) */
+.wa-card-action {
   width: 100%;
+  min-height: 44px;
   border: 0;
-  border-radius: 10px;
+  border-top: 1px solid #e6e6e6;
   background: transparent;
-  color: #7b1e2b;
+  color: #361413;
   font-size: 12.5px;
   font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
   transition: background-color 140ms ease;
 }
 
-.wa-switch-link:hover {
+.wa-card-action:hover:not(:disabled) {
   background: #f5f5f5;
-  text-decoration: underline;
 }
 
-.wa-status-row {
+.wa-card-action:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.wa-card-action:focus-visible {
+  outline: 2px solid #7b1e2b;
+  outline-offset: -2px;
+}
+
+.wa-card-action-danger {
+  color: #9e1c14;
+}
+
+.wa-card-action-danger:hover:not(:disabled) {
+  background: #fdf5f4;
+}
+
+/* Outer tray footer utility row (quiet refresh action only — single [status] lives in header) */
+.wa-tray-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  justify-content: flex-end;
+  padding: 0 6px 2px;
+  min-width: 0;
 }
 
-.wa-check-btn {
-  min-height: 36px;
-  padding: 0 12px;
-  border-radius: 10px;
-  border: 1px solid #d6d6d6;
-  background: #f5f5f5;
-  color: #361413;
-  font-size: 12px;
+.wa-tray-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 6px;
+  margin-right: -4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #5c4338;
+  font-size: 11.5px;
   font-weight: 600;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: background-color 140ms ease;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
 }
 
-.wa-check-btn:hover {
-  background: #e6e6e6;
+.wa-tray-refresh:hover {
+  background: rgba(54, 20, 19, 0.06);
+  color: #361413;
+}
+
+.wa-tray-refresh:focus-visible {
+  outline: 2px solid #7b1e2b;
+  outline-offset: 1px;
 }
 
 @media (min-width: 640px) {
@@ -598,6 +835,21 @@
     gap: 14px;
   }
 
+  .settings-main,
+  .settings-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .settings-slot-schedule,
+  .settings-slot-wa,
+  .settings-slot-menu,
+  .settings-slot-payment {
+    order: 0;
+  }
+
   .settings-rail {
     position: sticky;
     top: 20px;
@@ -627,7 +879,10 @@
   .schedule-rule-row,
   .warm-switch,
   .warm-switch-thumb,
-  .schedule-axis-label {
+  .schedule-axis-label,
+  .wa-card-action,
+  .wa-text-link,
+  .wa-tray-refresh {
     transition: none;
   }
 }

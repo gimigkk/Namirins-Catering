@@ -62,6 +62,7 @@ export function createAeClient({ baseUrl, internalApiKey, timeoutMs = DEFAULT_TI
       }),
     getQr: () => request('/internal/wa/qr'),
     getStatus: () => request('/internal/wa/status'),
+    logout: () => request('/internal/wa/logout', { method: 'POST' }),
     health: () => request('/health'),
   };
 }

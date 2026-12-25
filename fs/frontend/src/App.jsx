@@ -82,7 +82,7 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
 
   const {
     handleApproveDraft, handleRejectDraft, handleLinkCustomer, handleRetryParseDraft,
-    handleUpdateConfig, handleRequestPairCode, handleRefreshWaStatus,
+    handleUpdateConfig, handleRequestPairCode, handleRefreshWaStatus, handleRefreshWaQr, handleLogoutWa,
     handleChangeDeliveryStatus, handleFinalizeSession, handleAddCustomer,
     handleEditCustomer, handleApproveSub, handleRejectSub,
   } = useAdminActions({ ...state });
@@ -291,6 +291,8 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
             onUpdateConfig={handleUpdateConfig}
             onRequestPairCode={handleRequestPairCode}
             onRefreshWaStatus={handleRefreshWaStatus}
+            onRefreshWaQr={handleRefreshWaQr}
+            onLogoutWa={handleLogoutWa}
           />
         )}
       </AppShell>

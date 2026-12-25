@@ -352,7 +352,7 @@ def test_outbound_message_without_an_id_gets_a_unique_one(waha):
 
 @pytest.mark.parametrize("method, path, body", [
     ("POST", "/internal/wa/send", {"chat_id": JID, "text": "x"}), ("POST", "/internal/wa/pair-code", {"phone_number": "08123456789"}),
-    ("GET", "/internal/wa/qr", None), ("GET", "/internal/wa/status", None),
+    ("GET", "/internal/wa/qr", None), ("GET", "/internal/wa/status", None), ("POST", "/internal/wa/logout", None),
 ])
 def test_waha_outage_is_reported_as_502_so_the_outbox_retries(waha, method, path, body):
     waha(fail(httpx.ConnectError("waha down")))
@@ -364,7 +364,8 @@ def test_waha_outage_is_reported_as_502_so_the_outbox_retries(waha, method, path
 def test_pairing_and_status_follow_the_waha_contract(waha):
     replies = {"/api/sessions/default/start": {}, "/api/default/auth/request-code": {"code": "ABCD-EFGH"},
                "/api/default/auth/qr": {"mimetype": "image/png", "data": "aGk="},
-               "/api/sessions/default": {"status": "WORKING", "me": {"id": "628111@c.us"}}}
+               "/api/sessions/default": {"status": "WORKING", "me": {"id": "628111@c.us"}},
+               "/api/sessions/default/logout": {}}
     seen = waha(lambda r: httpx.Response(200, json=replies[r.url.path]))
     client = TestClient(M.app)
     assert client.post("/internal/wa/pair-code", headers=KEY, json={"phone_number": "0812 3456 789"}).json() == {"code": "ABCD-EFGH"}
@@ -372,6 +373,23 @@ def test_pairing_and_status_follow_the_waha_contract(waha):
     assert client.post("/internal/wa/pair-code", headers=KEY, json={"phone_number": "not a phone"}).status_code == 422
     assert client.get("/internal/wa/qr", headers=KEY).json() == {"mimetype": "image/png", "data": "aGk="}
     assert client.get("/internal/wa/status", headers=KEY).json() == {"status": "WORKING", "me_phone": "628111"}
+    assert client.post("/internal/wa/logout", headers=KEY).json() == {"status": "STOPPED", "me_phone": None}
+
+
+def test_qr_starts_stopped_session_before_retrying(waha):
+    attempts = {"qr": 0}
+    def handler(r):
+        if r.url.path == "/api/default/auth/qr":
+            attempts["qr"] += 1
+            if attempts["qr"] == 1:
+                return httpx.Response(422, json={"error": "Session stopped"})
+            return httpx.Response(200, json={"mimetype": "image/png", "data": "cmVhZHk="})
+        if r.url.path == "/api/sessions/default/start":
+            return httpx.Response(201, json={})
+        return httpx.Response(404)
+    seen = waha(handler)
+    assert TestClient(M.app).get("/internal/wa/qr", headers=KEY).json() == {"mimetype": "image/png", "data": "cmVhZHk="}
+    assert [s[1] for s in seen] == ["/api/default/auth/qr", "/api/sessions/default/start", "/api/default/auth/qr"]
 
 
 @pytest.mark.parametrize("llama, waha_reply, expected", [
