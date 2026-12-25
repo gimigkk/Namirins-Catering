@@ -25,12 +25,16 @@ async function withTransaction(db, fn) {
   }
 }
 
+// Connection lost or refused, out of resources, shutting down. Any other SQLSTATE rejects this one row.
+const databaseAway = (error) => !/^[0-9A-Z]{5}$/.test(error?.code) || /^(08|53|55|57)/.test(error.code);
+
 const retryAt = (attempts) => new Date(Date.now() + Math.min(MAX_BACKOFF_MS, BASE_BACKOFF_MS * (2 ** (attempts - 1))));
 
 export function createOutboxWorker({ db, ae, logger } = {}) {
   let timer = null;
   let running = null;
   let stopping = false;
+  let unrecorded = null; // A message the customer already has, while PostgreSQL could not store that.
 
   async function recordFailure(client, { id, attempts }, error) {
     const lastError = String(error?.message || error).slice(0, 1000);
@@ -89,6 +93,21 @@ export function createOutboxWorker({ db, ae, logger } = {}) {
     return hold.rows.length === 0;
   }
 
+  async function ownerAnswered(client, row) {
+    if (row.kind !== 'AGENT_BOT_REPLY') return false;
+    const { rows } = await client.query(
+      `SELECT 1 FROM chat_messages
+       WHERE chat_key = $1 AND sender_role = 'admin'
+         AND created_at > (SELECT created_at FROM outbox_messages WHERE id = $2) LIMIT 1`,
+      [row.chat_key, row.id],
+    );
+    return rows.length > 0;
+  }
+
+  function close(client, row, reason) {
+    return client.query("UPDATE outbox_messages SET status = 'FAILED', last_error = $2 WHERE id = $1", [row.id, reason]);
+  }
+
   async function recordSent(client, row, chatId, wamid, note = null) {
     await client.query(
       `UPDATE outbox_messages
@@ -106,9 +125,17 @@ export function createOutboxWorker({ db, ae, logger } = {}) {
     }
   }
 
+  /** A lost confirmation may hide a stored receipt, so look before writing it again. */
+  function recordAgain({ row, chatId, wamid, note }) {
+    return withTransaction(db, async (client) => {
+      const { rows: [current] } = await client.query('SELECT status FROM outbox_messages WHERE id = $1 FOR UPDATE', [row.id]);
+      if (current?.status === 'PENDING') await recordSent(client, row, chatId, wamid, note);
+    });
+  }
+
   /** Returns false when the message must wait, true once its outcome is recorded. */
   async function deliver(row) {
-    let deliveredTo = null;
+    let delivered = null;
     try {
       return await withTransaction(db, async (client) => {
         if (row.kind !== 'ADMIN_MANUAL' && !await mayReply(client, row)) {
@@ -118,30 +145,46 @@ export function createOutboxWorker({ db, ae, logger } = {}) {
           );
           return false;
         }
+        if (await ownerAnswered(client, row)) {
+          await close(client, row, 'SUPERSEDED_BY_OWNER');
+          return true;
+        }
         const paymentAlert = row.kind === 'ADMIN_MANUAL' && row.chat_key.startsWith('payment:');
         const chatId = paymentAlert ? await paymentDestination(client, ae, row) : row.wa_chat_id;
         if (paymentAlert && !chatId) {
-          await client.query(
-            "UPDATE outbox_messages SET status = 'FAILED', last_error = 'PROOF_SUPERSEDED' WHERE id = $1",
-            [row.id],
-          );
+          await close(client, row, 'PROOF_SUPERSEDED');
           return true;
         }
         const result = await ae.sendWaMessage({ chatId, text: row.body, sendSeen: !paymentAlert });
-        deliveredTo = chatId;
-        await recordSent(client, row, chatId, result?.wamid ?? null);
+        delivered = { row, chatId, wamid: result?.wamid ?? null };
+        await recordSent(client, row, chatId, delivered.wamid);
         return true;
       });
     } catch (error) {
-      if (deliveredTo === null) throw error;
-      // The customer already has this message: record that on its own, even without a storable receipt.
-      const note = `RECEIPT_NOT_STORED: ${error?.message || error}`.slice(0, 1000);
-      await withTransaction(db, (client) => recordSent(client, row, deliveredTo, null, note));
+      if (!delivered) throw error;
+      if (!databaseAway(error)) {
+        // PostgreSQL refuses this receipt itself, so keep the fact without it.
+        delivered.wamid = null;
+        delivered.note = `RECEIPT_NOT_STORED: ${error.message}`.slice(0, 1000);
+      }
+      unrecorded = delivered;
+      await settle();
       return true;
     }
   }
 
+  async function settle() {
+    try {
+      await recordAgain(unrecorded);
+      unrecorded = null;
+    } catch (error) {
+      if (!databaseAway(error)) unrecorded = null; // Waiting longer cannot help, and it would hold up everyone else.
+      throw error;
+    }
+  }
+
   async function drain() {
+    if (unrecorded) await settle(); // Nothing else is sent before the last delivery is stored.
     let processed = 0;
     let lastId = 0;
     for (let taken = 0; taken < BATCH_SIZE && !stopping; taken += 1) {
@@ -152,6 +195,7 @@ export function createOutboxWorker({ db, ae, logger } = {}) {
       try {
         if (await deliver(row)) processed += 1;
       } catch (error) {
+        if (unrecorded) throw error;
         processed += 1;
         await recordFailure(db, row, error);
         logger?.warn?.(`Outbox message ${row.id} failed on attempt ${row.attempts}.`);
@@ -189,6 +233,11 @@ export function createOutboxWorker({ db, ae, logger } = {}) {
     globalThis.clearInterval(timer);
     timer = null;
     await running?.catch(() => {});
+    for (const delay of [0, 500, 1000, 2000]) {
+      if (!unrecorded) break;
+      await new Promise((resolve) => globalThis.setTimeout(resolve, delay));
+      await settle().catch(() => {});
+    }
   }
 
   return { runOnce, start, stop };

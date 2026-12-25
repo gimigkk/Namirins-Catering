@@ -247,3 +247,78 @@ test('a poll that fails because the database does not answer is followed by the 
   assert.equal(context.warnings.length, 2, 'each failed poll must be logged');
   assert.deepEqual([context.sent, await context.statuses()], [['halo'], { halo: 'SENT' }]);
 });
+
+const admin = (context, chat) => context.db.query("INSERT INTO chat_messages (chat_key, wa_chat_id, sender_role, body, sent_at) VALUES ($1::varchar, 'x', 'admin', 'saya bantu ya', NOW())", [chat]);
+
+test('a bot reply that is still waiting is dropped once the owner has answered by hand', async (t) => {
+  let down = true;
+  const context = await setup(t, () => { if (down) throw new Error('WAHA down'); return {}; });
+  await context.queue('bot answer', { chat: 'owner-chat' });
+  await context.queue('receipt', { chat: 'owner-chat', kind: 'APPROVE_RECEIPT' });
+  await context.queue('other chat', { chat: 'quiet-chat' });
+  await context.worker.runOnce();
+  await admin(context, 'owner-chat');
+  await context.makeDue();
+  down = false;
+  context.sent.length = 0;
+  await context.worker.runOnce();
+  assert.deepEqual(context.sent, ['receipt', 'other chat'], 'the bot talked over the owner');
+  const { status, last_error: error } = await context.row('bot answer');
+  assert.deepEqual([status, error], ['FAILED', 'SUPERSEDED_BY_OWNER']);
+});
+
+test('an owner message from before the bot reply was queued does not hold that reply back', async (t) => {
+  const context = await setup(t);
+  await admin(context, 'chat');
+  await context.queue('answer to a newer question', { chat: 'chat' });
+  await context.worker.runOnce();
+  assert.deepEqual(context.sent, ['answer to a newer question']);
+});
+
+test('a delivered message is not sent again when PostgreSQL is away while it should be recorded', async (t) => {
+  let away = false;
+  const context = await setup(t, (text) => { away = text === 'halo'; return {}; });
+  const refused = () => Object.assign(new Error('database is not currently accepting connections'), { code: '55000' });
+  const db = {
+    query: (...args) => (away ? Promise.reject(refused()) : context.db.query(...args)),
+    async connect() {
+      if (away) throw refused();
+      const client = await context.db.connect();
+      return { query: (...args) => (away && !/ROLLBACK/.test(args[0]) ? Promise.reject(refused()) : client.query(...args)), release: () => client.release() };
+    },
+  };
+  const worker = createOutboxWorker({ db, ae: context.ae, logger: context.logger });
+  await context.queue('halo', { bot: true });
+  await context.queue('berikutnya');
+  await worker.runOnce().catch(() => {});
+  await worker.runOnce().catch(() => {});
+  assert.deepEqual(context.sent, ['halo'], 'nothing may be sent while a delivery is unrecorded');
+  away = false;
+  await context.makeDue(); // the lease of the first attempt has run out
+  await worker.runOnce();
+  assert.deepEqual(context.sent, ['halo', 'berikutnya'], 'the customer got the same message twice');
+  const { status, sent_wamid: wamid, attempts } = await context.row('halo');
+  assert.deepEqual([status, wamid, attempts], ['SENT', 'wamid-1', 1], 'the known WhatsApp id must be kept');
+});
+
+test('a confirmation lost right after the commit does not record the bot reply twice', async (t) => {
+  const context = await setup(t);
+  let lose = false;
+  const db = {
+    query: (...args) => context.db.query(...args),
+    async connect() {
+      const client = await context.db.connect();
+      return { release: () => client.release(), async query(...args) {
+        const result = await client.query(...args);
+        if (/SET status = 'SENT'/.test(args[0])) lose = true;
+        else if (args[0] === 'COMMIT' && lose) { lose = false; throw new Error('Connection terminated unexpectedly'); }
+        return result;
+      } };
+    },
+  };
+  await context.queue('halo', { bot: true });
+  await createOutboxWorker({ db, ae: context.ae, logger: context.logger }).runOnce();
+  assert.deepEqual((await context.db.query("SELECT wamid, body FROM chat_messages WHERE sender_role = 'bot'")).rows, [{ wamid: 'wamid-1', body: 'halo' }]);
+  const { status, sent_wamid: wamid } = await context.row('halo');
+  assert.deepEqual([status, wamid, context.sent.length], ['SENT', 'wamid-1', 1]);
+});
