@@ -6,6 +6,7 @@ import { AnalyticsDashboard } from './AnalyticsDashboard.jsx';
 import { Avatar } from '../../components/Avatar.jsx';
 import { DietaryBadges } from '../../components/DietaryBadges.jsx';
 import { Modal } from '../../components/Modal.jsx';
+import { Panel } from '../../components/Panel.jsx';
 import { SegmentedControl } from '../../components/SegmentedControl.jsx';
 import { IconPencil, IconPlus, IconWhatsApp } from '../../components/Icons.jsx';
 import { DietaryEditor } from '../../components/DietaryEditor.jsx';
@@ -252,27 +253,29 @@ export function CustomersAnalyticsPage({
 
   if (uiState === 'loading') {
     return (
-      <div className="surface-card p-5 space-y-3" aria-busy="true" role="status">
+      <Panel bodyPad="md" bodyClassName="space-y-3" ariaBusy role="status">
         <div className="h-6 w-48 bg-[#eaeaea] rounded animate-pulse" />
         <div className="h-24 bg-[#f5f5f5] rounded-xl animate-pulse" />
         <p className="text-xs text-[#755347]">Memuat data pelanggan dan prediksi dapur...</p>
-      </div>
+      </Panel>
     );
   }
 
   if (uiState === 'error') {
     return (
-      <div className="surface-card p-6 space-y-3" role="alert">
+      <Panel bodyPad="lg" bodyClassName="space-y-3" role="alert">
         <h1 className="text-lg font-extrabold text-[#361413]">Data pelanggan gagal dimuat</h1>
         <p className="text-sm text-[#755347]">
           Gagal terhubung ke server untuk memuat data pelanggan.
         </p>
         {onRetryLoad && (
-          <button type="button" onClick={onRetryLoad} className="btn-primary-blue">
-            Muat Ulang Data
-          </button>
+          <div>
+            <button type="button" onClick={onRetryLoad} className="btn-primary-blue">
+              Muat Ulang Data
+            </button>
+          </div>
         )}
-      </div>
+      </Panel>
     );
   }
 
@@ -375,56 +378,59 @@ export function CustomersAnalyticsPage({
         )}
       </div>
 
-      {/* TAB 1: Buku Langganan Dapur — Unified 2-Layer Frosted Meal Punch-Card Ledger */}
+      {/* TAB 1: Buku Langganan Dapur — Shared Panel wrapper */}
       {subTab === 'customers' && (
-        <section className="cust-tray cust-enter" aria-label="Daftar pelanggan">
-          <div className="cust-toolbar">
-            <div className="cust-chips">
-              <SegmentedControl
-                mode="group"
-                size="sm"
-                ariaLabel="Filter pelanggan"
-                value={custFilter}
-                onChange={setCustFilter}
-                options={[
-                  { id: 'all', label: `Semua (${customers.length})` },
-                  { id: 'allergy', label: `Alergi (${quotaStats.allergy})`, tone: 'danger' },
-                  { id: 'low', label: `Sisa ≤ 3 (${quotaStats.low})` },
-                  { id: 'exhausted', label: `Habis (${quotaStats.exhausted})` },
-                ]}
-              />
+        <Panel
+          ariaLabel="Daftar pelanggan"
+          className="cust-enter"
+          toolbar={
+            <div className="cust-toolbar">
+              <div className="cust-chips">
+                <SegmentedControl
+                  mode="group"
+                  size="sm"
+                  ariaLabel="Filter pelanggan"
+                  value={custFilter}
+                  onChange={setCustFilter}
+                  options={[
+                    { id: 'all', label: `Semua (${customers.length})` },
+                    { id: 'allergy', label: `Alergi (${quotaStats.allergy})`, tone: 'danger' },
+                    { id: 'low', label: `Sisa ≤ 3 (${quotaStats.low})` },
+                    { id: 'exhausted', label: `Habis (${quotaStats.exhausted})` },
+                  ]}
+                />
 
-              {(custFilter !== 'all' || query.trim()) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCustFilter('all');
-                    setQuery('');
-                  }}
-                  className="cust-reset-btn"
-                >
-                  Reset
-                </button>
-              )}
+                {(custFilter !== 'all' || query.trim()) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustFilter('all');
+                      setQuery('');
+                    }}
+                    className="cust-reset-btn"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+
+              <div className="cust-search-wrap">
+                <label htmlFor="customer-search" className="sr-only">
+                  Cari nama, asrama, alergi, atau nomor WhatsApp pelanggan
+                </label>
+                <Search className="cust-search-icon" aria-hidden="true" />
+                <input
+                  id="customer-search"
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Cari nama, kamar, WA..."
+                  className="cust-search-input"
+                />
+              </div>
             </div>
-
-            <div className="cust-search-wrap">
-              <label htmlFor="customer-search" className="sr-only">
-                Cari nama, asrama, alergi, atau nomor WhatsApp pelanggan
-              </label>
-              <Search className="cust-search-icon" aria-hidden="true" />
-              <input
-                id="customer-search"
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Cari nama, kamar, WA..."
-                className="cust-search-input"
-              />
-            </div>
-          </div>
-
-          <div className="cust-ledger-card">
+          }
+        >
             {filteredCustomers.length === 0 ? (
               <div className="cust-empty">
                 <p className="text-sm font-semibold text-[#361413]">
@@ -534,37 +540,36 @@ export function CustomersAnalyticsPage({
                 </ul>
               </>
             )}
-          </div>
-        </section>
+        </Panel>
       )}
 
-      {/* TAB 2: Receipt Verification Tray (red-tinted when pending payments exist) */}
+      {/* TAB 2: Receipt Verification Tray (red-tinted when pending payments exist; flat for multi-card stack) */}
       {subTab === 'subscriptions' && (
-        <section
-          className="cust-tray cust-enter"
-          data-alert={pendingSubs.length > 0 ? 'danger' : undefined}
-          aria-label="Antrean persetujuan langganan"
+        <Panel
+          className="cust-enter"
+          tone={pendingSubs.length > 0 ? 'danger' : 'default'}
+          nested={paymentsUnavailable || pendingSubs.length === 0}
+          ariaLabel="Antrean persetujuan langganan"
+          title={
+            pendingSubs.length > 0
+              ? `${pendingSubs.length} Pengajuan Menunggu Verifikasi`
+              : 'Verifikasi Langganan'
+          }
+          toolbar={
+            paymentLink && !paymentsUnavailable && !proof ? (
+              <p role="status" className="rounded-2xl bg-[#ffffff] border border-[#e5e5e5] p-4 text-sm text-[#563127]">
+                Bukti ini sudah diproses atau tidak lagi tersedia dalam antrean.
+              </p>
+            ) : null
+          }
         >
-          <div className="cust-tray-head">
-            <h2 className="cust-tray-title">
-              {pendingSubs.length > 0
-                ? `${pendingSubs.length} Pengajuan Menunggu Verifikasi`
-                : 'Verifikasi Langganan'}
-            </h2>
-          </div>
-
-          {paymentLink && !paymentsUnavailable && !proof && (
-            <p role="status" className="rounded-2xl bg-[#ffffff] border border-[#e5e5e5] p-4 text-sm text-[#563127]">
-              Bukti ini sudah diproses atau tidak lagi tersedia dalam antrean.
-            </p>
-          )}
           {paymentsUnavailable ? (
-            <div className="cust-ledger-card cust-empty" role="alert">
+            <div className="cust-empty" role="alert">
               <p className="text-sm text-[#361413]">Pengajuan gagal dimuat. Periksa koneksimu.</p>
               <button className="btn-ghost mt-2 min-h-[44px]" onClick={onRetryLoad}>Coba lagi</button>
             </div>
           ) : pendingSubs.length === 0 ? (
-            <div className="cust-ledger-card cust-empty">
+            <div className="cust-empty">
               <p className="kpi-serif text-lg font-bold text-[#361413]">
                 Tidak ada pengajuan langganan menunggu
               </p>
@@ -691,7 +696,7 @@ export function CustomersAnalyticsPage({
               })}
             </ul>
           )}
-        </section>
+        </Panel>
       )}
 
       {subTab === 'analytics' && (

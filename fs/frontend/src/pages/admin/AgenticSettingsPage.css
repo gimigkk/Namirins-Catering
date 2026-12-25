@@ -33,128 +33,6 @@
   min-width: 0;
 }
 
-/* Shared 2-layer frosted tray (matches ManifestPage .manifest-tray) */
-.settings-tray {
-  padding: 8px;
-  border-radius: 24px;
-  background: #f1f1f1;
-  border: 1px solid rgba(0, 0, 0, 0.11);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 20px -6px rgba(0, 0, 0, 0.08);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-}
-
-/* 2-layer glassy red-tinted alert tray (matches ManifestPage .manifest-urgent-tray) */
-.settings-tray[data-alert="danger"] {
-  padding: 7px;
-  background: linear-gradient(
-    180deg,
-    rgba(196, 48, 39, 0.22) 0%,
-    rgba(196, 48, 39, 0.1) 58%,
-    rgba(245, 245, 245, 0.9) 100%
-  );
-  border: 1px solid rgba(184, 41, 32, 0.2);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.65),
-    0 6px 18px rgba(158, 28, 20, 0.08);
-}
-
-.settings-tray[data-alert="danger"] .settings-tray-title {
-  color: #7a261f;
-}
-
-.settings-tray[data-alert="danger"] .settings-tray-card {
-  border-color: rgba(184, 41, 32, 0.1);
-}
-
-.settings-tray-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 4px 10px 0;
-  min-height: 24px;
-}
-
-.settings-tray:has(.settings-tray-card.hidden) {
-  gap: 0;
-}
-
-.settings-tray-head-btn {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  padding: 4px 10px;
-  min-height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  text-align: left;
-  border-radius: 14px;
-}
-
-.settings-tray-head-btn:focus-visible {
-  outline: 2px solid #7b1e2b;
-  outline-offset: 1px;
-}
-
-.settings-tray-title {
-  margin: 0;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #735f54;
-}
-
-.settings-tray-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: #7c6a60;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.settings-tray-meta[data-tone="ok"] {
-  color: #2f6849;
-}
-
-.settings-tray-meta[data-tone="warn"] {
-  color: #8a4b08;
-}
-
-.settings-tray-meta[data-tone="danger"] {
-  color: #9e1c14;
-}
-
-.settings-tray-chevron {
-  width: 16px;
-  height: 16px;
-  color: #735f54;
-  flex-shrink: 0;
-  transition: transform 180ms ease;
-}
-
-.settings-tray-chevron[data-open="true"] {
-  transform: rotate(180deg);
-}
-
-/* Concentric inner white squircle card (24 - 8 = 16px) */
-.settings-tray-card {
-  border-radius: 16px;
-  background: #ffffff;
-  border: 1px solid #e5e5e5;
-  overflow: hidden;
-  min-width: 0;
-}
-
 .settings-tray-card-body {
   padding: 16px;
   display: grid;
@@ -724,20 +602,6 @@
     position: sticky;
     top: 20px;
   }
-
-  .settings-tray-head-btn {
-    pointer-events: none;
-    padding: 4px 10px 0;
-    min-height: 24px;
-  }
-
-  .settings-tray-chevron {
-    display: none;
-  }
-
-  .settings-tray-card[data-collapsible="true"] {
-    display: block;
-  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -758,7 +622,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .settings-tray-chevron,
   .schedule-bar-btn,
   .schedule-day-row,
   .schedule-rule-row,

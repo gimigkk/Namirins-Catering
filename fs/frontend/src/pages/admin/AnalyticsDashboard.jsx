@@ -12,6 +12,7 @@ import {
 import { Calendar, ChevronDown, Flame, Layers, TrendingUp } from 'lucide-react';
 import { api, extractApiError } from '../../lib/api.js';
 import { Modal } from '../../components/Modal.jsx';
+import { Panel } from '../../components/Panel.jsx';
 import {
   buildForecastRows,
   CANONICAL_DORMS,
@@ -411,52 +412,54 @@ function ForecastPanel({ isPreviewMode = false }) {
 
   return (
     <div className="min-w-0">
-      {/* Unified 2-Layer Frosted Forecast Tray (Integrated Controls + Chart + KPI Strip + Footer) */}
-      <section className="pred-tray" aria-labelledby="ds-forecast-title">
-        <div className="pred-toolbar">
-          <SegmentedControl
-            mode="group"
-            size="sm"
-            ariaLabel="Tampilan minggu"
-            value={week}
-            onChange={setWeek}
-            options={[
-              { id: 'all', label: 'Semua hari' },
-              { id: '1', label: 'Minggu 1' },
-              { id: '2', label: 'Minggu 2' },
-            ]}
-          />
+      {/* Unified 2-Layer Frosted Forecast Panel (custom toolbar header) */}
+      <Panel
+        headingId="ds-forecast-title"
+        header={
+          <div className="pred-toolbar">
+            <SegmentedControl
+              mode="group"
+              size="sm"
+              ariaLabel="Tampilan minggu"
+              value={week}
+              onChange={setWeek}
+              options={[
+                { id: 'all', label: 'Semua hari' },
+                { id: '1', label: 'Minggu 1' },
+                { id: '2', label: 'Minggu 2' },
+              ]}
+            />
 
-          <div className="pred-controls-pair">
-            <select
-              aria-label="Periode perkiraan"
-              className="pred-select truncate"
-              value={selection}
-              onChange={(e) => setSelection(e.target.value)}
-            >
-              <option value="">Perkiraan terbaru</option>
-              {history.data?.editions?.map((e) => (
-                <option value={e.id} key={e.id}>
-                  {formatShortDate(e.cycle_start)} – {formatShortDate(e.cycle_end)} · {sourceMeta(e.source).shortLabel}
-                </option>
-              ))}
-            </select>
+            <div className="pred-controls-pair">
+              <select
+                aria-label="Periode perkiraan"
+                className="pred-select truncate"
+                value={selection}
+                onChange={(e) => setSelection(e.target.value)}
+              >
+                <option value="">Perkiraan terbaru</option>
+                {history.data?.editions?.map((e) => (
+                  <option value={e.id} key={e.id}>
+                    {formatShortDate(e.cycle_start)} – {formatShortDate(e.cycle_end)} · {sourceMeta(e.source).shortLabel}
+                  </option>
+                ))}
+              </select>
 
-            <select
-              aria-label="Lokasi perkiraan"
-              className="pred-select"
-              value={dorm}
-              onChange={(e) => setDorm(e.target.value)}
-            >
-              <option value="all">Semua lokasi</option>
-              {CANONICAL_DORMS.map((v) => (
-                <option value={v} key={v}>{v}</option>
-              ))}
-            </select>
+              <select
+                aria-label="Lokasi perkiraan"
+                className="pred-select"
+                value={dorm}
+                onChange={(e) => setDorm(e.target.value)}
+              >
+                <option value="all">Semua lokasi</option>
+                {CANONICAL_DORMS.map((v) => (
+                  <option value={v} key={v}>{v}</option>
+                ))}
+              </select>
+            </div>
           </div>
-        </div>
-
-        <div className="pred-inner-card">
+        }
+      >
         <div className="p-5 sm:p-6 space-y-5">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <div>
@@ -741,8 +744,7 @@ function ForecastPanel({ isPreviewMode = false }) {
             </p>
           )}
         </div>
-        </div>
-      </section>
+      </Panel>
 
       <Modal
         open={confirmOpen}
@@ -844,8 +846,8 @@ function SkipPanel({ isPreviewMode = false }) {
 
   return (
     <div className="space-y-3 min-w-0" aria-labelledby="ds-skip-title">
-      {/* Unified Frosted Skip Control Tray */}
-      <div className="pred-tray">
+      {/* Flat Skip Control Panel */}
+      <Panel as="div" nested={false}>
         <div className="pred-skip-header">
           <div>
             <h2 id="ds-skip-title" className="text-[15px] font-semibold text-[#361413]">
@@ -916,7 +918,7 @@ function SkipPanel({ isPreviewMode = false }) {
             </>
           )}
         </div>
-      </div>
+      </Panel>
 
       {data?.source === 'synthetic' && (
         <p className="rounded-xl bg-[#faf3e6] px-3.5 py-2 text-xs text-[#70460b]">
@@ -929,19 +931,16 @@ function SkipPanel({ isPreviewMode = false }) {
 
       {data && skipInfo && (
         data.coverage.complete_days === 0 ? (
-          <div className="pred-tray">
-            <div className="pred-inner-card p-5 text-sm text-[#755347]">
-              {data.source === 'operational'
-                ? 'Belum ada hari dengan catatan dapur lengkap. Data akan muncul otomatis setelah sesi makan selesai.'
-                : 'Belum ada data contoh yang dimuat.'}
-            </div>
-          </div>
+          <Panel as="div" bodyPad="md" bodyClassName="text-sm text-[#755347]">
+            {data.source === 'operational'
+              ? 'Belum ada hari dengan catatan dapur lengkap. Data akan muncul otomatis setelah sesi makan selesai.'
+              : 'Belum ada data contoh yang dimuat.'}
+          </Panel>
         ) : (
           /* 2 matching frosted trays side-by-side */
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
             {/* LEFT TRAY: Proportion & Location Bars */}
-            <section className="pred-tray">
-              <div className="pred-inner-card p-5 sm:p-6 space-y-5">
+            <Panel bodyPad="lg" bodyClassName="space-y-5">
               <div className="space-y-3 pb-5 border-b border-[#e5e5e5]">
                 <div className="flex items-end justify-between gap-3">
                   <div>
@@ -1066,12 +1065,10 @@ function SkipPanel({ isPreviewMode = false }) {
                   </p>
                 )}
               </div>
-              </div>
-            </section>
+            </Panel>
 
             {/* RIGHT TRAY: Terracotta Heatmap + Quiet Hairline Table */}
-            <section className="pred-tray">
-              <div className="pred-inner-card p-5 sm:p-6 space-y-5">
+            <Panel bodyPad="lg" bodyClassName="space-y-5">
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-[14px] font-semibold text-[#241715]">Peta intensitas skip</h3>
@@ -1197,8 +1194,7 @@ function SkipPanel({ isPreviewMode = false }) {
                   <p>Pembaruan terakhir: {formatWibDateTime(data.last_refreshed_at)}</p>
                 </div>
               </details>
-              </div>
-            </section>
+            </Panel>
           </div>
         )
       )}

@@ -4,6 +4,7 @@ import namirimsLogo from '../../assets/namirims-marun.png';
 import stampBatikCrest from '../../generated/stamp-batik-crest-720.avif';
 import { LogOut, Menu, X } from 'lucide-react';
 import { Avatar } from '../../components/Avatar.jsx';
+import { Panel } from '../../components/Panel.jsx';
 import {
   IconArrowUpRight,
   IconChevronRight,
@@ -217,15 +218,17 @@ export function HomePage({
 
   if (uiState === 'error') {
     return (
-      <section className="surface-card p-6 space-y-4" role="alert">
+      <Panel nested={false} role="alert" className="space-y-4">
         <h1 className="text-xl font-extrabold text-[#111827]">Gagal memuat daftar masak</h1>
         <p className="text-sm text-[#526071]">
           Koneksi ke server dapur terputus. Periksa jaringan atau muat ulang daftar masak hari ini.
         </p>
-        <button type="button" onClick={onRetryLoad} className="btn-primary-blue">
-          Muat Ulang Data
-        </button>
-      </section>
+        <div>
+          <button type="button" onClick={onRetryLoad} className="btn-primary-blue">
+            Muat Ulang Data
+          </button>
+        </div>
+      </Panel>
     );
   }
 
@@ -486,13 +489,22 @@ export function HomePage({
           )}
         </div>
 
-        <section aria-labelledby="beban-dapur-title" className="home-card kitchen-load-tray">
-          <div className="kitchen-load-head">
-            <h2 id="beban-dapur-title" className="kitchen-load-kicker">Beban dapur</h2>
-            <p className="load-period">{currentDateLabel}</p>
-          </div>
-
-          <div className="kitchen-load-card">
+        <Panel
+          headingId="beban-dapur-title"
+          title="Beban dapur"
+          meta={<span className="load-period">{currentDateLabel}</span>}
+          className="home-card kitchen-load-panel"
+          bodyClassName="flex-1"
+          footer={
+            days.length > 0 ? (
+              <div className="load-legend" aria-label="Rentang jumlah porsi">
+                {[[0, 'Kosong'], [20, '1–40'], [55, '41–65'], [75, '66–85'], [90, '86+']].map(([value, label]) => (
+                  <span key={value}><KitchenLoadIcon portions={value} className="size-4" />{label}</span>
+                ))}
+              </div>
+            ) : null
+          }
+        >
             {days.length > 0 && (
               <div className="load-grid">
                 <span aria-hidden="true" />
@@ -624,29 +636,14 @@ export function HomePage({
                 Lihat daftar masak {selectedDay.label}
               </button>
             )}
-          </div>
+        </Panel>
 
-          {days.length > 0 && (
-            <div className="load-legend" aria-label="Rentang jumlah porsi">
-              {[[0, 'Kosong'], [20, '1–40'], [55, '41–65'], [75, '66–85'], [90, '86+']].map(([value, label]) => (
-                <span key={value}><KitchenLoadIcon portions={value} className="size-4" />{label}</span>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* Adaptive Analytics Summary Card — 2-layer frosted tray matching Daftar Masak / Pengaturan / Pelanggan */}
-        <section
-          aria-labelledby="home-analytics-title"
-          className="home-card home-analytics-tray lg:col-span-2"
-        >
-          <div className="home-analytics-head">
-            <div className="min-w-0">
-              <h2 id="home-analytics-title" className="home-analytics-kicker">
-                Perkiraan Belanja &amp; Pola Skip
-              </h2>
-            </div>
-            {onOpenAnalytics && (
+        {/* Adaptive Analytics Summary Card — shared Panel wrapper */}
+        <Panel
+          headingId="home-analytics-title"
+          title="Perkiraan Belanja & Pola Skip"
+          meta={
+            onOpenAnalytics ? (
               <button
                 type="button"
                 onClick={onOpenAnalytics}
@@ -657,10 +654,11 @@ export function HomePage({
                 <span>Prediksi</span>
                 <IconArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
-            )}
-          </div>
-
-          <div className="home-analytics-card">
+            ) : null
+          }
+          className="home-card lg:col-span-2"
+          bodyClassName="home-analytics-body"
+        >
             {isPreviewMode && !analyticsSummary ? (
               <p className="text-xs text-[#755347]">
                 Masuk dengan akun Admin untuk melihat ringkasan perkiraan porsi dan pola skip dapur secara langsung.
@@ -763,8 +761,7 @@ export function HomePage({
                 )}
               </div>
             )}
-          </div>
-        </section>
+        </Panel>
       </div>
     </div>
   );

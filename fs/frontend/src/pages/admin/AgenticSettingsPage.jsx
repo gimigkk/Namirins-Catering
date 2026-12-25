@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
 import './AgenticSettingsPage.css';
 import { normalizePhone } from '../../lib/api.js';
 import { AdminHeader } from './AdminHeader.jsx';
 import { Modal } from '../../components/Modal.jsx';
+import { Panel } from '../../components/Panel.jsx';
 import { SegmentedControl } from '../../components/SegmentedControl.jsx';
 import { IconPencil, IconPlus, IconTrash } from '../../components/Icons.jsx';
 import { nowWibDayKey, nowWibMinutes } from '../../lib/wib.js';
@@ -114,56 +114,6 @@ function TimeWindowRuler({ start, end }) {
   );
 }
 
-// 2-layer frosted tray matching Daftar Masak; collapsible on mobile (< 1024px)
-function SettingsTray({ id, title, meta, metaTone, alertTone, open, onToggle, collapsible = false, children }) {
-  return (
-    <section aria-labelledby={id} className="settings-tray" data-alert={alertTone}>
-      {collapsible ? (
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-expanded={open}
-          className="settings-tray-head-btn"
-        >
-          <h2 id={id} className="settings-tray-title">
-            {title}
-          </h2>
-          <span className="flex items-center gap-2 min-w-0">
-            {meta && (
-              <span className="settings-tray-meta" data-tone={metaTone}>
-                {meta}
-              </span>
-            )}
-            <ChevronDown
-              className="settings-tray-chevron"
-              data-open={open ? 'true' : 'false'}
-              aria-hidden="true"
-            />
-          </span>
-        </button>
-      ) : (
-        <div className="settings-tray-head">
-          <h2 id={id} className="settings-tray-title">
-            {title}
-          </h2>
-          {meta && (
-            <span className="settings-tray-meta" data-tone={metaTone}>
-              {meta}
-            </span>
-          )}
-        </div>
-      )}
-
-      <div
-        className={`settings-tray-card ${collapsible && !open ? 'hidden' : 'block'}`}
-        data-collapsible={collapsible ? 'true' : 'false'}
-      >
-        {children}
-      </div>
-    </section>
-  );
-}
-
 function PaymentRecipient({ saved, onSave, botPhone, open, onToggle }) {
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -195,8 +145,8 @@ function PaymentRecipient({ saved, onSave, botPhone, open, onToggle }) {
   }
 
   return (
-    <SettingsTray
-      id="payment-heading"
+    <Panel
+      headingId="payment-heading"
       title="Notifikasi Bayar"
       collapsible
       open={open}
@@ -249,7 +199,7 @@ function PaymentRecipient({ saved, onSave, botPhone, open, onToggle }) {
           </p>
         )}
       </form>
-    </SettingsTray>
+    </Panel>
   );
 }
 
@@ -624,8 +574,8 @@ export function AgenticSettingsPage({
       <div className="settings-layout">
         {/* LEFT COLUMN: Unified Schedule Graph + Rule Rows, then Menu Hari Ini */}
         <div className="settings-main settings-enter">
-          <SettingsTray
-            id="weekly-schedule-heading"
+          <Panel
+            headingId="weekly-schedule-heading"
             title="Jadwal Mingguan Bot"
             meta={
               schedulePaused
@@ -836,11 +786,11 @@ export function AgenticSettingsPage({
                 <span>Tambah jadwal</span>
               </button>
             </div>
-          </SettingsTray>
+          </Panel>
 
           {/* Promoted daily operational form: Menu Hari Ini & Aturan Dapur */}
-          <SettingsTray
-            id="menu-aturan-heading"
+          <Panel
+            headingId="menu-aturan-heading"
             title="Menu Hari Ini & Aturan Dapur"
             collapsible
             open={openMenu}
@@ -925,20 +875,20 @@ export function AgenticSettingsPage({
                 </button>
               </div>
             </form>
-          </SettingsTray>
+          </Panel>
         </div>
 
         {/* RIGHT STICKY RAIL: Connection (WhatsApp Dapur) then Alerts (Notifikasi Bayar) */}
         <aside className="settings-rail settings-enter">
-          <SettingsTray
-            id="waha-heading"
+          <Panel
+            headingId="waha-heading"
             title="WhatsApp Dapur"
             collapsible
             open={openWa}
             onToggle={() => setOpenWa((v) => !v)}
             meta={waWorking ? 'Terhubung' : 'Belum terhubung'}
             metaTone={waWorking ? 'ok' : 'danger'}
-            alertTone={waWorking ? undefined : 'danger'}
+            tone={waWorking ? 'default' : 'danger'}
           >
             <div className="settings-tray-card-body">
               <div className="wa-status-row">
@@ -1044,7 +994,7 @@ export function AgenticSettingsPage({
                 </form>
               )}
             </div>
-          </SettingsTray>
+          </Panel>
 
           <PaymentRecipient
             saved={config.payment_notification_phone ?? (isPreviewMode ? '' : undefined)}

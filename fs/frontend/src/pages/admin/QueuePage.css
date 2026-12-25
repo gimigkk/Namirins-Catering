@@ -62,79 +62,6 @@
   display: inline-flex;
 }
 
-/* Locked 2-layer frosted tray token (exact parity with other Admin pages) */
-.queue-tray {
-  padding: 7px;
-  border-radius: 24px;
-  background: #f1f1f1;
-  border: 1px solid rgba(0, 0, 0, 0.11);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 20px -6px rgba(0, 0, 0, 0.08);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  min-height: 0;
-}
-
-.queue-tray[data-alert="danger"] {
-  background: linear-gradient(
-    180deg,
-    rgba(196, 48, 39, 0.22) 0%,
-    rgba(196, 48, 39, 0.1) 58%,
-    rgba(245, 245, 245, 0.9) 100%
-  );
-  border-color: rgba(184, 41, 32, 0.2);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 6px 18px rgba(158, 28, 20, 0.08);
-}
-
-.queue-tray-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 4px 10px 0;
-  flex: none;
-}
-
-.queue-tray-kicker {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 700;
-  color: #5c473e;
-}
-
-.queue-tray[data-alert="danger"] .queue-tray-kicker {
-  color: #7a1813;
-}
-
-.queue-tray-meta {
-  font-size: 12px;
-  font-weight: 600;
-  color: #5c473e;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.queue-tray[data-alert="danger"] .queue-tray-meta {
-  color: #9e1c14;
-  font-weight: 700;
-}
-
-.queue-tray-card {
-  border-radius: 16px;
-  background: #ffffff;
-  border: 1px solid rgba(0, 0, 0, 0.09);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.queue-tray[data-alert="danger"] .queue-tray-card {
-  border-color: rgba(184, 41, 32, 0.16);
-}
-
 /* Dedicated 3-column canvas grid — every tray hugs its own content (ZERO dead empty space!) */
 .queue-grid-3col {
   display: grid;
@@ -532,37 +459,28 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Column 3 — Split into 2 content-hugging trays (Profil/Alerts + Tindakan/CTA) */
-.queue-tray-flat {
-  padding: 13px 16px 14px;
-  gap: 8px;
-}
-
-.queue-tray-flat .queue-tray-head {
-  padding: 0;
-}
-
+/* Column 3 — Flat alert/notes panel resets */
 .hitl-flat-body {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.queue-tray-flat .hitl-alert-item {
+.hitl-flat-panel .hitl-alert-item {
   padding: 0;
 }
 
-.queue-tray-flat .hitl-alert-item + .hitl-alert-item {
+.hitl-flat-panel .hitl-alert-item + .hitl-alert-item {
   padding-top: 8px;
   border-top: 1px solid rgba(158, 28, 20, 0.14);
 }
 
-.queue-tray-flat .hitl-alert-list:not(:empty) + .hitl-section {
+.hitl-flat-panel .hitl-alert-list:not(:empty) + .hitl-section {
   border-top: 1px solid rgba(158, 28, 20, 0.14);
   padding-top: 8px;
 }
 
-.queue-tray-flat .hitl-section {
+.hitl-flat-panel .hitl-section {
   padding: 0;
 }
 

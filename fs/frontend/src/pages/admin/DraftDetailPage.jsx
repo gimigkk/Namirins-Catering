@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AlertTriangle, ChevronLeft, Info } from 'lucide-react';
 import { Avatar } from '../../components/Avatar.jsx';
 import { Modal } from '../../components/Modal.jsx';
+import { Panel } from '../../components/Panel.jsx';
 import { IconArchive, IconWhatsApp } from '../../components/Icons.jsx';
 import { ReviewAction } from './ReviewAction.jsx';
 import { expandedSlots, initialActions, quotaChange, reviewError } from '../../lib/hitlActions.js';
@@ -147,12 +148,14 @@ export function DraftDetailPage({
         </div>
       </div>
 
-      {/* Column 2: Percakapan Tray (single-layer tray — bubbles aligned flush with header!) */}
-      <section className="queue-tray queue-tray-flat queue-col-thread" aria-label="Rekaman percakapan WhatsApp">
-        <div className="queue-tray-head">
-          <h2 className="queue-tray-kicker">Percakapan</h2>
-          <span className="queue-tray-meta">{draft.date_label || draft.received_time}</span>
-        </div>
+      {/* Column 2: Percakapan Tray (single-layer flat Panel) */}
+      <Panel
+        nested={false}
+        title="Percakapan"
+        meta={draft.date_label || draft.received_time}
+        ariaLabel="Rekaman percakapan WhatsApp"
+        className="queue-col-thread"
+      >
         <div className="hitl-thread-scroll">
           {!draft.messages?.length && (
             <p className="text-sm text-[#5c473e] text-center py-6">
@@ -176,7 +179,7 @@ export function DraftDetailPage({
             );
           })}
         </div>
-      </section>
+      </Panel>
 
       {/* Column 3: Alerts/Notes (only when earned!) + Tindakan Tray */}
       <form
@@ -185,17 +188,14 @@ export function DraftDetailPage({
         aria-label="Panel tindakan"
       >
         {hasContextTray && (
-          <section
-            className={`queue-tray${customer ? ' queue-tray-flat' : ''}`}
-            data-alert={isUrgent || isDegraded || draft.rejected_slots?.length > 0 ? 'danger' : undefined}
-            aria-label="Peringatan dan catatan pelanggan"
+          <Panel
+            nested={!customer}
+            tone={isUrgent || isDegraded || draft.rejected_slots?.length > 0 ? 'danger' : 'default'}
+            title={isUrgent ? 'Peringatan darurat' : !customer ? 'Tautkan pelanggan' : 'Catatan'}
+            ariaLabel="Peringatan dan catatan pelanggan"
+            className={customer ? 'hitl-flat-panel' : ''}
           >
-            <div className="queue-tray-head">
-              <h2 className="queue-tray-kicker">
-                {isUrgent ? 'Peringatan darurat' : !customer ? 'Tautkan pelanggan' : 'Catatan'}
-              </h2>
-            </div>
-            <div className={customer ? 'hitl-flat-body' : 'queue-tray-card'}>
+            <div className={customer ? 'hitl-flat-body' : ''}>
               <div className="hitl-alert-list">
                 {isUrgent && draft.subtitle && (
                   <div className="hitl-alert-item" role="status">
@@ -277,17 +277,15 @@ export function DraftDetailPage({
                 </div>
               )}
             </div>
-          </section>
+          </Panel>
         )}
 
-        {/* Tray 3B: Tindakan + Dampak + Tight CTA dock (zero dead empty space!) */}
-        <section className="queue-tray" aria-label="Langkah persetujuan">
-          <div className="queue-tray-head">
-            <h2 className="queue-tray-kicker">Tindakan</h2>
-            <span className="queue-tray-meta">{actions.length} item</span>
-          </div>
-
-          <div className="queue-tray-card">
+        {/* Tray 3B: Tindakan + Dampak + Tight CTA dock */}
+        <Panel
+          title="Tindakan"
+          meta={`${actions.length} item`}
+          ariaLabel="Langkah persetujuan"
+        >
             {draft.validation_warnings?.length > 0 && (
               <p className="px-4 pt-3 pb-1 text-[12.5px] text-[#85540e] font-medium" role="status">
                 {draft.validation_warnings.map((w) => ({
@@ -414,8 +412,7 @@ export function DraftDetailPage({
                 Tolak dan arsipkan
               </button>
             </div>
-          </div>
-        </section>
+        </Panel>
       </form>
 
       <Modal
