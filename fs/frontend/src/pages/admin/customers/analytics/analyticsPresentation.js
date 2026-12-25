@@ -472,6 +472,34 @@ export function buildHomeAnalyticsSummary({ forecast = null, job = null, skips =
       : null,
   };
 
+  const dailyBars = forecastSummary.daily.slice(0, 14).map((row) => {
+    const weekdayFull = formatDayWithWeekday(row.forecast_date);
+    return {
+      date: row.forecast_date,
+      dayLabel: weekdayFull.split(',')[0] || row.forecast_date.slice(5),
+      dateLabel: weekdayFull,
+      morning: row.morning == null ? 0 : Number(row.morning),
+      afternoon: row.afternoon == null ? 0 : Number(row.afternoon),
+      total: row.total == null ? 0 : Number(row.total),
+      isPeak: Boolean(forecastSummary.busiestDay && row.forecast_date === forecastSummary.busiestDay.date),
+      isClosed: row.isClosedOrZero,
+    };
+  });
+
+  const skipHotspots = skips?.recommendation_eligible && Array.isArray(skips?.breakdown)
+    ? skips.breakdown
+        .filter((r) => Number(r.scheduled_count) > 0 && Number(r.skipped_count) > 0)
+        .sort((a, b) => Number(b.skip_rate) - Number(a.skip_rate))
+        .slice(0, 3)
+        .map((r) => ({
+          label: `${r.dorm_cluster} · ${sessionShortLabel(r.session)}`,
+          rate: Math.max(0, Math.min(1, Number(r.skip_rate))),
+          rateText: formatPercent(r.skip_rate),
+          detail: `${formatInt(r.skipped_count)}/${formatInt(r.scheduled_count)} porsi`,
+          cutoff: r.session === 'morning' ? '00.00 WIB (H-1)' : '12.00 WIB',
+        }))
+    : [];
+
   return {
     mode: 'operational',
     state: forecast?.state ?? 'ready',
@@ -480,7 +508,9 @@ export function buildHomeAnalyticsSummary({ forecast = null, job = null, skips =
       ? `Periode perkiraan ini sudah lewat. Pembaruan berikutnya: ${formatWibDateTime(job.next_automatic_at)}.`
       : null,
     periodSummary,
+    dailyBars,
     skipHighlight,
+    skipHotspots,
     skipWarning: skipSummary?.advice ?? null,
   };
 }

@@ -78,6 +78,7 @@ export function QueuePage({
   const modeTabs = (
     <SegmentedControl
       mode="tabs"
+      className="queue-mode-tabs"
       ariaLabel="Tampilan antrean"
       value={viewMode}
       onChange={setViewMode}

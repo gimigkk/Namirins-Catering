@@ -74,7 +74,33 @@
 }
 
 .queue-header-tabs {
-  display: inline-flex;
+  width: 100%;
+  display: flex;
+}
+
+.queue-header-tabs .seg-control.queue-mode-tabs {
+  width: 100%;
+  display: flex;
+}
+
+.queue-header-tabs .queue-mode-tabs .seg-btn {
+  flex: 1;
+}
+
+@media (min-width: 768px) {
+  .queue-header-tabs {
+    width: auto;
+    display: inline-flex;
+  }
+
+  .queue-header-tabs .seg-control.queue-mode-tabs {
+    width: auto;
+    display: inline-flex;
+  }
+
+  .queue-header-tabs .queue-mode-tabs .seg-btn {
+    flex: none;
+  }
 }
 
 /* Dedicated 3-column canvas grid — every tray hugs its own content (ZERO dead empty space!) */
