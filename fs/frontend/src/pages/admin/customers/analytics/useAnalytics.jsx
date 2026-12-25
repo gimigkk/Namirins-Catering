@@ -1,6 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { extractApiError } from '../../../../lib/api.js';
 
+export const technicalStateLabel = {
+  empty: 'Belum ada data',
+  pending: 'Menunggu data lengkap',
+  stale: 'Periode sudah lewat',
+  error: 'Gagal memuat data',
+  ready: 'Tersedia',
+};
+
 export function useAnalytics(load, dependencies, previewValue = null, isPreviewMode = false) {
   const [data, setData] = useState(isPreviewMode ? previewValue : null);
   const [error, setError] = useState('');

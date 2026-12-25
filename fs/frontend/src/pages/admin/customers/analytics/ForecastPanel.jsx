@@ -43,17 +43,9 @@ import {
   PREVIEW_HISTORY,
   PREVIEW_JOB,
 } from './analyticsPreview.js';
-import { RequestState, useAnalytics } from './useAnalytics.jsx';
+import { RequestState, technicalStateLabel, useAnalytics } from './useAnalytics.jsx';
 
 const LATEST_EDITION = '__latest__';
-
-const technicalStateLabel = {
-  empty: 'Belum ada data',
-  pending: 'Menunggu data lengkap',
-  stale: 'Periode sudah lewat',
-  error: 'Gagal memuat data',
-  ready: 'Tersedia',
-};
 
 // Faithful Autumn square dot-matrix column (dense uniform rounded squares, quiet #f2f2f2 background grid)
 function AutumnDotShape(props) {

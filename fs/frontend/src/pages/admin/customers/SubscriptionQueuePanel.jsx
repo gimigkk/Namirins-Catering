@@ -8,6 +8,8 @@ import { waHrefForPhone } from './customerUtils.js';
 export function SubscriptionQueuePanel({
   pendingSubs,
   paymentsUnavailable,
+  paymentLink,
+  proof,
   busySubId,
   onOpenProof,
   onRequestApprove,

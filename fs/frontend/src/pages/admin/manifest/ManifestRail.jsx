@@ -7,6 +7,7 @@ import { formatShortDate } from './manifestUtils.js';
 export function ManifestRail({
   activeSafetyRows,
   allergenOrderCount,
+  noteOnlyCount,
   onOpenRow,
   visibleScheduled,
   scheduledRows,
@@ -25,7 +26,7 @@ export function ManifestRail({
 }) {
   return (
         <aside className="manifest-rail-col manifest-enter" aria-label="Ringkasan dan tindakan dapur">
-          <UrgentAllergenCard activeSafetyRows={activeSafetyRows} allergenOrderCount={allergenOrderCount} onOpenRow={onOpenRow} />
+          <UrgentAllergenCard activeSafetyRows={activeSafetyRows} allergenOrderCount={allergenOrderCount} noteOnlyCount={noteOnlyCount} date={date} onOpenRow={onOpenRow} />
 
           <Panel
             as="div"

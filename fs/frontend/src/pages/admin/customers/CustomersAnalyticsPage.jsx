@@ -369,6 +369,8 @@ export function CustomersAnalyticsPage({
         <SubscriptionQueuePanel
           pendingSubs={pendingSubs}
           paymentsUnavailable={paymentsUnavailable}
+          paymentLink={paymentLink}
+          proof={proof}
           busySubId={busySubId}
           onOpenProof={(id) => {
             setProofError(false);

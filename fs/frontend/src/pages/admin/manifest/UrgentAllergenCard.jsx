@@ -1,11 +1,11 @@
 import React from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, FileText, MapPin } from 'lucide-react';
 import { Avatar } from '../../../components/Avatar.jsx';
 import { Panel } from '../../../components/Panel.jsx';
 import { IconChevronRight } from '../../../components/Icons.jsx';
-import { formatDietarySummary } from './manifestUtils.js';
+import { formatCompactDate, formatDietarySummary } from './manifestUtils.js';
 
-export function UrgentAllergenCard({ activeSafetyRows, allergenOrderCount, onOpenRow }) {
+export function UrgentAllergenCard({ activeSafetyRows, allergenOrderCount, noteOnlyCount, date, onOpenRow }) {
     if (activeSafetyRows.length === 0) return null;
     const primary = activeSafetyRows[0];
     const safetyBuildingCount = new Set(

@@ -5,6 +5,7 @@ import {
   DAYS,
   HOURS_AXIS,
   formatDaysIndonesian,
+  formatHour,
   formatWibClock,
   getRuleTone,
 } from './scheduleUtils.js';

@@ -403,7 +403,7 @@ export function ManifestPage({
           {/* Group 2 (Mobile): Expanded 2-layer glassy red-tinted allergen card (matches desktop rail) */}
           {activeSafetyRows.length > 0 && (
             <div className="manifest-urgent-mobile">
-              <UrgentAllergenCard activeSafetyRows={activeSafetyRows} allergenOrderCount={allergenOrderCount} onOpenRow={openRowSheet} />
+              <UrgentAllergenCard activeSafetyRows={activeSafetyRows} allergenOrderCount={allergenOrderCount} noteOnlyCount={noteOnlyCount} date={date} onOpenRow={openRowSheet} />
             </div>
           )}
 
@@ -658,6 +658,7 @@ export function ManifestPage({
         <ManifestRail
           activeSafetyRows={activeSafetyRows}
           allergenOrderCount={allergenOrderCount}
+          noteOnlyCount={noteOnlyCount}
           onOpenRow={openRowSheet}
           visibleScheduled={visibleScheduled}
           scheduledRows={scheduledRows}

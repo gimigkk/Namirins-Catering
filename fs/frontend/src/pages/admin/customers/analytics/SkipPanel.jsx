@@ -8,6 +8,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { ChevronDown } from 'lucide-react';
 import { api } from '../../../../lib/api.js';
 import { Panel } from '../../../../components/Panel.jsx';
 import { SegmentedControl } from '../../../../components/SegmentedControl.jsx';
@@ -21,13 +22,15 @@ import {
 import {
   CANONICAL_DORMS,
   describeSkipSummary,
+  formatDayWithWeekday,
+  formatDecimal,
   formatInt,
   formatPercent,
   formatWibDateTime,
   sessionShortLabel,
 } from './analyticsPresentation.js';
 import { buildPreviewSkipData } from './analyticsPreview.js';
-import { RequestState, useAnalytics } from './useAnalytics.jsx';
+import { RequestState, technicalStateLabel, useAnalytics } from './useAnalytics.jsx';
 
 // Miron terracotta ramp — muted warm paper -> deep wine
 const HEATMAP_SHADES = ['#f3f3f3', '#edd0c4', '#de9c84', '#c56547', '#7b1d22'];
