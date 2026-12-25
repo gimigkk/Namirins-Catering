@@ -39,7 +39,7 @@ function launch(t, env) {
       if (Array.isArray(code)) assert.fail(`fs-api exited with ${code[0]} before listening:\n${server.log}`);
     }
   };
-  /** Exit code, required well before the 10 s after which the process gives up and Docker would kill it. */
+  /** Exit code, required well before the 13 s after which the process gives up and Docker would kill it. */
   server.exited = async () => (await within(server.exit, `fs-api did not exit:\n${server.log}`, 8000))[0];
   return server;
 }
@@ -88,6 +88,29 @@ test('a deploy finishes running requests and messages, closes live streams and e
   assert.equal(ae.requests.length, 1);
   assert.equal((await db.query('SELECT status FROM catering_deliveries WHERE id = $1', [meal.id])).rows[0].status, 'SKIPPED');
   await assert.rejects(fetch(`http://127.0.0.1:${port}/api/v1/health`), 'the port must be free for the next container');
+});
+
+test('a browser or proxy that keeps its connection open does not delay a deploy', async (t) => {
+  const { db, url } = await createDatabase(t);
+  const admin = await makeAdmin(db);
+  let answer;
+  const ae = await startAe(t, () => new Promise((resolve) => { answer = () => resolve({ status: 'WORKING' }); }));
+  const port = await freePort();
+  const server = launch(t, { DATABASE_URL: url, PORT: String(port), AE_API_URL: ae.url });
+  await server.listening();
+  const agent = new http.Agent({ keepAlive: true });
+  t.after(() => agent.destroy());
+  const headers = { Cookie: `namirims_session=${jwt.sign({}, JWT_SECRET, { subject: admin.id, expiresIn: 60 })}` };
+  const answered = new Promise((resolve, reject) => {
+    http.get({ port, host: '127.0.0.1', path: '/api/v1/admin/wa/status', agent, headers }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)); }).on('error', reject);
+  });
+  await ae.received(1);
+  server.signal('SIGTERM');
+  answer();
+  assert.equal(await answered, 200);
+  const started = Date.now();
+  assert.equal(await server.exited(), 0, server.log);
+  assert.ok(Date.now() - started < 3000, `the idle connection held the server open for ${Date.now() - started} ms`);
 });
 
 test('without a database the server stays up, reports 503 and still stops cleanly on Ctrl+C', async (t) => {
