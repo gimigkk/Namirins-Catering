@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './ReviewAction.css';
 import { Drawer } from '../../../components/Drawer.jsx';
-import { IconChevronRight, IconMinus, IconPlus } from '../../../components/Icons.jsx';
+import { Panel } from '../../../components/Panel.jsx';
+import { IconChevronRight, IconClose, IconMinus, IconPlus } from '../../../components/Icons.jsx';
 import { DietaryEditor } from '../../../components/DietaryEditor.jsx';
 import { actionLabels, eligibleMeals, expandedSlots, newAction, resolutions, resolveEscalation } from '../../../lib/hitlActions.js';
 
@@ -83,24 +84,16 @@ function Editor({ actions, index, customer, packages, draft, deliveries, now, va
   const error = !choosing && (validate([item]) || (conflict && 'Porsi sudah dipilih di tindakan lain.'));
   const quota = Number(customer?.remaining_quota);
   const delta = urgent ? (count || 0) - 1 : Number(pack?.meals_included || 0);
-  return (
-    <Drawer open onClose={close} view={title} className="review-sheet" aria-label={title} onCancel={e => {
-        if (!menu.current?.open) return;
-        e.preventDefault();
-        menu.current.open = false;
-        menu.current.querySelector('summary').focus();
-      }}
-      onPointerDown={e => {
-        if (menu.current?.open && !menu.current.contains(e.target)) menu.current.open = false;
-      }}
-      onKeyDown={e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault(); }}>
-      <header className="drawer-header">
-        <button type="button" onClick={close}>Batal</button>
-        <h2>{title}</h2>
+  const header = (
+    <div className="drawer-header modal-header">
+      <div className="modal-header-copy">
+        <h2 className="modal-title">{title}</h2>
+      </div>
+      <div className="review-header-actions">
         {!choosing && (
           <details className="review-more" ref={menu}>
-            <summary aria-label="Opsi tindakan">
-              <svg width="22" height="22" viewBox="0 0 22 22" fill="currentColor" aria-hidden="true">
+            <summary aria-label="Opsi tindakan" className="modal-close-btn">
+              <svg width="18" height="18" viewBox="0 0 22 22" fill="currentColor" aria-hidden="true">
                 <circle cx="4" cy="11" r="1.8" /><circle cx="11" cy="11" r="1.8" /><circle cx="18" cy="11" r="1.8" />
               </svg>
             </summary>
@@ -115,64 +108,117 @@ function Editor({ actions, index, customer, packages, draft, deliveries, now, va
             </div>
           </details>
         )}
-      </header>
-      {choosing ? Object.entries(options).filter(([key]) => urgent ||
-        (!actions.some((a, i) => i !== index && a.action === key) && (key !== 'QUERY_ONLY' || actions.length === 1 && original)))
-        .map(([key, label]) => (
-          <button type="button" className="review-option" key={key} onClick={() => {
-            if (key === 'LOG_ESCALATION_ONLY' || key === 'QUERY_ONLY') {
-              batch[index] = urgent ? resolveEscalation(key) : newAction(key, customer);
-              save(batch);
-              return;
-            }
-            if (key !== (urgent ? urgent_resolution : action)) {
-              change(urgent ? resolveEscalation(key) : newAction(key, customer));
-            }
-            choose(false);
-          }}>
-            <span>{label}{optionHelp[key] && <small>{optionHelp[key]}</small>}</span>
-            {key !== 'LOG_ESCALATION_ONLY' && key !== 'QUERY_ONLY' && <IconChevronRight />}
-          </button>
-        )) : <>
-      <fieldset className="min-w-0 px-4 py-3 space-y-3 text-sm" aria-label={title}>
-        {slots && <MealPicker {...{ action, selected, deliveries, now, urgent }}
-          update={target_slots => patch({ target_slots })} />}
-        {count != null && <div className="meal-line">
-          <span>Porsi pengganti</span>
-          <div className="meal-step">
-            <button type="button" aria-label="Kurangi kompensasi" disabled={count <= 1}
-              onClick={() => patch({ compensation_quota: count - 1 })}><IconMinus /></button>
-            <strong aria-live="polite">{count}</strong>
-            <button type="button" aria-label="Tambah kompensasi" disabled={count >= 10}
-              onClick={() => patch({ compensation_quota: count + 1 })}><IconPlus /></button>
-          </div>
-        </div>}
-      {item.allergens && <DietaryEditor notes={item.dietary_notes} allergens={item.allergens}
-        evidence={draft.dietary_notes} suggestions={draft.allergens || []}
-        onNotes={dietary_notes => patch({ dietary_notes })} onAllergens={allergens => patch({ allergens })} />}
-        {action === 'RENEW_PACKAGE' && <div className="meal-options">
-          {packages.map(p => <button key={p.id} type="button" aria-pressed={p.id === item.package_id}
-            className="meal-line" onClick={() => patch({ package_id: p.id })}>
-            <span>{p.name}<small>{p.meals_included} porsi</small></span>
-            <span>{price(p)} {p.id === item.package_id && '✓'}</span>
-          </button>)}
-          {!packages.length && <p>Tidak ada paket aktif.</p>}
-        </div>}
-        {customer && (pack || (slots && selected.length > 0 && !error)) &&
-          <div className="meal-line meal-impact" aria-live="polite">
-            <span>{urgent ? 'Batalkan 1 porsi' : pack ? 'Tambah ' + delta + ' porsi' :
-              selected.length + (action === 'CANCEL_SKIP' ? ' porsi dipulihkan' : ' porsi dipindahkan')}</span>
-            <strong>{delta ? 'Kuota ' + quota + ' → ' + (quota + delta) : 'Kuota tetap ' + quota}</strong>
-          </div>}
-      </fieldset>
-      <footer>
-        {error && !(slots && !selected.length && eligibleMeals(action, deliveries, now).length) &&
-          !(action === 'RENEW_PACKAGE' && !pack) && <p role="status" className="text-sm mb-2">{error}</p>}
-        <button className="btn-primary-blue w-full" type="button" disabled={Boolean(error)} onClick={() => save(batch)}>
+        <button
+          type="button"
+          onClick={close}
+          aria-label="Batal"
+          className="modal-close-btn"
+        >
+          <IconClose className="w-5 h-5" />
+        </button>
+      </div>
+    </div>
+  );
+
+  const footer = choosing ? (
+    <button type="button" onClick={close} className="btn-ghost min-h-[44px]">
+      Batal
+    </button>
+  ) : (
+    <div className="review-footer-stack">
+      {error && !(slots && !selected.length && eligibleMeals(action, deliveries, now).length) &&
+        !(action === 'RENEW_PACKAGE' && !pack) && (
+          <p role="status" className="text-xs font-semibold text-[#9e1c14] m-0 w-full text-right">
+            {error}
+          </p>
+        )}
+      <div className="review-footer-btns">
+        <button type="button" onClick={close} className="btn-ghost min-h-[44px]">
+          Batal
+        </button>
+        <button
+          className={`${urgent ? 'btn-primary-red' : 'btn-primary-blue'} text-sm min-h-[44px]`}
+          type="button"
+          disabled={Boolean(error)}
+          onClick={() => save(batch)}
+        >
           Simpan perubahan
         </button>
-      </footer>
-      </>}
+      </div>
+    </div>
+  );
+
+  return (
+    <Drawer open onClose={close} view={title} className="modal-panel review-sheet" aria-label={title} onCancel={e => {
+        if (!menu.current?.open) return;
+        e.preventDefault();
+        menu.current.open = false;
+        menu.current.querySelector('summary').focus();
+      }}
+      onPointerDown={e => {
+        if (menu.current?.open && !menu.current.contains(e.target)) menu.current.open = false;
+      }}
+      onKeyDown={e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault(); }}>
+      <Panel
+        as="div"
+        tone={urgent ? 'danger' : 'default'}
+        header={header}
+        footer={<div className="modal-footer-row">{footer}</div>}
+        bodyPad="none"
+        className="modal-shell"
+        bodyClassName="modal-body"
+      >
+        {choosing ? Object.entries(options).filter(([key]) => urgent ||
+          (!actions.some((a, i) => i !== index && a.action === key) && (key !== 'QUERY_ONLY' || actions.length === 1 && original)))
+          .map(([key, label]) => (
+            <button type="button" className="review-option" key={key} onClick={() => {
+              if (key === 'LOG_ESCALATION_ONLY' || key === 'QUERY_ONLY') {
+                batch[index] = urgent ? resolveEscalation(key) : newAction(key, customer);
+                save(batch);
+                return;
+              }
+              if (key !== (urgent ? urgent_resolution : action)) {
+                change(urgent ? resolveEscalation(key) : newAction(key, customer));
+              }
+              choose(false);
+            }}>
+              <span>{label}{optionHelp[key] && <small>{optionHelp[key]}</small>}</span>
+              {key !== 'LOG_ESCALATION_ONLY' && key !== 'QUERY_ONLY' && <IconChevronRight />}
+            </button>
+          )) : (
+          <fieldset className="min-w-0 px-4 py-3 space-y-3 text-sm border-0 m-0" aria-label={title}>
+            {slots && <MealPicker {...{ action, selected, deliveries, now, urgent }}
+              update={target_slots => patch({ target_slots })} />}
+            {count != null && <div className="meal-line">
+              <span>Porsi pengganti</span>
+              <div className="meal-step">
+                <button type="button" aria-label="Kurangi kompensasi" disabled={count <= 1}
+                  onClick={() => patch({ compensation_quota: count - 1 })}><IconMinus /></button>
+                <strong aria-live="polite">{count}</strong>
+                <button type="button" aria-label="Tambah kompensasi" disabled={count >= 10}
+                  onClick={() => patch({ compensation_quota: count + 1 })}><IconPlus /></button>
+              </div>
+            </div>}
+            {item.allergens && <DietaryEditor notes={item.dietary_notes} allergens={item.allergens}
+              evidence={draft.dietary_notes} suggestions={draft.allergens || []}
+              onNotes={dietary_notes => patch({ dietary_notes })} onAllergens={allergens => patch({ allergens })} />}
+            {action === 'RENEW_PACKAGE' && <div className="meal-options">
+              {packages.map(p => <button key={p.id} type="button" aria-pressed={p.id === item.package_id}
+                className="meal-line" onClick={() => patch({ package_id: p.id })}>
+                <span>{p.name}<small>{p.meals_included} porsi</small></span>
+                <span>{price(p)} {p.id === item.package_id && '✓'}</span>
+              </button>)}
+              {!packages.length && <p>Tidak ada paket aktif.</p>}
+            </div>}
+            {customer && (pack || (slots && selected.length > 0 && !error)) &&
+              <div className="meal-line meal-impact" aria-live="polite">
+                <span>{urgent ? 'Batalkan 1 porsi' : pack ? 'Tambah ' + delta + ' porsi' :
+                  selected.length + (action === 'CANCEL_SKIP' ? ' porsi dipulihkan' : ' porsi dipindahkan')}</span>
+                <strong>{delta ? 'Kuota ' + quota + ' → ' + (quota + delta) : 'Kuota tetap ' + quota}</strong>
+              </div>}
+          </fieldset>
+        )}
+      </Panel>
     </Drawer>
   );
 }

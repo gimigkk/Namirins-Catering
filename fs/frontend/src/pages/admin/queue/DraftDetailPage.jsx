@@ -418,16 +418,16 @@ export function DraftDetailPage({
       <Modal
         open={rejectConfirmOpen}
         onClose={() => !busy && setRejectConfirmOpen(false)}
+        tone="danger"
         title="Tolak permintaan ini?"
-        subtitle={`Permintaan ${displayName} akan diarsipkan tanpa mengubah daftar masak atau kuota.`}
-      >
-        <div className="space-y-4">
-          <div className="flex justify-end gap-2">
+        subtitle={`Pengirim: ${displayName}`}
+        footer={(
+          <>
             <button
               type="button"
               disabled={busy}
               onClick={() => setRejectConfirmOpen(false)}
-              className="btn-ghost"
+              className="btn-ghost min-h-[44px]"
             >
               Batal
             </button>
@@ -435,12 +435,16 @@ export function DraftDetailPage({
               type="button"
               disabled={busy}
               onClick={handleConfirmReject}
-              className="btn-primary-blue"
+              className="btn-primary-red text-sm min-h-[44px]"
             >
               {busy ? 'Mengarsipkan...' : 'Ya, Tolak & Arsipkan'}
             </button>
-          </div>
-        </div>
+          </>
+        )}
+      >
+        <p className="text-sm text-[#563127] m-0">
+          Permintaan akan diarsipkan ke tab Riwayat tanpa mengubah daftar masak atau kuota pelanggan.
+        </p>
       </Modal>
     </div>
   );

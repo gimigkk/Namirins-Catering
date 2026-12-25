@@ -535,20 +535,20 @@ export function ForecastPanel({ isPreviewMode = false }) {
         onClose={() => !submitting && setConfirmOpen(false)}
         title="Perbarui Perkiraan Porsi?"
         subtitle="Hitung ulang perkiraan untuk sisa periode berjalan."
-      >
-        <div className="space-y-4">
-          <p className="text-sm text-[#563127]">
-            Aman — proses ini tidak mengubah pesanan, kuota, maupun jadwal pengantaran pelanggan.
-          </p>
-          <div className="flex justify-end gap-2">
+        footer={(
+          <>
             <button type="button" onClick={() => setConfirmOpen(false)} className="btn-ghost min-h-[44px]">
               Batal
             </button>
             <button type="button" onClick={confirmTrigger} className="btn-primary-blue text-sm min-h-[44px]">
               Ya, Perbarui
             </button>
-          </div>
-        </div>
+          </>
+        )}
+      >
+        <p className="text-sm text-[#563127] m-0">
+          Aman — proses ini tidak mengubah pesanan, kuota, maupun jadwal pengantaran pelanggan.
+        </p>
       </Modal>
     </div>
   );

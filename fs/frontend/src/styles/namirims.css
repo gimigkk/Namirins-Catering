@@ -82,8 +82,7 @@ body {
   outline: 2px solid #821422;
   outline-offset: 2px;
 }
-body .surface-card,
-.modal-panel {
+body .surface-card {
   background-color: var(--surface);
   border: 1px solid rgba(54, 20, 19, 0.08);
   box-shadow:

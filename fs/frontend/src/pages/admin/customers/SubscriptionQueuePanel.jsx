@@ -14,6 +14,7 @@ export function SubscriptionQueuePanel({
   onOpenProof,
   onRequestApprove,
   onRequestReject,
+  onRetryLoad,
 }) {
   return (
         <Panel

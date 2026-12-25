@@ -1,4 +1,5 @@
 import React from 'react';
+import { IconTrash } from '../../../components/Icons.jsx';
 import { Modal } from '../../../components/Modal.jsx';
 import {
   Select,
@@ -42,8 +43,37 @@ export function ScheduleModals({
         onClose={onCloseRuleModal}
         title={editingRuleId ? 'Ubah Jadwal Bot' : 'Tambah Jadwal Bot'}
         subtitle="Tentukan jam aktif balasan otomatis dalam zona waktu WIB."
+        footer={(
+          <>
+            {editingRule && (
+              <button
+                type="button"
+                onClick={() => onRequestDeleteRule(editingRule)}
+                className="modal-footer-split min-h-[44px] px-3 rounded-xl border border-[#f5c2be] bg-[#fef2f2] text-xs font-bold text-[#b42318] hover:bg-[#fde2df] inline-flex items-center gap-1.5 transition-colors"
+              >
+                <IconTrash className="w-4 h-4" />
+                Hapus Jadwal
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onCloseRuleModal}
+              className="btn-ghost min-h-[44px]"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form="schedule-rule-form"
+              disabled={ruleSaving || newDays.length === 0}
+              className="btn-primary-blue min-h-[44px] px-5"
+            >
+              {ruleSaving ? 'Menyimpan…' : 'Simpan Jadwal'}
+            </button>
+          </>
+        )}
       >
-        <form onSubmit={onSaveRule} className="space-y-4">
+        <form id="schedule-rule-form" onSubmit={onSaveRule} className="space-y-4">
           <div>
             <label htmlFor="rule-label" className="settings-field-label">
               Nama Jadwal
@@ -146,38 +176,6 @@ export function ScheduleModals({
               {ruleError}
             </p>
           )}
-
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#eaeaea]">
-            {editingRule ? (
-              <button
-                type="button"
-                onClick={() => onRequestDeleteRule(editingRule)}
-                className="min-h-[44px] px-3 rounded-xl border border-[#f5c2be] bg-[#fef2f2] text-xs font-bold text-[#b42318] hover:bg-[#fde2df] inline-flex items-center gap-1.5 transition-colors"
-              >
-                <IconTrash className="w-4 h-4" />
-                Hapus Jadwal
-              </button>
-            ) : (
-              <span />
-            )}
-
-            <div className="flex items-center gap-2 ml-auto">
-              <button
-                type="button"
-                onClick={onCloseRuleModal}
-                className="btn-ghost min-h-[44px]"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                disabled={ruleSaving || newDays.length === 0}
-                className="btn-primary-blue min-h-[44px] px-5"
-              >
-                {ruleSaving ? 'Menyimpan…' : 'Simpan Jadwal'}
-              </button>
-            </div>
-          </div>
         </form>
       </Modal>
 
@@ -185,18 +183,15 @@ export function ScheduleModals({
       <Modal
         open={Boolean(deleteTarget)}
         onClose={onCloseDelete}
+        tone="danger"
         title={`Hapus jadwal "${deleteTarget?.label || ''}"?`}
         subtitle={
           deleteTarget
             ? `${formatWibClock(deleteTarget.start)} – ${formatWibClock(deleteTarget.end)} WIB · ${formatDaysIndonesian(deleteTarget.days)}`
             : ''
         }
-      >
-        <div className="space-y-4">
-          <p className="text-sm text-[#563127]">
-            Pada jam ini, balasan otomatis akan berhenti dan Admin perlu membalas manual.
-          </p>
-          <div className="flex justify-end gap-2">
+        footer={(
+          <>
             <button type="button" onClick={onCloseDelete} className="btn-ghost min-h-[44px]">
               Batal
             </button>
@@ -207,23 +202,23 @@ export function ScheduleModals({
             >
               Ya, Hapus Jadwal
             </button>
-          </div>
-        </div>
+          </>
+        )}
+      >
+        <p className="text-sm text-[#563127] m-0">
+          Pada jam ini, balasan otomatis akan berhenti dan Admin perlu membalas manual.
+        </p>
       </Modal>
 
       {/* Confirm 24/7 Selalu Mode Modal */}
       <Modal
         open={confirmAlwaysOnOpen}
         onClose={onCloseAlwaysOn}
+        tone="danger"
         title="Aktifkan Balasan Otomatis 24 Jam?"
         subtitle="Mode Selalu mengabaikan jadwal mingguan."
-      >
-        <div className="space-y-4">
-          <p className="text-sm text-[#563127]">
-            Bot akan membalas seluruh pesan pelanggan sepanjang hari tanpa menunggu jam aktif.
-            Admin tetap bisa mengambil alih chat atau kembali ke mode Manual kapan saja.
-          </p>
-          <div className="flex justify-end gap-2">
+        footer={(
+          <>
             <button
               type="button"
               onClick={onCloseAlwaysOn}
@@ -234,12 +229,17 @@ export function ScheduleModals({
             <button
               type="button"
               onClick={onConfirmAlwaysOn}
-              className="btn-primary-blue text-sm min-h-[44px]"
+              className="btn-primary-red text-sm min-h-[44px]"
             >
               Ya, Aktifkan Selalu
             </button>
-          </div>
-        </div>
+          </>
+        )}
+      >
+        <p className="text-sm text-[#563127] m-0">
+          Bot akan membalas seluruh pesan pelanggan sepanjang hari tanpa menunggu jam aktif.
+          Admin tetap bisa mengambil alih chat atau kembali ke mode Manual kapan saja.
+        </p>
       </Modal>
 
     </>

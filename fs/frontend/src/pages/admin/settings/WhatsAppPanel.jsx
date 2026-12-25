@@ -254,14 +254,11 @@ export function WhatsAppPanel({
       <Modal
         open={confirmLogoutOpen}
         onClose={() => !logoutLoading && setConfirmLogoutOpen(false)}
+        tone="danger"
         title="Putuskan WhatsApp Dapur?"
         subtitle="Bot tidak akan menerima atau mengirim pesan sampai ditautkan ulang."
-      >
-        <div className="space-y-4">
-          <p className="text-sm text-[#563127] m-0">
-            Sesi perangkat <strong>{config.wa_status?.me_phone || 'saat ini'}</strong> akan dikeluarkan dari server WAHA.
-          </p>
-          <div className="flex justify-end gap-2">
+        footer={(
+          <>
             <button
               type="button"
               disabled={logoutLoading}
@@ -281,12 +278,16 @@ export function WhatsAppPanel({
                   // Toast error already displayed by action handler.
                 }
               }}
-              className="min-h-[44px] px-4 rounded-xl bg-[#b42318] hover:bg-[#912018] text-white text-sm font-bold disabled:opacity-60"
+              className="btn-primary-red text-sm min-h-[44px]"
             >
               {logoutLoading ? 'Memutuskan…' : 'Ya, Putuskan'}
             </button>
-          </div>
-        </div>
+          </>
+        )}
+      >
+        <p className="text-sm text-[#563127] m-0">
+          Sesi perangkat <strong>{config.wa_status?.me_phone || 'saat ini'}</strong> akan dikeluarkan dari server WAHA.
+        </p>
       </Modal>
     </>
   );

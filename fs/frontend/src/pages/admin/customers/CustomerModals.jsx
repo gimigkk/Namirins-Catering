@@ -15,8 +15,10 @@ import { DORM_BUILDINGS, formatWibDateTime } from '../../../lib/wib.js';
 import { DELIVERY_STATUS_META, formatShortDeliveryDate, waHrefForPhone } from './customerUtils.js';
 
 export function CustomerModals({
+  isPreviewMode,
   profileCustomer,
   profileHistory,
+  usedPercent,
   onCloseProfile,
   onOpenEdit,
   formModalOpen,
@@ -36,6 +38,7 @@ export function CustomerModals({
   proofError, setProofError,
   onCloseProof,
   approval,
+  approvalNeedsManualCheck,
   rejectSubTarget,
   changed,
   busySubId,
@@ -56,6 +59,29 @@ export function CustomerModals({
         onClose={onCloseProfile}
         title={profileCustomer?.full_name || 'Profil pelanggan'}
         subtitle={profileCustomer?.room_detail || ''}
+        footer={profileCustomer && (
+          <>
+            <button
+              type="button"
+              onClick={onCloseProfile}
+              className="btn-ghost min-h-[44px]"
+            >
+              Tutup
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const targetCust = profileCustomer;
+                onCloseProfile();
+                onOpenEdit(targetCust);
+              }}
+              className="btn-primary-blue text-sm min-h-[44px]"
+            >
+              <IconPencil className="w-4 h-4" />
+              Edit Profil
+            </button>
+          </>
+        )}
       >
         {profileCustomer && (
           <div className="space-y-4">
@@ -180,27 +206,6 @@ export function CustomerModals({
               )}
             </div>
 
-            <div className="flex justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={onCloseProfile}
-                className="btn-ghost min-h-[44px]"
-              >
-                Tutup
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const targetCust = profileCustomer;
-                  onCloseProfile();
-                  onOpenEdit(targetCust);
-                }}
-                className="btn-primary-blue text-sm min-h-[44px]"
-              >
-                <IconPencil className="w-4 h-4" />
-                Edit Profil
-              </button>
-            </div>
           </div>
         )}
       </Modal>
@@ -215,8 +220,32 @@ export function CustomerModals({
             ? 'Perbarui data kamar, nomor WhatsApp, dan pantangan alergi.'
             : 'Tambahkan pelanggan WhatsApp secara manual ke direktori dapur.'
         }
+        footer={(
+          <>
+            <button
+              type="button"
+              disabled={savingCustomer}
+              onClick={onCloseForm}
+              className="btn-ghost min-h-[44px]"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form="customer-form"
+              disabled={savingCustomer}
+              className="btn-primary-blue min-h-[44px]"
+            >
+              {savingCustomer
+                ? 'Menyimpan...'
+                : editingCustomer
+                  ? 'Simpan Perubahan'
+                  : 'Simpan Pelanggan'}
+            </button>
+          </>
+        )}
       >
-        <form onSubmit={onSaveCustomer} className="space-y-3.5">
+        <form id="customer-form" onSubmit={onSaveCustomer} className="space-y-3.5">
           <div>
             <label htmlFor="new-cust-name" className="block text-xs font-bold text-[#563127] mb-1">
               Nama Lengkap
@@ -295,24 +324,6 @@ export function CustomerModals({
               {customerFormError}
             </div>
           )}
-
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              disabled={savingCustomer}
-              onClick={onCloseForm}
-              className="btn-ghost min-h-[44px]"
-            >
-              Batal
-            </button>
-            <button type="submit" disabled={savingCustomer} className="btn-primary-blue min-h-[44px]">
-              {savingCustomer
-                ? 'Menyimpan...'
-                : editingCustomer
-                  ? 'Simpan Perubahan'
-                  : 'Simpan Pelanggan'}
-            </button>
-          </div>
         </form>
       </Modal>
 
@@ -364,6 +375,29 @@ export function CustomerModals({
         title="Konfirmasi pembayaran"
         onClose={() => !busySubId && onCloseApproval()}
         subtitle={approval?.customer_name}
+        footer={approval && (
+          <>
+            <button
+              type="button"
+              className="btn-ghost min-h-[44px]"
+              disabled={Boolean(busySubId)}
+              onClick={onCloseApproval}
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              className="btn-primary-blue min-h-[44px]"
+              disabled={
+                Boolean(busySubId || changed || paymentsUnavailable)
+                || (approvalNeedsManualCheck && !manualBankChecked)
+              }
+              onClick={() => onApproveSubscription(approval.id)}
+            >
+              {busySubId ? 'Menyimpan…' : `Aktifkan ${approval.total_meals} porsi`}
+            </button>
+          </>
+        )}
       >
         {approval && (
           <div className="space-y-4 text-sm">
@@ -394,27 +428,6 @@ export function CustomerModals({
             )}
             {changed && <p role="alert" className="text-xs font-bold text-[#b42318]">Data berubah. Tutup dan periksa kembali pengajuan ini.</p>}
             {decisionError && <p role="alert" className="text-xs font-bold text-[#b42318]">{decisionError}</p>}
-            <div className="flex flex-wrap justify-end gap-2">
-              <button
-                type="button"
-                className="btn-ghost min-h-[44px]"
-                disabled={Boolean(busySubId)}
-                onClick={onCloseApproval}
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                className="btn-primary-blue min-h-[44px]"
-                disabled={
-                  Boolean(busySubId || changed || paymentsUnavailable)
-                  || (approvalNeedsManualCheck && !manualBankChecked)
-                }
-                onClick={() => onApproveSubscription(approval.id)}
-              >
-                {busySubId ? 'Menyimpan…' : `Aktifkan ${approval.total_meals} porsi`}
-              </button>
-            </div>
           </div>
         )}
       </Modal>
@@ -423,12 +436,33 @@ export function CustomerModals({
       <Modal
         open={Boolean(rejectSubTarget)}
         onClose={() => !busySubId && onCloseReject()}
+        tone="danger"
         title={allowReupload ? 'Minta bukti baru?' : 'Tolak pengajuan langganan?'}
         subtitle={
           rejectSubTarget
             ? `${rejectSubTarget.customer_name}, ${rejectSubTarget.package_name}`
             : ''
         }
+        footer={(
+          <>
+            <button
+              type="button"
+              disabled={Boolean(busySubId)}
+              onClick={onCloseReject}
+              className="btn-ghost min-h-[44px]"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={Boolean(busySubId || changed || paymentsUnavailable) || (allowReupload && !reason.trim())}
+              onClick={onConfirmRejectSubscription}
+              className="btn-primary-red text-sm min-h-[44px]"
+            >
+              {busySubId ? 'Menyimpan…' : allowReupload ? 'Minta bukti baru' : 'Ya, Tolak Pengajuan'}
+            </button>
+          </>
+        )}
       >
         <div className="space-y-4">
           <p className="text-sm text-[#563127]">
@@ -460,24 +494,6 @@ export function CustomerModals({
           </label>
           {changed && <p role="alert" className="text-xs font-bold text-[#b42318]">Data berubah. Tutup dan periksa kembali pengajuan ini.</p>}
           {decisionError && <p role="alert" className="text-xs font-bold text-[#b42318]">{decisionError}</p>}
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              disabled={Boolean(busySubId)}
-              onClick={onCloseReject}
-              className="btn-ghost min-h-[44px]"
-            >
-              Batal
-            </button>
-            <button
-              type="button"
-              disabled={Boolean(busySubId || changed || paymentsUnavailable) || (allowReupload && !reason.trim())}
-              onClick={onConfirmRejectSubscription}
-              className="btn-primary-red text-sm min-h-[44px]"
-            >
-              {busySubId ? 'Menyimpan…' : allowReupload ? 'Minta bukti baru' : 'Ya, Tolak Pengajuan'}
-            </button>
-          </div>
         </div>
       </Modal>
 

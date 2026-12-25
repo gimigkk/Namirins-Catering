@@ -36,6 +36,26 @@ export function ManifestModals({
         onClose={onCloseRowSheet}
         title="Ubah status porsi"
         subtitle={selectedRow ? `${formatShortDate(date)}, Sesi ${sessionLabel}` : ''}
+        footer={selectedRow && (
+          <>
+            <button
+              type="button"
+              disabled={updatingStatus}
+              onClick={onCloseRowSheet}
+              className="btn-ghost min-h-[44px]"
+            >
+              Tutup
+            </button>
+            <button
+              type="button"
+              disabled={updatingStatus || !statusChanged}
+              onClick={onConfirmStatus}
+              className="btn-primary-blue text-sm min-h-[44px]"
+            >
+              {updatingStatus ? 'Menyimpan...' : 'Simpan Status'}
+            </button>
+          </>
+        )}
       >
         {selectedRow && (
           <div className="space-y-4">
@@ -103,25 +123,6 @@ export function ManifestModals({
                 {statusError}
               </p>
             )}
-
-            <div className="flex justify-end gap-2 pt-1">
-              <button
-                type="button"
-                disabled={updatingStatus}
-                onClick={onCloseRowSheet}
-                className="btn-ghost min-h-[44px]"
-              >
-                Tutup
-              </button>
-              <button
-                type="button"
-                disabled={updatingStatus || !statusChanged}
-                onClick={onConfirmStatus}
-                className="btn-primary-blue text-sm min-h-[44px]"
-              >
-                {updatingStatus ? 'Menyimpan...' : 'Simpan Status'}
-              </button>
-            </div>
           </div>
         )}
       </Modal>
@@ -130,8 +131,29 @@ export function ManifestModals({
       <Modal
         open={confirmOpen}
         onClose={() => !finalizing && onCloseFinalize()}
+        tone={isWrongDate ? 'danger' : 'default'}
         title={`Selesaikan ${scheduledRows.length} porsi?`}
         subtitle={`Sesi ${sessionLabel} · ${formatShortDate(date)}`}
+        footer={(
+          <>
+            <button
+              type="button"
+              disabled={finalizing}
+              onClick={onCloseFinalize}
+              className="btn-ghost min-h-[44px]"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={finalizing}
+              onClick={onFinalize}
+              className={`${isWrongDate ? 'btn-primary-red' : 'btn-primary-blue'} text-sm min-h-[44px]`}
+            >
+              {finalizing ? 'Memproses...' : 'Ya, Selesaikan'}
+            </button>
+          </>
+        )}
       >
         <div className="space-y-4">
           {(isWrongDate || isBeforeAfternoonCutoff) && (
@@ -159,24 +181,6 @@ export function ManifestModals({
             . Semua porsi akan ditandai <strong>Terkirim</strong> dan langganan sisa 0 otomatis ditutup.
           </p>
           {finalizeError && <p role="alert" className="text-sm font-semibold text-[#C42424]">{finalizeError}</p>}
-          <div className="flex justify-end gap-2 pt-1">
-            <button
-              type="button"
-              disabled={finalizing}
-              onClick={onCloseFinalize}
-              className="btn-ghost min-h-[44px]"
-            >
-              Batal
-            </button>
-            <button
-              type="button"
-              disabled={finalizing}
-              onClick={onFinalize}
-              className="btn-primary-blue text-sm min-h-[44px]"
-            >
-              {finalizing ? 'Memproses...' : 'Ya, Selesaikan'}
-            </button>
-          </div>
         </div>
       </Modal>
 

@@ -386,6 +386,7 @@ export function CustomersAnalyticsPage({
             setDecisionError('');
             setRejectSubTarget(sub);
           }}
+          onRetryLoad={onRetryLoad}
         />
       )}
 
@@ -396,8 +397,10 @@ export function CustomersAnalyticsPage({
       )}
 
       <CustomerModals
+        isPreviewMode={isPreviewMode}
         profileCustomer={profileCustomer}
         profileHistory={profileHistory}
+        usedPercent={usedPercent}
         onCloseProfile={() => setProfileCustomerId(null)}
         onOpenEdit={openEditModal}
         formModalOpen={formModalOpen}
@@ -428,6 +431,7 @@ export function CustomersAnalyticsPage({
           clearPaymentLink?.();
         }}
         approval={approval}
+        approvalNeedsManualCheck={approvalNeedsManualCheck}
         rejectSubTarget={rejectSubTarget}
         changed={changed}
         busySubId={busySubId}

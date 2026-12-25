@@ -1,28 +1,52 @@
 import React, { useId } from 'react';
 import { Drawer } from './Drawer.jsx';
+import { Panel } from './Panel.jsx';
 import { IconClose } from './Icons.jsx';
 
-export function Modal({ open, onClose, title, subtitle, children }) {
+export function Modal({
+  open,
+  onClose,
+  title,
+  subtitle,
+  tone = 'default',
+  footer,
+  bodyPad = 'md',
+  children,
+}) {
   const titleId = useId();
+
+  const header = (
+    <div className="drawer-header modal-header">
+      <div className="modal-header-copy">
+        <h2 id={titleId} className="modal-title">
+          {title}
+        </h2>
+        {subtitle && <p className="modal-subtitle">{subtitle}</p>}
+      </div>
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Tutup dialog"
+        className="modal-close-btn"
+      >
+        <IconClose className="w-5 h-5" />
+      </button>
+    </div>
+  );
+
   return (
     <Drawer open={open} onClose={onClose} view={title} className="modal-panel" aria-labelledby={titleId}>
-      <div className="drawer-header flex items-start justify-between gap-3 mb-4">
-        <div>
-          <h2 id={titleId} className="text-lg font-extrabold text-[#240905] leading-snug">
-            {title}
-          </h2>
-          {subtitle && <p className="text-sm text-[#5C3A2E] mt-0.5">{subtitle}</p>}
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Tutup dialog"
-          className="w-11 h-11 rounded-full bg-[#f5f5f5] border border-[#e5e5e5] hover:bg-[#ebebeb] text-[#240905] inline-flex items-center justify-center shrink-0"
-        >
-          <IconClose className="w-5 h-5" />
-        </button>
-      </div>
-      {children}
+      <Panel
+        as="div"
+        tone={tone}
+        header={header}
+        footer={footer ? <div className="modal-footer-row">{footer}</div> : undefined}
+        bodyPad={bodyPad}
+        className="modal-shell"
+        bodyClassName="modal-body"
+      >
+        {children}
+      </Panel>
     </Drawer>
   );
 }
