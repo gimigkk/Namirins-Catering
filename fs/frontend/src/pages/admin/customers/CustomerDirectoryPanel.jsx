@@ -93,7 +93,7 @@ export function CustomerDirectoryPanel({
               <>
                 <div className="cust-ledger-head" aria-hidden="true">
                   <span>Pelanggan</span>
-                  <span>Kamar / WA</span>
+                  <span>Kamar</span>
                   <span>Paket &amp; Catatan</span>
                   <span className="text-right">Sisa Porsi</span>
                   <span />
@@ -124,6 +124,7 @@ export function CustomerDirectoryPanel({
                                     <DietaryBadges allergens={cust.allergens} dietaryNotes={cust.dietary_notes} />
                                   </span>
                                 </span>
+                                {cust.phone && <span className="cust-name-phone">{cust.phone}</span>}
                                 <span className="cust-sub-mobile">
                                   {cust.room_detail} · {String(cust.package_name || '').replace(/^Paket\s+/i, '')}
                                 </span>
@@ -132,7 +133,6 @@ export function CustomerDirectoryPanel({
 
                             <div className="cust-col-room">
                               <span className="cust-room-main">{cust.room_detail}</span>
-                              {cust.phone && <span className="cust-room-phone">{cust.phone}</span>}
                             </div>
 
                             <div className="cust-col-pkg">

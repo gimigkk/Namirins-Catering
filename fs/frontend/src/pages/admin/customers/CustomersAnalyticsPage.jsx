@@ -259,84 +259,43 @@ export function CustomersAnalyticsPage({
     : 0;
 
   const totalCustomers = Math.max(customers.length, 1);
+  const pulseTickCount = 14;
+  const pulseTicks = customers.length === 0
+    ? Array(pulseTickCount).fill('empty')
+    : (() => {
+        const okCount = Math.round((quotaStats.healthy / totalCustomers) * pulseTickCount);
+        const lowCount = Math.round((quotaStats.low / totalCustomers) * pulseTickCount);
+        const outCount = Math.max(0, pulseTickCount - okCount - lowCount);
+        const ticks = [
+          ...Array(okCount).fill('ok'),
+          ...Array(lowCount).fill('low'),
+          ...Array(outCount).fill('out'),
+        ];
+        return ticks.slice(0, pulseTickCount);
+      })();
 
   return (
     <div className="cust-page">
-      {/* Header: single-line title left, primary CTA right */}
+      {/* Top header: title + health pulse left, Add CTA + sub-tab toggles right */}
       <div className="cust-top">
-        <AdminHeader preview={isPreviewMode}>Pelanggan</AdminHeader>
+        <div className="cust-top-left">
+          <AdminHeader preview={isPreviewMode}>Pelanggan</AdminHeader>
 
-        {subTab === 'customers' && (
-          <button type="button" onClick={openAddModal} className="btn-primary-blue cust-add-btn text-xs">
-            <IconPlus className="w-4 h-4" />
-            <span>Tambah Pelanggan</span>
-          </button>
-        )}
-      </div>
-
-      {/* Compact Segmented Tab Switch + Inline Meal-Health Pulse Bar */}
-      <div className="cust-nav-row">
-        <SegmentedControl
-          mode="tabs"
-          ariaLabel="Bagian pelanggan dan prediksi"
-          value={subTab}
-          onChange={switchSubTab}
-          onKeyDown={handleTabListKeyDown}
-          options={[
-            {
-              id: 'customers',
-              label: (
-                <>
-                  <span className="sm:hidden">Pelanggan</span>
-                  <span className="hidden sm:inline">{`Pelanggan (${customers.length})`}</span>
-                </>
-              ),
-            },
-            {
-              id: 'subscriptions',
-              label: (
-                <>
-                  <span className="sm:hidden">{`Langganan${pendingSubs.length ? ` (${pendingSubs.length})` : ''}`}</span>
-                  <span className="hidden sm:inline">{`Langganan (${pendingSubs.length})`}</span>
-                </>
-              ),
-            },
-            { id: 'analytics', label: 'Prediksi' },
-          ]}
-        />
-
-        {subTab === 'customers' && (
           <div className="cust-pulse" aria-label="Ringkasan status kuota pelanggan">
             <div className="cust-pulse-meter-wrap">
-              <div className="cust-pulse-bar" aria-hidden="true">
-                {quotaStats.healthy > 0 && (
-                  <span
-                    className="cust-pulse-seg"
-                    data-tone="ok"
-                    style={{ width: `${(quotaStats.healthy / totalCustomers) * 100}%` }}
-                  />
-                )}
-                {quotaStats.low > 0 && (
-                  <span
-                    className="cust-pulse-seg"
-                    data-tone="low"
-                    style={{ width: `${(quotaStats.low / totalCustomers) * 100}%` }}
-                  />
-                )}
-                {quotaStats.exhausted > 0 && (
-                  <span
-                    className="cust-pulse-seg"
-                    data-tone="out"
-                    style={{ width: `${(quotaStats.exhausted / totalCustomers) * 100}%` }}
-                  />
-                )}
+              <div className="cust-pulse-ticks" aria-hidden="true">
+                {pulseTicks.map((tone, idx) => (
+                  <span key={idx} className="cust-pulse-tick" data-tone={tone} />
+                ))}
               </div>
               <span className="cust-pulse-text">
-                {quotaStats.active} aktif
+                <strong>{quotaStats.active}</strong> aktif
                 {quotaStats.low > 0 ? ` · ${quotaStats.low} hampir habis` : ''}
                 {quotaStats.exhausted > 0 ? ` · ${quotaStats.exhausted} habis` : ''}
               </span>
             </div>
+
+            <span className="cust-pulse-sep" aria-hidden="true">·</span>
 
             <button
               type="button"
@@ -347,7 +306,45 @@ export function CustomersAnalyticsPage({
               {pendingSubs.length > 0 ? `${pendingSubs.length} menunggu bayar` : '0 menunggu bayar'}
             </button>
           </div>
-        )}
+        </div>
+
+        <div className="cust-top-actions">
+          {subTab === 'customers' && (
+            <button type="button" onClick={openAddModal} className="btn-primary-blue cust-add-btn text-xs">
+              <IconPlus className="w-4 h-4" />
+              <span>Tambah Pelanggan</span>
+            </button>
+          )}
+
+          <SegmentedControl
+            mode="tabs"
+            ariaLabel="Bagian pelanggan dan prediksi"
+            value={subTab}
+            onChange={switchSubTab}
+            onKeyDown={handleTabListKeyDown}
+            options={[
+              {
+                id: 'customers',
+                label: (
+                  <>
+                    <span className="sm:hidden">Pelanggan</span>
+                    <span className="hidden sm:inline">{`Pelanggan (${customers.length})`}</span>
+                  </>
+                ),
+              },
+              {
+                id: 'subscriptions',
+                label: (
+                  <>
+                    <span className="sm:hidden">{`Langganan${pendingSubs.length ? ` (${pendingSubs.length})` : ''}`}</span>
+                    <span className="hidden sm:inline">{`Langganan (${pendingSubs.length})`}</span>
+                  </>
+                ),
+              },
+              { id: 'analytics', label: 'Prediksi' },
+            ]}
+          />
+        </div>
       </div>
 
       {/* TAB 1: Buku Langganan Dapur — Shared Panel wrapper */}

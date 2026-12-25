@@ -98,15 +98,25 @@ body :is(input, select, textarea):not([type='checkbox'], [type='radio']):hover:n
 .badge-allergen {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  border-radius: 4px;
-  background-color: #fae9e7;
-  padding: 2px 6px;
-  font-size: 12px;
+  gap: 5px;
+  border-radius: 9999px;
+  border: 1px solid rgba(158, 28, 20, 0.2);
+  background-color: #fdf5f4;
+  padding: 2px 8px 2px 6px;
+  font-size: 11.5px;
   font-weight: 600;
   line-height: 1.3;
-  color: #9e1c14;
+  letter-spacing: -0.005em;
+  color: #8f1d14;
   white-space: nowrap;
+}
+.badge-allergen-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  corner-shape: round;
+  background-color: #b42318;
+  flex-shrink: 0;
 }
 .badge-preference {
   display: inline-flex;

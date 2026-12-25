@@ -15,7 +15,7 @@ export function UrgentAllergenCard({ activeSafetyRows, allergenOrderCount, noteO
       ? formatDietarySummary(primary)
       : `${activeSafetyRows.length} porsi perlu perhatian`;
     const desc = activeSafetyRows.length === 1
-      ? `${primary.full_name} (${primary.room_detail}) — pastikan bahan terpisah saat memasak.`
+      ? `${primary.room_detail} — pastikan bahan terpisah saat memasak.`
       : activeSafetyRows
           .slice(0, 2)
           .map((r) => `${r.full_name} (${r.room_detail}): ${formatDietarySummary(r)}`)
@@ -51,10 +51,17 @@ export function UrgentAllergenCard({ activeSafetyRows, allergenOrderCount, noteO
         <p className="manifest-urgent-title">{title}</p>
         <p className="manifest-urgent-desc">{desc}</p>
         <div className="manifest-urgent-foot-inner">
-          <div className="manifest-avatar-stack">
-            {activeSafetyRows.slice(0, 4).map((row) => (
-              <Avatar key={row.id} name={row.full_name} size="sm" />
-            ))}
+          <div className="manifest-urgent-who">
+            <div className="manifest-avatar-stack">
+              {activeSafetyRows.slice(0, 4).map((row) => (
+                <Avatar key={row.id} name={row.full_name} size="sm" />
+              ))}
+            </div>
+            <span className="manifest-urgent-name">
+              {activeSafetyRows.length === 1
+                ? primary.full_name
+                : `${primary.full_name} +${activeSafetyRows.length - 1}`}
+            </span>
           </div>
           <button
             type="button"
