@@ -17,7 +17,7 @@ export function Modal({ open, onClose, title, subtitle, children }) {
           type="button"
           onClick={onClose}
           aria-label="Tutup dialog"
-          className="w-11 h-11 rounded-full bg-[#FFF8EB] border border-[#E8D6B5] hover:bg-[#FFF4D2] text-[#240905] inline-flex items-center justify-center shrink-0"
+          className="w-11 h-11 rounded-full bg-[#f5f5f5] border border-[#e5e5e5] hover:bg-[#ebebeb] text-[#240905] inline-flex items-center justify-center shrink-0"
         >
           <IconClose className="w-5 h-5" />
         </button>

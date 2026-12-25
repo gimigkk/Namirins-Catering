@@ -1030,8 +1030,6 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
         onSelectTab={handleSelectTab}
         pendingCount={drafts.length}
         portalMode={portalMode}
-        onTogglePortalMode={() => navigate(path === '/order' ? '/admin' : '/order')}
-        isPreviewMode={isPreviewMode}
       >
         {portalMode === 'student' ? (
           checkoutId ? (

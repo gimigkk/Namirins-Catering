@@ -41,7 +41,7 @@ const technicalStateLabel = {
 };
 
 // Miron terracotta ramp — muted warm paper -> deep wine
-const HEATMAP_SHADES = ['#f2ede6', '#edd0c4', '#de9c84', '#c56547', '#7b1d22'];
+const HEATMAP_SHADES = ['#f3f3f3', '#edd0c4', '#de9c84', '#c56547', '#7b1d22'];
 
 function heatmapColorForRate(rate) {
   if (rate == null || rate <= 0) return HEATMAP_SHADES[0];
@@ -264,7 +264,7 @@ function RequestState({ request }) {
   );
 }
 
-// Faithful Autumn square dot-matrix column (dense uniform rounded squares, quiet #efece7 background grid)
+// Faithful Autumn square dot-matrix column (dense uniform rounded squares, quiet #f2f2f2 background grid)
 function AutumnDotShape(props) {
   const { x, y, width, height, fill, background, payload, dataKey } = props;
   if (width <= 0) return null;
@@ -290,7 +290,7 @@ function AutumnDotShape(props) {
             width={dot}
             height={dot}
             rx={1.5}
-            fill="#f1ede7"
+            fill="#f3f3f3"
           />,
         );
       }
@@ -335,7 +335,7 @@ function ForecastTooltip({ active, payload, label }) {
   const row = payload[0]?.payload;
   const total = Number(row?.morning ?? 0) + Number(row?.afternoon ?? 0);
   return (
-    <div className="rounded-[10px] bg-white border border-[#e3dcd3] px-3.5 py-2.5 shadow-[0_8px_24px_rgba(36,20,16,0.12)]">
+    <div className="rounded-[10px] bg-white border border-[#e2e2e2] px-3.5 py-2.5 shadow-[0_8px_24px_rgba(36,20,16,0.12)]">
       <p className="text-[11px] font-medium text-[#826f65]">{formatDayWithWeekday(label)}</p>
       <p className="kpi-num text-[20px] font-bold text-[#241715] leading-tight mt-0.5">
         {formatInt(total)} porsi
@@ -531,13 +531,13 @@ function ForecastPanel({ isPreviewMode = false }) {
                   margin={{ top: 8, right: 6, left: -20, bottom: 0 }}
                   barCategoryGap="14%"
                 >
-                  <CartesianGrid strokeDasharray="2 3" stroke="#eee9e2" vertical={false} />
+                  <CartesianGrid strokeDasharray="2 3" stroke="#efefef" vertical={false} />
                   <XAxis
                     dataKey="forecast_date"
                     tickFormatter={formatShortDate}
                     interval="preserveStartEnd"
                     minTickGap={16}
-                    axisLine={{ stroke: '#e6dfd5' }}
+                    axisLine={{ stroke: '#e5e5e5' }}
                     tickLine={false}
                     tick={{ fill: '#826f65', fontSize: 11 }}
                   />
@@ -579,8 +579,8 @@ function ForecastPanel({ isPreviewMode = false }) {
 
         {/* Attached 4-Column Hairline KPI Strip (gap-px eliminates broken divide-x/y seams) */}
         {edition && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-[#ece6dd] border-t border-[#ece6dd]">
-            <div className="p-4 sm:p-5 bg-[#faf8f5]">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-[#e5e5e5] border-t border-[#e5e5e5]">
+            <div className="p-4 sm:p-5 bg-[#ffffff]">
               <div className="flex items-center gap-2 text-[12px] font-medium text-[#56433a]">
                 <span className="size-6 rounded-[6px] bg-[#361413] text-white inline-flex items-center justify-center shrink-0">
                   <Layers className="w-3.5 h-3.5" aria-hidden="true" />
@@ -597,9 +597,9 @@ function ForecastPanel({ isPreviewMode = false }) {
               </p>
             </div>
 
-            <div className="p-4 sm:p-5 bg-[#fffdfb]">
+            <div className="p-4 sm:p-5 bg-[#ffffff]">
               <div className="flex items-center gap-2 text-[12px] font-medium text-[#7c6a60]">
-                <span className="size-6 rounded-[6px] bg-[#f2ede7] text-[#56433a] inline-flex items-center justify-center shrink-0">
+                <span className="size-6 rounded-[6px] bg-[#f2f2f2] text-[#56433a] inline-flex items-center justify-center shrink-0">
                   <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
                 </span>
                 <span className="truncate">Rata-rata / hari</span>
@@ -612,9 +612,9 @@ function ForecastPanel({ isPreviewMode = false }) {
               </p>
             </div>
 
-            <div className="p-4 sm:p-5 bg-[#fffdfb]">
+            <div className="p-4 sm:p-5 bg-[#ffffff]">
               <div className="flex items-center gap-2 text-[12px] font-medium text-[#7c6a60]">
-                <span className="size-6 rounded-[6px] bg-[#f2ede7] text-[#6b1520] inline-flex items-center justify-center shrink-0">
+                <span className="size-6 rounded-[6px] bg-[#f2f2f2] text-[#6b1520] inline-flex items-center justify-center shrink-0">
                   <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
                 </span>
                 <span className="truncate">Puncak pagi</span>
@@ -627,9 +627,9 @@ function ForecastPanel({ isPreviewMode = false }) {
               </p>
             </div>
 
-            <div className="p-4 sm:p-5 bg-[#fffdfb]">
+            <div className="p-4 sm:p-5 bg-[#ffffff]">
               <div className="flex items-center gap-2 text-[12px] font-medium text-[#7c6a60]">
-                <span className="size-6 rounded-[6px] bg-[#f2ede7] text-[#c8542a] inline-flex items-center justify-center shrink-0">
+                <span className="size-6 rounded-[6px] bg-[#f2f2f2] text-[#c8542a] inline-flex items-center justify-center shrink-0">
                   <Flame className="w-3.5 h-3.5" aria-hidden="true" />
                 </span>
                 <span className="truncate">Puncak sore</span>
@@ -645,7 +645,7 @@ function ForecastPanel({ isPreviewMode = false }) {
         )}
 
         {/* Quiet Inline Footer inside card — NO nested bordered cards & FIXED items-start on details! */}
-        <div className="px-5 sm:px-6 py-4 border-t border-[#ece6dd] space-y-3">
+        <div className="px-5 sm:px-6 py-4 border-t border-[#e5e5e5] space-y-3">
           {edition && summary.busiestDay && (
             <p className="text-[13px] text-[#56433a] leading-relaxed">
               Hari terpadat <strong className="text-[#241715] font-semibold">{formatDayWithWeekday(summary.busiestDay.date)} ({formatInt(summary.busiestDay.total)} porsi)</strong>
@@ -662,8 +662,8 @@ function ForecastPanel({ isPreviewMode = false }) {
           )}
 
           {edition && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 items-start border-t border-[#f0ebe3] pt-1">
-              <details className="group border-b border-[#f0ebe3] md:border-b-0">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 items-start border-t border-[#f2f2f2] pt-1">
+              <details className="group border-b border-[#f2f2f2] md:border-b-0">
                 <summary className="cursor-pointer min-h-[44px] flex items-center justify-between gap-2 text-[13px] font-semibold text-[#241715] list-none">
                   <span>Lihat angka perkiraan per hari {dorm !== 'all' ? `(${dorm})` : ''}</span>
                   <ChevronDown className="w-4 h-4 text-[#826f65] group-open:rotate-180 transition-transform shrink-0" aria-hidden="true" />
@@ -671,7 +671,7 @@ function ForecastPanel({ isPreviewMode = false }) {
                 <div className="pb-3 overflow-x-auto">
                   <table className="w-full text-xs text-left text-[#241715]">
                     <thead>
-                      <tr className="text-[#826f65] border-b border-[#ece6dd]">
+                      <tr className="text-[#826f65] border-b border-[#e5e5e5]">
                         <th className="py-1.5 pr-2 font-medium">Tanggal</th>
                         <th className="py-1.5 px-2 text-right font-medium">Pagi</th>
                         <th className="py-1.5 px-2 text-right font-medium">Sore</th>
@@ -680,7 +680,7 @@ function ForecastPanel({ isPreviewMode = false }) {
                     </thead>
                     <tbody>
                       {summary.daily.map((row) => (
-                        <tr key={row.forecast_date} className="border-b border-[#f4efe8] last:border-b-0">
+                        <tr key={row.forecast_date} className="border-b border-[#f4f4f4] last:border-b-0">
                           <td className="py-1.5 pr-2">{formatDayWithWeekday(row.forecast_date)}</td>
                           <td className="py-1.5 px-2 text-right tabular-nums text-[#56433a]">
                             {row.morning == null ? '—' : formatInt(row.morning)}
@@ -726,7 +726,7 @@ function ForecastPanel({ isPreviewMode = false }) {
             </div>
           )}
 
-          <div className="pt-3 border-t border-[#f0ebe3] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <div className="pt-3 border-t border-[#f2f2f2] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
             <div className="space-y-0.5">
               <RequestState request={job} />
               <p className="text-xs text-[#7c6a60]">
@@ -955,7 +955,7 @@ function SkipPanel({ isPreviewMode = false }) {
             {/* LEFT TRAY: Proportion & Location Bars */}
             <section className="pred-tray">
               <div className="pred-inner-card p-5 sm:p-6 space-y-5">
-              <div className="space-y-3 pb-5 border-b border-[#ece6dd]">
+              <div className="space-y-3 pb-5 border-b border-[#e5e5e5]">
                 <div className="flex items-end justify-between gap-3">
                   <div>
                     <p className="text-[13px] font-semibold text-[#361413]">Dimasak penuh</p>
@@ -970,7 +970,7 @@ function SkipPanel({ isPreviewMode = false }) {
 
                 {/* Sharp 0px-radius flat color strip matching Statistics 79% */}
                 <div
-                  className="h-4 w-full flex overflow-hidden bg-[#efeae2]"
+                  className="h-4 w-full flex overflow-hidden bg-[#efefef]"
                   role="progressbar"
                   aria-label="Proporsi porsi dimasak vs skip"
                   aria-valuenow={attendedPct}
@@ -1040,7 +1040,7 @@ function SkipPanel({ isPreviewMode = false }) {
                   <div className="h-[192px] w-full min-w-0">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={dormChartData} margin={{ top: 8, right: 2, left: 2, bottom: 2 }} barSize={28}>
-                        <CartesianGrid strokeDasharray="0" stroke="#f0ebe3" vertical={false} />
+                        <CartesianGrid strokeDasharray="0" stroke="#f2f2f2" vertical={false} />
                         <XAxis
                           dataKey="dorm"
                           interval={0}
@@ -1063,8 +1063,8 @@ function SkipPanel({ isPreviewMode = false }) {
                           ]}
                           contentStyle={{
                             borderRadius: 10,
-                            borderColor: '#e3dcd3',
-                            backgroundColor: '#fffdfb',
+                            borderColor: '#e2e2e2',
+                            backgroundColor: '#ffffff',
                             color: '#361413',
                             fontSize: 12,
                             boxShadow: '0 8px 24px rgba(54,20,19,0.1)',
@@ -1078,7 +1078,7 @@ function SkipPanel({ isPreviewMode = false }) {
                 </div>
               )}
 
-              <div className="pt-4 border-t border-[#ece6dd] space-y-1">
+              <div className="pt-4 border-t border-[#e5e5e5] space-y-1">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#826f65]">
                   Pola terbesar
                 </p>
@@ -1178,10 +1178,10 @@ function SkipPanel({ isPreviewMode = false }) {
               </div>
 
               {/* Clean Hairline Table directly inside card (no extra border box!) */}
-              <div className="overflow-x-auto border-t border-[#ece6dd] pt-3">
+              <div className="overflow-x-auto border-t border-[#e5e5e5] pt-3">
                 <table className="w-full text-[12px] text-left text-[#241715]">
                   <thead>
-                    <tr className="text-[#826f65] border-b border-[#ece6dd]">
+                    <tr className="text-[#826f65] border-b border-[#e5e5e5]">
                       <th className="py-2 pr-2 font-medium">Lokasi &amp; waktu</th>
                       <th className="py-2 px-2 text-right font-medium">Skip</th>
                       <th className="py-2 px-2 text-right font-medium">Jadwal</th>
@@ -1190,7 +1190,7 @@ function SkipPanel({ isPreviewMode = false }) {
                   </thead>
                   <tbody>
                     {breakdown.map((r) => (
-                      <tr key={r.dorm_cluster + r.session} className="border-b border-[#f4efe8] last:border-b-0">
+                      <tr key={r.dorm_cluster + r.session} className="border-b border-[#f4f4f4] last:border-b-0">
                         <td className="py-2 pr-2">
                           {r.dorm_cluster}, {sessionShortLabel(r.session)}
                         </td>
@@ -1210,7 +1210,7 @@ function SkipPanel({ isPreviewMode = false }) {
                 )}
               </div>
 
-              <details className="group border-t border-[#ece6dd]">
+              <details className="group border-t border-[#e5e5e5]">
                 <summary className="cursor-pointer min-h-[44px] flex items-center justify-between gap-2 text-[12px] font-medium text-[#7c6a60] hover:text-[#241715] list-none">
                   <span>Detail teknis cakupan data</span>
                   <ChevronDown className="w-4 h-4 group-open:rotate-180 transition-transform shrink-0" aria-hidden="true" />

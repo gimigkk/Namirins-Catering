@@ -11,7 +11,7 @@ import { DietaryEditor } from '../../components/DietaryEditor.jsx';
 import { DORM_BUILDINGS, formatWibDateTime } from '../../lib/wib.js';
 
 const DELIVERY_STATUS_META = {
-  SCHEDULED: { label: 'Dimasak', cls: 'bg-[#f4efe8] text-[#5c4338]' },
+  SCHEDULED: { label: 'Dimasak', cls: 'bg-[#f4f4f4] text-[#5c4338]' },
   DELIVERED: { label: 'Terkirim', cls: 'bg-[#eef7f1] text-[#2f6849]' },
   SKIPPED: { label: 'Skip', cls: 'bg-[#fbf1dd] text-[#8a4b08]' },
   CANCELLED: { label: 'Batal', cls: 'bg-[#fae9e7] text-[#9e1c14]' },
@@ -243,8 +243,8 @@ export function CustomersAnalyticsPage({
   if (uiState === 'loading') {
     return (
       <div className="surface-card p-5 space-y-3" aria-busy="true" role="status">
-        <div className="h-6 w-48 bg-[#efe5d8] rounded animate-pulse" />
-        <div className="h-24 bg-[#faf6f0] rounded-xl animate-pulse" />
+        <div className="h-6 w-48 bg-[#eaeaea] rounded animate-pulse" />
+        <div className="h-24 bg-[#f5f5f5] rounded-xl animate-pulse" />
         <p className="text-xs text-[#755347]">Memuat data pelanggan dan prediksi dapur...</p>
       </div>
     );
@@ -548,7 +548,7 @@ export function CustomersAnalyticsPage({
           </div>
 
           {paymentLink && !paymentsUnavailable && !proof && (
-            <p role="status" className="rounded-2xl bg-[#fffdfb] border border-[#eae2d7] p-4 text-sm text-[#563127]">
+            <p role="status" className="rounded-2xl bg-[#ffffff] border border-[#e5e5e5] p-4 text-sm text-[#563127]">
               Bukti ini sudah diproses atau tidak lagi tersedia dalam antrean.
             </p>
           )}
@@ -575,7 +575,7 @@ export function CustomersAnalyticsPage({
                   ? { label: 'Menunggu unggahan ulang', cls: 'bg-[#fef2f2] text-[#b42318] border-[#f5c2be]' }
                   : sub.has_proof
                     ? { label: 'Bukti siap diperiksa', cls: 'bg-[#eef7f1] text-[#2f6849] border-[#c8dfd0]' }
-                    : { label: 'Belum ada bukti', cls: 'bg-[#fef6e4] text-[#8a4b08] border-[#ebd4b9]' };
+                    : { label: 'Belum ada bukti', cls: 'bg-[#fef6e4] text-[#8a4b08] border-[#e0e0e0]' };
 
                 return (
                   <li key={sub.id} className="cust-sub-card" id={`payment-${sub.id}`}>
@@ -590,7 +590,7 @@ export function CustomersAnalyticsPage({
                       )}
                     </div>
 
-                    <div className="rounded-xl border border-[#e8ddd0] bg-[#faf6f0] p-3.5 space-y-2.5">
+                    <div className="rounded-xl border border-[#e5e5e5] bg-[#f5f5f5] p-3.5 space-y-2.5">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="text-base font-extrabold text-[#361413] truncate">
@@ -607,7 +607,7 @@ export function CustomersAnalyticsPage({
                         </p>
                       </div>
 
-                      <div className="border-t border-dashed border-[#d8c4b0] pt-2.5 grid grid-cols-2 gap-y-1.5 text-xs">
+                      <div className="border-t border-dashed border-[#cccccc] pt-2.5 grid grid-cols-2 gap-y-1.5 text-xs">
                         <span className="text-[#755347]">Paket</span>
                         <span className="text-right font-semibold text-[#361413]">{sub.package_name}</span>
                         <span className="text-[#755347]">Jumlah porsi</span>
@@ -619,7 +619,7 @@ export function CustomersAnalyticsPage({
                       </div>
 
                       {(sub.menu_preference_labels?.length > 0 || sub.customer_note || sub.reject_reason) && (
-                        <div className="border-t border-[#e8ddd0] pt-2 space-y-1 text-xs text-[#563127] break-words">
+                        <div className="border-t border-[#e5e5e5] pt-2 space-y-1 text-xs text-[#563127] break-words">
                           {sub.menu_preference_labels?.length > 0 && (
                             <p>Preferensi menu: {sub.menu_preference_labels.join(', ')}</p>
                           )}
@@ -635,7 +635,7 @@ export function CustomersAnalyticsPage({
                             setProofError(false);
                             setProofId(sub.id);
                           }}
-                          className="w-full min-h-[42px] mt-1 px-3 rounded-xl border border-[#e8ddd0] bg-[#fffdfb] hover:bg-[#fff5e8] text-xs font-bold text-[#361413] flex items-center justify-between gap-2 transition-colors"
+                          className="w-full min-h-[42px] mt-1 px-3 rounded-xl border border-[#e5e5e5] bg-[#ffffff] hover:bg-[#f7f7f7] text-xs font-bold text-[#361413] flex items-center justify-between gap-2 transition-colors"
                         >
                           <span className="inline-flex items-center gap-2">
                             <FileCheck2 className="w-4 h-4 text-[#2f6849]" aria-hidden="true" />
@@ -734,7 +734,7 @@ export function CustomersAnalyticsPage({
             />
 
             {/* 3-Column Hairline Stat Strip (Miron) */}
-            <div className="grid grid-cols-3 divide-x divide-[#ece6dd] rounded-[12px] border border-[#ece6dd] bg-[#faf8f5] overflow-hidden">
+            <div className="grid grid-cols-3 divide-x divide-[#e5e5e5] rounded-[12px] border border-[#e5e5e5] bg-[#ffffff] overflow-hidden">
               <div className="p-3 text-center">
                 <span className="block text-[11px] font-medium text-[#7c6a60]">Sisa</span>
                 <span className="kpi-num block text-2xl font-semibold text-[#821422] mt-0.5">
@@ -756,7 +756,7 @@ export function CustomersAnalyticsPage({
             </div>
 
             {/* Segmented Quota Bar (W2-14) */}
-            <div className="space-y-2 rounded-2xl border border-[#e8ddd0] bg-white p-3.5">
+            <div className="space-y-2 rounded-2xl border border-[#e5e5e5] bg-white p-3.5">
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-xs font-semibold text-[#563127] tabular-nums">
                   <strong>{profileHistory.used}</strong> dari {profileHistory.total} porsi tercatat terpakai
@@ -764,7 +764,7 @@ export function CustomersAnalyticsPage({
                 <span className="kpi-serif text-lg font-bold text-[#361413]">{usedPercent}%</span>
               </div>
               <div
-                className="h-3 w-full rounded-full bg-[#e8ddd0] overflow-hidden flex"
+                className="h-3 w-full rounded-full bg-[#e5e5e5] overflow-hidden flex"
                 role="progressbar"
                 aria-label="Penggunaan kuota porsi"
                 aria-valuenow={usedPercent}
@@ -794,7 +794,7 @@ export function CustomersAnalyticsPage({
                   Skip
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="size-2.5 rounded-sm bg-[#e8ddd0]" aria-hidden="true" />
+                  <span className="size-2.5 rounded-sm bg-[#e5e5e5]" aria-hidden="true" />
                   Sisa
                 </span>
               </div>
@@ -806,7 +806,7 @@ export function CustomersAnalyticsPage({
               {profileHistory.rows.length === 0 ? (
                 <p className="text-xs text-[#755347]">Belum ada jadwal pengantaran yang dimuat.</p>
               ) : (
-                <ul className="divide-y divide-[#f0e6da] rounded-2xl border border-[#ece6dd] bg-white list-none m-0 p-0 max-h-[220px] overflow-y-auto">
+                <ul className="divide-y divide-[#e6e6e6] rounded-2xl border border-[#e5e5e5] bg-white list-none m-0 p-0 max-h-[220px] overflow-y-auto">
                   {profileHistory.rows.map((row) => {
                     const meta = DELIVERY_STATUS_META[row.status] || DELIVERY_STATUS_META.SCHEDULED;
                     return (
@@ -872,7 +872,7 @@ export function CustomersAnalyticsPage({
               placeholder="Nama mahasiswa"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-[#e0d8cd] text-sm"
+              className="w-full min-h-[44px] px-3 rounded-xl border border-[#d6d6d6] text-sm"
             />
           </div>
 
@@ -887,7 +887,7 @@ export function CustomersAnalyticsPage({
               placeholder="0812xxxxxxxx"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-[#e0d8cd] text-sm"
+              className="w-full min-h-[44px] px-3 rounded-xl border border-[#d6d6d6] text-sm"
             />
           </div>
 
@@ -900,7 +900,7 @@ export function CustomersAnalyticsPage({
                 id="new-cust-cluster"
                 value={dormCluster}
                 onChange={(e) => setDormCluster(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#e0d8cd] text-sm bg-white"
+                className="w-full min-h-[44px] px-3 rounded-xl border border-[#d6d6d6] text-sm bg-white"
               >
                 {!DORM_BUILDINGS.includes(dormCluster) && dormCluster && (
                   <option value={dormCluster}>{dormCluster}</option>
@@ -922,7 +922,7 @@ export function CustomersAnalyticsPage({
                 placeholder="Contoh: Lorong 2, Kamar 22, Loker 2"
                 value={roomDetail}
                 onChange={(e) => setRoomDetail(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#e0d8cd] text-sm"
+                className="w-full min-h-[44px] px-3 rounded-xl border border-[#d6d6d6] text-sm"
               />
             </div>
           </div>
@@ -991,7 +991,7 @@ export function CustomersAnalyticsPage({
                 rel="noreferrer"
               >
                 <img
-                  className="w-full max-h-[50dvh] object-contain rounded-xl border border-[#e8ddd0]"
+                  className="w-full max-h-[50dvh] object-contain rounded-xl border border-[#e5e5e5]"
                   alt="Bukti pembayaran pelanggan"
                   key={proof.proof_uploaded_at}
                   onError={() => setProofError(true)}
@@ -1015,7 +1015,7 @@ export function CustomersAnalyticsPage({
       >
         {approval && (
           <div className="space-y-4 text-sm">
-            <div className="rounded-2xl border border-[#e8ddd0] bg-[#faf6f0] p-3.5 space-y-1">
+            <div className="rounded-2xl border border-[#e5e5e5] bg-[#f5f5f5] p-3.5 space-y-1">
               <p className="font-bold text-[#361413]">
                 {approval.package_name} · {approval.total_meals} porsi
               </p>
@@ -1029,7 +1029,7 @@ export function CustomersAnalyticsPage({
                 : 'Belum ada bukti baru untuk diperiksa. Lanjutkan hanya jika mutasi bank sudah dicek secara manual.'}
             </p>
             {approvalNeedsManualCheck && (
-              <label className="flex items-start gap-2.5 min-h-[44px] py-2 px-3 rounded-xl border border-[#ebd4b9] bg-[#fef6e4] text-xs font-semibold text-[#8a4b08] cursor-pointer">
+              <label className="flex items-start gap-2.5 min-h-[44px] py-2 px-3 rounded-xl border border-[#e0e0e0] bg-[#fef6e4] text-xs font-semibold text-[#8a4b08] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={manualBankChecked}
@@ -1102,7 +1102,7 @@ export function CustomersAnalyticsPage({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               maxLength={300}
-              className="mt-2 block w-full rounded-xl border border-[#e0d8cd] p-3 font-normal"
+              className="mt-2 block w-full rounded-xl border border-[#d6d6d6] p-3 font-normal"
               rows={3}
             />
           </label>

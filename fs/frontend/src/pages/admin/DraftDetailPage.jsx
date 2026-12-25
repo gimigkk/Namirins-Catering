@@ -152,36 +152,34 @@ export function DraftDetailPage({
         )}
       </div>
 
-      {/* Column 2: Percakapan Tray (calm warm light parchment transcript — zero duplicate header!) */}
-      <section className="queue-tray queue-col-thread" aria-label="Rekaman percakapan WhatsApp">
+      {/* Column 2: Percakapan Tray (single-layer tray — bubbles aligned flush with header!) */}
+      <section className="queue-tray queue-tray-flat queue-col-thread" aria-label="Rekaman percakapan WhatsApp">
         <div className="queue-tray-head">
           <h2 className="queue-tray-kicker">Percakapan</h2>
           <span className="queue-tray-meta">{draft.date_label || draft.received_time}</span>
         </div>
-        <div className="queue-tray-card">
-          <div className="hitl-thread-scroll">
-            {!draft.messages?.length && (
-              <p className="text-sm text-[#5c473e] text-center py-6">
-                Belum ada pesan pada sesi ini.
-              </p>
-            )}
-            {draft.messages?.map((msg) => {
-              const isUser = msg.sender_role === 'user';
-              return (
-                <div
-                  key={msg.id}
-                  className={`chat-bubble ${isUser ? 'chat-bubble-in' : 'chat-bubble-out'}`}
-                >
-                  <span className="sr-only">{isUser ? displayName : 'Dapur'}: </span>
-                  {msg.body}
-                  <span className="chat-bubble-meta">
-                    {msg.sender_role === 'bot' ? 'Bot · ' : ''}
-                    {msg.time}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
+        <div className="hitl-thread-scroll">
+          {!draft.messages?.length && (
+            <p className="text-sm text-[#5c473e] text-center py-6">
+              Belum ada pesan pada sesi ini.
+            </p>
+          )}
+          {draft.messages?.map((msg) => {
+            const isUser = msg.sender_role === 'user';
+            return (
+              <div
+                key={msg.id}
+                className={`chat-bubble ${isUser ? 'chat-bubble-in' : 'chat-bubble-out'}`}
+              >
+                <span className="sr-only">{isUser ? displayName : 'Dapur'}: </span>
+                {msg.body}
+                <span className="chat-bubble-meta">
+                  {msg.sender_role === 'bot' ? 'Bot · ' : ''}
+                  {msg.time}
+                </span>
+              </div>
+            );
+          })}
         </div>
       </section>
 
@@ -262,7 +260,7 @@ export function DraftDetailPage({
                       placeholder="Nama lengkap mahasiswa"
                       value={linkName}
                       onChange={(e) => setLinkName(e.target.value)}
-                      className="w-full min-h-[44px] px-3 rounded-xl border border-[#d7b99e] text-sm"
+                      className="w-full min-h-[44px] px-3 rounded-xl border border-[#cccccc] text-sm"
                     />
                   </div>
                   <div>
@@ -275,7 +273,7 @@ export function DraftDetailPage({
                       required
                       value={linkPhone}
                       onChange={(e) => setLinkPhone(e.target.value)}
-                      className="w-full min-h-[44px] px-3 rounded-xl border border-[#d7b99e] text-sm"
+                      className="w-full min-h-[44px] px-3 rounded-xl border border-[#cccccc] text-sm"
                     />
                   </div>
                   <button type="button" disabled={busy} onClick={handleQuickLink} className="btn-primary-blue w-full">
@@ -316,7 +314,7 @@ export function DraftDetailPage({
               />
             </div>
 
-            <div className="hitl-section border-t border-[#f0e8dd]">
+            <div className="hitl-section border-t border-[#e6e6e6]">
               {problem ? (
                 <p role="status" className="text-[13px] font-semibold text-[#9e1c14] m-0">
                   {problem}
@@ -344,7 +342,7 @@ export function DraftDetailPage({
                 </>
               )}
 
-              <div className="mt-3 pt-3 border-t border-[#f0e8dd]">
+              <div className="mt-3 pt-3 border-t border-[#e6e6e6]">
                 {held ? (
                   <p className="text-[13px] text-[#5c473e] m-0">
                     Bot tetap dijeda. Tidak ada konfirmasi otomatis.

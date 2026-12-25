@@ -280,7 +280,6 @@
     padding: 20px 14px;
     flex-shrink: 0;
     border-right: 1px solid rgba(255, 255, 255, 0.06);
-    transition: width 160ms ease;
   }
 }
 
@@ -554,39 +553,7 @@ html:has(.drawer[open]) { overflow: hidden; }
   isolation: isolate;
 }
 .admin-ui::before {
-  content: "";
-  position: fixed;
-  inset: -40px -12% auto -12%;
-  height: 400px;
-  pointer-events: none;
-  z-index: -1;
-  background:
-    radial-gradient(ellipse 62% 260px at 18% 8%, #82142250 0%, #a62b1d34 34%, #c65e2418 66%, transparent 100%),
-    radial-gradient(ellipse 64% 250px at 80% 6%, #ffb43885 0%, #ffbf5057 38%, #ffd77825 70%, transparent 100%),
-    linear-gradient(180deg, #ffdfb780 0%, #ffefd553 120px, transparent 320px);
-  filter: blur(18px);
-  transform-origin: top center;
-  animation: admin-aurora-drift 18s ease-in-out infinite alternate;
-}
-.admin-ui:has(.hitl-review[data-urgent="true"])::before {
-  background:
-    radial-gradient(ellipse 62% 260px at 18% 8%, #79142466 0%, #a62b1d43 34%, #cd513e1f 66%, transparent 100%),
-    radial-gradient(ellipse 64% 250px at 80% 6%, #bc491755 0%, #ffad3840 38%, #ffcf7d1a 70%, transparent 100%),
-    linear-gradient(180deg, #ffd5bc88 0%, #ffe7cc50 120px, transparent 320px);
-}
-@keyframes admin-aurora-drift {
-  0% {
-    transform: translate3d(-2%, 0, 0) scale(1);
-    opacity: 0.92;
-  }
-  50% {
-    transform: translate3d(2%, 10px, 0) scale(1.04);
-    opacity: 1;
-  }
-  100% {
-    transform: translate3d(-1%, -6px, 0) scale(1.02);
-    opacity: 0.88;
-  }
+  display: none;
 }
 .admin-ui :is(.font-extrabold, .font-bold) { font-weight: 600; }
 .admin-ui h1 { letter-spacing: -.035em; color: #202124; overflow-wrap: anywhere; }

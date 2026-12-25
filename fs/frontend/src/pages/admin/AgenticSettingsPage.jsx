@@ -53,7 +53,7 @@ function TimeWindowRuler({ start, end }) {
   const handlePositions = isEmpty ? [] : [(startMin / 1440) * 100, (endMin / 1440) * 100];
 
   return (
-    <div className="rounded-[12px] border border-[#ece6dd] bg-[#faf7f2] p-4 space-y-3">
+    <div className="rounded-[12px] border border-[#e5e5e5] bg-[#f5f5f5] p-4 space-y-3">
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className="font-semibold text-[#241715]">Pratinjau rentang aktif</span>
         <span
@@ -95,7 +95,7 @@ function TimeWindowRuler({ start, end }) {
           <span
             key={i}
             style={{ left: `calc(${pct}% - 1.25px)` }}
-            className={`absolute inset-y-0 z-20 w-[2.5px] rounded-full shadow-[0_0_0_1px_rgba(250,247,242,0.7)] ${
+            className={`absolute inset-y-0 z-20 w-[2.5px] rounded-full shadow-[0_0_0_1px_rgba(245,245,245,0.85)] ${
               isOvernight ? 'bg-[#7b1d22]' : 'bg-[#c8542a]'
             }`}
           />
@@ -426,8 +426,14 @@ export function AgenticSettingsPage({
   const enabledRules = useMemo(() => rules.filter((r) => r.enabled), [rules]);
   const weeklySegments = useMemo(() => buildWeeklySegments(rules), [rules]);
 
-  const todayKey = isPreviewMode ? 'SAT' : nowWibDayKey();
-  const currentMinutes = isPreviewMode ? 12 * 60 + 15 : nowWibMinutes();
+  const [clockNow, setClockNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setClockNow(new Date()), 60000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const todayKey = nowWibDayKey(clockNow);
+  const currentMinutes = nowWibMinutes(clockNow);
   const currentPct = Math.max(0, Math.min(100, (currentMinutes / 1440) * 100));
   const currentClockLabel = formatHour(currentMinutes);
 
@@ -678,6 +684,16 @@ export function AgenticSettingsPage({
               </div>
 
               <div className="schedule-rows">
+                <div className="schedule-now-overlay" aria-hidden="true">
+                  <div />
+                  <div className="schedule-now-overlay-track">
+                    <span
+                      style={{ left: `${currentPct}%` }}
+                      className="schedule-now-line"
+                    />
+                  </div>
+                </div>
+
                 {DAYS.map((day) => {
                   const isToday = day.key === todayKey;
                   const segments = weeklySegments[day.key] || [];
@@ -687,10 +703,7 @@ export function AgenticSettingsPage({
                       className="schedule-day-row"
                       data-today={isToday ? 'true' : 'false'}
                     >
-                      <span className="schedule-day-label">
-                        {isToday && <span className="schedule-today-dot" aria-hidden="true" />}
-                        {day.label}
-                      </span>
+                      <span className="schedule-day-label">{day.label}</span>
 
                       <div className="schedule-day-track">
                         {[6, 12, 18].map((h) => (
@@ -728,12 +741,6 @@ export function AgenticSettingsPage({
                             />
                           );
                         })}
-
-                        <span
-                          style={{ left: `${currentPct}%` }}
-                          className="schedule-now-line"
-                          aria-hidden="true"
-                        />
                       </div>
                     </div>
                   );
@@ -784,7 +791,7 @@ export function AgenticSettingsPage({
                         <p className="schedule-rule-sub">
                           <span
                             className="schedule-legend-dot"
-                            style={{ backgroundColor: rule.enabled ? tone.bar : '#cfc4b7' }}
+                            style={{ backgroundColor: rule.enabled ? tone.bar : '#c8c8c8' }}
                             aria-hidden="true"
                           />
                           <span className="truncate">
@@ -1004,7 +1011,7 @@ export function AgenticSettingsPage({
                   )}
 
                   {pairCode && (
-                    <div className="p-3.5 rounded-xl bg-[#faf6f0] border border-[#e8ddd0] text-center space-y-2">
+                    <div className="p-3.5 rounded-xl bg-[#f5f5f5] border border-[#e5e5e5] text-center space-y-2">
                       <p className="text-xs text-[#735f54]">
                         Masukkan kode di WhatsApp &gt; Perangkat Tertaut
                       </p>
@@ -1085,7 +1092,7 @@ export function AgenticSettingsPage({
                       aria-label={`${field.label} jam`}
                       value={hh.padStart(2, '0')}
                       onChange={(e) => field.setValue(`${e.target.value}:${mm.padStart(2, '0')}`)}
-                      className="flex-1 min-h-[44px] px-2.5 rounded-xl border border-[#e2d9cd] bg-white text-sm font-medium tabular-nums"
+                      className="flex-1 min-h-[44px] px-2.5 rounded-xl border border-[#d6d6d6] bg-white text-sm font-medium tabular-nums"
                     >
                       {Array.from({ length: 24 }, (_, h) => {
                         const v = String(h).padStart(2, '0');
@@ -1098,7 +1105,7 @@ export function AgenticSettingsPage({
                       aria-label={`${field.label} menit`}
                       value={mm.padStart(2, '0')}
                       onChange={(e) => field.setValue(`${hh.padStart(2, '0')}:${e.target.value}`)}
-                      className="flex-1 min-h-[44px] px-2.5 rounded-xl border border-[#e2d9cd] bg-white text-sm font-medium tabular-nums"
+                      className="flex-1 min-h-[44px] px-2.5 rounded-xl border border-[#d6d6d6] bg-white text-sm font-medium tabular-nums"
                     >
                       {minuteOpts.map((m) => (
                         <option key={m} value={m}>{m}</option>
@@ -1127,7 +1134,7 @@ export function AgenticSettingsPage({
                     className={`min-h-[44px] rounded-xl border text-xs font-bold transition-colors ${
                       active
                         ? 'border-[#361413] bg-[#361413] text-white'
-                        : 'border-[#e8ddd0] bg-white text-[#563127] hover:bg-[#faf6f0]'
+                        : 'border-[#e5e5e5] bg-white text-[#563127] hover:bg-[#f5f5f5]'
                     }`}
                   >
                     {d.label}
@@ -1143,7 +1150,7 @@ export function AgenticSettingsPage({
             </p>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#efe6da]">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#eaeaea]">
             {editingRule ? (
               <button
                 type="button"

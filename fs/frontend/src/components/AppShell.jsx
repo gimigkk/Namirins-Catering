@@ -6,8 +6,6 @@ import {
   IconNavManifest,
   IconNavCustomers,
   IconNavSettings,
-  IconUser,
-  IconSidebarToggle,
 } from './Icons.jsx';
 
 const NAV_ITEMS = [
@@ -35,11 +33,8 @@ export function AppShell({
   onSelectTab,
   pendingCount,
   portalMode,
-  onTogglePortalMode,
-  isPreviewMode,
   children,
 }) {
-  const [collapsed, setCollapsed] = useState(false);
   const [scrubIndex, setScrubIndex] = useState(null);
   const navRef = useRef(null);
   const navDragRef = useRef(null);
@@ -168,20 +163,13 @@ export function AppShell({
         data-nav-tab={masked ? undefined : item.id}
         onClick={masked ? undefined : () => onSelectTab(item.id)}
         aria-current={isActive ? 'page' : undefined}
-        aria-label={collapsed ? item.label : undefined}
-        title={collapsed ? item.label : undefined}
-        className={`rail-nav-btn ${collapsed ? 'justify-center px-0' : ''}`}
+        className="rail-nav-btn"
       >
         <span className="relative inline-flex items-center justify-center shrink-0">
           <Icon className="w-[22px] h-[22px]" />
-          {item.id === 'queue' && pendingCount > 0 && collapsed && (
-            <span className="absolute -top-1.5 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-[#C42424] text-white text-[10px] font-extrabold inline-flex items-center justify-center">
-              {pendingCount}
-            </span>
-          )}
         </span>
-        {!collapsed && <span className="truncate">{item.label}</span>}
-        {!collapsed && item.id === 'queue' && pendingCount > 0 && (
+        <span className="truncate">{item.label}</span>
+        {item.id === 'queue' && pendingCount > 0 && (
           <span className="ml-auto text-xs font-semibold tabular-nums">{pendingCount}</span>
         )}
       </Control>
@@ -232,30 +220,17 @@ export function AppShell({
       {portalMode === 'admin' && (
         <aside
           className="desktop-rail"
-          style={{ width: collapsed ? 84 : 240 }}
+          style={{ width: 240 }}
           aria-label="Navigasi utama desktop"
         >
-          <div
-            className={`flex ${collapsed ? 'flex-col items-center gap-3' : 'items-center justify-between gap-2'} px-1`}
-          >
-            <div className={collapsed ? 'w-10 overflow-hidden' : 'min-w-0'}>
-              <img
-                src={namirimsLogo}
-                alt="Namirims Catering"
-                width={1120}
-                height={312}
-                className={`h-auto max-w-none select-none ${collapsed ? 'w-[180px] -ml-[9px]' : 'w-[112%] -ml-[7%]'}`}
-              />
-            </div>
-            <button
-              type="button"
-              onClick={() => setCollapsed((v) => !v)}
-              aria-expanded={!collapsed}
-              aria-label={collapsed ? 'Buka sidebar navigasi' : 'Ringkas sidebar navigasi'}
-              className="w-11 h-11 rounded-xl text-[#D7E0EC] hover:bg-white/10 inline-flex items-center justify-center shrink-0"
-            >
-              <IconSidebarToggle className="w-5 h-5" />
-            </button>
+          <div className="px-1">
+            <img
+              src={namirimsLogo}
+              alt="Namirims Catering"
+              width={1120}
+              height={312}
+              className="w-[186px] max-w-full h-auto select-none"
+            />
           </div>
 
           <nav
@@ -271,18 +246,6 @@ export function AppShell({
               </div>
             )}
           </nav>
-
-          {isPreviewMode && <div className="pt-4 border-t border-transparent">
-            <button
-              type="button"
-              onClick={onTogglePortalMode}
-              className="w-full min-h-[44px] px-3 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold inline-flex items-center justify-center gap-2"
-              aria-label="Buka Portal Mahasiswa"
-            >
-              <IconUser className="w-4 h-4 shrink-0" />
-              {!collapsed && <span>Portal Mahasiswa</span>}
-            </button>
-          </div>}
         </aside>
       )}
 

@@ -124,9 +124,9 @@ export function QueuePage({
       {uiState === 'loading' && (
         <section className="queue-tray queue-tray-enter" aria-busy="true" role="status">
           <div className="queue-tray-card p-5 space-y-3">
-            <div className="h-5 w-44 bg-[#f0e8dd] rounded animate-pulse" />
-            <div className="h-16 bg-[#faf4eb] rounded-xl animate-pulse" />
-            <div className="h-16 bg-[#faf4eb] rounded-xl animate-pulse" />
+            <div className="h-5 w-44 bg-[#e6e6e6] rounded animate-pulse" />
+            <div className="h-16 bg-[#f5f5f5] rounded-xl animate-pulse" />
+            <div className="h-16 bg-[#f5f5f5] rounded-xl animate-pulse" />
             <p className="text-sm text-[#5c473e]">Memuat antrean draf WhatsApp...</p>
           </div>
         </section>

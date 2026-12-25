@@ -334,11 +334,11 @@ export function ManifestPage({
   if (uiState === 'loading') {
     return (
       <div className="space-y-4" aria-busy="true" role="status">
-        <div className="h-12 w-48 bg-[#efe5d8] rounded-2xl animate-pulse" />
-        <div className="h-12 w-full bg-[#efe5d8] rounded-2xl animate-pulse" />
+        <div className="h-12 w-48 bg-[#eaeaea] rounded-2xl animate-pulse" />
+        <div className="h-12 w-full bg-[#eaeaea] rounded-2xl animate-pulse" />
         <div className="grid grid-cols-1 lg:grid-cols-[2fr_3fr] gap-5">
-          <div className="h-56 bg-[#e9d9c8] rounded-[22px] animate-pulse" />
-          <div className="h-72 bg-white border border-[#e8ddd0] rounded-[22px] animate-pulse" />
+          <div className="h-56 bg-[#d8d8d8] rounded-[22px] animate-pulse" />
+          <div className="h-72 bg-white border border-[#e5e5e5] rounded-[22px] animate-pulse" />
         </div>
         <p className="text-xs text-[#755347]">Memuat daftar masak...</p>
       </div>

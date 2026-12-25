@@ -268,7 +268,7 @@ export function HomePage({
             aria-label="Menu akun admin"
             aria-haspopup="menu"
             aria-expanded={accountOpen}
-            className="relative w-8 h-8 -translate-y-px rounded-[10px] lg:w-9 lg:h-9 lg:translate-y-0 lg:rounded-[var(--radius-control)] bg-white text-[#361413] hover:bg-[#faecdc] shadow-[0_2px_10px_rgba(54,20,19,0.08)] flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#821422] focus-visible:ring-offset-2 after:content-[''] after:absolute after:-inset-1.5 lg:after:hidden"
+            className="relative w-8 h-8 -translate-y-px rounded-[10px] lg:w-9 lg:h-9 lg:translate-y-0 lg:rounded-[var(--radius-control)] bg-white text-[#361413] hover:bg-[#efefef] shadow-[0_2px_10px_rgba(54,20,19,0.08)] flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#821422] focus-visible:ring-offset-2 after:content-[''] after:absolute after:-inset-1.5 lg:after:hidden"
           >
             {accountOpen
               ? <X className="w-4 h-4 lg:w-[18px] lg:h-[18px]" aria-hidden="true" />
@@ -291,7 +291,7 @@ export function HomePage({
                   </p>
                 </div>
               </div>
-              <div className="my-1 h-px bg-[#f0e4d6]" role="separator" />
+              <div className="my-1 h-px bg-[#e6e6e6]" role="separator" />
               <button
                 type="button"
                 role="menuitem"
@@ -299,7 +299,7 @@ export function HomePage({
                   setAccountOpen(false);
                   onOpenStudentPortal?.();
                 }}
-                className="w-full flex items-center gap-2 rounded-[var(--radius-inner)] px-3 py-2.5 text-sm font-medium text-[#361413] hover:bg-[#faecdc] transition-colors"
+                className="w-full flex items-center gap-2 rounded-[var(--radius-inner)] px-3 py-2.5 text-sm font-medium text-[#361413] hover:bg-[#efefef] transition-colors"
               >
                 Portal Mahasiswa
               </button>
@@ -616,7 +616,7 @@ export function HomePage({
 
             {isPreviewMode && selectedDay && selectedDate !== PREVIEW_TODAY_ISO && (
               <button type="button" onClick={() => onOpenManifest(selectedDate)}
-                className="admin-text-action w-full min-h-11 text-sm text-[#7b1e2b] font-semibold border-t border-[#f0e8dd]">
+                className="admin-text-action w-full min-h-11 text-sm text-[#7b1e2b] font-semibold border-t border-[#e6e6e6]">
                 Lihat daftar masak {selectedDay.label}
               </button>
             )}
@@ -712,7 +712,7 @@ export function HomePage({
               </div>
             ) : (
               <div className="space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-0 sm:divide-x sm:divide-[#f0e8dd]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-0 sm:divide-x sm:divide-[#e6e6e6]">
                   <div className="min-w-0 sm:pr-4">
                     <p className="text-[11px] font-medium text-[#755347]">
                       {analyticsSummary.tomorrow?.isExactTomorrow ? 'Perkiraan besok' : 'Perkiraan terdekat'}
@@ -737,7 +737,7 @@ export function HomePage({
                     )}
                   </div>
 
-                  <div className="min-w-0 pt-3 border-t border-[#f0e8dd] sm:pt-0 sm:border-t-0 sm:pl-4">
+                  <div className="min-w-0 pt-3 border-t border-[#e6e6e6] sm:pt-0 sm:border-t-0 sm:pl-4">
                     <p className="text-[11px] font-medium text-[#755347]">
                       Total belanja ({analyticsSummary.periodSummary.rangeText})
                     </p>
