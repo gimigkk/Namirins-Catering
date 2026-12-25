@@ -242,10 +242,10 @@
   box-shadow: none;
 }
 .home-day-summary { border-top: 0; margin-top: 14px; padding-block: 16px; }
-.load-legend { flex-wrap: wrap; font-size: 11px; }
-.load-legend > span { display: inline-flex; align-items: center; gap: 4px; }
+.load-legend { flex-wrap: wrap; align-items: center; line-height: 1; font-size: 11px; }
+.load-legend > span { display: inline-flex; align-items: center; gap: 5px; line-height: 1; }
 .load-legend svg { color: var(--blue); }
-.load-legend img { transform: none; }
+.load-legend img { display: block; transform: none; }
 
 @media (min-width: 640px) {
   .kitchen-load { padding: 24px; }
@@ -404,8 +404,8 @@
   .home-day-summary p:first-child { font-size: 12px; }
   .home-day-summary p.truncate { white-space: normal; }
   .home-day-summary .text-right p:first-child span { color: var(--load-blue); }
-  .load-legend { justify-content: center; gap: 6px 10px; font-size: 10px; }
-  .load-legend > span { gap: 3px; }
+  .load-legend { justify-content: space-between; align-items: center; gap: 6px 4px; font-size: 10px; line-height: 1; }
+  .load-legend > span { gap: 4px; line-height: 1; }
   .load-legend svg { width: 14px; height: 14px; color: var(--load-blue); }
   .load-legend img { width: 18px; height: 18px; }
 }
