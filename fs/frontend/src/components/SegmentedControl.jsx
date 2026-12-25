@@ -34,19 +34,13 @@ export function SegmentedControl({
     const activeEl = itemRefs.current.get(value);
     if (!track || !activeEl) return null;
 
-    const pad = size === 'sm' ? 3 : 4;
     const left = activeEl.offsetLeft;
     const width = activeEl.offsetWidth;
     if (width <= 0) return null;
 
-    let contentEnd = left + width;
-    itemRefs.current.forEach((el) => {
-      if (!el) return;
-      const end = el.offsetLeft + el.offsetWidth;
-      if (end > contentEnd) contentEnd = end;
-    });
-    const trackW = Math.max(track.clientWidth, contentEnd + pad);
-    const right = Math.max(0, trackW - (left + width));
+    // CSS `right` on an absolute child inside an overflow-x scroll box is relative to clientWidth,
+    // NOT scrollWidth. Allow negative values so scrolled-out active buttons keep exact width.
+    const right = track.clientWidth - (left + width);
     return { left, right };
   };
 
