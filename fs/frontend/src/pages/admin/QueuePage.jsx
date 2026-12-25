@@ -1,22 +1,38 @@
-import { AdminHeader } from './AdminHeader.jsx';
 import React, { useMemo, useState } from 'react';
-import queueIllustration from '../../generated/queue-inbox-300.avif';
+import { AlertTriangle } from 'lucide-react';
+import './QueuePage.css';
 import { Avatar } from '../../components/Avatar.jsx';
-import { Modal } from '../../components/Modal.jsx';
-import { IconArchive, IconChevronRight } from '../../components/Icons.jsx';
+import { DraftDetailPage } from './DraftDetailPage.jsx';
+
+function getIntentShortLabel(draft) {
+  if (draft.ai_action === 'ESCALATE_OWNER') return 'Darurat';
+  if (draft.ai_action === 'UPDATE_DIETARY') return 'Alergi';
+  if (draft.ai_action === 'APPLY_SKIP') return 'Skip';
+  if (draft.ai_action === 'CANCEL_SKIP') return 'Batal skip';
+  if (draft.ai_action === 'RENEW_PACKAGE') return 'Perpanjang';
+  if (draft.ai_action === 'CUTOFF_REJECTED') return 'Lewat batas';
+  return 'Tinjau';
+}
 
 export function QueuePage({
-  onBack,
   drafts,
   customers,
-  auditLogs,
+  auditLogs = [],
   isPreviewMode,
   uiState,
   onRetryLoad,
+  selectedDraftId = null,
   onSelectDraft,
+  onClearSelection,
   onRetryParseDraft,
+  manifestDeliveries = [],
+  todayStats,
+  packages = [],
+  onApproveDraft,
+  onRejectDraft,
+  onLinkCustomer,
 }) {
-  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [viewMode, setViewMode] = useState('pending');
   const [retryingId, setRetryingId] = useState(null);
 
   const customerMap = useMemo(() => {
@@ -38,6 +54,48 @@ export function QueuePage({
     [drafts],
   );
 
+  // Auto-select top urgent/pending draft on desktop so all 3 columns populate immediately
+  const firstDraftId = urgentDrafts[0]?.id || decisionDrafts[0]?.id || followupDrafts[0]?.id || null;
+  const effectiveDraftId = selectedDraftId || firstDraftId;
+  const activeDraft = useMemo(
+    () => drafts.find((d) => d.id === effectiveDraftId) || null,
+    [drafts, effectiveDraftId],
+  );
+  const activeCustomer = activeDraft?.customer_id ? (customerMap.get(activeDraft.customer_id) || null) : null;
+  const activeDeliveries = activeDraft
+    ? (isPreviewMode
+      ? manifestDeliveries
+        .filter((row) => row.customer_id === activeDraft.customer_id)
+        .map((row) => ({ date: row.delivery_date, session: row.session, status: row.status }))
+      : activeDraft.delivery_options)
+    : [];
+
+  const hasExplicitSelection = Boolean(selectedDraftId && drafts.some((d) => d.id === selectedDraftId));
+  const showSplit = uiState === 'ready' && viewMode === 'pending' && drafts.length > 0 && Boolean(activeDraft);
+
+  const modeTabs = (
+    <div className="queue-mode-tabs" role="tablist" aria-label="Tampilan antrean">
+      <button
+        type="button"
+        role="tab"
+        aria-selected={viewMode === 'pending'}
+        onClick={() => setViewMode('pending')}
+      >
+        Menunggu
+        <span className="queue-tab-count">{drafts.length}</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={viewMode === 'history'}
+        onClick={() => setViewMode('history')}
+      >
+        Riwayat
+        <span className="queue-tab-count">{auditLogs.length}</span>
+      </button>
+    </div>
+  );
+
   async function handleRetry(e, draftId) {
     e.stopPropagation();
     setRetryingId(draftId);
@@ -49,263 +107,263 @@ export function QueuePage({
   }
 
   return (
-    <div className="space-y-5">
-      <AdminHeader onBack={onBack} illustration={queueIllustration} preview={isPreviewMode}>
-        Antrean<br />WhatsApp
-      </AdminHeader>
+    <div
+      className="queue-page"
+      data-has-selection={viewMode === 'pending' && hasExplicitSelection ? 'true' : 'false'}
+      data-split={showSplit ? 'true' : 'false'}
+    >
+      <header className="queue-header">
+        <div>
+          {isPreviewMode && <p className="queue-header-kicker">Mode contoh</p>}
+          <h1 className="queue-header-title">Antrean WhatsApp</h1>
+        </div>
+
+        <div className="queue-header-tabs">{modeTabs}</div>
+      </header>
 
       {uiState === 'loading' && (
-        <div className="surface-card p-5 space-y-3" aria-busy="true" role="status">
-          <div className="h-5 w-40 bg-[#E2E9F3] rounded animate-pulse" />
-          <div className="h-16 bg-[#f9ecdc] rounded-xl animate-pulse" />
-          <div className="h-16 bg-[#f9ecdc] rounded-xl animate-pulse" />
-          <p className="text-xs text-[#73554a]">Memuat antrean draf WhatsApp...</p>
-        </div>
-      )}
-
-      {uiState === 'error' && (
-        <div className="surface-card p-6 space-y-3" role="alert">
-          <h2 className="text-base font-extrabold text-[#351513]">Antrean gagal dimuat</h2>
-          <p className="text-sm text-[#73554a]">
-            Tidak dapat mengambil daftar draf Tinjau Chat dari server. Operasi dapur manual tetap berjalan di halaman Daftar Masak.
-          </p>
-          <button type="button" onClick={onRetryLoad} className="btn-primary-blue">
-            Coba Muat Ulang
-          </button>
-        </div>
-      )}
-
-      {uiState === 'ready' && drafts.length === 0 && (
-        <section className="surface-card p-6 text-center space-y-2">
-          <h2 className="text-lg font-extrabold text-[#351513]">Semua antrean sudah beres</h2>
-          <p className="text-sm text-[#73554a]">
-            Belum ada pesan WhatsApp baru yang menunggu tinjauan Admin. Riwayat keputusan tersimpan di arsip.
-          </p>
+        <section className="queue-tray queue-tray-enter" aria-busy="true" role="status">
+          <div className="queue-tray-card p-5 space-y-3">
+            <div className="h-5 w-44 bg-[#f0e8dd] rounded animate-pulse" />
+            <div className="h-16 bg-[#faf4eb] rounded-xl animate-pulse" />
+            <div className="h-16 bg-[#faf4eb] rounded-xl animate-pulse" />
+            <p className="text-sm text-[#5c473e]">Memuat antrean draf WhatsApp...</p>
+          </div>
         </section>
       )}
 
-      {/* Emergency P0 Card (Exact Wireframe Screen 2 Crimson Alert) */}
-      {uiState === 'ready' &&
-        urgentDrafts.map((draft) => {
-          const customer = customerMap.get(draft.customer_id);
-          const firstName = (customer?.full_name || draft.chat_key).split(' ')[0];
-          return (
-            <button
-              key={draft.id}
-              type="button"
-              onClick={() => onSelectDraft(draft.id)}
-              className="w-full text-left urgent-red-card p-4 sm:p-5 block transition-[filter]"
-            >
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="px-2.5 py-0.5 rounded-full bg-white text-[#C42424] font-extrabold text-[11px]">
-                    Darurat
-                  </span>
-                  <span className="font-bold text-white/95">Perlu penanganan</span>
-                </div>
-                <span className="text-white/90 font-semibold tabular-nums shrink-0">
-                  {draft.received_time} WIB
-                </span>
-              </div>
+      {uiState === 'error' && (
+        <section className="queue-tray queue-tray-enter" role="alert">
+          <div className="queue-tray-card p-6 space-y-3">
+            <h2 className="text-base font-extrabold text-[#361413]">Antrean gagal dimuat</h2>
+            <p className="text-sm text-[#5c473e] max-w-[54ch]">
+              Tidak dapat mengambil daftar draf dari server. Operasi dapur manual tetap berjalan di halaman Daftar Masak.
+            </p>
+            <div>
+              <button type="button" onClick={onRetryLoad} className="btn-primary-blue">
+                Coba Muat Ulang
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
 
-              <h2 className="mt-3 text-lg font-extrabold text-white leading-snug">
-                {draft.title}
-              </h2>
-              <p className="mt-1.5 text-[13px] text-white/90 leading-relaxed">
-                {draft.subtitle}
+      {uiState === 'ready' && viewMode === 'history' && (
+        <section aria-labelledby="queue-history-heading" className="queue-tray queue-tray-enter">
+          <div className="queue-tray-head">
+            <h2 id="queue-history-heading" className="queue-tray-kicker">Riwayat keputusan</h2>
+            <span className="queue-tray-meta">{auditLogs.length} catatan</span>
+          </div>
+          <div className="queue-tray-card">
+            {auditLogs.length === 0 ? (
+              <p className="p-10 text-sm text-[#5c473e] text-center">
+                Belum ada riwayat keputusan yang tersimpan.
               </p>
-
-              <div className="mt-3.5 flex items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-[#491014] text-white text-xs font-bold">
-                    <Avatar name={customer?.full_name || firstName} size="xs" />
-                    {firstName}
-                  </span>
-                  {(draft.tags || []).map((tag) => (
-                    <span
-                      key={tag}
-                      className="px-2.5 py-1 rounded-full bg-[#491014] text-white text-xs font-semibold"
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-                <IconChevronRight className="w-5 h-5 text-white shrink-0" />
-              </div>
-            </button>
-          );
-        })}
-
-      {/* Two-column layout on desktop for Decision vs Follow-up queues */}
-      {uiState === 'ready' && (decisionDrafts.length > 0 || followupDrafts.length > 0) && (
-        <div className="grid grid-cols-1 lg:has-[section+section]:grid-cols-2 gap-5 items-start">
-          {/* Group 1: DRAF MENUNGGU KEPUTUSAN */}
-          {decisionDrafts.length > 0 && (
-            <section aria-labelledby="decision-heading" className="space-y-2.5">
-              <div className="flex items-center justify-between px-1">
-                <h2
-                  id="decision-heading"
-                  className="panel-heading"
-                >
-                  Draf menunggu keputusan
-                </h2>
-                <span className="panel-meta">
-                  {decisionDrafts.length} draf
-                </span>
-              </div>
-
-              <ul className="surface-card divide-y divide-[#f9ecdc] overflow-hidden list-none m-0 p-0">
-                {decisionDrafts.map((draft) => {
-                  const customer = customerMap.get(draft.customer_id);
-                  const displayName = customer?.full_name || draft.chat_key;
-                  return (
-                    <li key={draft.id}>
-                      <button
-                        type="button"
-                        onClick={() => onSelectDraft(draft.id)}
-                        className="w-full text-left px-4 py-3.5 hover:bg-[#fff8ed] transition-colors flex items-start gap-3"
-                      >
-                        <Avatar name={displayName} size="md" className="mt-0.5" />
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="text-[15px] font-extrabold text-[#351513] truncate">
-                              {displayName}
-                            </p>
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#73554a] tabular-nums shrink-0">
-                              {draft.received_time}
-                              <IconChevronRight className="w-4 h-4 text-[#8392A5]" />
-                            </span>
-                          </div>
-                          <p
-                            className={`text-[13px] font-bold mt-0.5 ${
-                              draft.highlight_red || draft.ai_action === 'UPDATE_DIETARY'
-                                ? 'text-[#C42424]'
-                                : 'text-[#1F2937]'
-                            }`}
-                          >
-                            {draft.action_title}
-                          </p>
-                          <p className="text-xs text-[#73554a] mt-0.5 leading-snug">
-                            {draft.summary_line}
-                          </p>
-                        </div>
-                      </button>
-                    </li>
-                  );
-                })}
+            ) : (
+              <ul className="queue-history-list">
+                {auditLogs.map((log) => (
+                  <li key={log.id}>
+                    <div className="queue-history-top">
+                      <span className="queue-history-source">{log.source}</span>
+                      <span className="queue-history-time">{log.timestamp}</span>
+                    </div>
+                    <p className="queue-history-title">{log.title}</p>
+                    <p className="queue-history-detail">{log.detail}</p>
+                  </li>
+                ))}
               </ul>
-            </section>
-          )}
+            )}
+          </div>
+        </section>
+      )}
 
-          {/* Group 2: PERLU KONTEKS & TINDAK LANJUT */}
-          {followupDrafts.length > 0 && (
-            <section aria-labelledby="followup-heading" className="space-y-2.5">
-              <div className="flex items-center justify-between px-1">
-                <h2
-                  id="followup-heading"
-                  className="panel-heading"
-                >
-                  Perlu tindak lanjut
-                </h2>
-                <span className="panel-meta">
-                  {followupDrafts.length} kasus
-                </span>
-              </div>
+      {uiState === 'ready' && viewMode === 'pending' && drafts.length === 0 && (
+        <section className="queue-tray queue-tray-enter">
+          <div className="queue-tray-card p-10 text-center space-y-1.5">
+            <h2 className="text-base font-extrabold text-[#361413]">Semua antrean sudah beres</h2>
+            <p className="text-sm text-[#5c473e] max-w-[46ch] mx-auto">
+              Belum ada pesan WhatsApp baru yang menunggu tinjauan Admin. Riwayat keputusan tersedia di tab Riwayat.
+            </p>
+          </div>
+        </section>
+      )}
 
-              <ul className="surface-card divide-y divide-[#f9ecdc] overflow-hidden list-none m-0 p-0">
-                {followupDrafts.map((draft) => {
-                  const customer = customerMap.get(draft.customer_id);
-                  const displayName = customer?.full_name || draft.chat_key;
-                  const isRetrying = retryingId === draft.id;
-                  return (
-                    <li key={draft.id} className="px-4 py-3.5 hover:bg-[#fff8ed] transition-colors">
-                      <div className="flex items-start gap-3">
-                        <Avatar name={displayName} size="md" className="mt-0.5" />
-                        <div className="flex-1 min-w-0">
+      {uiState === 'ready' && viewMode === 'pending' && drafts.length > 0 && (
+        <div className="queue-grid-3col queue-tray-enter" data-split={showSplit ? 'true' : 'false'}>
+          {/* Column 1: Separated Antrean Trays (Darurat | Menunggu keputusan | Perlu tindak lanjut) */}
+          <aside className="queue-col-list" aria-label="Daftar pesan antrean">
+            {urgentDrafts.length > 0 && (
+              <section className="queue-tray" data-alert="danger" aria-labelledby="queue-urgent-heading">
+                <div className="queue-tray-head">
+                  <h2 id="queue-urgent-heading" className="queue-tray-kicker inline-flex items-center gap-1.5">
+                    <AlertTriangle className="size-3.5" aria-hidden="true" />
+                    Darurat
+                  </h2>
+                  <span className="queue-tray-meta">{urgentDrafts.length} kasus</span>
+                </div>
+                <div className="queue-tray-card">
+                  <ul className="queue-rail-list">
+                    {urgentDrafts.map((draft) => {
+                      const customer = customerMap.get(draft.customer_id);
+                      const displayName = customer?.full_name || draft.chat_key;
+                      const isSelected = activeDraft?.id === draft.id;
+                      return (
+                        <li key={draft.id}>
                           <button
                             type="button"
+                            data-danger="true"
+                            aria-current={isSelected ? 'true' : undefined}
                             onClick={() => onSelectDraft(draft.id)}
-                            className="w-full text-left block"
+                            className="queue-row-btn"
                           >
-                            <div className="flex items-center justify-between gap-2">
-                              <p className="text-[15px] font-extrabold text-[#351513] truncate">
-                                {displayName}
-                              </p>
-                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#73554a] tabular-nums shrink-0">
-                                {draft.received_time}
-                                <IconChevronRight className="w-4 h-4 text-[#8392A5]" />
-                              </span>
+                            <Avatar name={displayName} size="sm" className="mt-0.5 shrink-0" />
+                            <div className="min-w-0 flex-1">
+                              <div className="queue-row-top">
+                                <p className="queue-row-name">{displayName}</p>
+                                <span className="queue-row-time">{draft.received_time}</span>
+                              </div>
+                              <div className="queue-row-line">
+                                <p className="queue-row-intent" data-danger="true">
+                                  {draft.title || draft.action_title}
+                                </p>
+                              </div>
+                              {draft.subtitle && (
+                                <p className="queue-row-sub">{draft.subtitle}</p>
+                              )}
                             </div>
-                            <p className="text-[13px] font-bold text-[#1F2937] mt-0.5">
-                              {draft.action_title}
-                            </p>
-                            <p className="text-xs text-[#73554a] mt-0.5 leading-snug">
-                              {draft.summary_line}
-                            </p>
                           </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              </section>
+            )}
 
+            {decisionDrafts.length > 0 && (
+              <section className="queue-tray" aria-labelledby="queue-decision-heading">
+                <div className="queue-tray-head">
+                  <h2 id="queue-decision-heading" className="queue-tray-kicker">Menunggu keputusan</h2>
+                  <span className="queue-tray-meta">{decisionDrafts.length} draf</span>
+                </div>
+                <div className="queue-tray-card">
+                  <ul className="queue-rail-list">
+                    {decisionDrafts.map((draft) => {
+                      const customer = customerMap.get(draft.customer_id);
+                      const displayName = customer?.full_name || draft.chat_key;
+                      const isSelected = activeDraft?.id === draft.id;
+                      const isDanger = Boolean(draft.highlight_red || draft.ai_action === 'UPDATE_DIETARY');
+                      return (
+                        <li key={draft.id}>
+                          <button
+                            type="button"
+                            aria-current={isSelected ? 'true' : undefined}
+                            onClick={() => onSelectDraft(draft.id)}
+                            className="queue-row-btn"
+                          >
+                            <Avatar name={displayName} size="sm" className="mt-0.5 shrink-0" />
+                            <div className="min-w-0 flex-1">
+                              <div className="queue-row-top">
+                                <p className="queue-row-name">{displayName}</p>
+                                <span className="queue-row-time">{draft.received_time}</span>
+                              </div>
+                              <div className="queue-row-line">
+                                <p className="queue-row-intent" data-danger={isDanger ? 'true' : undefined}>
+                                  {draft.action_title}
+                                </p>
+                                <span className="queue-row-tag">{getIntentShortLabel(draft)}</span>
+                              </div>
+                              {draft.summary_line && (
+                                <p className="queue-row-sub">{draft.summary_line}</p>
+                              )}
+                            </div>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              </section>
+            )}
+
+            {followupDrafts.length > 0 && (
+              <section className="queue-tray" aria-labelledby="queue-followup-heading">
+                <div className="queue-tray-head">
+                  <h2 id="queue-followup-heading" className="queue-tray-kicker">Perlu tindak lanjut</h2>
+                  <span className="queue-tray-meta">{followupDrafts.length} kasus</span>
+                </div>
+                <div className="queue-tray-card">
+                  <ul className="queue-rail-list">
+                    {followupDrafts.map((draft) => {
+                      const customer = customerMap.get(draft.customer_id);
+                      const displayName = customer?.full_name || draft.chat_key;
+                      const isSelected = activeDraft?.id === draft.id;
+                      const isRetrying = retryingId === draft.id;
+                      return (
+                        <li key={draft.id}>
+                          <button
+                            type="button"
+                            aria-current={isSelected ? 'true' : undefined}
+                            onClick={() => onSelectDraft(draft.id)}
+                            className="queue-row-btn"
+                          >
+                            <Avatar name={displayName} size="sm" className="mt-0.5 shrink-0" />
+                            <div className="min-w-0 flex-1">
+                              <div className="queue-row-top">
+                                <p className="queue-row-name">{displayName}</p>
+                                <span className="queue-row-time">{draft.received_time}</span>
+                              </div>
+                              <div className="queue-row-line">
+                                <p className="queue-row-intent">{draft.action_title}</p>
+                                <span className="queue-row-tag">{getIntentShortLabel(draft)}</span>
+                              </div>
+                              {draft.summary_line && (
+                                <p className="queue-row-sub">{draft.summary_line}</p>
+                              )}
+                            </div>
+                          </button>
                           {isPreviewMode && draft.has_retry && (
-                            <div className="mt-2.5">
+                            <div className="px-4 pb-3 -mt-1">
                               <button
                                 type="button"
                                 disabled={isRetrying}
                                 onClick={(e) => handleRetry(e, draft.id)}
-                                className="min-h-[44px] px-4 rounded-xl bg-[#491014] hover:bg-[#242F40] text-white text-xs font-bold transition-colors"
+                                className="min-h-[38px] px-3.5 rounded-xl bg-[#361413] hover:bg-[#531c22] text-white text-xs font-bold transition-colors"
                               >
                                 {isRetrying ? 'Memproses ulang...' : 'Coba Lagi'}
                               </button>
                             </div>
                           )}
-                        </div>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              </section>
+            )}
+          </aside>
+
+          {/* Columns 2 & 3: Percakapan Tray + Tindakan Tray (rendered as direct siblings in 3-col grid!) */}
+          {activeDraft && (
+            <div key={activeDraft.id + ':' + activeDraft.version} className="queue-detail-inner">
+              <DraftDetailPage
+                draft={activeDraft}
+                customer={activeCustomer}
+                deliveries={activeDeliveries}
+                todayStats={todayStats}
+                packages={packages}
+                isPreviewMode={isPreviewMode}
+                isActive={hasExplicitSelection}
+                headerAside={modeTabs}
+                onBack={onClearSelection}
+                onApprove={onApproveDraft}
+                onReject={onRejectDraft}
+                onLinkCustomer={onLinkCustomer}
+              />
+            </div>
           )}
         </div>
       )}
-
-      <button type="button" onClick={() => setArchiveOpen(true)}
-        className="flex min-h-11 items-center justify-center gap-2 mx-auto text-sm font-medium admin-text-action text-slate-700">
-        <IconArchive className="size-5" />
-        Riwayat keputusan
-      </button>
-
-      {/* Audit Log Archive Modal (Contract 4: GET /admin/audit-logs) */}
-      <Modal
-        open={archiveOpen}
-        onClose={() => setArchiveOpen(false)}
-        title="Arsip Riwayat & Audit Dossier"
-        subtitle="Seluruh keputusan Tinjau Chat, persetujuan langganan, dan perubahan manual dicatat permanen."
-      >
-        {auditLogs.length === 0 ? (
-          <p className="text-sm text-[#73554a] py-4">
-            Belum ada arsip transaksi yang tersimpan.
-          </p>
-        ) : (
-          <ul className="space-y-2.5 list-none m-0 p-0">
-            {auditLogs.map((log) => (
-              <li
-                key={log.id}
-                className="p-3.5 rounded-2xl bg-[#fff8ef] border border-[#ebd4b9]"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wide text-[#861826]">
-                    {log.source}
-                  </span>
-                  <span className="text-xs text-[#73554a] font-semibold tabular-nums">
-                    {log.timestamp}
-                  </span>
-                </div>
-                <p className="text-sm font-extrabold text-[#351513] mt-1">{log.title}</p>
-                <p className="text-xs text-[#73554a] mt-0.5">{log.detail}</p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Modal>
     </div>
   );
 }

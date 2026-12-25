@@ -1,26 +1,11 @@
-import { AdminHeader } from './AdminHeader.jsx';
 import React, { useState } from 'react';
-import reviewIllustration from '../../generated/review-call-300.avif';
-import urgentIllustration from '../../generated/urgent-chess-300.avif';
+import { AlertTriangle, ChevronLeft, Info } from 'lucide-react';
 import { Avatar } from '../../components/Avatar.jsx';
 import { Modal } from '../../components/Modal.jsx';
-import {
-  IconArchive,
-  IconWhatsApp,
-} from '../../components/Icons.jsx';
+import { IconArchive, IconWhatsApp } from '../../components/Icons.jsx';
 import { ReviewAction } from './ReviewAction.jsx';
 import { expandedSlots, initialActions, quotaChange, reviewError } from '../../lib/hitlActions.js';
 import { PREVIEW_TODAY_ISO, todayWibIso } from '../../lib/wib.js';
-
-function getHeaderPrefix(action) {
-  if (action === 'ESCALATE_OWNER') return 'Kasus Darurat';
-  if (action === 'APPLY_SKIP') return 'Skip makan';
-  if (action === 'CANCEL_SKIP') return 'Batal skip';
-  if (action === 'UPDATE_DIETARY') return 'Alergi';
-  if (action === 'RENEW_PACKAGE') return 'Perpanjang';
-  if (action === 'CUTOFF_REJECTED') return 'Lewat batas';
-  return 'Tinjau pesan';
-}
 
 export function DraftDetailPage({
   draft,
@@ -29,6 +14,8 @@ export function DraftDetailPage({
   todayStats,
   packages,
   isPreviewMode,
+  isActive = true,
+  headerAside = null,
   onBack,
   onApprove,
   onReject,
@@ -39,14 +26,14 @@ export function DraftDetailPage({
   const held = isUrgent || draft.owner_takeover || draft.chat_held;
   const [actions, setActions] = useState(() => initialActions(draft, customer));
   const [sendReceipt, setSendReceipt] = useState(!held);
-  const clock = () => isPreviewMode ? new Date(PREVIEW_TODAY_ISO + 'T09:16:00+07:00') : new Date();
+  const clock = () => (isPreviewMode ? new Date(`${PREVIEW_TODAY_ISO}T09:16:00+07:00`) : new Date());
   const validate = (batch = actions) => reviewError(batch, customer, packages, clock(), deliveries);
   const problem = validate();
   const delta = quotaChange(actions, packages);
   const today = isPreviewMode ? PREVIEW_TODAY_ISO : todayWibIso();
-  const todayChanges = actions.flatMap(item => expandedSlots(item)
-    .filter(slot => slot.date === today)
-    .map(slot => ({ session: slot.session, change: item.action === 'CANCEL_SKIP' ? 1 : -1 })));
+  const todayChanges = actions.flatMap((item) => expandedSlots(item)
+    .filter((slot) => slot.date === today)
+    .map((slot) => ({ session: slot.session, change: item.action === 'CANCEL_SKIP' ? 1 : -1 })));
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [rejectConfirmOpen, setRejectConfirmOpen] = useState(false);
@@ -57,6 +44,7 @@ export function DraftDetailPage({
 
   const displayName = customer?.full_name || draft.chat_key;
   const firstName = displayName.split(' ')[0];
+
   async function handleSubmit(e) {
     e.preventDefault();
     const error = validate();
@@ -111,252 +99,331 @@ export function DraftDetailPage({
       : String(draft.chat_key || '').replace(/\D/g, '');
   const waHref = rawPhoneDigits.length >= 9 ? `https://wa.me/${rawPhoneDigits}` : null;
 
+  const hasContextTray = Boolean(
+    !customer
+    || isUrgent
+    || isDegraded
+    || draft.retraction_hint
+    || draft.rejected_slots?.length > 0
+    || customer?.dietary_notes,
+  );
+  const customerMetaParts = customer
+    ? [
+      customer.room_detail || customer.dorm_cluster,
+      customer.package_name,
+      `Sisa ${customer.remaining_quota} porsi`,
+    ].filter(Boolean).join(' · ')
+    : 'Nomor WhatsApp belum terdaftar';
+
   return (
-    <div className="hitl-review space-y-4" data-urgent={isUrgent}>
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-5 min-w-0">
-          <AdminHeader onBack={onBack} backLabel="Kembali ke Antrean Chat" illustration={isUrgent ? urgentIllustration : reviewIllustration} preview={isPreviewMode}>
-            {actions.length > 1 && !isUrgent ? 'Tinjau pesan' : getHeaderPrefix(actions[0].action || draft.ai_action)}<br />{isUrgent ? firstName : displayName}
-          </AdminHeader>
-        </div>
-      </div>
-      {/* Degraded / Retraction / Cutoff Warnings (Never color-only: explicit icon + text) */}
-      {isDegraded && (
-        <div className="surface-card p-3.5 border-l-4 border-l-[#861826] text-sm text-[#351513]" role="status">
-          <strong className="font-extrabold">Perlu tinjauan manual.</strong> Baca pesan pelanggan dan pilih tindakan di bawah.
-        </div>
-      )}
-      {draft.retraction_hint && (
-        <div className="surface-card p-3.5 border-l-4 border-l-[#D97706] text-sm text-[#351513]" role="status">
-          <strong className="font-extrabold">Indikasi Pembatalan Pesan:</strong> Pelanggan mengirim pesan lanjutan yang mungkin menarik permintaan sebelumnya.
-        </div>
-      )}
-      {draft.rejected_slots?.length > 0 && (
-        <div className="surface-card p-3.5 border-l-4 border-l-[#C42424] text-sm text-[#351513]" role="status">
-          <strong className="font-extrabold">Slot Melewati Batas Cut-off:</strong>{' '}
-          {draft.rejected_slots
-            .map((s) => `${s.date} (${s.session === 'morning' ? 'Pagi' : 'Sore'})`)
-            .join(', ')}
-          . Slot ini tidak dapat diajukan untuk skip.
-        </div>
-      )}
-
-      {/* Responsive Split-Screen on Desktop, Stacked on Mobile (375px) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left Column: Chat Transcript + Customer Dossier */}
-        <div className={`lg:col-span-5 min-w-0 conversation-card${customer ? ' has-customer' : ''}`}>
-          <section
-            aria-label="Rekaman percakapan WhatsApp"
-            className="transcript-card p-4 sm:p-5"
+    <div
+      className="hitl-review hitl-detail-cols"
+      data-urgent={isUrgent ? 'true' : 'false'}
+      data-active={isActive ? 'true' : 'false'}
+    >
+      {/* Borderless open-canvas Selected Customer Header (no card — Col 1 starts higher) */}
+      <div className="hitl-canvas-head">
+        <div className="hitl-canvas-identity">
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Kembali ke antrean"
+            className="hitl-back-chevron"
           >
-            <div className="flex items-center justify-between gap-2 pb-3.5">
-              <h2 className="text-[15px] font-extrabold text-white">Percakapan</h2>
-              <span className="text-xs font-semibold text-white/90 tabular-nums">
-                {draft.date_label}
-              </span>
+            <ChevronLeft className="size-5" aria-hidden="true" />
+          </button>
+          <Avatar name={displayName} size="md" className="shrink-0" />
+          <div className="min-w-0">
+            <div className="hitl-canvas-name-row">
+              <h2 className="hitl-canvas-name">{displayName}</h2>
+              {customer?.allergens?.length > 0 && (
+                <span className="hitl-allergen-chip">
+                  <span className="hitl-allergen-dot" aria-hidden="true" />
+                  Alergi: {customer.allergens.join(', ')}
+                </span>
+              )}
             </div>
+            <p className="hitl-canvas-meta">{customerMetaParts}</p>
+          </div>
+        </div>
 
-            <div className="hitl-messages">
-              {!draft.messages?.length && <p className="text-sm">Belum ada pesan pada sesi ini.</p>}
-              {draft.messages?.map((msg, index) => {
-                const isUser = msg.sender_role === 'user';
-                const first = draft.messages[index - 1]?.sender_role !== msg.sender_role;
-                return (
-                  <div key={msg.id} data-first={first} className={isUser ? 'bubble-customer' : 'bubble-staff'}>
-                    <span className="sr-only">{isUser ? displayName : 'Dapur'}: </span>
-                    {msg.body}
-                    <span className="message-time">
-                      {msg.sender_role === 'bot' && 'Bot, '}{msg.time}
+        {headerAside && (
+          <div className="hitl-head-aside-desktop">{headerAside}</div>
+        )}
+      </div>
+
+      {/* Column 2: Percakapan Tray (calm warm light parchment transcript — zero duplicate header!) */}
+      <section className="queue-tray queue-col-thread" aria-label="Rekaman percakapan WhatsApp">
+        <div className="queue-tray-head">
+          <h2 className="queue-tray-kicker">Percakapan</h2>
+          <span className="queue-tray-meta">{draft.date_label || draft.received_time}</span>
+        </div>
+        <div className="queue-tray-card">
+          <div className="hitl-thread-scroll">
+            {!draft.messages?.length && (
+              <p className="text-sm text-[#5c473e] text-center py-6">
+                Belum ada pesan pada sesi ini.
+              </p>
+            )}
+            {draft.messages?.map((msg) => {
+              const isUser = msg.sender_role === 'user';
+              return (
+                <div
+                  key={msg.id}
+                  className={`chat-bubble ${isUser ? 'chat-bubble-in' : 'chat-bubble-out'}`}
+                >
+                  <span className="sr-only">{isUser ? displayName : 'Dapur'}: </span>
+                  {msg.body}
+                  <span className="chat-bubble-meta">
+                    {msg.sender_role === 'bot' ? 'Bot · ' : ''}
+                    {msg.time}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Column 3: Alerts/Notes (only when earned!) + Tindakan Tray */}
+      <form
+        onSubmit={handleSubmit}
+        className="queue-col-action"
+        aria-label="Panel tindakan"
+      >
+        {hasContextTray && (
+          <section
+            className={`queue-tray${customer ? ' queue-tray-flat' : ''}`}
+            data-alert={isUrgent || isDegraded || draft.rejected_slots?.length > 0 ? 'danger' : undefined}
+            aria-label="Peringatan dan catatan pelanggan"
+          >
+            <div className="queue-tray-head">
+              <h2 className="queue-tray-kicker">
+                {isUrgent ? 'Peringatan darurat' : !customer ? 'Tautkan pelanggan' : 'Catatan'}
+              </h2>
+            </div>
+            <div className={customer ? 'hitl-flat-body' : 'queue-tray-card'}>
+              <div className="hitl-alert-list">
+                {isUrgent && draft.subtitle && (
+                  <div className="hitl-alert-item" role="status">
+                    <Info className="size-4 shrink-0 mt-0.5 text-[#9e1c14]" aria-hidden="true" />
+                    <span>{draft.subtitle}</span>
+                  </div>
+                )}
+                {isDegraded && (
+                  <div className="hitl-alert-item" role="status">
+                    <Info className="size-4 shrink-0 mt-0.5 text-[#9e1c14]" aria-hidden="true" />
+                    <span><strong className="font-bold">Perlu tinjauan manual.</strong> Baca pesan dan pilih tindakan di bawah.</span>
+                  </div>
+                )}
+                {draft.retraction_hint && (
+                  <div className="hitl-alert-item" data-tone="warn" role="status">
+                    <AlertTriangle className="size-4 shrink-0 mt-0.5 text-[#9a6714]" aria-hidden="true" />
+                    <span><strong className="font-bold">Indikasi pembatalan:</strong> Pelanggan mungkin menarik permintaan sebelumnya.</span>
+                  </div>
+                )}
+                {draft.rejected_slots?.length > 0 && (
+                  <div className="hitl-alert-item" role="status">
+                    <AlertTriangle className="size-4 shrink-0 mt-0.5 text-[#9e1c14]" aria-hidden="true" />
+                    <span>
+                      <strong className="font-bold">Slot melewati batas waktu:</strong>{' '}
+                      {draft.rejected_slots
+                        .map((s) => `${s.date} (${s.session === 'morning' ? 'Pagi' : 'Sore'})`)
+                        .join(', ')}
                     </span>
                   </div>
-                );
-              })}
-            </div>
-          </section>
+                )}
+              </div>
 
-          {/* Customer Dossier Card */}
-          <section aria-label="Profil pelanggan" className="hitl-profile px-5 py-4">
-            {customer ? (
-              <>
-                <div className="flex items-center gap-3">
-                  <Avatar name={customer.full_name} size="md" />
-                  <div className="min-w-0 flex-1">
-                    <h2 className="text-[15px] font-extrabold leading-snug">
-                      {customer.full_name}
-                    </h2>
-                    <p className="mt-0.5 text-xs text-white/85 font-medium">
-                      {customer.room_detail || customer.dorm_cluster}
-                    </p>
-                  </div>
-                  <div className="max-w-[42%] text-right">
-                    <p className="text-[14px] font-bold tabular-nums">Sisa {customer.remaining_quota} porsi</p>
-                    <p className="mt-0.5 text-xs text-white/85 font-medium">{customer.package_name}</p>
-                  </div>
-                </div>
-                {customer.dietary_notes && (
-                  <p className="mt-3 border-t border-white/20 pt-3 text-[13px] leading-relaxed">
+              {customer?.dietary_notes && (
+                <div className="hitl-section">
+                  <p className="text-[13.5px] text-[#361413] leading-relaxed m-0">
                     {customer.dietary_notes}
                   </p>
-                )}
-                {customer.allergens?.length > 0 && (
-                  <div className="mt-2.5 flex flex-wrap gap-1.5">
-                    {customer.allergens.map((alg) => (
-                      <span
-                        key={alg}
-                        className="px-2.5 py-0.5 rounded-md bg-[#FDECEC] text-[#C42424] text-xs font-bold"
-                      >
-                        Alergi: {alg}
-                      </span>
-                    ))}
+                </div>
+              )}
+
+              {!customer && (
+                <div className="hitl-section space-y-3">
+                  <p className="text-[13.5px] font-bold text-[#361413] m-0">
+                    Nomor WA belum terdaftar ({draft.chat_key})
+                  </p>
+                  <p className="text-[13px] text-[#5c473e] m-0">
+                    Tautkan pelanggan agar perubahan daftar masak dapat disimpan.
+                  </p>
+                  <div>
+                    <label htmlFor="quick-link-name" className="block text-[12px] font-bold text-[#5c473e] mb-1">
+                      Nama Pelanggan
+                    </label>
+                    <input
+                      id="quick-link-name"
+                      type="text"
+                      required
+                      placeholder="Nama lengkap mahasiswa"
+                      value={linkName}
+                      onChange={(e) => setLinkName(e.target.value)}
+                      className="w-full min-h-[44px] px-3 rounded-xl border border-[#d7b99e] text-sm"
+                    />
                   </div>
-                )}
-              </>
-            ) : (
-              <form onSubmit={handleQuickLink} className="space-y-3">
-                <p className="text-sm font-extrabold text-[#351513]">
-                  Nomor WA Belum Terdaftar ({draft.chat_key})
-                </p>
-                <p className="text-xs text-[#73554a]">
-                  Tautkan atau daftarkan pelanggan agar perubahan daftar masak dapat disimpan.
-                </p>
-                <div>
-                  <label htmlFor="quick-link-name" className="block text-xs font-bold text-[#56332a] mb-1">
-                    Nama Pelanggan
-                  </label>
-                  <input
-                    id="quick-link-name"
-                    type="text"
-                    required
-                    placeholder="Nama lengkap mahasiswa"
-                    value={linkName}
-                    onChange={(e) => setLinkName(e.target.value)}
-                    className="w-full min-h-[44px] px-3 rounded-xl border border-[#d7b99e] text-sm"
-                  />
+                  <div>
+                    <label htmlFor="quick-link-phone" className="block text-[12px] font-bold text-[#5c473e] mb-1">
+                      Nomor WhatsApp (628...)
+                    </label>
+                    <input
+                      id="quick-link-phone"
+                      type="tel"
+                      required
+                      value={linkPhone}
+                      onChange={(e) => setLinkPhone(e.target.value)}
+                      className="w-full min-h-[44px] px-3 rounded-xl border border-[#d7b99e] text-sm"
+                    />
+                  </div>
+                  <button type="button" disabled={busy} onClick={handleQuickLink} className="btn-primary-blue w-full">
+                    Tautkan Pelanggan
+                  </button>
                 </div>
-                <div>
-                  <label htmlFor="quick-link-phone" className="block text-xs font-bold text-[#56332a] mb-1">
-                    Nomor WhatsApp (628...)
-                  </label>
-                  <input
-                    id="quick-link-phone"
-                    type="tel"
-                    required
-                    value={linkPhone}
-                    onChange={(e) => setLinkPhone(e.target.value)}
-                    className="w-full min-h-[44px] px-3 rounded-xl border border-[#d7b99e] text-sm"
-                  />
-                </div>
-                <button type="submit" disabled={busy} className="btn-primary-blue w-full">
-                  Tautkan Pelanggan
-                </button>
-              </form>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* Tray 3B: Tindakan + Dampak + Tight CTA dock (zero dead empty space!) */}
+        <section className="queue-tray" aria-label="Langkah persetujuan">
+          <div className="queue-tray-head">
+            <h2 className="queue-tray-kicker">Tindakan</h2>
+            <span className="queue-tray-meta">{actions.length} item</span>
+          </div>
+
+          <div className="queue-tray-card">
+            {draft.validation_warnings?.length > 0 && (
+              <p className="px-4 pt-3 pb-1 text-[12.5px] text-[#85540e] font-medium" role="status">
+                {draft.validation_warnings.map((w) => ({
+                  UNREGISTERED_PHONE: 'Nomor belum terdaftar.',
+                  NO_ACTIVE_SUBSCRIPTION: 'Tidak ada langganan aktif.',
+                  NO_DELIVERY_ON_DATE: 'Ada sesi tanpa pengiriman.',
+                  ALREADY_SKIPPED: 'Ada porsi yang sudah di-skip.',
+                  CUTOFF_MISSED: 'Batas waktu sudah lewat.',
+                  PARTIAL_CUTOFF: 'Sebagian sesi sudah melewati batas waktu.',
+                }[w] || 'Periksa kembali jadwal pelanggan.')).join(' ')}
+              </p>
             )}
-          </section>
-        </div>
 
-        {/* Right Column: MUTASI MANIFES + RINGKASAN DAMPAK + CTA Pair */}
-        <form onSubmit={handleSubmit} className="lg:col-span-7 min-w-0 space-y-4">
-          <section className="space-y-2.5" aria-label="Tindakan">
-            <h2 className="panel-heading px-1">Tindakan</h2>
-            {draft.validation_warnings?.length > 0 && <p className="text-xs text-amber-800" role="status">
-              {draft.validation_warnings.map(w => ({
-                UNREGISTERED_PHONE: 'Nomor belum terdaftar.', NO_ACTIVE_SUBSCRIPTION: 'Tidak ada langganan aktif.',
-                NO_DELIVERY_ON_DATE: 'Ada sesi tanpa pengiriman.', ALREADY_SKIPPED: 'Ada porsi yang sudah di-skip.',
-                CUTOFF_MISSED: 'Batas waktu sudah lewat.', PARTIAL_CUTOFF: 'Sebagian sesi sudah melewati batas waktu.',
-              }[w] || 'Periksa kembali jadwal pelanggan.')).join(' ')}
-            </p>}
-            <ReviewAction {...{ actions, customer, packages, draft, deliveries, validate, busy }} now={clock()}
-              onChange={next => { setActions(next); setErrorMsg(''); }} />
-          </section>
+            <div className="hitl-review-flat">
+              <ReviewAction
+                {...{ actions, customer, packages, draft, deliveries, validate, busy }}
+                now={clock()}
+                onChange={(next) => { setActions(next); setErrorMsg(''); }}
+              />
+            </div>
 
-          <section className="space-y-2.5" aria-label="Ringkasan">
-            <h2 className="panel-heading px-1">Sebelum disetujui</h2>
-            <div className="surface-card review-summary">
-              {problem ? <p role="status" className="text-[var(--blue)]">{problem}</p> : (
-                <div className="review-impact" aria-live="polite">
+            <div className="hitl-section border-t border-[#f0e8dd]">
+              {problem ? (
+                <p role="status" className="text-[13px] font-semibold text-[#9e1c14] m-0">
+                  {problem}
+                </p>
+              ) : (
+                <>
                   {todayChanges.map(({ session, change }) => (
-                    <div key={session} className="flex justify-between gap-3">
-                      <span>Porsi masak {session === 'morning' ? 'pagi' : 'sore'} hari ini</span>
-                      <span className="font-semibold">{todayStats[session]} → {todayStats[session] + change} porsi</span>
+                    <div key={session} className="hitl-impact-row">
+                      <span className="text-[#5c473e]">Porsi {session === 'morning' ? 'pagi' : 'sore'} hari ini</span>
+                      <strong className="text-[#361413]">
+                        {todayStats[session]} → {todayStats[session] + change} porsi
+                      </strong>
                     </div>
                   ))}
-                  {customer && <div className="flex justify-between gap-3">
-                    <span>Sisa kuota {firstName}</span>
-                    <span className="font-bold text-[var(--blue)] text-right">{customer.remaining_quota}
-                      {delta ? ' → ' + (Number(customer.remaining_quota) + delta) : ''} porsi{!delta && <span className="block text-xs font-medium text-[var(--ink-muted)]">Tidak berubah</span>}</span>
-                  </div>}
-                </div>
+                  {customer && (
+                    <div className="hitl-impact-row">
+                      <span className="text-[#5c473e]">Kuota {firstName}</span>
+                      <strong className="text-[#7b1e2b]">
+                        {customer.remaining_quota}
+                        {delta ? ` → ${Number(customer.remaining_quota) + delta}` : ''} porsi
+                        {!delta && <span className="font-medium text-[#5c473e]"> (tetap)</span>}
+                      </strong>
+                    </div>
+                  )}
+                </>
               )}
-              {held ? <p className="text-[var(--ink-muted)]">Bot tetap dijeda. Tidak ada konfirmasi otomatis.</p> :
-                <label className="flex items-center justify-between gap-3 cursor-pointer">
-                  Kirim konfirmasi WhatsApp
-                  <input type="checkbox" checked={sendReceipt} onChange={e => setSendReceipt(e.target.checked)}
-                    className="size-5 shrink-0 accent-[#861826]" />
-                </label>}
-            </div>
-          </section>
 
-          {errorMsg && (
-            <div className="p-3.5 rounded-2xl bg-[#FDECEC] border border-[#F5C2C2] text-sm font-bold text-[#C42424]" role="alert">
-              {errorMsg}
+              <div className="mt-3 pt-3 border-t border-[#f0e8dd]">
+                {held ? (
+                  <p className="text-[13px] text-[#5c473e] m-0">
+                    Bot tetap dijeda. Tidak ada konfirmasi otomatis.
+                  </p>
+                ) : (
+                  <label className="flex items-center justify-between gap-3 cursor-pointer text-[13.5px] font-medium text-[#361413]">
+                    Kirim konfirmasi WhatsApp
+                    <input
+                      type="checkbox"
+                      checked={sendReceipt}
+                      onChange={(e) => setSendReceipt(e.target.checked)}
+                      className="size-5 shrink-0 accent-[#7b1e2b]"
+                    />
+                  </label>
+                )}
+              </div>
             </div>
-          )}
 
-          {/* Review actions */}
-          <div className="draft-actions">
-            <span className="draft-blur" aria-hidden="true" />
-            <div className="grid grid-cols-2 gap-2 max-w-[520px] lg:max-w-none mx-auto">
-              {waHref ? (
-                <a
-                  href={waHref}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn-dark-pill no-underline text-sm"
-                >
-                  <IconWhatsApp className="w-5 h-5 shrink-0" />
-                  <span className="truncate">Hubungi {firstName}</span>
-                </a>
-              ) : (
+            {errorMsg && (
+              <div className="hitl-alert-strip mx-3.5 mb-3" role="alert">
+                <AlertTriangle className="size-4 shrink-0 mt-0.5 text-[#9e1c14]" aria-hidden="true" />
+                <span className="font-bold">{errorMsg}</span>
+              </div>
+            )}
+
+            <div className="hitl-cta-dock">
+              <div className="hitl-cta-row">
+                {waHref ? (
+                  <a
+                    href={waHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hitl-wa-btn"
+                  >
+                    <IconWhatsApp className="size-4 shrink-0" />
+                    <span>Hubungi</span>
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    disabled
+                    title="Tautkan nomor WhatsApp pelanggan terlebih dahulu"
+                    className="hitl-wa-btn"
+                  >
+                    <IconWhatsApp className="size-4 shrink-0" />
+                    <span>No WA</span>
+                  </button>
+                )}
+
                 <button
-                  type="button"
-                  disabled
-                  title="Tautkan nomor WhatsApp pelanggan terlebih dahulu"
-                  className="btn-dark-pill text-sm"
+                  type="submit"
+                  disabled={busy || Boolean(problem)}
+                  className="hitl-primary-btn"
                 >
-                  <IconWhatsApp className="w-5 h-5 shrink-0" />
-                  <span className="truncate">Tautkan Nomor Dulu</span>
+                  <span className="truncate">
+                    {busy
+                      ? 'Menyimpan...'
+                      : isUrgent
+                        ? 'Tandai Selesai'
+                        : actions.length > 1
+                          ? `Setujui ${actions.length} tindakan`
+                          : 'Setujui & Simpan'}
+                  </span>
                 </button>
-              )}
+              </div>
 
               <button
-                type="submit"
-                disabled={busy || Boolean(problem)}
-                className="btn-primary-blue text-sm"
+                type="button"
+                disabled={busy}
+                onClick={() => setRejectConfirmOpen(true)}
+                className="hitl-reject-btn"
               >
-                <span className="truncate">
-                  {busy
-                    ? 'Menyimpan...'
-                    : isUrgent
-                      ? 'Tandai Selesai'
-                      : actions.length > 1 ? `Setujui ${actions.length} tindakan` : 'Setujui & Simpan'}
-                </span>
+                <IconArchive className="size-3.5" aria-hidden="true" />
+                Tolak dan arsipkan
               </button>
             </div>
           </div>
-
-          <div className="flex justify-center">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => setRejectConfirmOpen(true)}
-              className="inline-flex items-center gap-2 min-h-11 px-4 text-sm font-semibold text-[#971f24] hover:bg-red-50 rounded-xl"
-            >
-              <IconArchive className="size-4" />
-              Tolak dan arsipkan
-            </button>
-          </div>
-        </form>
-      </div>
+        </section>
+      </form>
 
       <Modal
         open={rejectConfirmOpen}
@@ -378,9 +445,9 @@ export function DraftDetailPage({
               type="button"
               disabled={busy}
               onClick={handleConfirmReject}
-              className="btn-primary-red text-sm"
+              className="btn-primary-blue"
             >
-              {busy ? 'Mengarsipkan...' : 'Tolak dan arsipkan'}
+              {busy ? 'Mengarsipkan...' : 'Ya, Tolak & Arsipkan'}
             </button>
           </div>
         </div>

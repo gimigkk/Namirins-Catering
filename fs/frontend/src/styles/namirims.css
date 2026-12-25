@@ -239,7 +239,6 @@ body .btn-primary-blue:hover:not(:disabled) {
 }
 .conversation-card .transcript-card { background: var(--maroon); }
 .conversation-card.has-customer { color: white; }
-.admin-ui .conversation-card.has-customer,
 .admin-ui .manifest-summary-col:has(> .manifest-safety-card) {
   background: #a62b1d;
 }

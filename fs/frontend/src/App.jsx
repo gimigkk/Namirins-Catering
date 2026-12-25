@@ -5,7 +5,6 @@ import { AppShell } from './components/AppShell.jsx';
 import { LandingPage } from './pages/landing/LandingPage.jsx';
 import { HomePage } from './pages/admin/HomePage.jsx';
 import { QueuePage } from './pages/admin/QueuePage.jsx';
-import { DraftDetailPage } from './pages/admin/DraftDetailPage.jsx';
 import { AgenticSettingsPage } from './pages/admin/AgenticSettingsPage.jsx';
 import { ManifestPage } from './pages/admin/ManifestPage.jsx';
 import { StudentPortalPage } from './pages/student/StudentPortalPage.jsx';
@@ -443,11 +442,6 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
     }
     previousReview.current = selectedDraft;
   }, [selectedDraft, showToast]);
-
-  const selectedCustomer = useMemo(() => {
-    if (!selectedDraft?.customer_id) return null;
-    return customers.find((c) => c.id === selectedDraft.customer_id) || null;
-  }, [selectedDraft, customers]);
 
   function pushAudit(source, title, detail) {
     setAuditLogs((prev) => [
@@ -1092,21 +1086,6 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
               onUpdateProfile={handleStudentProfileUpdate}
             />
           )
-        ) : selectedDraft ? (
-          <DraftDetailPage
-            key={selectedDraft.id + ':' + selectedDraft.version}
-            draft={selectedDraft}
-            deliveries={isPreviewMode ? manifestDeliveries.filter(row => row.customer_id === selectedDraft.customer_id)
-              .map(row => ({ date: row.delivery_date, session: row.session, status: row.status })) : selectedDraft.delivery_options}
-            customer={selectedCustomer}
-            todayStats={todayStats}
-            packages={packages}
-            isPreviewMode={isPreviewMode}
-            onBack={() => setSelectedDraftId(null)}
-            onApprove={handleApproveDraft}
-            onReject={handleRejectDraft}
-            onLinkCustomer={handleLinkCustomer}
-          />
         ) : activeTab === 'home' ? (
           <HomePage
             pendingSubs={pendingSubs}
@@ -1144,15 +1123,22 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
           />
         ) : activeTab === 'queue' ? (
           <QueuePage
-            onBack={() => handleSelectTab('home')}
             drafts={drafts}
             customers={customers}
             auditLogs={auditLogs}
             isPreviewMode={isPreviewMode}
             uiState={uiState}
             onRetryLoad={hydrateFromBackend}
+            selectedDraftId={selectedDraftId}
             onSelectDraft={(id) => setSelectedDraftId(id)}
+            onClearSelection={() => setSelectedDraftId(null)}
             onRetryParseDraft={handleRetryParseDraft}
+            manifestDeliveries={manifestDeliveries}
+            todayStats={todayStats}
+            packages={packages}
+            onApproveDraft={handleApproveDraft}
+            onRejectDraft={handleRejectDraft}
+            onLinkCustomer={handleLinkCustomer}
           />
         ) : activeTab === 'manifest' ? (
           <ManifestPage
