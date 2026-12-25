@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { FileCheck2, Search } from 'lucide-react';
+import './CustomersAnalyticsPage.css';
 import { AdminHeader } from './AdminHeader.jsx';
 import { AnalyticsDashboard } from './AnalyticsDashboard.jsx';
 import { Avatar } from '../../components/Avatar.jsx';
 import { DietaryBadges } from '../../components/DietaryBadges.jsx';
 import { Modal } from '../../components/Modal.jsx';
-import { IconCheckCircle, IconPencil, IconPlus, IconWhatsApp } from '../../components/Icons.jsx';
+import { IconPencil, IconPlus, IconWhatsApp } from '../../components/Icons.jsx';
 import { DietaryEditor } from '../../components/DietaryEditor.jsx';
 import { DORM_BUILDINGS, formatWibDateTime } from '../../lib/wib.js';
 
@@ -90,9 +91,11 @@ export function CustomersAnalyticsPage({
       const q = c.remaining_quota ?? 0;
       return q > 0 && q <= 3;
     }).length;
+    const healthy = customers.filter((c) => (c.remaining_quota ?? 0) > 3).length;
     const active = customers.filter((c) => (c.remaining_quota ?? 0) > 0).length;
     const allergy = customers.filter((c) => (c.allergens?.length || 0) > 0).length;
-    return { exhausted, low, active, allergy };
+    const maxQuota = Math.max(12, ...customers.map((c) => c.remaining_quota ?? 0));
+    return { exhausted, low, healthy, active, allergy, maxQuota };
   }, [customers]);
 
   const filteredCustomers = useMemo(() => {
@@ -270,29 +273,26 @@ export function CustomersAnalyticsPage({
     ? Math.round((profileHistory.used / profileHistory.total) * 100)
     : 0;
 
+  const totalCustomers = Math.max(customers.length, 1);
+
   return (
-    <div className="space-y-5">
-      <div className="flex items-end justify-between gap-3 flex-wrap">
-        <AdminHeader
-          onBack={onBack}
-          preview={isPreviewMode}
-          subtitle="Direktori pelanggan aktif, verifikasi pembayaran, dan prediksi porsi dapur."
-        >
-          Pelanggan &amp; Prediksi
-        </AdminHeader>
+    <div className="cust-page">
+      {/* Header: single-line title left, primary CTA right */}
+      <div className="cust-top">
+        <AdminHeader preview={isPreviewMode}>Pelanggan</AdminHeader>
 
         {subTab === 'customers' && (
-          <button type="button" onClick={openAddModal} className="btn-primary-blue text-xs min-h-[44px]">
+          <button type="button" onClick={openAddModal} className="btn-primary-blue cust-add-btn text-xs">
             <IconPlus className="w-4 h-4" />
-            Tambah Pelanggan
+            <span>Tambah Pelanggan</span>
           </button>
         )}
       </div>
 
-      <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-2">
-        {/* 3-tab Sub Navigation */}
+      {/* Compact Segmented Tab Switch + Inline Meal-Health Pulse Bar */}
+      <div className="cust-nav-row">
         <div
-          className="grid grid-cols-3 min-w-0 md:flex-1"
+          className="cust-tab-bar"
           role="tablist"
           aria-label="Bagian pelanggan dan prediksi"
           onKeyDown={handleTabListKeyDown}
@@ -300,7 +300,7 @@ export function CustomersAnalyticsPage({
           {[
             { id: 'customers', label: `Pelanggan (${customers.length})`, mobile: 'Pelanggan' },
             { id: 'subscriptions', label: `Langganan (${pendingSubs.length})`, mobile: `Langganan${pendingSubs.length ? ` (${pendingSubs.length})` : ''}` },
-            { id: 'analytics', label: 'Prediksi Dapur', mobile: 'Prediksi' },
+            { id: 'analytics', label: 'Prediksi', mobile: 'Prediksi' },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -309,116 +309,67 @@ export function CustomersAnalyticsPage({
               aria-selected={subTab === tab.id}
               tabIndex={subTab === tab.id ? 0 : -1}
               onClick={() => switchSubTab(tab.id)}
-              className="px-1.5 sm:px-2 min-h-[44px] whitespace-nowrap text-xs sm:text-sm"
+              className="cust-tab-btn"
             >
               <span className="sm:hidden">{tab.mobile}</span>
               <span className="hidden sm:inline">{tab.label}</span>
             </button>
           ))}
         </div>
+
         {subTab === 'customers' && (
-          <div className="relative md:w-64 md:shrink-0 lg:w-72">
-            <label htmlFor="customer-search" className="sr-only">
-              Cari nama, asrama, alergi, atau nomor WhatsApp pelanggan
-            </label>
-            <Search
-              className="w-4 h-4 text-[#755347] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-              aria-hidden="true"
-            />
-            <input
-              id="customer-search"
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Cari nama, asrama, WA..."
-              className="w-full min-h-[46px] md:min-h-[50px] pl-10 pr-4 rounded-[12px] bg-white border border-[#e3dcd3] text-sm"
-            />
+          <div className="cust-pulse" aria-label="Ringkasan status kuota pelanggan">
+            <div className="cust-pulse-meter-wrap">
+              <div className="cust-pulse-bar" aria-hidden="true">
+                {quotaStats.healthy > 0 && (
+                  <span
+                    className="cust-pulse-seg"
+                    data-tone="ok"
+                    style={{ width: `${(quotaStats.healthy / totalCustomers) * 100}%` }}
+                  />
+                )}
+                {quotaStats.low > 0 && (
+                  <span
+                    className="cust-pulse-seg"
+                    data-tone="low"
+                    style={{ width: `${(quotaStats.low / totalCustomers) * 100}%` }}
+                  />
+                )}
+                {quotaStats.exhausted > 0 && (
+                  <span
+                    className="cust-pulse-seg"
+                    data-tone="out"
+                    style={{ width: `${(quotaStats.exhausted / totalCustomers) * 100}%` }}
+                  />
+                )}
+              </div>
+              <span className="cust-pulse-text">
+                {quotaStats.active} aktif
+                {quotaStats.low > 0 ? ` · ${quotaStats.low} hampir habis` : ''}
+                {quotaStats.exhausted > 0 ? ` · ${quotaStats.exhausted} habis` : ''}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => switchSubTab('subscriptions')}
+              className="cust-pending-jump"
+              data-alert={pendingSubs.length > 0 ? 'true' : 'false'}
+            >
+              {pendingSubs.length > 0 ? `${pendingSubs.length} menunggu bayar` : '0 menunggu bayar'}
+            </button>
           </div>
         )}
       </div>
 
-      {/* TAB 1: Customer Directory + W2-15 Maroon Expiry Strip + W2-13 Filter Pills */}
+      {/* TAB 1: Buku Langganan Dapur — Unified 2-Layer Frosted Meal Punch-Card Ledger */}
       {subTab === 'customers' && (
-        <section className="space-y-4" aria-label="Daftar pelanggan">
-          {/* 4-Column Hairline Expiry KPI Strip (gap-px eliminates broken CSS grid divide-x/y seams) */}
-          <div className="surface-card rounded-[18px] overflow-hidden">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-[#ece6dd]">
-              <button
-                type="button"
-                onClick={() => setCustFilter(custFilter === 'exhausted' ? 'all' : 'exhausted')}
-                className={`px-4 py-3.5 text-left transition-colors ${
-                  quotaStats.exhausted > 0 ? 'bg-[#fbf1ef] hover:bg-[#f7e5e2]' : 'bg-white hover:bg-[#faf8f5]'
-                }`}
-              >
-                <span className="block text-[11px] font-medium text-[#7c6a60]">
-                  Habis
-                </span>
-                <span
-                  className={`kpi-num block text-[24px] font-semibold mt-1 leading-tight ${
-                    quotaStats.exhausted > 0 ? 'text-[#821422]' : 'text-[#241715]'
-                  }`}
-                >
-                  {quotaStats.exhausted}
-                </span>
-                <span className="block text-[11px] text-[#8c7a70] mt-0.5">0 porsi tersisa</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setCustFilter(custFilter === 'low' ? 'all' : 'low')}
-                className={`px-4 py-3.5 text-left transition-colors ${
-                  quotaStats.low > 0 ? 'bg-[#fbf6ea] hover:bg-[#f7edd6]' : 'bg-white hover:bg-[#faf8f5]'
-                }`}
-              >
-                <span className="block text-[11px] font-medium text-[#7c6a60]">
-                  Sisa ≤ 3 porsi
-                </span>
-                <span
-                  className={`kpi-num block text-[24px] font-semibold mt-1 leading-tight ${
-                    quotaStats.low > 0 ? 'text-[#8a4b08]' : 'text-[#241715]'
-                  }`}
-                >
-                  {quotaStats.low}
-                </span>
-                <span className="block text-[11px] text-[#8c7a70] mt-0.5">Perlu perpanjang</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setCustFilter('all')}
-                className="px-4 py-3.5 text-left bg-white hover:bg-[#faf8f5] transition-colors"
-              >
-                <span className="block text-[11px] font-medium text-[#7c6a60]">
-                  Pelanggan aktif
-                </span>
-                <span className="kpi-num block text-[24px] font-semibold text-[#241715] mt-1 leading-tight">
-                  {quotaStats.active}
-                </span>
-                <span className="block text-[11px] text-[#8c7a70] mt-0.5">Langganan jalan</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => switchSubTab('subscriptions')}
-                className="px-4 py-3.5 text-left bg-white hover:bg-[#faf8f5] transition-colors"
-              >
-                <span className="block text-[11px] font-medium text-[#7c6a60]">
-                  Menunggu bayar
-                </span>
-                <span className="kpi-num block text-[24px] font-semibold text-[#241715] mt-1 leading-tight">
-                  {pendingSubs.length}
-                </span>
-                <span className="block text-[11px] text-[#8c7a70] mt-0.5">Perlu cek bukti</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Mobile & Desktop Quick Filter Pills (W2-13) */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter pelanggan">
+        <section className="cust-tray cust-enter" aria-label="Daftar pelanggan">
+          <div className="cust-toolbar">
+            <div className="cust-chips" role="group" aria-label="Filter pelanggan">
               {[
                 { id: 'all', label: `Semua (${customers.length})` },
-                { id: 'allergy', label: `Alergi (${quotaStats.allergy})` },
+                { id: 'allergy', label: `Alergi (${quotaStats.allergy})`, tone: 'danger' },
                 { id: 'low', label: `Sisa ≤ 3 (${quotaStats.low})` },
                 { id: 'exhausted', label: `Habis (${quotaStats.exhausted})` },
               ].map((pill) => {
@@ -428,137 +379,195 @@ export function CustomersAnalyticsPage({
                     key={pill.id}
                     type="button"
                     aria-pressed={active}
+                    data-tone={pill.tone}
                     onClick={() => setCustFilter(pill.id)}
-                    className={`min-h-[38px] px-3.5 rounded-full border text-xs font-bold tabular-nums transition-colors ${
-                      active
-                        ? 'border-[#420e13] bg-[#420e13] text-white'
-                        : 'border-[#e8ddd0] bg-white text-[#563127] hover:bg-[#faf6f0]'
-                    }`}
+                    className="cust-chip"
                   >
                     {pill.label}
                   </button>
                 );
               })}
+
+              {(custFilter !== 'all' || query.trim()) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCustFilter('all');
+                    setQuery('');
+                  }}
+                  className="cust-reset-btn"
+                >
+                  Reset
+                </button>
+              )}
             </div>
 
-            {(custFilter !== 'all' || query.trim()) && (
-              <button
-                type="button"
-                onClick={() => {
-                  setCustFilter('all');
-                  setQuery('');
-                }}
-                className="min-h-[44px] px-2 text-xs font-bold text-[#c25236] hover:underline"
-              >
-                Reset filter
-              </button>
-            )}
+            <div className="cust-search-wrap">
+              <label htmlFor="customer-search" className="sr-only">
+                Cari nama, asrama, alergi, atau nomor WhatsApp pelanggan
+              </label>
+              <Search className="cust-search-icon" aria-hidden="true" />
+              <input
+                id="customer-search"
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Cari nama, kamar, WA..."
+                className="cust-search-input"
+              />
+            </div>
           </div>
 
-          {filteredCustomers.length === 0 ? (
-            <div className="surface-card p-6 text-center text-sm text-[#755347]">
-              {query.trim() || custFilter !== 'all'
-                ? 'Tidak ada pelanggan sesuai filter.'
-                : 'Belum ada pelanggan.'}
-            </div>
-          ) : (
-            <ul className="grid grid-cols-1 md:grid-cols-2 gap-2.5 list-none m-0 p-0">
-              {filteredCustomers.map((cust) => {
-                const quota = cust.remaining_quota ?? 0;
-                const quotaTone = quota <= 0
-                  ? 'bg-[#fae9e7] text-[#9e1c14]'
-                  : quota <= 3
-                    ? 'bg-[#faf1dd] text-[#8a4b08]'
-                    : 'bg-[#f4eee5] text-[#4a3228]';
-                return (
-                  <li key={cust.id} className="surface-card hover:border-[#cbb8a4] transition-colors">
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => setProfileCustomerId(cust.id)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          setProfileCustomerId(cust.id);
-                        }
-                      }}
-                      className="p-4 space-y-2.5 cursor-pointer rounded-[22px]"
-                    >
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <Avatar name={cust.full_name} size="md" />
-                          <div className="min-w-0">
-                            <p className="text-sm font-bold text-[#361413] truncate">
-                              {cust.full_name}
-                            </p>
-                            <p className="text-xs text-[#755347] tabular-nums flex flex-wrap items-center gap-x-1.5">
-                              <span className="whitespace-nowrap">{cust.room_detail}</span>
-                              {cust.phone && (
-                                <span className="hidden sm:inline text-[#8c7a70]">· {cust.phone}</span>
-                              )}
-                            </p>
-                            {cust.phone && (
-                              <p className="text-[11px] text-[#8c7a70] tabular-nums sm:hidden truncate">
-                                {cust.phone}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-1 shrink-0">
-                          <span className={`px-2.5 py-1 rounded-[10px] text-xs font-semibold tabular-nums ${quotaTone}`}>
-                            Sisa {quota}
-                          </span>
+          <div className="cust-ledger-card">
+            {filteredCustomers.length === 0 ? (
+              <div className="cust-empty">
+                <p className="text-sm font-semibold text-[#361413]">
+                  {query.trim() || custFilter !== 'all'
+                    ? 'Tidak ada pelanggan sesuai filter.'
+                    : 'Belum ada pelanggan.'}
+                </p>
+                {(custFilter !== 'all' || query.trim()) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustFilter('all');
+                      setQuery('');
+                    }}
+                    className="cust-reset-btn"
+                  >
+                    Reset filter
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                <div className="cust-ledger-head" aria-hidden="true">
+                  <span>Pelanggan</span>
+                  <span>Kamar / WA</span>
+                  <span>Paket &amp; Catatan</span>
+                  <span className="text-right">Sisa Porsi</span>
+                  <span />
+                </div>
+
+                <ul className="cust-ledger-list">
+                  {filteredCustomers.map((cust) => {
+                    const quota = cust.remaining_quota ?? 0;
+                    const tone = quota <= 0 ? 'out' : quota <= 3 ? 'low' : 'ok';
+                    const totalTicks = 8;
+                    const filledTicks = quota <= 0
+                      ? 0
+                      : Math.max(1, Math.min(totalTicks, Math.round((quota / quotaStats.maxQuota) * totalTicks)));
+                    return (
+                      <li key={cust.id} className="cust-ledger-item">
+                        <div className="cust-ledger-row">
                           <button
                             type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openEditModal(cust);
-                            }}
-                            aria-label={`Edit ${cust.full_name}`}
-                            className="w-10 h-10 rounded-[10px] hover:bg-[#faecdc] text-[#755347] hover:text-[#361413] inline-flex items-center justify-center transition-colors"
+                            onClick={() => setProfileCustomerId(cust.id)}
+                            className="cust-ledger-main"
                           >
-                            <IconPencil className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
+                            <div className="cust-ledger-identity">
+                              <Avatar name={cust.full_name} size="md" />
+                              <div className="min-w-0 flex-1 grid gap-0.5">
+                                <span className="cust-name-line">
+                                  <span className="cust-name">{cust.full_name}</span>
+                                  <span className="cust-mobile-badge">
+                                    <DietaryBadges allergens={cust.allergens} dietaryNotes={cust.dietary_notes} />
+                                  </span>
+                                </span>
+                                <span className="cust-sub-mobile">
+                                  {cust.room_detail} · {String(cust.package_name || '').replace(/^Paket\s+/i, '')}
+                                </span>
+                              </div>
+                            </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                        <span className="text-xs font-medium text-[#755347]">{cust.package_name}</span>
-                        <DietaryBadges allergens={cust.allergens} dietaryNotes={cust.dietary_notes} />
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+                            <div className="cust-col-room">
+                              <span className="cust-room-main">{cust.room_detail}</span>
+                              {cust.phone && <span className="cust-room-phone">{cust.phone}</span>}
+                            </div>
+
+                            <div className="cust-col-pkg">
+                              <span className="cust-pkg-name">{cust.package_name}</span>
+                              <DietaryBadges allergens={cust.allergens} dietaryNotes={cust.dietary_notes} />
+                            </div>
+                          </button>
+
+                          <div className="cust-ledger-right">
+                            <div
+                              className="cust-punch-col"
+                              title={`Sisa ${quota} porsi`}
+                              aria-label={`Sisa ${quota} porsi`}
+                            >
+                              <span className="cust-quota-label" data-tone={tone}>
+                                {quota <= 0 ? 'Habis' : `Sisa ${quota}`}
+                              </span>
+                              <span className="cust-punch-ticks" aria-hidden="true">
+                                {Array.from({ length: totalTicks }, (_, idx) => (
+                                  <span
+                                    key={idx}
+                                    className="cust-punch-tick"
+                                    data-filled={idx < filledTicks ? 'true' : 'false'}
+                                    data-tone={tone}
+                                  />
+                                ))}
+                              </span>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(cust)}
+                              aria-label={`Edit ${cust.full_name}`}
+                              className="cust-edit-btn"
+                            >
+                              <IconPencil className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            )}
+          </div>
         </section>
       )}
 
-      {/* TAB 2: Tactile Accounts Payable Invoice Verification Cards (User Pick #2) */}
+      {/* TAB 2: Receipt Verification Tray (red-tinted when pending payments exist) */}
       {subTab === 'subscriptions' && (
-        <section className="space-y-3" aria-label="Antrean persetujuan langganan">
+        <section
+          className="cust-tray cust-enter"
+          data-alert={pendingSubs.length > 0 ? 'danger' : undefined}
+          aria-label="Antrean persetujuan langganan"
+        >
+          <div className="cust-tray-head">
+            <h2 className="cust-tray-title">
+              {pendingSubs.length > 0
+                ? `${pendingSubs.length} Pengajuan Menunggu Verifikasi`
+                : 'Verifikasi Langganan'}
+            </h2>
+          </div>
+
           {paymentLink && !paymentsUnavailable && !proof && (
-            <p role="status" className="surface-card p-4 text-sm text-[#563127]">
+            <p role="status" className="rounded-2xl bg-[#fffdfb] border border-[#eae2d7] p-4 text-sm text-[#563127]">
               Bukti ini sudah diproses atau tidak lagi tersedia dalam antrean.
             </p>
           )}
           {paymentsUnavailable ? (
-            <div className="surface-card p-5" role="alert">
+            <div className="cust-ledger-card cust-empty" role="alert">
               <p className="text-sm text-[#361413]">Pengajuan gagal dimuat. Periksa koneksimu.</p>
-              <button className="btn-ghost mt-3 min-h-[44px]" onClick={onRetryLoad}>Coba lagi</button>
+              <button className="btn-ghost mt-2 min-h-[44px]" onClick={onRetryLoad}>Coba lagi</button>
             </div>
           ) : pendingSubs.length === 0 ? (
-            <div className="surface-card p-8 text-center space-y-1.5">
+            <div className="cust-ledger-card cust-empty">
               <p className="kpi-serif text-lg font-bold text-[#361413]">
                 Tidak ada pengajuan langganan menunggu
               </p>
-              <p className="text-sm text-[#755347]">
+              <p className="text-sm text-[#755347] max-w-[46ch]">
                 Pengajuan paket baru dari Portal Mahasiswa atau WhatsApp akan muncul di sini.
               </p>
             </div>
           ) : (
-            <ul className="grid grid-cols-1 lg:grid-cols-2 gap-3 list-none m-0 p-0">
+            <ul className="cust-sub-grid">
               {[...pendingSubs].sort((a, b) =>
                 Number(b.payment_status === 'SUBMITTED') - Number(a.payment_status === 'SUBMITTED'),
               ).map((sub) => {
@@ -569,7 +578,7 @@ export function CustomersAnalyticsPage({
                     : { label: 'Belum ada bukti', cls: 'bg-[#fef6e4] text-[#8a4b08] border-[#ebd4b9]' };
 
                 return (
-                  <li key={sub.id} className="surface-card p-5 space-y-4" id={`payment-${sub.id}`}>
+                  <li key={sub.id} className="cust-sub-card" id={`payment-${sub.id}`}>
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold ${statusBadge.cls}`}>
                         {statusBadge.label}
@@ -581,8 +590,7 @@ export function CustomersAnalyticsPage({
                       )}
                     </div>
 
-                    {/* Inner Parchment Stacked Receipt Body (Accounts payable craft) */}
-                    <div className="rounded-2xl border border-[#e8ddd0] bg-[#faf6f0] p-4 space-y-2.5">
+                    <div className="rounded-xl border border-[#e8ddd0] bg-[#faf6f0] p-3.5 space-y-2.5">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="text-base font-extrabold text-[#361413] truncate">
@@ -627,7 +635,7 @@ export function CustomersAnalyticsPage({
                             setProofError(false);
                             setProofId(sub.id);
                           }}
-                          className="w-full min-h-[44px] mt-1 px-3 rounded-xl border border-[#e8ddd0] bg-white hover:bg-[#fff5e8] text-xs font-bold text-[#361413] flex items-center justify-between gap-2 transition-colors"
+                          className="w-full min-h-[42px] mt-1 px-3 rounded-xl border border-[#e8ddd0] bg-[#fffdfb] hover:bg-[#fff5e8] text-xs font-bold text-[#361413] flex items-center justify-between gap-2 transition-colors"
                         >
                           <span className="inline-flex items-center gap-2">
                             <FileCheck2 className="w-4 h-4 text-[#2f6849]" aria-hidden="true" />
@@ -643,7 +651,7 @@ export function CustomersAnalyticsPage({
                       )}
                     </div>
 
-                    <div className="flex flex-wrap gap-2">
+                    <div className="cust-sub-actions">
                       <button
                         type="button"
                         disabled={busySubId === sub.id}
@@ -652,9 +660,8 @@ export function CustomersAnalyticsPage({
                           setManualBankChecked(false);
                           setApproval(sub);
                         }}
-                        className="btn-primary-blue text-xs flex-1 min-h-[44px]"
+                        className="btn-primary-blue text-xs min-h-[44px]"
                       >
-                        <IconCheckCircle className="w-4 h-4" />
                         {busySubId === sub.id
                           ? 'Memproses...'
                           : `Aktifkan ${sub.total_meals} Porsi`}
@@ -668,7 +675,7 @@ export function CustomersAnalyticsPage({
                           setDecisionError('');
                           setRejectSubTarget(sub);
                         }}
-                        className="btn-ghost text-xs min-h-[44px]"
+                        className="btn-ghost text-xs min-h-[44px] px-4"
                       >
                         Tolak
                       </button>
@@ -681,7 +688,11 @@ export function CustomersAnalyticsPage({
         </section>
       )}
 
-      {subTab === 'analytics' && <AnalyticsDashboard isPreviewMode={isPreviewMode} />}
+      {subTab === 'analytics' && (
+        <div className="cust-analytics-scope cust-enter">
+          <AnalyticsDashboard isPreviewMode={isPreviewMode} />
+        </div>
+      )}
 
       {/* Customer Quota Profile Drawer (W2-14 + Miron User Pick #5) */}
       <Modal
