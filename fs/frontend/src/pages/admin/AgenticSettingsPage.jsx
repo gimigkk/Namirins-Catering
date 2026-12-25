@@ -4,6 +4,7 @@ import './AgenticSettingsPage.css';
 import { normalizePhone } from '../../lib/api.js';
 import { AdminHeader } from './AdminHeader.jsx';
 import { Modal } from '../../components/Modal.jsx';
+import { SegmentedControl } from '../../components/SegmentedControl.jsx';
 import { IconPencil, IconPlus, IconTrash } from '../../components/Icons.jsx';
 import { nowWibDayKey, nowWibMinutes } from '../../lib/wib.js';
 
@@ -606,28 +607,17 @@ export function AgenticSettingsPage({
           <AdminHeader preview={isPreviewMode}>Pengaturan</AdminHeader>
         </div>
 
-        <div
-          className="settings-mode-group"
-          role="radiogroup"
-          aria-label="Mode balasan WhatsApp"
-        >
-          {BOT_MODES.map((opt) => {
-            const active = botMode === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                title={opt.description}
-                onClick={() => handleModeChange(opt.id)}
-                className="settings-mode-btn"
-              >
-                {opt.title}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedControl
+          mode="radio"
+          ariaLabel="Mode balasan WhatsApp"
+          value={botMode}
+          onChange={handleModeChange}
+          options={BOT_MODES.map((opt) => ({
+            id: opt.id,
+            label: opt.title,
+            title: opt.description,
+          }))}
+        />
       </div>
 
       {/* Main 2-pane split matching Daftar Masak */}

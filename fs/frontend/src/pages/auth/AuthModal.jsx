@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal } from '../../components/Modal.jsx';
+import { SegmentedControl } from '../../components/SegmentedControl.jsx';
 import { api, extractApiError, normalizePhone } from '../../lib/api.js';
 
 function customerError(error) {
@@ -159,39 +160,25 @@ export function AuthModal({
       }
     >
       <div className="auth-fields space-y-4">
-        <div
-          className={`grid ${adminOnly ? 'grid-cols-2' : 'grid-cols-3'} gap-1 p-1 rounded-xl bg-[#f9ecdc]`}
-        >
-          {[
-            { id: 'login', label: 'Masuk' },
-            { id: 'register', label: 'Daftar' },
-            { id: 'reset', label: 'Lupa Sandi' },
-          ]
-            .filter((tab) => !adminOnly || tab.id !== 'register')
-            .map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                aria-pressed={mode === tab.id}
-                disabled={busy}
-                onClick={() => {
-                  setMode(tab.id);
-                  setOtp('');
-                  setOtpSent(false);
-                  setPassword('');
-                  setErrorMsg('');
-                  setStatusMsg('');
-                }}
-                className={`min-h-[40px] rounded-[10px] text-xs font-extrabold transition-colors ${
-                  mode === tab.id
-                    ? 'bg-[#851827] text-white shadow-xs'
-                    : 'text-[#5C3A2E] hover:text-[#240905]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-        </div>
+        <SegmentedControl
+          mode="group"
+          size="sm"
+          ariaLabel="Pilih tindakan akun"
+          value={mode}
+          onChange={(nextMode) => {
+            setMode(nextMode);
+            setOtp('');
+            setOtpSent(false);
+            setPassword('');
+            setErrorMsg('');
+            setStatusMsg('');
+          }}
+          options={[
+            { id: 'login', label: 'Masuk', disabled: busy },
+            { id: 'register', label: 'Daftar', disabled: busy },
+            { id: 'reset', label: 'Lupa Sandi', disabled: busy },
+          ].filter((tab) => !adminOnly || tab.id !== 'register')}
+        />
 
         <form onSubmit={handleSubmit} className="space-y-3">
           {mode === 'register' && (

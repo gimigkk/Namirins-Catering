@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { SegmentedControl } from '../../components/SegmentedControl.jsx';
 import {
   Bar,
   BarChart,
@@ -413,26 +414,18 @@ function ForecastPanel({ isPreviewMode = false }) {
       {/* Unified 2-Layer Frosted Forecast Tray (Integrated Controls + Chart + KPI Strip + Footer) */}
       <section className="pred-tray" aria-labelledby="ds-forecast-title">
         <div className="pred-toolbar">
-          <div className="pred-seg" role="group" aria-label="Tampilan minggu">
-            {[
+          <SegmentedControl
+            mode="group"
+            size="sm"
+            ariaLabel="Tampilan minggu"
+            value={week}
+            onChange={setWeek}
+            options={[
               { id: 'all', label: 'Semua hari' },
               { id: '1', label: 'Minggu 1' },
               { id: '2', label: 'Minggu 2' },
-            ].map((opt) => {
-              const active = week === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setWeek(opt.id)}
-                  className="pred-seg-btn"
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
+            ]}
+          />
 
           <div className="pred-controls-pair">
             <select
@@ -863,24 +856,18 @@ function SkipPanel({ isPreviewMode = false }) {
             </p>
           </div>
 
-          <div className="pred-seg self-start sm:self-auto">
-            <button
-              type="button"
-              className="pred-seg-btn"
-              aria-pressed={activeSource === 'operational'}
-              onClick={() => changeSource('operational')}
-            >
-              Data Asli Dapur
-            </button>
-            <button
-              type="button"
-              className="pred-seg-btn"
-              aria-pressed={activeSource === 'synthetic'}
-              onClick={() => changeSource('synthetic')}
-            >
-              Data Contoh (Simulasi)
-            </button>
-          </div>
+          <SegmentedControl
+            mode="group"
+            size="sm"
+            ariaLabel="Sumber data skip"
+            className="self-start sm:self-auto"
+            value={activeSource}
+            onChange={changeSource}
+            options={[
+              { id: 'operational', label: 'Data Asli Dapur' },
+              { id: 'synthetic', label: 'Data Contoh (Simulasi)' },
+            ]}
+          />
         </div>
 
         <div className="pred-skip-filters">
@@ -1012,29 +999,17 @@ function SkipPanel({ isPreviewMode = false }) {
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-[14px] font-semibold text-[#241715]">Perbandingan per lokasi</h3>
-                    {/* Statistics 79% plain-text Percent / Number toggle */}
-                    <div className="inline-flex items-center gap-3 text-[13px]">
-                      <button
-                        type="button"
-                        aria-pressed={chartMode === 'percent'}
-                        onClick={() => setChartMode('percent')}
-                        className={`min-h-[36px] transition-colors ${
-                          chartMode === 'percent' ? 'font-semibold text-[#241715]' : 'font-normal text-[#9c8c83] hover:text-[#241715]'
-                        }`}
-                      >
-                        Persen
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={chartMode === 'count'}
-                        onClick={() => setChartMode('count')}
-                        className={`min-h-[36px] transition-colors ${
-                          chartMode === 'count' ? 'font-semibold text-[#241715]' : 'font-normal text-[#9c8c83] hover:text-[#241715]'
-                        }`}
-                      >
-                        Porsi
-                      </button>
-                    </div>
+                    <SegmentedControl
+                      mode="group"
+                      size="sm"
+                      ariaLabel="Satuan grafik perbandingan"
+                      value={chartMode}
+                      onChange={setChartMode}
+                      options={[
+                        { id: 'percent', label: 'Persen' },
+                        { id: 'count', label: 'Porsi' },
+                      ]}
+                    />
                   </div>
 
                   <div className="h-[192px] w-full min-w-0">

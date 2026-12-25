@@ -5,6 +5,7 @@ import { AdminHeader } from './AdminHeader.jsx';
 import { Avatar } from '../../components/Avatar.jsx';
 import { DietaryBadges } from '../../components/DietaryBadges.jsx';
 import { Modal } from '../../components/Modal.jsx';
+import { SegmentedControl } from '../../components/SegmentedControl.jsx';
 import {
   IconChevronRight,
   IconCopy,
@@ -504,29 +505,17 @@ export function ManifestPage({
               </button>
             </div>
 
-            <div
-              className="manifest-session-tabs"
-              role="tablist"
-              aria-label="Pilih sesi makan"
+            <SegmentedControl
+              mode="tabs"
+              ariaLabel="Pilih sesi makan"
+              value={session}
+              onChange={handleSwitchSession}
               onKeyDown={handleSessionKeyDown}
-            >
-              {[
+              options={[
                 { id: 'morning', label: 'Pagi' },
                 { id: 'afternoon', label: 'Sore' },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={session === tab.id}
-                  tabIndex={session === tab.id ? 0 : -1}
-                  onClick={() => handleSwitchSession(tab.id)}
-                  className="manifest-session-tab"
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+              ]}
+            />
           </div>
 
           <div className="manifest-shift-foot" aria-label={`Ringkasan sesi ${sessionLabel}`}>
@@ -606,26 +595,21 @@ export function ManifestPage({
             )}
 
             {buildingStats.length > 1 && (
-              <div className="manifest-cluster-strip" role="group" aria-label="Filter gedung">
-                <button
-                  type="button"
-                  aria-pressed={clusterFilter === 'ALL'}
-                  onClick={() => setClusterFilter('ALL')}
-                  className="manifest-cluster-pill"
-                >
-                  Semua ({scheduledRows.length})
-                </button>
-                {buildingStats.map(({ name, count }) => (
-                  <button
-                    key={name}
-                    type="button"
-                    aria-pressed={clusterFilter === name}
-                    onClick={() => setClusterFilter(clusterFilter === name ? 'ALL' : name)}
-                    className="manifest-cluster-pill"
-                  >
-                    {name} ({count})
-                  </button>
-                ))}
+              <div className="manifest-cluster-strip">
+                <SegmentedControl
+                  mode="group"
+                  size="sm"
+                  ariaLabel="Filter gedung"
+                  value={clusterFilter}
+                  onChange={setClusterFilter}
+                  options={[
+                    { id: 'ALL', label: `Semua (${scheduledRows.length})` },
+                    ...buildingStats.map(({ name, count }) => ({
+                      id: name,
+                      label: `${name} (${count})`,
+                    })),
+                  ]}
+                />
               </div>
             )}
 

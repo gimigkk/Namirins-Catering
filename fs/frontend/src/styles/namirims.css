@@ -248,7 +248,7 @@ body .btn-primary-blue:hover:not(:disabled) {
 .admin-ui .home-day-summary {
   background: transparent;
 }
-.admin-ui :is(.manifest-date-bar, [role="tablist"]) {
+.admin-ui .manifest-date-bar {
   padding: 4px;
   gap: 4px;
   border: 0;
@@ -256,31 +256,24 @@ body .btn-primary-blue:hover:not(:disabled) {
   background: var(--surface);
   box-shadow: var(--shadow-card);
 }
-.admin-ui :is(.manifest-date-step, .manifest-date-trigger, [role="tab"], .manifest-cluster-pill) {
+.admin-ui :is(.manifest-date-step, .manifest-date-trigger) {
   min-height: 44px;
   border-radius: 10px;
   color: var(--ink-secondary);
   font-size: 13px;
   font-weight: 600;
-  transition: background-color 140ms ease, border-color 140ms ease;
-}
-.admin-ui :is([role="tab"], .manifest-date-step, .manifest-date-trigger) {
   background: transparent;
   border: 0;
-}
-.admin-ui :is([role="tab"][aria-selected="true"], .manifest-cluster-pill[aria-pressed="true"]) {
-  background: var(--dark);
-  border-color: var(--dark);
-  color: white;
+  transition: background-color 140ms ease, border-color 140ms ease;
 }
 @media (hover: hover) {
-  .admin-ui :is(.manifest-date-step, .manifest-date-trigger, [role="tab"][aria-selected="false"], .manifest-cluster-pill[aria-pressed="false"], .btn-ghost):hover:not(:disabled) {
+  .admin-ui :is(.manifest-date-step, .manifest-date-trigger, .btn-ghost):hover:not(:disabled) {
     background: var(--surface-subtle);
     border-color: var(--border-strong);
     color: var(--ink);
   }
 }
-.admin-ui :is(.manifest-date-step, .manifest-date-trigger, [role="tab"], .manifest-cluster-pill, .btn-ghost):active:not(:disabled) {
+.admin-ui :is(.manifest-date-step, .manifest-date-trigger, .btn-ghost):active:not(:disabled) {
   box-shadow: inset 0 0 0 2px var(--border-strong);
 }
 .admin-ui .load-heading h2,
@@ -309,13 +302,6 @@ body .btn-primary-blue:hover:not(:disabled) {
   padding-block: 32px;
 }
 
-.student [role='tablist'] {
-  background: #fffbf4;
-  box-shadow: var(--shadow-card);
-}
-.student [role='tab'][aria-selected='true'] {
-  background: var(--maroon);
-}
 .student-title {
   text-align: center;
   font-size: 28px;
@@ -347,9 +333,6 @@ body .btn-primary-blue:hover:not(:disabled) {
   }
   .student .hero-blue-card p {
     overflow-wrap: anywhere;
-  }
-  .student [role='tab'] {
-    font-size: 11px;
   }
 
   .student header .btn-ghost {

@@ -99,33 +99,6 @@
   text-decoration: underline;
 }
 
-.admin-ui .manifest-shift-box .manifest-session-tabs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  flex-shrink: 0;
-  padding: 3px;
-  border-radius: 12px;
-  border: 0;
-  background: #f3f3f3;
-  box-shadow: none;
-  gap: 2px;
-}
-
-.admin-ui .manifest-shift-box .manifest-session-tab {
-  min-height: 34px;
-  padding: 0 clamp(10px, 3vw, 15px);
-  border-radius: 9px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: #6d594e;
-  transition: background-color 140ms ease, color 140ms ease;
-}
-
-.admin-ui .manifest-shift-box .manifest-session-tab[aria-selected="true"] {
-  background: #3b0d12;
-  color: #ffffff;
-}
-
 .manifest-shift-foot {
   display: flex;
   align-items: center;
@@ -285,26 +258,6 @@
 
 .manifest-cluster-strip::-webkit-scrollbar {
   display: none;
-}
-
-.manifest-cluster-pill {
-  flex: none;
-  min-height: 32px;
-  padding: 0 11px;
-  border-radius: 10px;
-  border: 0;
-  background: rgba(54, 20, 19, 0.055);
-  color: #5c4338;
-  font-size: 12px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  transition: background-color 120ms ease, color 120ms ease;
-}
-
-.manifest-cluster-pill[aria-pressed="true"] {
-  background: #2c1d1a;
-  color: #ffffff;
 }
 
 /* 3. Visitly Recessed Matte Tray + Nested Crisp White List */
@@ -816,18 +769,6 @@ button.manifest-leader-row[aria-pressed="true"] {
     border: 1px solid rgba(54, 20, 19, 0.08);
     background: rgba(255, 255, 255, 0.92);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 8px rgba(54, 20, 19, 0.035);
-  }
-
-  .admin-ui .manifest-shift-box .manifest-session-tabs {
-    padding: 3px;
-    border-radius: 14px;
-    border: 1px solid rgba(54, 20, 19, 0.08);
-    background: rgba(255, 255, 255, 0.92);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 8px rgba(54, 20, 19, 0.035);
-  }
-
-  .admin-ui .manifest-shift-box .manifest-session-tab {
-    min-height: 38px;
   }
 
   .manifest-workspace {

@@ -1,0 +1,158 @@
+/* Isolated fit-content Segmented Control (Pelanggan style + synced left/right squircle bubble) */
+.seg-control {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 16px;
+  background: #f1f1f1;
+  border: 1px solid rgba(0, 0, 0, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 1px 3px rgba(0, 0, 0, 0.06);
+  isolation: isolate;
+}
+
+.seg-control::-webkit-scrollbar {
+  display: none;
+}
+
+.seg-control[data-size="sm"] {
+  padding: 3px;
+  border-radius: 13px;
+}
+
+.seg-bubble {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  border-radius: 12px;
+  background: #361413;
+  box-shadow: 0 2px 6px rgba(54, 20, 19, 0.18);
+  pointer-events: none;
+  opacity: 0;
+  z-index: 0;
+}
+
+.seg-control[data-ready="true"] .seg-bubble {
+  opacity: 1;
+}
+
+.seg-control[data-size="sm"] .seg-bubble {
+  top: 3px;
+  bottom: 3px;
+  border-radius: 10px;
+}
+
+.seg-control[data-tone="danger"] .seg-bubble {
+  background: #9e1c14;
+  box-shadow: 0 2px 6px rgba(158, 28, 20, 0.24);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .seg-control[data-animated="true"] .seg-bubble {
+    transition:
+      left 240ms cubic-bezier(0.16, 1, 0.3, 1),
+      right 240ms cubic-bezier(0.16, 1, 0.3, 1),
+      background-color 200ms ease;
+  }
+}
+
+.seg-btn {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  box-shadow: none;
+  color: #5c3f34;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.seg-control[data-size="sm"] .seg-btn {
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: 10px;
+  font-size: 12.5px;
+}
+
+.seg-content {
+  display: inline-grid;
+  align-items: center;
+  justify-items: center;
+}
+
+.seg-content-sizer,
+.seg-content-live {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Permanently reserve bold (700) width so buttons never shift horizontally mid-animation */
+.seg-content-sizer {
+  font-weight: 700;
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.seg-btn:hover:not([data-active="true"]):not(:disabled) {
+  color: #361413;
+}
+
+.seg-btn[data-active="true"] {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+/* Fallback active fill before first layout measurement (e.g. SSR) */
+.seg-control:not([data-ready="true"]) .seg-btn[data-active="true"] {
+  background: #361413;
+  box-shadow: 0 2px 6px rgba(54, 20, 19, 0.18);
+}
+
+.seg-control[data-tone="danger"]:not([data-ready="true"]) .seg-btn[data-active="true"] {
+  background: #9e1c14;
+  box-shadow: 0 2px 6px rgba(158, 28, 20, 0.24);
+}
+
+.seg-btn:focus-visible {
+  outline: 2px solid #7b1e2b;
+  outline-offset: 1px;
+}
+
+.seg-label {
+  display: inline-flex;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 639px) {
+  .seg-control:not([data-size="sm"]) .seg-btn {
+    padding: 0 12px;
+  }
+
+  .seg-control[data-size="sm"] .seg-btn {
+    padding: 0 8.5px;
+    font-size: 12px;
+  }
+}

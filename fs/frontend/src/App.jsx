@@ -1207,7 +1207,6 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
           >
             <CustomersAnalyticsPage
               onBack={() => handleSelectTab('home')}
-              key={customersSubTab}
               initialSubTab={customersSubTab}
               onChangeSubTab={(sub) => navigate(buildAdminUrl({ tab: 'customers', sub }))}
               paymentLink={paymentLink}

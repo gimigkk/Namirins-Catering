@@ -29,49 +29,6 @@
   gap: 10px;
 }
 
-/* Override unlayered .admin-ui [role="tablist"] in namirims.css */
-.admin-ui .cust-tab-bar {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 3px;
-  padding: 4px;
-  border-radius: 16px;
-  background: #f1f1f1;
-  border: 1px solid rgba(0, 0, 0, 0.11);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 3px rgba(0, 0, 0, 0.06);
-}
-
-.admin-ui .cust-tab-bar .cust-tab-btn {
-  min-height: 40px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 12px;
-  background: transparent;
-  box-shadow: none;
-  color: #5c3f34;
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
-}
-
-.admin-ui .cust-tab-bar .cust-tab-btn:hover:not([aria-selected="true"]) {
-  background: rgba(255, 255, 255, 0.58);
-  color: #361413;
-}
-
-.admin-ui .cust-tab-bar .cust-tab-btn[aria-selected="true"] {
-  background: #361413;
-  color: #ffffff;
-  font-weight: 700;
-  box-shadow: 0 2px 6px rgba(54, 20, 19, 0.18);
-}
-
-.admin-ui .cust-tab-bar .cust-tab-btn:focus-visible {
-  outline: 2px solid #7b1e2b;
-  outline-offset: 1px;
-}
-
 /* Compact Quota Health Pulse (replaces redundant 4-box KPI strip) */
 .cust-pulse {
   display: flex;
@@ -237,42 +194,6 @@
 
 .cust-chips::-webkit-scrollbar {
   display: none;
-}
-
-.cust-chip {
-  min-height: 34px;
-  padding: 0 9.5px;
-  border-radius: 10px;
-  border: 1px solid transparent;
-  background: rgba(54, 20, 19, 0.045);
-  color: #5c3f34;
-  font-size: 11.5px;
-  font-weight: 600;
-  white-space: nowrap;
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
-  transition: background-color 140ms ease, color 140ms ease;
-}
-
-.cust-chip:hover:not([aria-pressed="true"]) {
-  background: rgba(255, 255, 255, 0.88);
-  color: #361413;
-}
-
-.cust-chip[aria-pressed="true"] {
-  background: #361413;
-  color: #ffffff;
-  font-weight: 700;
-}
-
-.cust-chip[data-tone="danger"][aria-pressed="true"] {
-  background: #9e1c14;
-  color: #ffffff;
-}
-
-.cust-chip:focus-visible {
-  outline: 2px solid #7b1e2b;
-  outline-offset: 1px;
 }
 
 .cust-reset-btn {
@@ -578,46 +499,6 @@
   min-width: 0;
 }
 
-.pred-seg {
-  display: inline-grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 2px;
-  padding: 3px;
-  border-radius: 12px;
-  background: rgba(54, 20, 19, 0.055);
-  min-width: 0;
-}
-
-.pred-seg-btn {
-  min-height: 32px;
-  padding: 0 11px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: #5c3f34;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  transition: background-color 140ms ease, color 140ms ease;
-}
-
-.pred-seg-btn:hover:not([aria-pressed="true"]) {
-  background: rgba(255, 255, 255, 0.75);
-  color: #361413;
-}
-
-.pred-seg-btn[aria-pressed="true"] {
-  background: #361413;
-  color: #ffffff;
-  font-weight: 700;
-}
-
-.pred-seg-btn:focus-visible {
-  outline: 2px solid #7b1e2b;
-  outline-offset: 1px;
-}
-
 .pred-select {
   height: 38px;
   min-height: 38px;
@@ -725,11 +606,6 @@
     gap: 16px;
   }
 
-  .admin-ui .cust-tab-bar {
-    flex-shrink: 0;
-    min-width: 348px;
-  }
-
   .cust-toolbar {
     flex-direction: row;
     align-items: center;
@@ -740,11 +616,6 @@
   .cust-search-wrap {
     width: 260px;
     flex-shrink: 0;
-  }
-
-  .cust-chip {
-    padding: 0 12px;
-    font-size: 12px;
   }
 
   .cust-chips {
@@ -877,10 +748,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cust-tab-btn,
   .cust-pulse-seg,
   .cust-pending-jump,
-  .cust-chip,
   .cust-search-input,
   .cust-ledger-row,
   .cust-edit-btn {

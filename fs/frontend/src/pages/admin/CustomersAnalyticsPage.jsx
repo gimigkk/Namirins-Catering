@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { FileCheck2, Search } from 'lucide-react';
 import './CustomersAnalyticsPage.css';
 import { AdminHeader } from './AdminHeader.jsx';
@@ -6,6 +6,7 @@ import { AnalyticsDashboard } from './AnalyticsDashboard.jsx';
 import { Avatar } from '../../components/Avatar.jsx';
 import { DietaryBadges } from '../../components/DietaryBadges.jsx';
 import { Modal } from '../../components/Modal.jsx';
+import { SegmentedControl } from '../../components/SegmentedControl.jsx';
 import { IconPencil, IconPlus, IconWhatsApp } from '../../components/Icons.jsx';
 import { DietaryEditor } from '../../components/DietaryEditor.jsx';
 import { DORM_BUILDINGS, formatWibDateTime } from '../../lib/wib.js';
@@ -55,6 +56,9 @@ export function CustomersAnalyticsPage({
   onRejectSub,
 }) {
   const [subTab, setSubTab] = useState(initialSubTab);
+  useEffect(() => {
+    setSubTab(initialSubTab);
+  }, [initialSubTab]);
   const [query, setQuery] = useState('');
   const [custFilter, setCustFilter] = useState('all'); // 'all' | 'allergy' | 'low' | 'exhausted'
   const [profileCustomerId, setProfileCustomerId] = useState(null);
@@ -297,31 +301,34 @@ export function CustomersAnalyticsPage({
 
       {/* Compact Segmented Tab Switch + Inline Meal-Health Pulse Bar */}
       <div className="cust-nav-row">
-        <div
-          className="cust-tab-bar"
-          role="tablist"
-          aria-label="Bagian pelanggan dan prediksi"
+        <SegmentedControl
+          mode="tabs"
+          ariaLabel="Bagian pelanggan dan prediksi"
+          value={subTab}
+          onChange={switchSubTab}
           onKeyDown={handleTabListKeyDown}
-        >
-          {[
-            { id: 'customers', label: `Pelanggan (${customers.length})`, mobile: 'Pelanggan' },
-            { id: 'subscriptions', label: `Langganan (${pendingSubs.length})`, mobile: `Langganan${pendingSubs.length ? ` (${pendingSubs.length})` : ''}` },
-            { id: 'analytics', label: 'Prediksi', mobile: 'Prediksi' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={subTab === tab.id}
-              tabIndex={subTab === tab.id ? 0 : -1}
-              onClick={() => switchSubTab(tab.id)}
-              className="cust-tab-btn"
-            >
-              <span className="sm:hidden">{tab.mobile}</span>
-              <span className="hidden sm:inline">{tab.label}</span>
-            </button>
-          ))}
-        </div>
+          options={[
+            {
+              id: 'customers',
+              label: (
+                <>
+                  <span className="sm:hidden">Pelanggan</span>
+                  <span className="hidden sm:inline">{`Pelanggan (${customers.length})`}</span>
+                </>
+              ),
+            },
+            {
+              id: 'subscriptions',
+              label: (
+                <>
+                  <span className="sm:hidden">{`Langganan${pendingSubs.length ? ` (${pendingSubs.length})` : ''}`}</span>
+                  <span className="hidden sm:inline">{`Langganan (${pendingSubs.length})`}</span>
+                </>
+              ),
+            },
+            { id: 'analytics', label: 'Prediksi' },
+          ]}
+        />
 
         {subTab === 'customers' && (
           <div className="cust-pulse" aria-label="Ringkasan status kuota pelanggan">
@@ -372,27 +379,20 @@ export function CustomersAnalyticsPage({
       {subTab === 'customers' && (
         <section className="cust-tray cust-enter" aria-label="Daftar pelanggan">
           <div className="cust-toolbar">
-            <div className="cust-chips" role="group" aria-label="Filter pelanggan">
-              {[
-                { id: 'all', label: `Semua (${customers.length})` },
-                { id: 'allergy', label: `Alergi (${quotaStats.allergy})`, tone: 'danger' },
-                { id: 'low', label: `Sisa ≤ 3 (${quotaStats.low})` },
-                { id: 'exhausted', label: `Habis (${quotaStats.exhausted})` },
-              ].map((pill) => {
-                const active = custFilter === pill.id;
-                return (
-                  <button
-                    key={pill.id}
-                    type="button"
-                    aria-pressed={active}
-                    data-tone={pill.tone}
-                    onClick={() => setCustFilter(pill.id)}
-                    className="cust-chip"
-                  >
-                    {pill.label}
-                  </button>
-                );
-              })}
+            <div className="cust-chips">
+              <SegmentedControl
+                mode="group"
+                size="sm"
+                ariaLabel="Filter pelanggan"
+                value={custFilter}
+                onChange={setCustFilter}
+                options={[
+                  { id: 'all', label: `Semua (${customers.length})` },
+                  { id: 'allergy', label: `Alergi (${quotaStats.allergy})`, tone: 'danger' },
+                  { id: 'low', label: `Sisa ≤ 3 (${quotaStats.low})` },
+                  { id: 'exhausted', label: `Habis (${quotaStats.exhausted})` },
+                ]}
+              />
 
               {(custFilter !== 'all' || query.trim()) && (
                 <button

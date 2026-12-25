@@ -8,6 +8,7 @@ import { IconArrowLeft, IconCheckCircle } from '../../components/Icons.jsx';
 import { DietaryEditor } from '../../components/DietaryEditor.jsx';
 import { AddressFields, parseAddressState, serializeAddressState } from '../../components/AddressFields.jsx';
 import { MenuShowcaseStrip } from '../../components/MenuPreferencePicker.jsx';
+import { SegmentedControl } from '../../components/SegmentedControl.jsx';
 
 export function StudentPortalPage({
   studentData,
@@ -208,43 +209,18 @@ export function StudentPortalPage({
       )}
 
       {/* Sub Navigation */}
-      <div
-        className="grid grid-cols-3 gap-1.5 p-1.5 rounded-[16px] bg-white border border-[#ebd4b9]"
-        role="tablist"
-        aria-label="Portal pelanggan"
-        onKeyDown={(event) => {
-          const tabs = Array.from(event.currentTarget.children);
-          const i = tabs.indexOf(event.target);
-          const next = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i + tabs.length - 1) % tabs.length,
-            Home: 0, End: tabs.length - 1 }[event.key];
-          if (next == null) return;
-          event.preventDefault();
-          tabs[next].focus();
-          tabs[next].click();
-        }}
-      >
-        {[
-          { id: 'calendar', label: 'Jadwal & Skip' },
-          { id: 'packages', label: 'Paket Katering' },
-          { id: 'profile', label: 'Profil & Alergi' },
-        ].map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            id={'tab-' + item.id}
-            aria-controls="student-panel"
-            tabIndex={tab === item.id ? 0 : -1}
-            aria-selected={tab === item.id}
-            onClick={() => setTab(item.id)}
-            className={`min-h-[44px] rounded-[12px] text-xs font-extrabold transition-colors ${
-              tab === item.id ? 'bg-[#491014] text-white' : 'text-[#73554a]'
-            }`}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
+      <SegmentedControl
+        mode="tabs"
+        ariaLabel="Portal pelanggan"
+        className="mx-auto"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { id: 'calendar', label: 'Jadwal & Skip', domId: 'tab-calendar', ariaControls: 'student-panel' },
+          { id: 'packages', label: 'Paket Katering', domId: 'tab-packages', ariaControls: 'student-panel' },
+          { id: 'profile', label: 'Profil & Alergi', domId: 'tab-profile', ariaControls: 'student-panel' },
+        ]}
+      />
 
       <div id="student-panel" role="tabpanel" aria-labelledby={'tab-' + tab} tabIndex={0} className="space-y-5">
         <h2 className="student-title">

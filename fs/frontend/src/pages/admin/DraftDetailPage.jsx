@@ -15,7 +15,6 @@ export function DraftDetailPage({
   packages,
   isPreviewMode,
   isActive = true,
-  headerAside = null,
   onBack,
   onApprove,
   onReject,
@@ -146,10 +145,6 @@ export function DraftDetailPage({
             <p className="hitl-canvas-meta">{customerMetaParts}</p>
           </div>
         </div>
-
-        {headerAside && (
-          <div className="hitl-head-aside-desktop">{headerAside}</div>
-        )}
       </div>
 
       {/* Column 2: Percakapan Tray (single-layer tray — bubbles aligned flush with header!) */}

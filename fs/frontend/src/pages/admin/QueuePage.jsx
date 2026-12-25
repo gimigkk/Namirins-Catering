@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import './QueuePage.css';
 import { Avatar } from '../../components/Avatar.jsx';
+import { SegmentedControl } from '../../components/SegmentedControl.jsx';
 import { DraftDetailPage } from './DraftDetailPage.jsx';
 
 function getIntentShortLabel(draft) {
@@ -74,26 +75,16 @@ export function QueuePage({
   const showSplit = uiState === 'ready' && viewMode === 'pending' && drafts.length > 0 && Boolean(activeDraft);
 
   const modeTabs = (
-    <div className="queue-mode-tabs" role="tablist" aria-label="Tampilan antrean">
-      <button
-        type="button"
-        role="tab"
-        aria-selected={viewMode === 'pending'}
-        onClick={() => setViewMode('pending')}
-      >
-        Menunggu
-        <span className="queue-tab-count">{drafts.length}</span>
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={viewMode === 'history'}
-        onClick={() => setViewMode('history')}
-      >
-        Riwayat
-        <span className="queue-tab-count">{auditLogs.length}</span>
-      </button>
-    </div>
+    <SegmentedControl
+      mode="tabs"
+      ariaLabel="Tampilan antrean"
+      value={viewMode}
+      onChange={setViewMode}
+      options={[
+        { id: 'pending', label: `Menunggu (${drafts.length})` },
+        { id: 'history', label: `Riwayat (${auditLogs.length})` },
+      ]}
+    />
   );
 
   async function handleRetry(e, draftId) {
@@ -354,7 +345,6 @@ export function QueuePage({
                 packages={packages}
                 isPreviewMode={isPreviewMode}
                 isActive={hasExplicitSelection}
-                headerAside={modeTabs}
                 onBack={onClearSelection}
                 onApprove={onApproveDraft}
                 onReject={onRejectDraft}
