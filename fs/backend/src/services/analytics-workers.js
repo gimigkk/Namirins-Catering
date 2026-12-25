@@ -30,7 +30,7 @@ export function startAnalyticsWorkers(db, logger = console) {
   });
   const stopForecasts = loop(async () => {
     await scheduleForecast(db);
-    await runNextForecast(db, { worker });
+    if (!stopped) await runNextForecast(db, { worker, signal: shutdown.signal });
     if (!stopped) await evaluateDueForecasts(db, worker);
   });
   return { async stop() { stopped = true; shutdown.abort(); await Promise.all([stopSnapshots(),stopForecasts()]); } };

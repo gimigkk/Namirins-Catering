@@ -145,7 +145,7 @@ async function publishForecast(db, job, payload, reason, clock) {
   });
 }
 
-export async function runNextForecast(db, { worker = runDs, clock = () => new Date() } = {}) {
+export async function runNextForecast(db, { worker = runDs, clock = () => new Date(), signal } = {}) {
   // Hold a session-scoped advisory lock across child execution, including on parallel FS instances.
   const lock = await db.connect();
   let acquired = false;
@@ -165,6 +165,11 @@ export async function runNextForecast(db, { worker = runDs, clock = () => new Da
       validateForecast(job,payload,data.source);
       await publishForecast(db,job,payload,data.reason,clock);
     } catch (error) {
+      if (signal?.aborted) {
+        // Stopped by a deploy, not by the model: the next process runs it, whatever its deadline.
+        await db.query(`UPDATE ds_forecast_jobs SET status='QUEUED',error_code=NULL,lease_until=NULL,next_attempt_at=NOW() WHERE id=$1 AND status='RUNNING' AND attempts=$2`,[job.id,job.attempts]);
+        return true;
+      }
       const code = ['OPERATIONAL_HISTORY_INCOMPLETE','CYCLE_EXPIRED','DS_TIMEOUT','DS_UNAVAILABLE','DS_INVALID_OUTPUT','DS_EXECUTION_FAILED'].includes(error.message) ? error.message : 'FORECAST_FAILED';
       const now = clock();
       const retry = code !== 'CYCLE_EXPIRED' && now < deadline(job);

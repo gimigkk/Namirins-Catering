@@ -69,14 +69,14 @@ function toIsoDate(value) {
   return isCalendarDate(text) ? text : null;
 }
 
-export async function computeValidationWarnings(client, { chatKey, targetSlots, lastTurnId } = {}) {
+export async function computeValidationWarnings(client, { customerId, targetSlots, lastTurnId } = {}) {
   const { rows: [user] } = await client.query(
     `SELECT u.id,
             (SELECT m.sent_at FROM chat_messages m WHERE m.id = $2) AS last_turn_sent_at
        FROM users u
-      WHERE u.phone = $1 AND u.role = 'STUDENT'
+      WHERE u.id = $1 AND u.role = 'STUDENT'
       LIMIT 1`,
-    [chatKey, lastTurnId ?? null],
+    [customerId, lastTurnId ?? null],
   );
   if (!user) return ['UNREGISTERED_PHONE'];
 

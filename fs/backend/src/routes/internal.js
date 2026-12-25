@@ -408,11 +408,8 @@ export function createInternalRouter({ db, config, sse } = {}) {
       );
       if (processed.length) return { ignored_stale: true };
 
-      const { rows: [customer] } = await client.query('SELECT id FROM users WHERE phone = $1', [chatKey]);
-      const customerId = customer?.id ?? null;
-
       const { rows: [openDraft] } = await client.query(
-        `SELECT id, status, version, target_slots, ai_action, retraction_hint, validation_warnings
+        `SELECT id, customer_id, status, version, target_slots, ai_action, retraction_hint, validation_warnings
          FROM hitl_drafts
          WHERE chat_key = $1 AND status IN ('DRAFT_PENDING', 'PROCESSING_DEGRADED')
          FOR UPDATE`,
@@ -420,6 +417,11 @@ export function createInternalRouter({ db, config, sse } = {}) {
       );
 
       if (await ownerHold(client, chatKey)) return { ignored_stale: true };
+      const { rows: [customer] } = await client.query(
+        "SELECT id FROM users WHERE phone = $1 AND role = 'STUDENT'", [chatKey],
+      );
+      // The customer an admin linked by hand wins over the chat number.
+      const customerId = openDraft?.customer_id ?? customer?.id ?? null;
       const action = decision.action;
       const takeOver = action === 'ESCALATE_OWNER';
       let draft = null;
@@ -442,7 +444,7 @@ export function createInternalRouter({ db, config, sse } = {}) {
         }
       } else {
         const computed = await computeValidationWarnings(client, {
-          chatKey,
+          customerId,
           targetSlots: decision.target_slots ?? [],
           lastTurnId,
         });
@@ -460,11 +462,13 @@ export function createInternalRouter({ db, config, sse } = {}) {
         const warningsJson = jsonb(warnings);
 
         if (openDraft) {
+          // An allergy still waiting for review stays when the newest messages no longer mention it.
           const { rows: [updated] } = await client.query(
             `UPDATE hitl_drafts
-             SET wa_chat_id = $1, customer_id = COALESCE($2, customer_id), status = $3, version = version + 1,
+             SET wa_chat_id = $1, customer_id = $2, status = $3, version = version + 1,
                  last_turn_id = $4, ai_action = $5, target_slots = $6::jsonb, rejected_slots = $7::jsonb,
-                 target_session = $8, package_tier = $9, dietary_notes = $10, allergens = $11::text[],
+                 target_session = $8, package_tier = $9, dietary_notes = COALESCE($10, dietary_notes),
+                 allergens = CASE WHEN $10::text IS NULL THEN allergens ELSE $11::text[] END,
                  risk_flag = $12, confidence = $13, retraction_hint = FALSE,
                  validation_warnings = $14::jsonb, owner_takeover = owner_takeover OR $16, updated_at = NOW()
              WHERE id = $15

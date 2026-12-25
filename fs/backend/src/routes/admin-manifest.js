@@ -79,6 +79,9 @@ export function createAdminManifestRouter({
       }
       if (status === 'DELIVERED' || status === 'CANCELLED') {
         await deliveries.markExhaustedIfDone(client, delivery.subscription_id);
+      } else if (status === 'SCHEDULED') {
+        // Undoing a mistake on the last meal. Without this the student cannot see the order or skip the meal.
+        await client.query("UPDATE subscriptions SET status = 'ACTIVE' WHERE id = $1 AND status = 'EXHAUSTED'", [delivery.subscription_id]);
       }
       await client.query('COMMIT');
       publishManifestUpdated();

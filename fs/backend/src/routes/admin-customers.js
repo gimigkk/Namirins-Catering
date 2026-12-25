@@ -1,8 +1,7 @@
 import express from 'express';
 import Joi from 'joi';
-import bcrypt from 'bcrypt';
-import { randomUUID } from 'node:crypto';
-import { normalizePhone } from '../services/phone.js';
+import { hashPassword, unusablePasswordHash } from '../services/passwords.js';
+import { canLogIn, normalizePhone } from '../services/phone.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CUSTOMER_COLUMNS =
@@ -44,10 +43,9 @@ function validate(schema, body) {
   return value;
 }
 
-// Same rule as login and registration: any other number would create an account nobody can enter.
 function customerPhone(input) {
   const normalized = normalizePhone(input);
-  if (!/^62[0-9]{8,13}$/.test(normalized)) {
+  if (!canLogIn(normalized)) {
     throw httpError(400, 'INVALID_PHONE', 'Nomor WhatsApp tidak valid.', {});
   }
   return normalized;
@@ -106,9 +104,7 @@ export function createAdminCustomersRouter({ db, guards }) {
     const value = validate(createSchema, req.body);
     const phone = customerPhone(value.phone);
     const email = emptyToNull(value.email);
-    const passwordHash = value.password
-      ? await bcrypt.hash(value.password, 10)
-      : await bcrypt.hash(randomUUID(), 10);
+    const passwordHash = value.password ? await hashPassword(value.password) : await unusablePasswordHash();
 
     let rows;
     try {

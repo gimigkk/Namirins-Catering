@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import bcrypt from 'bcrypt';
+import { hashPassword } from '../services/passwords.js';
 import Joi from 'joi';
 
 const seedSchema = Joi.object({
@@ -28,7 +28,7 @@ export async function seed(pool, input) {
   if (normalized.admin.email === '') normalized.admin.email = null;
   const { value, error } = seedSchema.validate(normalized, { abortEarly: false, convert: false });
   if (error) throw new Error(`Seed input invalid: ${error.details.map(({ path }) => path.join('.')).join(', ')}`);
-  const passwordHash = await bcrypt.hash(value.admin.password, 12);
+  const passwordHash = await hashPassword(value.admin.password);
   const defaults = await readFile(new URL('../../seeds/001_seed.sql', import.meta.url), 'utf8');
   const client = await pool.connect();
   try {
