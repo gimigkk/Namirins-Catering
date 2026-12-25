@@ -7,11 +7,14 @@ _ALLERGENS = frozenset({
     "cumi", "gluten", "ikan", "kacang", "kedelai", "kepiting", "seafood", "susu", "telur", "udang",
 })
 _ALLERGEN_ALIASES = {"cumi-cumi": "cumi"}
-_SUBJECT = r"(?:(?:saya|aku|gue|gua)\s+)?"
+_PERSON = r"(?:saya|sy|aku|ak|aq|gue|gua|gw)"
+_SUBJECT = rf"(?:{_PERSON}\s+)?"
 _NEGATION = r"tidak|tak|nggak|enggak|gak|ga|bukan"
 _AUXILIARY = r"(?:(?:juga|memang|emang|ada|punya)\s+){0,2}"
 _SEVERITY = frozenset({"sangat", "berat", "parah", "banget", "sekali", "akut"})
 _POLITE = frozenset({"ya", "yaa", "kak", "kakk", "min", "kok", "nih", "sih", "deh", "dong", "juga", "aja", "saja"})
+# "Tidak alergi udang saja" means "not only shrimp", so these words may not be ignored in a denial.
+_POLITE_DENIAL = _POLITE - {"juga", "aja", "saja"}
 _DECLARATION = re.compile(
     rf"^{_SUBJECT}{_AUXILIARY}(?:(?P<negative>{_NEGATION})\s+)?{_AUXILIARY}(?P<sangat>sangat\s+)?alergi\b[\s:]*"
     r"(?P<severity>(?:(?:berat|parah|banget|sekali|akut)\s+){0,2})(?:(?:sama|terhadap|pada)\s+)?(?P<foods>.+)$"
@@ -55,16 +58,19 @@ def _food_list(text: str, ignored: frozenset = _POLITE) -> list[str]:
     return foods
 
 
-def _apply_declaration(clause: str, allergens: dict[str, None]) -> None:
+def _apply_declaration(clause: str, allergens: dict[str, None]) -> bool:
+    """Returns whether the clause denies an allergy, so that "tapi <food>" after it names the real one."""
     match = _DECLARATION.fullmatch(clause)
     if match is None:
-        return
+        return False
     if not match["negative"]:
         allergens.update(dict.fromkeys(_food_list(match["foods"], _POLITE | _SEVERITY)))
     elif not (match["sangat"] or match["severity"]):
         # "Tidak alergi berat" denies the severity, not the allergy.
-        for food in _food_list(match["foods"]):
+        for food in _food_list(match["foods"], _POLITE_DENIAL):
             allergens.pop(food, None)
+        return bool(_food_list(match["foods"]))
+    return False
 
 
 def extract_dietary_allergens(turns_text: str) -> dict:
@@ -76,7 +82,7 @@ def extract_dietary_allergens(turns_text: str) -> dict:
         sentence = _CORRECTION_PREFIX.sub("", _GREETING.sub("", " ".join(sentence.split())))
         correction = _CORRECTION.fullmatch(sentence)
         if correction:
-            old_foods = _food_list(correction["old"])
+            old_foods = _food_list(correction["old"], _POLITE_DENIAL)
             replaced = any(food in allergens for food in old_foods)
             for food in old_foods:
                 allergens.pop(food, None)
@@ -86,8 +92,12 @@ def extract_dietary_allergens(turns_text: str) -> dict:
                     allergens[food] = None
             _apply_declaration(replacement, allergens)
             continue
+        denied = False
         for clause in _CONTRAST.split(sentence):
-            _apply_declaration(clause, allergens)
+            named = _food_list(clause)
+            if denied and len(named) == len(_FOOD_SEPARATOR.split(clause)):
+                allergens.update(dict.fromkeys(named))
+            denied = _apply_declaration(clause, allergens)
     return {"dietary_notes": turns_text, "allergens": list(allergens)}
 
 
@@ -101,19 +111,24 @@ _ADD = re.compile(
     r"(?P<list>.+?) ke (?:daftar )?alergi(?: saya)?)(?: juga)?$", re.I
 )
 _QUESTION_START = re.compile(r"^(?:apa(?:kah)?|ada(?:kah)?|menu|boleh(?:kah)?)\b", re.I)
-_OWN_ALLERGY = re.compile(r"\b(?:saya|aku|gue|gua|ada|punya)\s+alergi\b(?!\s+apa\b)(?P<rest>.*)$", re.I)
-_CLAUSE = re.compile(r",\s*(?=(?:saya|aku|tolong|jangan|tanpa|senin|skip|besok|menu|apa|bisa|boleh) )", re.I)
+_CANNOT_EAT = r"(?:tidak|tak|tdk|gak|ga|nggak|enggak|ngga) *(?:bisa|boleh) makan"
+# "Alergi apa" asks. An allergy or restriction followed by anything else may tell.
+_TELLS = re.compile(rf"\b(?:all?erg(?:i|y|ic)\w*|pantangan\w*|intoleran\w*|{_CANNOT_EAT})[\s:]+(?!apa\b)\w", re.I)
+_ASKS_ABOUT_SELF = re.compile(rf"^apa(?:kah)?\s+(?:(?:{_PERSON}|ada|punya)\s+)*(?:alergi|{_CANNOT_EAT})\b", re.I)
+_BARE_QUESTION = re.compile(rf"(?:(?:{_PERSON}|ada|punya)\s+)*alergi\s+\S+", re.I)
+_CLAUSE = re.compile(rf",\s*(?=(?:{_PERSON}|tolong|jangan|tanpa|senin|skip|besok) )", re.I)
+_FOOD_NAME = re.compile(rf"\b(?:{'|'.join(sorted(_ALLERGENS))})\b", re.I)
+_OTHER_REQUEST = re.compile(r"^(?:tolong|senin|skip|besok)\b", re.I)
 
 
 def _only_asks(sentence: str, punctuation: str) -> bool:
     """Whether a sentence is a question that states no allergy of its own."""
     if punctuation != "?" and not _QUESTION_START.match(sentence):
         return False
-    own = _OWN_ALLERGY.search(sentence)
-    if own is None or re.match(r"apa(?:kah)?\b", sentence, re.I):
-        return True
     # "Saya alergi telur?" only asks. "Saya alergi telur, aman?" also tells.
-    return punctuation == "?" and own.start() == 0 and len(own["rest"].split()) < 2
+    if punctuation == "?" and _BARE_QUESTION.fullmatch(sentence):
+        return True
+    return not any(_TELLS.search(clause) and not _ASKS_ABOUT_SELF.match(clause) for clause in re.split(r",\s*", sentence))
 
 
 def review_dietary(turns_text: str) -> dict:
@@ -124,10 +139,18 @@ def review_dietary(turns_text: str) -> dict:
         if _only_asks(sentence, punctuation):
             continue
         # Separate unrelated requests without splitting comma-separated foods.
-        for chunk in _CLAUSE.split(sentence):
-            if not _DIET.search(chunk) and not (evidence and _CORRECTION_PREFIX.match(chunk.casefold())):
+        told = False
+        chunks = _CLAUSE.split(sentence)
+        for position, chunk in enumerate(chunks, 1):
+            # What follows an allergy may describe it: "saya alergi udang, saya sampai sesak napas".
+            follows = told and not _OTHER_REQUEST.match(chunk)
+            # "Bukan cuma udang, kepiting juga" only makes sense after an allergy, and then it matters.
+            adds = evidence and (_CORRECTION_PREFIX.match(chunk.casefold()) or (punctuation != "?" and _FOOD_NAME.search(chunk)))
+            if not (follows or adds or _DIET.search(chunk)):
                 continue
-            evidence.append(chunk)
+            told = True
+            # Without its question mark, "telur aman?" would read as a statement.
+            evidence.append(chunk + "?" if punctuation == "?" and position == len(chunks) else chunk)
             normalized = _GREETING.sub("", chunk.casefold())
             normalized = re.sub(r"\bsudah tidak alergi\b", "tidak alergi", normalized)
             added = _ADD.fullmatch(normalized)
