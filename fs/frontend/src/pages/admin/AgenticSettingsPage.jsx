@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
+import './AgenticSettingsPage.css';
 import { normalizePhone } from '../../lib/api.js';
 import { AdminHeader } from './AdminHeader.jsx';
-import toolboxIllustration from '../../generated/ops-toolbox-300.avif';
 import { Modal } from '../../components/Modal.jsx';
 import { IconPencil, IconPlus, IconTrash } from '../../components/Icons.jsx';
 import { nowWibDayKey, nowWibMinutes } from '../../lib/wib.js';
@@ -35,14 +35,12 @@ function formatDurationLabel(start, end) {
   return overnight ? `Aktif ${dur} · Lintas hari` : `Aktif ${dur}`;
 }
 
-// Sunrise-inspired continuous translucent band ruler (W2-20: uniform hairline ticks + vertical handles)
 function TimeWindowRuler({ start, end }) {
   const startMin = parseMinutes(start);
   const endMin = parseMinutes(end);
   const isOvernight = startMin > endMin;
   const isEmpty = startMin === endMin;
 
-  // Compute 1 or 2 continuous percentage ranges [left%, width%]
   const bands = isEmpty
     ? []
     : isOvernight
@@ -60,16 +58,13 @@ function TimeWindowRuler({ start, end }) {
         <span className="font-semibold text-[#241715]">Pratinjau rentang aktif</span>
         <span
           className={`inline-flex items-center rounded-full px-3 py-1 text-[11px] font-semibold tracking-[0.01em] tabular-nums whitespace-nowrap ${
-            isEmpty
-              ? 'bg-[#fae9e7] text-[#9e1c14]'
-              : 'bg-[#241715] text-white'
+            isEmpty ? 'bg-[#fae9e7] text-[#9e1c14]' : 'bg-[#361413] text-white'
           }`}
         >
           {formatDurationLabel(start, end)}
         </span>
       </div>
 
-      {/* Relative ruler track with uniform hairline ticks + warm translucent band + crisp end-cap handles */}
       <div className="relative h-10 flex items-center" aria-hidden="true">
         {bands.map((b, i) => (
           <span
@@ -77,8 +72,8 @@ function TimeWindowRuler({ start, end }) {
             style={{ left: `${b.left}%`, width: `${b.width}%` }}
             className={`absolute inset-y-1 ${
               isOvernight
-                ? 'bg-gradient-to-b from-[#9c2d35]/18 via-[#821422]/12 to-[#9c2d35]/18'
-                : 'bg-gradient-to-b from-[#d9693b]/22 via-[#c8542a]/14 to-[#d9693b]/22'
+                ? 'bg-gradient-to-b from-[#9c2d35]/20 via-[#821422]/14 to-[#9c2d35]/20'
+                : 'bg-gradient-to-b from-[#d9693b]/24 via-[#c8542a]/16 to-[#d9693b]/24'
             }`}
           />
         ))}
@@ -118,30 +113,50 @@ function TimeWindowRuler({ start, end }) {
   );
 }
 
-// Collapsible on mobile (< 1024px), always expanded on desktop
-function SettingsCard({ id, title, badge, open, onToggle, children }) {
+// 2-layer frosted tray matching Daftar Masak; collapsible on mobile (< 1024px)
+function SettingsTray({ id, title, meta, metaTone, alertTone, open, onToggle, collapsible = false, children }) {
   return (
-    <section aria-labelledby={id} className="surface-card overflow-hidden">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        className="w-full min-h-[56px] px-5 py-4 flex items-center justify-between gap-2 text-left lg:pointer-events-none lg:pb-2"
-      >
-        <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <h2 id={id} className="text-base font-bold text-[#361413]">
+    <section aria-labelledby={id} className="settings-tray" data-alert={alertTone}>
+      {collapsible ? (
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          className="settings-tray-head-btn"
+        >
+          <h2 id={id} className="settings-tray-title">
             {title}
           </h2>
-          {badge}
+          <span className="flex items-center gap-2 min-w-0">
+            {meta && (
+              <span className="settings-tray-meta" data-tone={metaTone}>
+                {meta}
+              </span>
+            )}
+            <ChevronDown
+              className="settings-tray-chevron"
+              data-open={open ? 'true' : 'false'}
+              aria-hidden="true"
+            />
+          </span>
+        </button>
+      ) : (
+        <div className="settings-tray-head">
+          <h2 id={id} className="settings-tray-title">
+            {title}
+          </h2>
+          {meta && (
+            <span className="settings-tray-meta" data-tone={metaTone}>
+              {meta}
+            </span>
+          )}
         </div>
-        <ChevronDown
-          className={`w-5 h-5 text-[#755347] shrink-0 transition-transform lg:hidden ${
-            open ? 'rotate-180' : ''
-          }`}
-          aria-hidden="true"
-        />
-      </button>
-      <div className={`${open ? 'block' : 'hidden'} lg:block px-5 pb-5 space-y-3.5`}>
+      )}
+
+      <div
+        className={`settings-tray-card ${collapsible && !open ? 'hidden' : 'block'}`}
+        data-collapsible={collapsible ? 'true' : 'false'}
+      >
         {children}
       </div>
     </section>
@@ -155,8 +170,12 @@ function PaymentRecipient({ saved, onSave, botPhone, open, onToggle }) {
   const value = draft ?? saved ?? '';
   const raw = value.trim();
   const phone = normalizePhone(raw);
-  const valid = !raw || (raw.length <= 32 && /^\+?[0-9][0-9 -]*$/.test(raw)
-    && !raw.startsWith('+0') && /^628\d{7,12}$/.test(phone));
+  const valid = !raw || (
+    raw.length <= 32
+    && /^\+?[0-9][0-9 -]*$/.test(raw)
+    && !raw.startsWith('+0')
+    && /^628\d{7,12}$/.test(phone)
+  );
   const unavailable = typeof saved !== 'string';
 
   async function submit(event) {
@@ -175,61 +194,66 @@ function PaymentRecipient({ saved, onSave, botPhone, open, onToggle }) {
   }
 
   return (
-    <SettingsCard
+    <SettingsTray
       id="payment-heading"
-      title="Notifikasi bukti pembayaran"
+      title="Notifikasi Bayar"
+      collapsible
       open={open}
       onToggle={onToggle}
-      badge={
-        saved ? (
-          <span className="text-xs font-medium text-[#2f6849]">Terpasang</span>
-        ) : (
-          <span className="text-xs font-medium text-[#826f65]">Bawaan</span>
-        )
-      }
+      meta={saved ? 'Terpasang' : 'Bawaan'}
+      metaTone={saved ? 'ok' : undefined}
     >
-      <form className="space-y-3" onSubmit={submit}>
-        <p className="text-xs text-[#755347] leading-relaxed">
-          Setiap bukti baru dikirim sebagai tautan privat. Penerima harus masuk sebagai admin untuk membukanya.
-        </p>
+      <form className="settings-tray-card-body" onSubmit={submit}>
         <div>
-          <label htmlFor="payment-phone" className="block text-xs font-bold text-[#563127] mb-1">
-            WhatsApp penerima
+          <label htmlFor="payment-phone" className="settings-field-label">
+            WhatsApp penerima bukti bayar
           </label>
-          <input
-            id="payment-phone"
-            type="tel"
-            autoComplete="off"
-            value={value}
-            placeholder="Contoh 0812 3456 7890"
-            aria-invalid={!valid}
-            aria-describedby="payment-hint"
-            disabled={saving || unavailable}
-            onChange={(e) => { setDraft(e.target.value); setError(''); }}
-            className="w-full min-h-[46px] px-3.5 rounded-xl border border-[#e0d8cd] text-sm"
-          />
-          <p id="payment-hint" className="mt-2 text-xs text-[#755347]">
-            {unavailable ? 'Pengaturan belum dimuat. Muat ulang halaman.'
-              : !valid ? 'Gunakan nomor Indonesia dengan awalan 08, 628, atau +628.'
-              : phone && phone === normalizePhone(botPhone) ? 'Nomor ini sama dengan bot. Pesan akan masuk ke chat diri sendiri.'
-              : 'Kosongkan untuk memakai nomor bisnis atau nomor bot yang terhubung.'}
+          <div className="settings-inline-form">
+            <input
+              id="payment-phone"
+              type="tel"
+              autoComplete="off"
+              value={value}
+              placeholder="0812 3456 7890"
+              aria-invalid={!valid}
+              aria-describedby="payment-hint"
+              disabled={saving || unavailable}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                setError('');
+              }}
+              className="settings-input"
+            />
+            <button
+              type="submit"
+              className="btn-primary-blue settings-save-compact text-xs"
+              disabled={saving || unavailable || !valid || phone === saved}
+            >
+              {saving ? 'Menyimpan…' : !raw && saved ? 'Reset' : 'Simpan'}
+            </button>
+          </div>
+          <p id="payment-hint" className="mt-2 text-xs text-[#735f54] leading-relaxed">
+            {unavailable
+              ? 'Pengaturan belum dimuat. Muat ulang halaman.'
+              : !valid
+                ? 'Gunakan nomor Indonesia awalan 08, 628, atau +628.'
+                : phone && phone === normalizePhone(botPhone)
+                  ? 'Nomor ini sama dengan bot. Pesan akan masuk ke chat sendiri.'
+                  : 'Kosongkan untuk memakai nomor bisnis bawaan. Bukti dikirim sebagai tautan privat admin.'}
           </p>
         </div>
-        {error && <p role="alert" className="text-xs font-bold text-[#b42318]">{error}</p>}
-        <button
-          type="submit"
-          className="btn-primary-blue w-full min-h-[44px]"
-          disabled={saving || unavailable || !valid || phone === saved}
-        >
-          {saving ? 'Menyimpan…' : !raw && saved ? 'Gunakan nomor bawaan' : 'Simpan penerima'}
-        </button>
+        {error && (
+          <p role="alert" className="text-xs font-bold text-[#b42318]">
+            {error}
+          </p>
+        )}
       </form>
-    </SettingsCard>
+    </SettingsTray>
   );
 }
 
 const BOT_MODES = [
-  { id: 'AGENTIC', title: 'Selalu', description: 'Bot membalas pesan sepanjang hari tanpa menunggu jadwal.' },
+  { id: 'AGENTIC', title: 'Selalu', description: 'Bot membalas sepanjang hari tanpa menunggu jadwal.' },
   { id: 'PASSIVE', title: 'Manual', description: 'Bot hanya mencatat pesan. Admin yang membalas.' },
   { id: 'AUTO', title: 'Terjadwal', description: 'Bot membalas sesuai jadwal mingguan.' },
 ];
@@ -244,13 +268,13 @@ const DAYS = [
   { key: 'SUN', label: 'Min', full: 'Minggu' },
 ];
 
-const HOURS_AXIS = ['00.00', '04.00', '08.00', '12.00', '16.00', '20.00', '24.00'];
+const HOURS_AXIS = [0, 4, 8, 12, 16, 20, 24];
 
 function formatDaysIndonesian(dayKeys) {
   if (dayKeys.length === 7) return 'Setiap hari';
   const weekdays = ['MON', 'TUE', 'WED', 'THU', 'FRI'];
   if (weekdays.every((d) => dayKeys.includes(d)) && dayKeys.length === 5) {
-    return 'Senin – Jumat';
+    return 'Sen–Jum';
   }
   const map = {
     MON: 'Senin',
@@ -265,10 +289,10 @@ function formatDaysIndonesian(dayKeys) {
 }
 
 const RULE_TONES = [
-  { bg: '#f2dfe2', hoverBg: '#ecd3d7', bar: '#731424', ink: '#4a1019' },
-  { bg: '#f5e4da', hoverBg: '#efdacd', bar: '#c2623a', ink: '#5b2b18' },
-  { bg: '#f4ecd9', hoverBg: '#ede1c4', bar: '#9f6b1e', ink: '#4f350d' },
-  { bg: '#e6efe9', hoverBg: '#d8e6dc', bar: '#2f6849', ink: '#1e422e' },
+  { bar: '#7b1e2b', label: 'Marun' },
+  { bar: '#c46237', label: 'Terakota' },
+  { bar: '#b88224', label: 'Oker' },
+  { bar: '#2f6849', label: 'Sage' },
 ];
 
 function getRuleTone(index) {
@@ -286,10 +310,10 @@ function buildWeeklySegments(rules) {
     rule.days.forEach((dayKey) => {
       if (!byDay[dayKey]) return;
       if (start < end) {
-        byDay[dayKey].push({ start, end, rule, tone });
+        byDay[dayKey].push({ start, end, rule, tone, clip: null });
       } else if (start > end) {
-        byDay[dayKey].push({ start: 0, end, rule, tone });
-        byDay[dayKey].push({ start, end: 1440, rule, tone });
+        byDay[dayKey].push({ start: 0, end, rule, tone, clip: 'left' });
+        byDay[dayKey].push({ start, end: 1440, rule, tone, clip: 'right' });
       }
     });
   });
@@ -314,11 +338,11 @@ function PreviewQrSvg() {
         const lr = inBL ? r - (size - 7) : r;
         const lc = inTR ? c - (size - 7) : c;
         fill =
-          lr === 0 ||
-          lr === 6 ||
-          lc === 0 ||
-          lc === 6 ||
-          (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4);
+          lr === 0
+          || lr === 6
+          || lc === 0
+          || lc === 6
+          || (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4);
       } else {
         fill = ((r * 17 + c * 31 + r * c * 7) % 11) < 5;
       }
@@ -328,9 +352,9 @@ function PreviewQrSvg() {
   return (
     <svg
       viewBox={`0 0 ${size} ${size}`}
-      width={208}
-      height={208}
-      className="w-[208px] h-[208px] mx-auto block"
+      width={144}
+      height={144}
+      className="wa-qr-svg"
       role="img"
       aria-label="Kode QR tautan WhatsApp Dapur"
     >
@@ -341,7 +365,6 @@ function PreviewQrSvg() {
 }
 
 export function AgenticSettingsPage({
-  onBack,
   config,
   waQrData,
   isPreviewMode,
@@ -353,17 +376,18 @@ export function AgenticSettingsPage({
   const [editingRuleId, setEditingRuleId] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [confirmAlwaysOnOpen, setConfirmAlwaysOnOpen] = useState(false);
-  const [waTab, setWaTab] = useState('qr'); // 'qr' | 'pair'
+  const [highlightedRuleId, setHighlightedRuleId] = useState(null);
+  const [waMode, setWaMode] = useState('qr'); // 'qr' | 'pair'
   const [pairPhone, setPairPhone] = useState('');
   const [pairCode, setPairCode] = useState('');
   const [pairError, setPairError] = useState('');
   const [pairLoading, setPairLoading] = useState(false);
   const [pairCopied, setPairCopied] = useState(false);
 
-  // Mobile collapsible card state (always visible on lg: desktop)
+  // Mobile collapsible states (all stay expanded on desktop >= 1024px)
+  const [openMenu, setOpenMenu] = useState(true);
+  const [openWa, setOpenWa] = useState(false);
   const [openPayment, setOpenPayment] = useState(false);
-  const [openWa, setOpenWa] = useState(true);
-  const [openMenu, setOpenMenu] = useState(false);
 
   // Add / Edit schedule form state
   const [newLabel, setNewLabel] = useState('');
@@ -379,6 +403,7 @@ export function AgenticSettingsPage({
   const [menuDirty, setMenuDirty] = useState(false);
   const [menuSaving, setMenuSaving] = useState(false);
   const [menuSaved, setMenuSaved] = useState(false);
+  const [menuError, setMenuError] = useState('');
 
   useEffect(() => {
     if (menuDirty) return;
@@ -387,7 +412,6 @@ export function AgenticSettingsPage({
     setSopFaq(config.sop_faq || '');
   }, [config.today_menu?.morning, config.today_menu?.afternoon, config.sop_faq, menuDirty]);
 
-  // Warn on tab close/reload if Menu & Aturan edits are unsaved
   useEffect(() => {
     if (!menuDirty || typeof window === 'undefined') return undefined;
     const warn = (e) => {
@@ -398,23 +422,25 @@ export function AgenticSettingsPage({
     return () => window.removeEventListener('beforeunload', warn);
   }, [menuDirty]);
 
-  const weeklySegments = useMemo(
-    () => buildWeeklySegments(config.bot_schedule || []),
-    [config.bot_schedule],
-  );
+  const rules = config.bot_schedule || [];
+  const enabledRules = useMemo(() => rules.filter((r) => r.enabled), [rules]);
+  const weeklySegments = useMemo(() => buildWeeklySegments(rules), [rules]);
 
   const todayKey = isPreviewMode ? 'SAT' : nowWibDayKey();
   const currentMinutes = isPreviewMode ? 12 * 60 + 15 : nowWibMinutes();
   const currentPct = Math.max(0, Math.min(100, (currentMinutes / 1440) * 100));
   const currentClockLabel = formatHour(currentMinutes);
 
+  const botMode = config.bot_mode_override || 'PASSIVE';
+  const schedulePaused = botMode !== 'AUTO';
+
   const editingRule = useMemo(
-    () => (config.bot_schedule || []).find((r) => r.id === editingRuleId) || null,
-    [config.bot_schedule, editingRuleId],
+    () => rules.find((r) => r.id === editingRuleId) || null,
+    [rules, editingRuleId],
   );
 
   function handleModeChange(mode) {
-    if (mode === 'AGENTIC' && config.bot_mode_override !== 'AGENTIC') {
+    if (mode === 'AGENTIC' && botMode !== 'AGENTIC') {
       setConfirmAlwaysOnOpen(true);
       return;
     }
@@ -427,7 +453,7 @@ export function AgenticSettingsPage({
   }
 
   function handleToggleRule(id) {
-    const next = (config.bot_schedule || []).map((rule) =>
+    const next = rules.map((rule) =>
       rule.id === id ? { ...rule, enabled: !rule.enabled } : rule,
     );
     onUpdateConfig({ bot_schedule: next }).catch(() => {});
@@ -435,7 +461,7 @@ export function AgenticSettingsPage({
 
   function handleConfirmDeleteRule() {
     if (!deleteTarget) return;
-    const next = (config.bot_schedule || []).filter((rule) => rule.id !== deleteTarget.id);
+    const next = rules.filter((rule) => rule.id !== deleteTarget.id);
     onUpdateConfig({ bot_schedule: next }).catch(() => {});
     setDeleteTarget(null);
     setAddRuleOpen(false);
@@ -470,15 +496,14 @@ export function AgenticSettingsPage({
       return;
     }
     setRuleError('');
-    const current = config.bot_schedule || [];
     const nextSchedule = editingRuleId
-      ? current.map((rule) =>
+      ? rules.map((rule) =>
           rule.id === editingRuleId
             ? { ...rule, label: newLabel.trim(), days: newDays, start: newStart, end: newEnd }
             : rule,
         )
       : [
-          ...current,
+          ...rules,
           {
             id: `rule-${Date.now()}`,
             label: newLabel.trim(),
@@ -494,7 +519,7 @@ export function AgenticSettingsPage({
       setEditingRuleId(null);
       setAddRuleOpen(false);
     } catch {
-      setRuleError('Gagal menyimpan jadwal baru.');
+      setRuleError('Gagal menyimpan jadwal baru. Coba lagi.');
     }
   }
 
@@ -508,6 +533,7 @@ export function AgenticSettingsPage({
     e.preventDefault();
     setMenuSaving(true);
     setMenuSaved(false);
+    setMenuError('');
     try {
       await onUpdateConfig({
         today_menu: { morning: menuMorning, afternoon: menuAfternoon },
@@ -517,7 +543,7 @@ export function AgenticSettingsPage({
       setMenuSaved(true);
       window.setTimeout(() => setMenuSaved(false), 2500);
     } catch {
-      setMenuSaved(false);
+      setMenuError('Menu belum tersimpan. Periksa koneksi lalu coba lagi.');
     } finally {
       setMenuSaving(false);
     }
@@ -552,63 +578,61 @@ export function AgenticSettingsPage({
   const waWorking = config.wa_status?.status === 'WORKING';
 
   return (
-    <div className="space-y-4">
-      <AdminHeader onBack={onBack} illustration={toolboxIllustration} preview={isPreviewMode}>
-        Balasan<br />WhatsApp
-      </AdminHeader>
+    <div className="settings-page">
+      {/* Header: single-line title left, compact Mode switch right */}
+      <div className="settings-top">
+        <div className="settings-top-copy">
+          <AdminHeader preview={isPreviewMode}>Pengaturan</AdminHeader>
+        </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* Left column on desktop: Mode + High-Contrast Weekly Grid + Safe Schedule Rules */}
-        <div className="lg:col-span-7 space-y-4">
-          {/* Card 1: Mode balasan */}
-          <section aria-labelledby="bot-mode-heading" className="surface-card p-5 space-y-3.5">
-            <h2 id="bot-mode-heading" className="text-base font-bold text-[#361413]">
-              Mode balasan
-            </h2>
+        <div
+          className="settings-mode-group"
+          role="radiogroup"
+          aria-label="Mode balasan WhatsApp"
+        >
+          {BOT_MODES.map((opt) => {
+            const active = botMode === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                title={opt.description}
+                onClick={() => handleModeChange(opt.id)}
+                className="settings-mode-btn"
+              >
+                {opt.title}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
-            <div
-              className="grid grid-cols-3 gap-1 p-1 rounded-[16px] bg-[#faf6f0] border border-[#e8ddd0]"
-              role="radiogroup"
-              aria-label="Mode operasional bot"
-            >
-              {BOT_MODES.map((opt) => {
-                const active = config.bot_mode_override === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => handleModeChange(opt.id)}
-                    className={`min-h-[44px] rounded-[12px] px-1 py-2 text-center transition-colors ${
-                      active
-                        ? 'bg-[#420e13] text-white shadow-xs'
-                        : 'text-[#563127] hover:bg-white'
-                    }`}
-                  >
-                    <span className="block text-sm font-bold leading-tight">{opt.title}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <p className="text-xs text-[#755347] leading-relaxed">
-              {BOT_MODES.find((mode) => mode.id === config.bot_mode_override)?.description} Perubahan langsung berlaku.
-            </p>
-          </section>
-
-          {/* Card 2: Faithful W2-21 Weekly Schedule Calendar Grid (rectangular event blocks, dark today header, left-axis live time) */}
-          <section aria-labelledby="weekly-timeline-heading" className="surface-card rounded-[16px] overflow-hidden">
-            <div className="px-5 pt-5 pb-3">
-              <h2 id="weekly-timeline-heading" className="text-[15px] font-semibold text-[#241715]">
-                Jadwal mingguan bot
-              </h2>
-              <p className="text-[12px] text-[#7c6a60] mt-0.5">
-                Jam balas otomatis dalam WIB · ketuk blok untuk mengubah
+      {/* Main 2-pane split matching Daftar Masak */}
+      <div className="settings-layout">
+        {/* LEFT COLUMN: Unified Schedule Graph + Rule Rows, then Menu Hari Ini */}
+        <div className="settings-main settings-enter">
+          <SettingsTray
+            id="weekly-schedule-heading"
+            title="Jadwal Mingguan Bot"
+            meta={
+              schedulePaused
+                ? `Dijeda · ${enabledRules.length} tersimpan`
+                : `${enabledRules.length} aktif · WIB`
+            }
+            metaTone={schedulePaused ? 'warn' : 'ok'}
+          >
+            {/* Mode-override explanation banner closes Gulf of Evaluation */}
+            {schedulePaused && (
+              <p className="schedule-override-note">
+                {botMode === 'PASSIVE'
+                  ? 'Dijeda selama mode Manual — pilih Terjadwal untuk menjalankan.'
+                  : 'Diabaikan selama mode Selalu — bot membalas 24 jam penuh.'}
               </p>
-            </div>
+            )}
 
-            {/* Accessible screen-reader summary of weekly schedule */}
+            {/* Screen-reader full weekly summary */}
             <ul className="sr-only">
               {DAYS.map((day) => {
                 const segs = weeklySegments[day.key] || [];
@@ -623,179 +647,159 @@ export function AgenticSettingsPage({
               })}
             </ul>
 
-            <div className="px-3 sm:px-5 pb-4">
-              {/* Day Header Row — solid espresso bar for today matching W2-21 ("2 - Tue") */}
-              <div className="grid grid-cols-[44px_repeat(7,minmax(0,1fr))] sm:grid-cols-[50px_repeat(7,minmax(0,1fr))] border-b border-[#ece6dd]">
+            {/* Whole-week Horizontal 24h Bar Graph (readable on desktop AND 375px mobile) */}
+            <div className="schedule-graph-wrap" data-paused={schedulePaused ? 'true' : 'false'}>
+              <div className="schedule-axis-row" aria-hidden="true">
                 <div />
-                {DAYS.map((d) => {
-                  const isToday = d.key === todayKey;
-                  return (
-                    <div
-                      key={d.key}
-                      className={`py-1.5 text-center text-[11px] sm:text-[12px] tabular-nums ${
-                        isToday
-                          ? 'bg-[#241715] text-white font-semibold'
-                          : 'text-[#6d594e] font-medium'
-                      }`}
-                    >
-                      {d.label}
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Calendar Hourly Grid Body */}
-              <div className="grid grid-cols-[44px_repeat(7,minmax(0,1fr))] sm:grid-cols-[50px_repeat(7,minmax(0,1fr))] relative h-[288px]">
-                {/* Left Hour Axis — fade colliding label when live indicator pill sits on top */}
-                <div className="relative h-full">
-                  {HOURS_AXIS.map((label, idx) => {
-                    const axisPct = (idx / 6) * 100;
-                    const overlapsNow = Math.abs(axisPct - currentPct) < 8.5;
+                <div className="schedule-axis-track">
+                  {HOURS_AXIS.map((hour) => {
+                    const pct = (hour / 24) * 100;
+                    const overlapsNow = Math.abs(pct - currentPct) < 10;
+                    const edge = hour === 0 ? 'start' : hour === 24 ? 'end' : undefined;
                     return (
                       <span
-                        key={label}
-                        style={{ top: `${axisPct}%` }}
-                        className={`absolute left-0 text-[10px] sm:text-[11px] font-medium text-[#826f65] tabular-nums transition-opacity ${
-                          overlapsNow ? 'opacity-0' : ''
-                        } ${
-                          idx === 0 ? 'translate-y-0.5' : idx === 6 ? '-translate-y-full' : '-translate-y-1/2'
-                        }`}
+                        key={hour}
+                        style={{ left: `${pct}%` }}
+                        data-edge={edge}
+                        data-hidden={overlapsNow ? 'true' : 'false'}
+                        className="schedule-axis-label"
                       >
-                        {label}
+                        {String(hour).padStart(2, '0')}
                       </span>
                     );
                   })}
-                </div>
-
-                {/* Live current-time horizontal marker — exact W2-21 left-axis black pill */}
-                <div
-                  style={{ top: `${currentPct}%` }}
-                  className="absolute left-0 right-0 z-20 pointer-events-none flex items-center -translate-y-1/2"
-                  aria-hidden="true"
-                >
-                  <span className="rounded-full bg-[#241715] px-1.5 py-[3px] text-[10px] font-semibold leading-none text-white tabular-nums w-[40px] sm:w-[44px] text-center shrink-0">
+                  <span
+                    style={{ left: `${currentPct}%` }}
+                    className="schedule-now-pill"
+                  >
                     {currentClockLabel}
                   </span>
-                  <span className="h-[1.5px] flex-1 bg-[#241715]" />
                 </div>
+              </div>
 
+              <div className="schedule-rows">
                 {DAYS.map((day) => {
                   const isToday = day.key === todayKey;
                   const segments = weeklySegments[day.key] || [];
                   return (
                     <div
                       key={day.key}
-                      className={`relative h-full border-l border-[#f0ebe3] ${
-                        isToday ? 'bg-[#fcf8f3]' : ''
-                      }`}
+                      className="schedule-day-row"
+                      data-today={isToday ? 'true' : 'false'}
                     >
-                      {/* Horizontal 4-hour cell dividers */}
-                      {HOURS_AXIS.slice(1, -1).map((h, idx) => (
+                      <span className="schedule-day-label">
+                        {isToday && <span className="schedule-today-dot" aria-hidden="true" />}
+                        {day.label}
+                      </span>
+
+                      <div className="schedule-day-track">
+                        {[6, 12, 18].map((h) => (
+                          <span
+                            key={h}
+                            style={{ left: `${(h / 24) * 100}%` }}
+                            className="schedule-grid-tick"
+                            aria-hidden="true"
+                          />
+                        ))}
+
+                        {segments.map((seg) => {
+                          const leftPct = (seg.start / 1440) * 100;
+                          const widthPct = ((seg.end - seg.start) / 1440) * 100;
+                          const isHighlighted = highlightedRuleId === seg.rule.id;
+                          return (
+                            <button
+                              key={`${seg.rule.id}-${seg.start}-${seg.end}`}
+                              type="button"
+                              onClick={() => openEditRule(seg.rule)}
+                              onMouseEnter={() => setHighlightedRuleId(seg.rule.id)}
+                              onMouseLeave={() => setHighlightedRuleId(null)}
+                              onFocus={() => setHighlightedRuleId(seg.rule.id)}
+                              onBlur={() => setHighlightedRuleId(null)}
+                              data-clip={seg.clip || undefined}
+                              data-highlighted={isHighlighted ? 'true' : 'false'}
+                              style={{
+                                left: `${leftPct}%`,
+                                width: `${widthPct}%`,
+                                backgroundColor: seg.tone.bar,
+                              }}
+                              title={`${seg.rule.label} (${formatHour(seg.start)}–${formatHour(seg.end)} WIB) — ketuk untuk ubah`}
+                              aria-label={`Ubah ${seg.rule.label} hari ${day.full} ${formatHour(seg.start)} sampai ${formatHour(seg.end)} WIB`}
+                              className="schedule-bar-btn"
+                            />
+                          );
+                        })}
+
                         <span
-                          key={h}
-                          style={{ top: `${((idx + 1) / 6) * 100}%` }}
-                          className="absolute inset-x-0 border-t border-[#f2ede6] pointer-events-none"
+                          style={{ left: `${currentPct}%` }}
+                          className="schedule-now-line"
                           aria-hidden="true"
                         />
-                      ))}
-
-                      {/* Interactive color-coded event blocks — clicking edits that exact rule */}
-                      {segments.map((seg) => {
-                        const topPct = (seg.start / 1440) * 100;
-                        const heightPct = Math.max(7.5, ((seg.end - seg.start) / 1440) * 100);
-                        const canShowLabel = heightPct >= 18;
-                        return (
-                          <button
-                            key={`${seg.rule.id}-${seg.start}-${seg.end}`}
-                            type="button"
-                            onClick={() => openEditRule(seg.rule)}
-                            title={`Ubah ${seg.rule.label} (${formatHour(seg.start)}–${formatHour(seg.end)} WIB)`}
-                            aria-label={`Ubah ${seg.rule.label} hari ${day.full} ${formatHour(seg.start)} sampai ${formatHour(seg.end)} WIB`}
-                            style={{
-                              top: `calc(${topPct}% + 2px)`,
-                              height: `calc(${heightPct}% - 4px)`,
-                              backgroundColor: seg.tone.bg,
-                              color: seg.tone.ink,
-                            }}
-                            className="absolute inset-x-[3px] rounded-[6px] overflow-hidden text-left px-1.5 py-1 hover:brightness-[0.97] transition-[filter] focus-visible:outline-2 focus-visible:outline-[#821422] focus-visible:z-30"
-                          >
-                            {canShowLabel && (
-                              <span className="hidden sm:block text-[10px] font-semibold leading-tight line-clamp-2">
-                                {seg.rule.label}
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
+                      </div>
                     </div>
                   );
                 })}
               </div>
+
+              <div className="schedule-legend">
+                {enabledRules.map((rule) => {
+                  const idx = rules.findIndex((x) => x.id === rule.id);
+                  const tone = getRuleTone(idx);
+                  return (
+                    <span key={rule.id} className="schedule-legend-item">
+                      <span
+                        className="schedule-legend-dot"
+                        style={{ backgroundColor: tone.bar }}
+                        aria-hidden="true"
+                      />
+                      {rule.label}
+                    </span>
+                  );
+                })}
+                <span className="schedule-legend-empty">Kosong = Manual</span>
+              </div>
             </div>
 
-            <div className="px-5 py-3 border-t border-[#f0ebe3] flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[11px] font-medium text-[#6d594e]">
-              {(config.bot_schedule || []).filter((r) => r.enabled).map((rule) => {
-                const idx = (config.bot_schedule || []).findIndex((x) => x.id === rule.id);
-                const tone = getRuleTone(idx);
-                return (
-                  <span key={rule.id} className="inline-flex items-center gap-1.5 text-[#241715]">
-                    <span
-                      className="size-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: tone.bar }}
-                      aria-hidden="true"
-                    />
-                    {rule.label}
-                  </span>
-                );
-              })}
-              <span className="text-[#826f65]">Area kosong = Manual</span>
-            </div>
-          </section>
-
-          {/* Section: ATUR JADWAL (Safe — no 1-tap Trash beside Edit! Color-synced with calendar above) */}
-          <section aria-labelledby="setup-jadwal-heading" className="space-y-2.5">
-            <h2 id="setup-jadwal-heading" className="panel-heading px-1">
-              ATUR JADWAL
-            </h2>
-
-            <div className="surface-card divide-y divide-[#efe6da] overflow-hidden">
-              {(config.bot_schedule || []).length === 0 ? (
-                <p className="px-4 py-5 text-sm text-[#755347] text-center">
+            {/* Unified Rules List inside the SAME tray */}
+            <div className="schedule-rules">
+              {rules.length === 0 ? (
+                <p className="px-5 py-6 text-sm text-[#735f54] text-center">
                   Belum ada jadwal otomatis. Tambahkan jadwal untuk mode Terjadwal.
                 </p>
               ) : (
-                (config.bot_schedule || []).map((rule, idx) => {
+                rules.map((rule, idx) => {
                   const tone = getRuleTone(idx);
+                  const isHighlighted = highlightedRuleId === rule.id;
                   return (
                     <div
                       key={rule.id}
-                      className="px-4 py-3.5 flex items-center justify-between gap-3"
+                      className="schedule-rule-row"
+                      data-highlighted={isHighlighted ? 'true' : 'false'}
+                      onMouseEnter={() => setHighlightedRuleId(rule.id)}
+                      onMouseLeave={() => setHighlightedRuleId(null)}
                     >
-                      <div className="min-w-0">
-                        <p
-                          className={`text-[15px] font-extrabold tabular-nums ${
-                            rule.enabled ? 'text-[#361413]' : 'text-[#755347]'
-                          }`}
-                        >
+                      <div className="schedule-rule-info">
+                        <p className="schedule-rule-time" data-disabled={rule.enabled ? 'false' : 'true'}>
                           {formatWibClock(rule.start)} – {formatWibClock(rule.end)} WIB
                         </p>
-                        <p className="text-xs text-[#755347] mt-0.5 truncate inline-flex items-center gap-1.5">
+                        <p className="schedule-rule-sub">
                           <span
+                            className="schedule-legend-dot"
+                            style={{ backgroundColor: rule.enabled ? tone.bar : '#cfc4b7' }}
                             aria-hidden="true"
-                            style={{ backgroundColor: rule.enabled ? tone.bar : '#d8cfc4' }}
-                            className="size-2 rounded-full shrink-0"
                           />
-                          <span className="truncate">{rule.label} · {formatDaysIndonesian(rule.days)}</span>
+                          <span className="truncate">
+                            {rule.label} · {formatDaysIndonesian(rule.days)}
+                          </span>
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-2.5 shrink-0">
+                      <div className="schedule-rule-actions">
                         <button
                           type="button"
                           onClick={() => openEditRule(rule)}
                           aria-label={`Ubah jadwal ${rule.label}`}
                           title={`Ubah jadwal ${rule.label}`}
-                          className="w-10 h-10 rounded-[10px] hover:bg-[#faecdc] inline-flex items-center justify-center text-[#755347] hover:text-[#361413] transition-colors"
+                          className="schedule-edit-btn"
                         >
                           <IconPencil className="w-4 h-4" />
                         </button>
@@ -805,9 +809,9 @@ export function AgenticSettingsPage({
                           aria-checked={rule.enabled}
                           aria-label={`Aktifkan jadwal ${rule.label}`}
                           onClick={() => handleToggleRule(rule.id)}
-                          className="lime-switch"
+                          className="warm-switch"
                         >
-                          <span className="lime-switch-thumb" />
+                          <span className="warm-switch-thumb" />
                         </button>
                       </div>
                     </div>
@@ -815,229 +819,64 @@ export function AgenticSettingsPage({
                 })
               )}
 
-              <button
-                type="button"
-                onClick={openAddRule}
-                className="w-full min-h-[52px] text-sm font-bold text-[#821422] hover:bg-[#faf6f0] inline-flex items-center justify-center gap-1.5 transition-colors"
-              >
+              <button type="button" onClick={openAddRule} className="schedule-add-btn">
                 <IconPlus className="w-4 h-4" />
-                Tambah Jadwal
+                <span>Tambah jadwal</span>
               </button>
             </div>
-          </section>
-        </div>
+          </SettingsTray>
 
-        {/* Right column on desktop: Mobile-collapsible cards (always open on lg:) */}
-        <div className="lg:col-span-5 space-y-4">
-          <PaymentRecipient
-            saved={config.payment_notification_phone ?? (isPreviewMode ? '' : undefined)}
-            onSave={onUpdateConfig}
-            botPhone={config.wa_status?.me_phone}
-            open={openPayment}
-            onToggle={() => setOpenPayment((v) => !v)}
-          />
-
-          {/* Card 3: WhatsApp Dapur */}
-          <SettingsCard
-            id="waha-heading"
-            title="WhatsApp Dapur"
-            open={openWa}
-            onToggle={() => setOpenWa((v) => !v)}
-            badge={
-              <span
-                className={`inline-flex items-center gap-1.5 text-xs font-medium ${
-                  waWorking ? 'text-[#2f6849]' : 'text-[#9e1c14]'
-                }`}
-              >
-                <span
-                  className={`size-1.5 rounded-full ${waWorking ? 'bg-[#2f6849]' : 'bg-[#b42318]'}`}
-                  aria-hidden="true"
-                />
-                {waWorking ? 'Terhubung' : 'Belum terhubung'}
-              </span>
-            }
-          >
-            <div className="flex items-center justify-between gap-2">
-              <p className={`text-xs font-semibold ${waWorking ? 'text-[#2f6849]' : 'text-[#821422]'}`}>
-                {waWorking
-                  ? `Aktif · ${config.wa_status?.me_phone || 'Nomor terhubung'}`
-                  : 'Menunggu scan QR atau kode tautan.'}
-              </p>
-              <button
-                type="button"
-                onClick={onRefreshWaStatus}
-                className="min-h-[44px] px-3.5 rounded-xl border border-[#e8ddd0] bg-[#faf6f0] hover:bg-[#faecdc] text-xs font-bold text-[#361413] shrink-0 transition-colors"
-              >
-                Cek Status
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2" role="tablist" aria-label="Metode tautan WhatsApp">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={waTab === 'qr'}
-                onClick={() => setWaTab('qr')}
-                className="px-2 min-h-[44px]"
-              >
-                Scan QR
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={waTab === 'pair'}
-                onClick={() => setWaTab('pair')}
-                className="px-2 min-h-[44px]"
-              >
-                Kode Tautan (HP)
-              </button>
-            </div>
-
-            {waTab === 'qr' ? (
-              <div className="space-y-4">
-                <div className="p-4 rounded-2xl bg-white border border-[#e8ddd0] flex flex-col items-center">
-                  {waQrData ? (
-                    <img
-                      src={`data:${waQrData.mimetype || 'image/png'};base64,${waQrData.data}`}
-                      alt="Kode QR tautan WhatsApp Dapur"
-                      width={208}
-                      height={208}
-                      className="w-[208px] h-[208px]"
-                    />
-                  ) : (
-                    <PreviewQrSvg />
-                  )}
-                  {isPreviewMode && (
-                    <p className="mt-2 text-xs font-medium text-[#755347] text-center">
-                      Pratinjau QR (sambungkan server WA untuk QR aktif)
-                    </p>
-                  )}
-                </div>
-
-                <ol className="space-y-2 text-xs text-[#563127] list-none p-0 m-0">
-                  <li className="flex items-start gap-2.5">
-                    <span className="w-5 h-5 rounded-md bg-[#ffe6bf] text-[#821422] font-extrabold text-xs inline-flex items-center justify-center shrink-0">
-                      1
-                    </span>
-                    <span>Buka aplikasi WhatsApp di ponsel Anda</span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <span className="w-5 h-5 rounded-md bg-[#ffe6bf] text-[#821422] font-extrabold text-xs inline-flex items-center justify-center shrink-0">
-                      2
-                    </span>
-                    <span>Buka Pengaturan lalu pilih Perangkat Tertaut</span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <span className="w-5 h-5 rounded-md bg-[#ffe6bf] text-[#821422] font-extrabold text-xs inline-flex items-center justify-center shrink-0">
-                      3
-                    </span>
-                    <span>Ketuk Tautkan Perangkat dan arahkan kamera ke kode QR</span>
-                  </li>
-                </ol>
-              </div>
-            ) : (
-              <form onSubmit={handlePairSubmit} className="space-y-3">
-                <p className="text-xs text-[#755347]">
-                  Tautkan langsung dari 1 ponsel tanpa kamera dengan kode 8 karakter.
-                </p>
-                <div>
-                  <label htmlFor="wa-pair-phone" className="block text-xs font-bold text-[#563127] mb-1">
-                    Nomor WhatsApp Dapur (628...)
-                  </label>
-                  <input
-                    id="wa-pair-phone"
-                    type="tel"
-                    required
-                    placeholder="0812xxxxxxxx"
-                    value={pairPhone}
-                    onChange={(e) => setPairPhone(e.target.value)}
-                    className="w-full min-h-[46px] px-3.5 rounded-xl border border-[#e0d8cd] text-sm"
-                  />
-                </div>
-                <button type="submit" disabled={pairLoading} className="w-full btn-primary-blue min-h-[44px]">
-                  {pairLoading ? 'Meminta Kode...' : 'Minta Kode Tautan 8 Karakter'}
-                </button>
-
-                {pairError && (
-                  <p className="text-xs font-bold text-[#b42318]" role="alert">
-                    {pairError}
-                  </p>
-                )}
-
-                {pairCode && (
-                  <div className="p-4 rounded-2xl bg-[#faf6f0] border border-[#e8ddd0] text-center space-y-2">
-                    <p className="text-xs font-semibold text-[#755347]">
-                      Masukkan kode ini di WhatsApp (Perangkat Tertaut &gt; Tautkan dengan nomor)
-                    </p>
-                    <p className="text-2xl font-extrabold tracking-[0.14em] text-[#361413] tabular-nums">
-                      {pairCode}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={handleCopyCode}
-                      className="btn-ghost text-xs min-h-[44px]"
-                    >
-                      {pairCopied ? 'Kode Tersalin' : 'Salin Kode Tautan'}
-                    </button>
-                  </div>
-                )}
-              </form>
-            )}
-          </SettingsCard>
-
-          {/* Card 4: Menu Hari Ini & Aturan Dapur */}
-          <SettingsCard
+          {/* Promoted daily operational form: Menu Hari Ini & Aturan Dapur */}
+          <SettingsTray
             id="menu-aturan-heading"
             title="Menu Hari Ini & Aturan Dapur"
+            collapsible
             open={openMenu}
             onToggle={() => setOpenMenu((v) => !v)}
-            badge={
-              menuDirty ? (
-                <span className="text-xs font-semibold text-[#8a4b08]">Belum disimpan</span>
-              ) : menuSaved ? (
-                <span className="text-xs font-semibold text-[#2f6849]">Tersimpan</span>
-              ) : null
-            }
+            meta={menuDirty ? 'Belum disimpan' : menuSaved ? 'Tersimpan' : 'Rujukan bot'}
+            metaTone={menuDirty ? 'warn' : menuSaved ? 'ok' : undefined}
           >
-            <form onSubmit={handleSaveMenuSop} className="space-y-3.5">
-              <p className="text-xs text-[#755347]">
-                Dipakai sebagai rujukan balasan otomatis WhatsApp.
-              </p>
+            <form onSubmit={handleSaveMenuSop} className="settings-tray-card-body">
+              <div className="settings-menu-row">
+                <div>
+                  <label htmlFor="menu-morning" className="settings-field-label">
+                    Menu Makan Pagi
+                  </label>
+                  <input
+                    id="menu-morning"
+                    type="text"
+                    value={menuMorning}
+                    placeholder="Ayam katsu, sayur bening"
+                    onChange={(e) => {
+                      setMenuMorning(e.target.value);
+                      setMenuDirty(true);
+                      setMenuError('');
+                    }}
+                    className="settings-input"
+                  />
+                </div>
 
-              <div>
-                <label htmlFor="menu-morning" className="block text-xs font-bold text-[#563127] mb-1">
-                  Menu Makan Pagi
-                </label>
-                <input
-                  id="menu-morning"
-                  type="text"
-                  value={menuMorning}
-                  onChange={(e) => {
-                    setMenuMorning(e.target.value);
-                    setMenuDirty(true);
-                  }}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-[#e0d8cd] text-sm"
-                />
+                <div>
+                  <label htmlFor="menu-afternoon" className="settings-field-label">
+                    Menu Makan Sore
+                  </label>
+                  <input
+                    id="menu-afternoon"
+                    type="text"
+                    value={menuAfternoon}
+                    placeholder="Rendang telur, capcay"
+                    onChange={(e) => {
+                      setMenuAfternoon(e.target.value);
+                      setMenuDirty(true);
+                      setMenuError('');
+                    }}
+                    className="settings-input"
+                  />
+                </div>
               </div>
 
               <div>
-                <label htmlFor="menu-afternoon" className="block text-xs font-bold text-[#563127] mb-1">
-                  Menu Makan Sore
-                </label>
-                <input
-                  id="menu-afternoon"
-                  type="text"
-                  value={menuAfternoon}
-                  onChange={(e) => {
-                    setMenuAfternoon(e.target.value);
-                    setMenuDirty(true);
-                  }}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-[#e0d8cd] text-sm"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="sop-faq" className="block text-xs font-bold text-[#563127] mb-1">
+                <label htmlFor="sop-faq" className="settings-field-label">
                   Aturan Dapur &amp; Harga Paket
                 </label>
                 <textarea
@@ -1047,31 +886,165 @@ export function AgenticSettingsPage({
                   onChange={(e) => {
                     setSopFaq(e.target.value);
                     setMenuDirty(true);
+                    setMenuError('');
                   }}
-                  className="w-full p-3 rounded-xl border border-[#e0d8cd] text-sm leading-relaxed"
+                  className="settings-textarea"
                 />
               </div>
 
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  type="submit"
-                  disabled={menuSaving || !menuDirty}
-                  className="btn-primary-blue text-sm min-h-[44px]"
-                >
-                  {menuSaving ? 'Menyimpan...' : 'Simpan Menu & Aturan'}
-                </button>
+              {menuError && (
+                <p role="alert" className="text-xs font-bold text-[#b42318]">
+                  {menuError}
+                </p>
+              )}
+
+              <div className="flex items-center justify-end gap-3">
                 {menuSaved && !menuDirty && (
                   <span className="text-xs font-bold text-[#2f6849]" role="status">
                     Tersimpan
                   </span>
                 )}
+                <button
+                  type="submit"
+                  disabled={menuSaving || !menuDirty}
+                  className="btn-primary-blue text-sm min-h-[44px] px-5"
+                >
+                  {menuSaving ? 'Menyimpan…' : 'Simpan Menu'}
+                </button>
               </div>
             </form>
-          </SettingsCard>
+          </SettingsTray>
         </div>
+
+        {/* RIGHT STICKY RAIL: Connection (WhatsApp Dapur) then Alerts (Notifikasi Bayar) */}
+        <aside className="settings-rail settings-enter">
+          <SettingsTray
+            id="waha-heading"
+            title="WhatsApp Dapur"
+            collapsible
+            open={openWa}
+            onToggle={() => setOpenWa((v) => !v)}
+            meta={waWorking ? 'Terhubung' : 'Belum terhubung'}
+            metaTone={waWorking ? 'ok' : 'danger'}
+            alertTone={waWorking ? undefined : 'danger'}
+          >
+            <div className="settings-tray-card-body">
+              <div className="wa-status-row">
+                <p className={`text-xs font-semibold ${waWorking ? 'text-[#2f6849]' : 'text-[#821422]'}`}>
+                  {waWorking
+                    ? `Aktif · ${config.wa_status?.me_phone || 'Nomor terhubung'}`
+                    : 'Pindai QR untuk menautkan bot.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={onRefreshWaStatus}
+                  className="wa-check-btn"
+                >
+                  Cek status
+                </button>
+              </div>
+
+              {waMode === 'qr' ? (
+                <div className="space-y-3">
+                  <div className="wa-qr-box">
+                    {waQrData ? (
+                      <img
+                        src={`data:${waQrData.mimetype || 'image/png'};base64,${waQrData.data}`}
+                        alt="Kode QR tautan WhatsApp Dapur"
+                        width={144}
+                        height={144}
+                        className="wa-qr-svg"
+                      />
+                    ) : (
+                      <PreviewQrSvg />
+                    )}
+                    <p className="text-[11.5px] text-[#735f54] text-center leading-snug">
+                      {isPreviewMode
+                        ? 'Pratinjau QR — sambungkan server WA untuk QR aktif.'
+                        : 'WhatsApp > Perangkat Tertaut > Tautkan Perangkat'}
+                    </p>
+                  </div>
+
+                  <div className="wa-divider">atau</div>
+                  <button
+                    type="button"
+                    onClick={() => setWaMode('pair')}
+                    className="wa-switch-link"
+                  >
+                    Tautkan dengan kode nomor HP
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handlePairSubmit} className="space-y-3">
+                  <p className="text-xs text-[#735f54] leading-relaxed">
+                    Tautkan langsung dari 1 ponsel tanpa kamera dengan kode 8 karakter.
+                  </p>
+                  <div>
+                    <label htmlFor="wa-pair-phone" className="settings-field-label">
+                      Nomor WhatsApp Dapur
+                    </label>
+                    <input
+                      id="wa-pair-phone"
+                      type="tel"
+                      required
+                      placeholder="0812xxxxxxxx"
+                      value={pairPhone}
+                      onChange={(e) => setPairPhone(e.target.value)}
+                      className="settings-input"
+                    />
+                  </div>
+                  <button type="submit" disabled={pairLoading} className="w-full btn-primary-blue text-sm min-h-[44px]">
+                    {pairLoading ? 'Meminta kode…' : 'Minta Kode Tautan'}
+                  </button>
+
+                  {pairError && (
+                    <p className="text-xs font-bold text-[#b42318]" role="alert">
+                      {pairError}
+                    </p>
+                  )}
+
+                  {pairCode && (
+                    <div className="p-3.5 rounded-xl bg-[#faf6f0] border border-[#e8ddd0] text-center space-y-2">
+                      <p className="text-xs text-[#735f54]">
+                        Masukkan kode di WhatsApp &gt; Perangkat Tertaut
+                      </p>
+                      <p className="text-xl font-extrabold tracking-[0.14em] text-[#361413] tabular-nums">
+                        {pairCode}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleCopyCode}
+                        className="btn-ghost text-xs min-h-[40px]"
+                      >
+                        {pairCopied ? 'Kode Tersalin' : 'Salin Kode'}
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="wa-divider">atau</div>
+                  <button
+                    type="button"
+                    onClick={() => setWaMode('qr')}
+                    className="wa-switch-link"
+                  >
+                    Kembali ke Scan QR
+                  </button>
+                </form>
+              )}
+            </div>
+          </SettingsTray>
+
+          <PaymentRecipient
+            saved={config.payment_notification_phone ?? (isPreviewMode ? '' : undefined)}
+            onSave={onUpdateConfig}
+            botPhone={config.wa_status?.me_phone}
+            open={openPayment}
+            onToggle={() => setOpenPayment((v) => !v)}
+          />
+        </aside>
       </div>
 
-      {/* Add / Edit Schedule Rule Modal (with TimeWindowRuler + Fixed Title + Safe Delete) */}
+      {/* Add / Edit Schedule Rule Modal */}
       <Modal
         open={addRuleOpen}
         onClose={() => setAddRuleOpen(false)}
@@ -1080,7 +1053,7 @@ export function AgenticSettingsPage({
       >
         <form onSubmit={handleSaveRule} className="space-y-4">
           <div>
-            <label htmlFor="rule-label" className="block text-xs font-bold text-[#563127] mb-1">
+            <label htmlFor="rule-label" className="settings-field-label">
               Nama Jadwal
             </label>
             <input
@@ -1090,7 +1063,7 @@ export function AgenticSettingsPage({
               placeholder="Contoh: Shift Sore Dapur"
               value={newLabel}
               onChange={(e) => setNewLabel(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-[#e0d8cd] text-sm"
+              className="settings-input"
             />
           </div>
 
@@ -1103,7 +1076,7 @@ export function AgenticSettingsPage({
               const minuteOpts = [...new Set(['00', '15', '30', '45', mm])].sort();
               return (
                 <div key={field.id}>
-                  <label htmlFor={`${field.id}-h`} className="block text-xs font-bold text-[#563127] mb-1">
+                  <label htmlFor={`${field.id}-h`} className="settings-field-label">
                     {field.label}
                   </label>
                   <div className="flex items-center gap-1.5">
@@ -1112,7 +1085,7 @@ export function AgenticSettingsPage({
                       aria-label={`${field.label} jam`}
                       value={hh.padStart(2, '0')}
                       onChange={(e) => field.setValue(`${e.target.value}:${mm.padStart(2, '0')}`)}
-                      className="flex-1 min-h-[44px] px-2.5 rounded-xl border border-[#e2dbd1] bg-white text-sm font-medium tabular-nums"
+                      className="flex-1 min-h-[44px] px-2.5 rounded-xl border border-[#e2d9cd] bg-white text-sm font-medium tabular-nums"
                     >
                       {Array.from({ length: 24 }, (_, h) => {
                         const v = String(h).padStart(2, '0');
@@ -1125,7 +1098,7 @@ export function AgenticSettingsPage({
                       aria-label={`${field.label} menit`}
                       value={mm.padStart(2, '0')}
                       onChange={(e) => field.setValue(`${hh.padStart(2, '0')}:${e.target.value}`)}
-                      className="flex-1 min-h-[44px] px-2.5 rounded-xl border border-[#e2dbd1] bg-white text-sm font-medium tabular-nums"
+                      className="flex-1 min-h-[44px] px-2.5 rounded-xl border border-[#e2d9cd] bg-white text-sm font-medium tabular-nums"
                     >
                       {minuteOpts.map((m) => (
                         <option key={m} value={m}>{m}</option>
@@ -1140,7 +1113,7 @@ export function AgenticSettingsPage({
           <TimeWindowRuler start={newStart} end={newEnd} />
 
           <div>
-            <span className="block text-xs font-bold text-[#563127] mb-2">Hari Berlaku</span>
+            <span className="settings-field-label">Hari Berlaku</span>
             <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5" role="group" aria-label="Hari berlaku">
               {DAYS.map((d) => {
                 const active = newDays.includes(d.key);
@@ -1153,7 +1126,7 @@ export function AgenticSettingsPage({
                     onClick={() => toggleNewDay(d.key)}
                     className={`min-h-[44px] rounded-xl border text-xs font-bold transition-colors ${
                       active
-                        ? 'border-[#491014] bg-[#491014] text-white'
+                        ? 'border-[#361413] bg-[#361413] text-white'
                         : 'border-[#e8ddd0] bg-white text-[#563127] hover:bg-[#faf6f0]'
                     }`}
                   >
@@ -1195,7 +1168,7 @@ export function AgenticSettingsPage({
               <button
                 type="submit"
                 disabled={newDays.length === 0}
-                className="btn-primary-blue min-h-[44px]"
+                className="btn-primary-blue min-h-[44px] px-5"
               >
                 Simpan Jadwal
               </button>
