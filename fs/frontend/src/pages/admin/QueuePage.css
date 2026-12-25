@@ -248,30 +248,6 @@
 }
 
 /* Column 1 — Separated Antrean Trays */
-.queue-rail-body {
-  overflow-y: auto;
-  max-height: calc(100dvh - 180px);
-}
-
-.queue-rail-group-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 14px 7px;
-  font-size: 12px;
-  font-weight: 700;
-  color: #5c473e;
-  background: #f5f5f5;
-  border-bottom: 1px solid #e6e6e6;
-}
-
-.queue-rail-group-head[data-danger="true"] {
-  background: #fdf3f1;
-  color: #9e1c14;
-  border-bottom-color: #f2dcd7;
-}
-
 .queue-rail-list {
   list-style: none;
   margin: 0;
@@ -280,10 +256,6 @@
 
 .queue-rail-list > li + li {
   border-top: 1px solid #e6e6e6;
-}
-
-.queue-rail-list + .queue-rail-group-head {
-  border-top: 1px solid #e5e5e5;
 }
 
 .queue-row-btn {
@@ -561,11 +533,6 @@
 }
 
 /* Column 3 — Split into 2 content-hugging trays (Profil/Alerts + Tindakan/CTA) */
-.hitl-action-scroll {
-  display: flex;
-  flex-direction: column;
-}
-
 .queue-tray-flat {
   padding: 13px 16px 14px;
   gap: 8px;
@@ -655,36 +622,6 @@
 
 .hitl-section + .hitl-section {
   border-top: 1px solid #e6e6e6;
-}
-
-.hitl-section-title {
-  margin: 0 0 8px;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: #5c473e;
-}
-
-.hitl-kv-grid {
-  display: grid;
-  grid-template-columns: 80px minmax(0, 1fr);
-  gap: 6px 10px;
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 1.4;
-}
-
-.hitl-kv-grid dt {
-  color: #5c473e;
-  font-weight: 500;
-}
-
-.hitl-kv-grid dd {
-  margin: 0;
-  color: #361413;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 /* Flatten ReviewAction list cleanly inside Col 3 tray */

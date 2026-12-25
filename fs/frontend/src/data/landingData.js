@@ -52,45 +52,6 @@ export const MENU_SHOWCASE_ITEMS = [
   },
 ];
 
-export const SKIP_FEATURE_TABS = [
-  {
-    id: 'cutoff',
-    label: 'CUT-OFF WIB',
-    headline: 'Batas skip jelas: 00:00 WIB (H-1) untuk Makan Pagi dan 12:00 WIB untuk Makan Sore.',
-    body: 'Selama diajukan sebelum jam cut-off hari yang sama, dapur langsung menyesuaikan jumlah masak. Tidak ada lagi skip yang lupa dicatat di jam sibuk.',
-    ctaLabel: 'ATUR JADWAL MAKAN',
-    ctaHref: '/order',
-    stampType: 'clock',
-  },
-  {
-    id: 'rollover',
-    label: 'ROLLOVER +1 KUOTA',
-    headline: 'Skip 1 sesi berarti +1 jadwal pengganti otomatis di akhir paketmu.',
-    body: 'Kuota tidak pernah hangus. Kalau rencana kuliah berubah sebelum cut-off, klik Batalkan Skip maka porsi kembali dan slot pengganti paling akhir dihapus otomatis.',
-    ctaLabel: 'LIHAT PAKET KUOTA',
-    ctaHref: '#paket',
-    stampType: 'rollover',
-  },
-  {
-    id: 'twodoor',
-    label: 'WEB & WHATSAPP',
-    headline: 'Dua pintu masuk yang saling sinkron: Kalender Web Portal dan Chat WhatsApp.',
-    body: 'Bisa pilih tanggal langsung dari kalender web, atau cukup chat santai ke WhatsApp dapur ("Min besok pagi skip ya") untuk masuk antrean konfirmasi Admin.',
-    ctaLabel: 'BUKA PORTAL MAHASISWA',
-    ctaHref: '/order',
-    stampType: 'channels',
-  },
-  {
-    id: 'allergens',
-    label: '9 PANTANGAN ALERGI',
-    headline: 'Catatan alergi muncul jelas di daftar masak setiap sesi masak.',
-    body: 'Mendukung 9 pantangan alergi utama: udang, telur, kacang, susu, ikan, cumi, kepiting, gluten, dan kedelai, plus catatan bebas seperti wadah terpisah atau tidak pedas.',
-    ctaLabel: 'ATUR PROFIL ALERGI',
-    ctaHref: '/order',
-    stampType: 'allergens',
-  },
-];
-
 export const DELIVERY_CLUSTERS = [
   {
     code: '01',
@@ -107,18 +68,6 @@ export const DELIVERY_CLUSTERS = [
     name: 'Kost Dramaga',
     detail: 'Area Bara, Babakan Raya, dan Dramaga Cantik.',
   },
-];
-
-export const LANDING_ALLERGENS = [
-  'udang',
-  'telur',
-  'kacang',
-  'susu',
-  'ikan',
-  'cumi',
-  'kepiting',
-  'gluten',
-  'kedelai',
 ];
 
 export const LANDING_FAQS = [

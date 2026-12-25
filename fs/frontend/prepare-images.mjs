@@ -15,9 +15,6 @@ asset('public/batik.webp', [640, 1120], 51);
 asset('public/sulur.webp', [780], 56, true);
 asset('src/assets/damask-pattern.jpg', [720], 48);
 asset('src/assets/namirims-logo.png', [216], 83, true);
-for (const name of ['ops-toolbox', 'queue-inbox', 'review-call', 'urgent-chess']) {
-  asset('src/assets/illustrations/' + name + '.png', [300], 72, true);
-}
 for (const name of ['load-empty', 'load-light', 'load-medium', 'load-high', 'load-peak']) {
   asset('src/assets/illustrations/' + name + '.png', [128], 86, true);
 }

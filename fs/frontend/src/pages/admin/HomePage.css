@@ -130,7 +130,7 @@
   gap: 10px;
   grid-template-columns: minmax(0, 1fr);
 }
-.kitchen-bar, .load-heading, .home-day-summary, .load-legend {
+.kitchen-bar, .home-day-summary, .load-legend {
   display: flex;
   align-items: center;
   justify-content: space-between;

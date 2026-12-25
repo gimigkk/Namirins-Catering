@@ -57,19 +57,6 @@ export const INITIAL_CONFIG = {
 
 export const INITIAL_AUDIT_LOGS = [];
 
-export const INITIAL_DS_FORECAST = excel?.forecast || {
-  is_synthetic: false,
-  model_name: 'Data Aktual Excel',
-  date_range: '-',
-  rows: [],
-};
-
-export const INITIAL_DS_SKIP_METRICS = excel?.skip_metrics || {
-  is_synthetic: false,
-  period: '-',
-  rows: [],
-};
-
 const firstCustomer =
   INITIAL_CUSTOMERS.find((c) => c.remaining_quota > 0) || INITIAL_CUSTOMERS[0] || null;
 

@@ -13,45 +13,6 @@ import navSettingsMask from '../assets/illustrations/nav-settings.png';
 // Bespoke inline SVG icon set matching the exact editorial wireframe iconography
 // (R-04: custom kitchen pot/bowl/mug load tiers + functional navigation glyphs)
 
-export function IconHome({ className = 'w-5 h-5' }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M3.5 10.5L12 3.5l8.5 7" />
-      <path d="M5.5 9.5V20a1 1 0 001 1h11a1 1 0 001-1V9.5" />
-      <path d="M9.5 21v-6.5h5V21" />
-    </svg>
-  );
-}
-
-export function IconInbox({ className = 'w-5 h-5' }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3" y="4" width="18" height="16" rx="3" />
-      <path d="M3 13h5l1.5 2.5h5L16 13h5" />
-    </svg>
-  );
-}
-
-export function IconSliders({ className = 'w-5 h-5' }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4 7h16M4 12h16M4 17h16" />
-      <circle cx="9" cy="7" r="2" fill="currentColor" />
-      <circle cx="15" cy="12" r="2" fill="currentColor" />
-      <circle cx="10" cy="17" r="2" fill="currentColor" />
-    </svg>
-  );
-}
-
-export function IconBell({ className = 'w-5 h-5' }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M6.5 9.5a5.5 5.5 0 0111 0c0 4.5 2 6 2 6h-15s2-1.5 2-6z" />
-      <path d="M10 19a2 2 0 004 0" />
-    </svg>
-  );
-}
-
 export function IconArrowLeft({ className = 'w-5 h-5' }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -83,15 +44,6 @@ export function IconCheckCircle({ className = 'w-5 h-5' }) {
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <circle cx="12" cy="12" r="9" />
       <path d="M8.5 12.2l2.3 2.3 4.8-5" />
-    </svg>
-  );
-}
-
-export function IconDoubleCheck({ className = 'w-4 h-4' }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M2 13l4 4L15 8" />
-      <path d="M8.5 13l4 4L21.5 8" />
     </svg>
   );
 }
@@ -144,16 +96,6 @@ export function IconMinus({ className = 'w-4 h-4' }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
       <path d="M5 12h14" />
-    </svg>
-  );
-}
-
-export function IconClipboardList({ className = 'w-5 h-5' }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="5" y="4" width="14" height="17" rx="2.5" />
-      <path d="M9 4.5a2 2 0 012-2h2a2 2 0 012 2v1H9v-1z" />
-      <path d="M9 10h6M9 14h6M9 18h4" />
     </svg>
   );
 }

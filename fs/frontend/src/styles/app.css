@@ -14,13 +14,9 @@
   --blue-soft: #ffe6bf;
   --red: #c42424;
   --red-hover: #a51c1c;
-  --red-soft: #fdecec;
   --lime: #ccf45b;
-  --lime-hover: #bef03f;
   --dark: #491014;
   --dark-hover: #212a38;
-  --emerald: #0f766e;
-  --emerald-soft: #e6f6f4;
   --radius-card: 22px;
   --radius-inner: 16px;
   --radius-control: 12px;
@@ -167,29 +163,6 @@
   border-radius: var(--radius-card);
 }
 
-.transcript-card {
-  color: #ffffff;
-  border-radius: var(--radius-card);
-}
-
-/* Speech bubbles matching wireframe Screens 3 & 4 */
-.bubble-customer {
-  background: #ffffff;
-  color: var(--ink);
-  border-radius: 14px 14px 14px 4px;
-  max-width: 86%;
-  width: fit-content;
-}
-
-.bubble-staff {
-  background: var(--dark);
-  color: #ffffff;
-  border-radius: 14px 14px 4px 14px;
-  max-width: 86%;
-  width: fit-content;
-  margin-left: auto;
-}
-
 /* Floating Bottom Navigation Capsule (Mobile & Tablet) */
 .floating-nav-wrap {
   position: fixed;
@@ -215,15 +188,6 @@
   padding: 6px;
   border-radius: 22px;
   box-shadow: var(--shadow-float);
-}
-
-.admin-highlight {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: inherit;
-  pointer-events: none;
-  opacity: 0;
 }
 
 .desktop-rail button,
@@ -328,40 +292,6 @@
   .rail-nav-btn[aria-current] svg {
     transform: scale(1.12);
   }
-}
-
-/* Custom Toggle Switch (Wireframe Screen 5 Lime Toggle) */
-.lime-switch {
-  position: relative;
-  width: 52px;
-  height: 30px;
-  border-radius: 9999px;
-  border: 1px solid #cbd5e1;
-  background: #dfe5ee;
-  padding: 3px;
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-  transition: background-color 150ms ease, border-color 150ms ease;
-}
-
-.lime-switch[aria-checked="true"] {
-  background: var(--lime);
-  border-color: transparent;
-}
-
-.lime-switch-thumb {
-  width: 22px;
-  height: 22px;
-  border-radius: 9999px;
-  background: #ffffff;
-  box-shadow: 0 1px 3px rgba(17, 24, 39, 0.2);
-  transform: translateX(0);
-  transition: transform 150ms ease;
-}
-
-.lime-switch[aria-checked="true"] .lime-switch-thumb {
-  transform: translateX(22px);
 }
 
 /* Modal / Sheet Backdrop */
@@ -577,7 +507,6 @@ html:has(.drawer[open]) { overflow: hidden; }
 }
 .admin-ui .floating-nav { max-width: 336px; border-radius: 40px; padding: 6px 8px; }
 .admin-ui .floating-nav-btn { flex-direction: row; min-height: 44px; border-radius: 32px; gap: 0; font-size: 13px; font-weight: 600; }
-.admin-ui .draft-actions :is(button, a) { padding-inline: 8px; font-size: 13px; gap: 5px; }
 .admin-ui :is(button, a):focus-visible { outline: 3px solid #337aff; outline-offset: 3px; }
 @media (max-width: 639px) {
   .admin-ui .app-main { padding-inline: clamp(16px, 5.4vw, 24px); padding-top: 22px; }
@@ -602,46 +531,7 @@ html:has(.drawer[open]) { overflow: hidden; }
 
 /* WhatsApp decision form */
 .hitl-review { overflow-wrap: anywhere; }
-.hitl-profile > div:first-child > span:first-child {
-  background: #e9eef5 !important;
-  color: #37485e !important;
-  font-weight: 500;
-  font-size: 14px;
-}
-.hitl-review .transcript-card { padding-inline: 20px; }
-.hitl-messages { font-size: 14px; line-height: 1.38; }
-.hitl-messages > div {
-  position: relative;
-  border-radius: 14px;
-  padding: 9px 12px;
-  white-space: pre-wrap;
-  display: flow-root;
-  max-width: 90%;
-}
-.hitl-messages > div + div { margin-top: 4px; }
-.hitl-messages > div + [data-first="true"] { margin-top: 12px; }
-.hitl-messages [data-first="true"]::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  width: 14px;
-  height: 15px;
-  background: inherit;
-  clip-path: polygon(0 0,100% 0,100% 100%);
-}
-.hitl-messages .bubble-customer[data-first="true"] { border-top-left-radius: 3px; }
-.hitl-messages .bubble-staff[data-first="true"] { border-top-right-radius: 3px; }
-.hitl-messages .bubble-customer::before { left: -7px; }
-.hitl-messages .bubble-staff::before { right: -7px; transform: scaleX(-1); }
-.message-time {
-  float: right;
-  margin: 5px 0 0 12px;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  color: #657184;
-}
-.bubble-staff .message-time { color: #c4ccda; }
-.hitl-select, .hitl-date {
+.hitl-date {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -649,13 +539,13 @@ html:has(.drawer[open]) { overflow: hidden; }
   min-width: 0;
   padding: 0 10px;
   border-radius: 10px;
-  background: #f1f3f6;
+  position: relative;
+  background: white;
+  border: 1px solid var(--border);
   color: var(--ink);
   font-size: 13px;
   font-weight: 500;
 }
-.hitl-select { max-width: 70%; text-overflow: ellipsis; }
-.hitl-date { position: relative; background: white; border: 1px solid var(--border); }
 .hitl-date input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
 .hitl-date input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
 .hitl-date:focus-within { outline: 2px solid var(--blue); }
@@ -663,19 +553,4 @@ html:has(.drawer[open]) { overflow: hidden; }
 .hitl-date input:focus-visible { opacity: 1; background: white; padding-inline: 6px; }
 .hitl-date input:focus-visible::-webkit-calendar-picker-indicator { position: static; width: auto; height: auto; }
 .hitl-review :is(select, textarea):focus-visible { outline: 2px solid var(--blue); }
-.hitl-impact > div { padding-block: 12px; font-size: 13px; }
-.hitl-impact > div > span:first-child { font-weight: 400; }
-.hitl-impact > div > span:last-child { text-align: right; }
-.hitl-review .draft-actions { scroll-margin-bottom: 110px; }
-@media (max-width: 359px) {
-  .hitl-review .draft-actions :is(a, button) { font-size: 12px; padding-inline: 5px; }
-  .hitl-review .draft-actions svg { width: 16px; }
-  .hitl-review .hitl-select { max-width: 65%; }
-  .hitl-review .hitl-impact > div { flex-wrap: wrap; gap: 4px; }
-  .hitl-review .hitl-impact > div > span:last-child { margin-left: auto; }
-}
 .hitl-review :is(button, input, select, textarea) { scroll-margin-block: 16px 110px; }
-@media (min-width: 1024px) {
-  .hitl-review .hitl-messages { max-height: 50dvh; overflow: auto; margin-inline: -10px; padding-inline: 10px; }
-  .hitl-review .hitl-impact > div { font-size: 14px; }
-}

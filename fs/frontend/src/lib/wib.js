@@ -145,12 +145,3 @@ export function isSlotPastCutoff(dateIso, session, now = new Date(), referenceTo
   if (session === 'afternoon') return mins >= AFTERNOON_CUTOFF_MIN;
   return mins >= MORNING_CUTOFF_MIN;
 }
-
-export function nextWeekdayIso(dateIso) {
-  const base = dateIso || todayWibIso();
-  const d = new Date(`${base}T00:00:00Z`);
-  if (Number.isNaN(d.getTime())) return todayWibIso();
-  d.setUTCDate(d.getUTCDate() + 1);
-  if (d.getUTCDay() === 0) d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString().slice(0, 10);
-}
