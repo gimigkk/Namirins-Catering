@@ -14,7 +14,7 @@ import { PREVIEW_TODAY_ISO, nowWibMinutes, todayWibIso } from '../../lib/wib.js'
 const STATUS_OPTIONS = [
   { value: 'SCHEDULED', label: 'Dimasak', hint: 'Masuk daftar masak & antar' },
   { value: 'DELIVERED', label: 'Terkirim', hint: 'Sudah diterima pelanggan' },
-  { value: 'SKIPPED', label: 'Skip', hint: 'Dilewati pada sesi ini' },
+  { value: 'SKIPPED', label: 'Skip', hint: 'Dilewati, diganti di akhir jadwal' },
   { value: 'CANCELLED', label: 'Batal', hint: 'Dibatalkan manual oleh admin' },
 ];
 

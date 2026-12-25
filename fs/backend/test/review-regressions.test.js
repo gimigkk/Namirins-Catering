@@ -46,6 +46,38 @@ test('putting back the last cancelled meal reopens the order, so the student can
   assert.equal(await status(), 'CANCELLED', 'a cancelled order must never come back through a meal');
 });
 
+test('a meal skipped by the admin gets one replacement, and every way back takes exactly that one away', async () => {
+  const { customer, sub, meals: [first, second] } = await student([3, 4]);
+  const patch = (id, status) => call('PATCH', `/api/v1/admin/deliveries/${id}`, { as: admin, body: { status } });
+  const plan = async () => (await deliveriesOf(db, { sub })).map(({ status }) => status);
+  const undo = [
+    () => patch(first.id, 'SCHEDULED'),
+    () => call('DELETE', `/api/v1/student/skips/${first.id}`, { as: customer }),
+  ];
+  for (const back of undo) {
+    assert.equal((await patch(first.id, 'SKIPPED')).status, 200);
+    assert.equal((await patch(first.id, 'SKIPPED')).status, 200, 'saying it twice');
+    assert.deepEqual(await plan(), ['SKIPPED', 'SCHEDULED', 'SCHEDULED']);
+    assert.equal((await back()).status, 200);
+    assert.deepEqual(await plan(), ['SCHEDULED', 'SCHEDULED'], 'the student paid for two meals');
+  }
+  assert.equal((await call('POST', '/api/v1/student/skips', { as: customer, body: { delivery_id: first.id } })).status, 200);
+  assert.equal((await patch(first.id, 'SCHEDULED')).status, 200);
+  assert.deepEqual(await plan(), ['SCHEDULED', 'SCHEDULED'], 'no free meal when the admin takes back the skip of a student');
+
+  // The last meal was marked as delivered by mistake: its replacement opens the order again.
+  await patch(first.id, 'DELIVERED');
+  await patch(second.id, 'DELIVERED');
+  await patch(second.id, 'SKIPPED');
+  assert.deepEqual(await plan(), ['DELIVERED', 'SKIPPED', 'SCHEDULED']);
+  assert.equal((await db.query('SELECT status FROM subscriptions WHERE id = $1', [sub.id])).rows[0].status, 'ACTIVE');
+
+  // Once the replacement was eaten, the skipped meal cannot come back.
+  await patch((await deliveriesOf(db, { sub }))[2].id, 'DELIVERED');
+  assertErrorEnvelope(await patch(second.id, 'SCHEDULED'), 409, 'NO_SCHEDULED_TAIL');
+  assert.deepEqual(await plan(), ['DELIVERED', 'SKIPPED', 'DELIVERED']);
+});
+
 test('rejecting a draft keeps a message that arrived after it, so it still reaches the review', async () => {
   const chat = newChat((await makeUser(db)).phone);
   const first = await say(chat, 'skip besok ya');

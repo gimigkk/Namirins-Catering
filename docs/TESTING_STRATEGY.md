@@ -54,7 +54,7 @@ Every route also returns `400` for malformed JSON, `413` above 32 KiB (3 MiB for
 | `POST /api/v1/admin/hitl/:id/reject` | 200 | 400 | 404, 409 |
 | `POST /api/v1/admin/hitl/:id/link-customer` | 200 | 400 | 404, 409 |
 | `GET /api/v1/admin/manifest` | 200 | 400 | |
-| `PATCH /api/v1/admin/deliveries/:id` | 200 | 400 | 404, 409 `DELIVERY_SLOT_CONFLICT` |
+| `PATCH /api/v1/admin/deliveries/:id` | 200 | 400 | 404, 409 `DELIVERY_SLOT_CONFLICT` or `NO_SCHEDULED_TAIL` |
 | `POST /api/v1/admin/deliveries/finalize-session` | 200 | 400 | |
 | `GET /api/v1/admin/subscriptions` | 200 | | |
 | `GET /api/v1/admin/subscriptions/:id/proof` | 200 | | 404 |
@@ -101,7 +101,7 @@ Every route also returns `400` for malformed JSON, `413` above 32 KiB (3 MiB for
 | :--- | :--- | :--- |
 | Subscription | `PENDING_PAYMENT` → `ACTIVE` (approve) or `CANCELLED` (reject, student cancel). `ACTIVE` → `EXHAUSTED` at zero `SCHEDULED` meals, and back when an admin reschedules one of its meals. There is no `REJECTED` status. | Customer lock, then row lock |
 | Payment | `UNPAID` → `SUBMITTED` → `VERIFIED` or `REJECTED`. `REJECTED` → `SUBMITTED` when re-upload is allowed. | Subscription row lock |
-| Delivery | `SCHEDULED` ⇄ `SKIPPED` before cutoff, moving one tail meal. `SCHEDULED` → `DELIVERED` by finalize or midnight. Admin override sets any status. `CANCELLED` frees the slot. | Customer lock and `uq_deliveries_active_slot` |
+| Delivery | `SCHEDULED` ⇄ `SKIPPED` before cutoff, moving one tail meal. An admin may do the same after the cutoff. `SCHEDULED` → `DELIVERED` by finalize or midnight. Admin override sets any status. `CANCELLED` frees the slot. | Customer lock and `uq_deliveries_active_slot` |
 | HITL draft | Open (`DRAFT_PENDING`, `PROCESSING_DEGRADED`) → `APPROVED` or `REJECTED`. Every ingest or link raises `version`. Stale or replayed ingest changes nothing. | Chat lock, `expected_version`, `last_turn_id` |
 | Outbox | `PENDING` → `SENT`, or retry after 30 s doubling to 1 h, then `FAILED` at attempt 8. Held chats wait. | `FOR UPDATE SKIP LOCKED` |
 | Snapshot job | `QUEUED` → `SUCCEEDED`, or `RETRY_WAIT` every 30 min | `SKIP LOCKED`, unique version |
@@ -123,13 +123,12 @@ Found by running the Blueprint DDL and the migrations side by side (`tests/integ
 | Outbox polls every 2 s | 5 s | Replies start up to 3 s later |
 | `infra/Dockerfile.caddy`, `infra/backup_pg.sh` | `infra/Dockerfile`, `scripts/backup-db.sh` | |
 | Private repository | Public on GitHub | Playbook compliance |
-| `PATCH /admin/deliveries/:id` may set any status | The Blueprint does not say what happens to the replacement meal. An admin's skip adds none, yet the student's undo removes the last meal as if it had | **The student loses a paid meal.** The reverse, an admin restoring a meal the student skipped, leaves a free one. Skipping the last meal by hand leaves an `ACTIVE` order without meals |
 | `pending-episodes` is read once, at `ae-api` start | Works as written. `ae-api` repeats lost requests itself, but gives up after about 30 s | After a longer fs-api outage a message waits for the customer's next one, or for a restart of `ae-api` |
 | A WhatsApp send that takes over 4.2 s has an unknown outcome | It counts as failed and is sent again, up to 8 times | A customer can get a message twice when WAHA is very slow. Not sending again would risk losing it instead |
 | Nothing about sessions after a password reset | Existing sessions stay valid for up to 7 days | A reset does not lock out someone who is already signed in |
 | `otp/request` allows 10 requests per 15 min per IP, proof upload 20 | Works as written, but a whole dormitory can share one public IP | An evening rush can lock out new students on dorm Wi-Fi |
 
-One Blueprint sentence was changed together with its fix and needs the same sign-off: a password reset no longer waits for the WhatsApp send, because the waiting time revealed which numbers have an account.
+Two Blueprint passages were changed together with their fixes and need the same sign-off: an admin's skip now adds a replacement meal like a student's, and a password reset no longer waits for the WhatsApp send, because the waiting time revealed which numbers have an account.
 
 ## 6. What testing cannot prevent
 

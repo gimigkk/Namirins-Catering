@@ -147,9 +147,9 @@ test('PATCH /admin/deliveries/:id sets ADMIN_MANUAL, exhausts on terminal status
   assert.deepEqual(await response.json(), { delivery: updated });
   assert.equal(calls.clientQueries[0].text,'BEGIN');
   assert.match(calls.clientQueries[2].text,/pg_advisory_xact_lock/);
-  assert.match(calls.clientQueries[3].text, /source = 'ADMIN_MANUAL'/);
-  assert.deepEqual(calls.clientQueries[3].params, ['7', 'DELIVERED']);
-  assert.equal(calls.clientQueries[4].text,'COMMIT');
+  assert.match(calls.clientQueries[4].text, /source = 'ADMIN_MANUAL'/);
+  assert.deepEqual(calls.clientQueries[4].params, ['7', 'DELIVERED']);
+  assert.equal(calls.clientQueries[5].text,'COMMIT');
   assert.equal(calls.releases, 1);
   assert.deepEqual(exhausted, [{ client, subscriptionId: 'sub-1' }]);
   assert.equal(sse.events.length, 1);
@@ -181,7 +181,7 @@ test('PATCH /admin/deliveries/:id does not exhaust on non-terminal statuses', as
   });
   assert.equal(response.status, 200);
   assert.equal(exhausted.length, 0);
-  assert.equal(calls.clientQueries[3].params[1], 'SKIPPED');
+  assert.equal(calls.clientQueries[4].params[1], 'SKIPPED');
   assert.equal(sse.events.length, 1);
 });
 

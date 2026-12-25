@@ -62,6 +62,23 @@ export async function appendMeals(client, {
   return result.rowCount;
 }
 
+/** Every skipped meal has one replacement at the end of its order. Call before the skipped meal gets another status. */
+export async function removeReplacement(client, target) {
+  const { rows: [tail] } = await client.query(`
+    SELECT id FROM catering_deliveries
+    WHERE subscription_id = $1 AND status = 'SCHEDULED'
+      AND (delivery_date > $2 OR (delivery_date = $2 AND session = 'afternoon' AND $3 = 'morning'))
+    ORDER BY delivery_date DESC, (session = 'afternoon') DESC
+    LIMIT 1 FOR UPDATE
+  `, [target.subscription_id, target.delivery_date, target.session]);
+  if (!tail || String(tail.id) === String(target.id)) {
+    throw Object.assign(new Error('Tidak ada jadwal pengganti yang dapat dibatalkan.'), {
+      status: 409, code: 'NO_SCHEDULED_TAIL', details: {},
+    });
+  }
+  await client.query('DELETE FROM catering_deliveries WHERE id = $1', [tail.id]);
+}
+
 export async function scheduleSubscriptionDeliveries(client, {
   subscriptionId, customerId, packageRow, startDate, source = 'SYSTEM',
 }) {

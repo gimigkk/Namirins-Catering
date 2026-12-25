@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import express from 'express';
 import { enqueuePaymentNotice } from '../services/payment-notice.js';
 import Joi from 'joi';
-import { appendMeals, getRemainingQuota, inTransaction, lockCustomer } from '../services/deliveries.js';
+import { appendMeals, getRemainingQuota, inTransaction, lockCustomer, removeReplacement } from '../services/deliveries.js';
 import { createIpLimiter } from '../services/otp.js';
 import {
   ALLOWED_PROOF_MIMES,
@@ -152,20 +152,6 @@ function validate(schema, body) {
   return value;
 }
 
-async function removeTail(client, customerId, target) {
-  const { rows: [tail] } = await client.query(`
-    SELECT id FROM catering_deliveries
-    WHERE customer_id = $1 AND subscription_id = $2 AND status = 'SCHEDULED'
-      AND (delivery_date > $3 OR (delivery_date = $3 AND session = 'afternoon' AND $4 = 'morning'))
-    ORDER BY delivery_date DESC, (session = 'afternoon') DESC
-    LIMIT 1 FOR UPDATE
-  `, [customerId, target.subscription_id, target.delivery_date, target.session]);
-  if (!tail || String(tail.id) === String(target.id)) {
-    throw failure(409, 'NO_SCHEDULED_TAIL', 'Tidak ada jadwal pengganti yang dapat dibatalkan.');
-  }
-  await client.query('DELETE FROM catering_deliveries WHERE id = $1', [tail.id]);
-}
-
 async function changeSkip(client, customerId, id, cancel, now) {
   await lockCustomer(client, customerId);
   const { rows: [target] } = await client.query(`
@@ -186,7 +172,7 @@ async function changeSkip(client, customerId, id, cancel, now) {
       `Batas waktu skip makan ${morning ? 'pagi (00:00 WIB)' : 'sore (12:00 WIB)'} sudah terlewat.`);
   }
 
-  if (cancel) await removeTail(client, customerId, target);
+  if (cancel) await removeReplacement(client, target);
   const { rows: [delivery] } = await client.query(`
     UPDATE catering_deliveries SET status = $2, source = 'WEB_PORTAL', updated_at = NOW()
     WHERE id = $1 RETURNING id, subscription_id, delivery_date::text AS delivery_date, session, status, source

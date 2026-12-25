@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
-import { finalizeSession, markExhaustedIfDone, lockCustomer } from '../services/deliveries.js';
+import { appendMeals, finalizeSession, markExhaustedIfDone, lockCustomer, removeReplacement } from '../services/deliveries.js';
 import { isCalendarDate, todayWib } from '../services/wib.js';
 
 const STATUSES = new Set(['SCHEDULED', 'SKIPPED', 'DELIVERED', 'CANCELLED']);
@@ -65,6 +65,13 @@ export function createAdminManifestRouter({
       const {rows:[target]}=await client.query('SELECT customer_id FROM catering_deliveries WHERE id=$1',[id]);
       if(!target)throw requestError(404,'DELIVERY_NOT_FOUND','Pengantaran tidak ditemukan.');
       await lockCustomer(client,target.customer_id);
+      const { rows: [before] } = await client.query(
+        `SELECT d.id, d.status, d.subscription_id, d.delivery_date::text AS delivery_date, d.session, p.delivery_days, p.sessions_allowed
+           FROM catering_deliveries d JOIN subscriptions s ON s.id = d.subscription_id JOIN packages p ON p.id = s.package_id
+          WHERE d.id = $1 AND s.status IN ('ACTIVE', 'EXHAUSTED')`,
+        [id],
+      );
+      if (before?.status === 'SKIPPED' && status !== 'SKIPPED') await removeReplacement(client, before);
       const { rows: [delivery] } = await client.query(
         `UPDATE catering_deliveries
             SET status = $2, source = 'ADMIN_MANUAL', updated_at = NOW()
@@ -77,10 +84,16 @@ export function createAdminManifestRouter({
       if (!delivery) {
         throw requestError(404, 'DELIVERY_NOT_FOUND', 'Pengantaran tidak ditemukan.');
       }
+      if (before && status === 'SKIPPED' && before.status !== 'SKIPPED') {
+        await appendMeals(client, {
+          subscriptionId: before.subscription_id, customerId: target.customer_id, packageRow: before,
+          startDate: before.delivery_date, afterSession: before.session, source: 'ADMIN_MANUAL', count: 1,
+        });
+      }
       if (status === 'DELIVERED' || status === 'CANCELLED') {
         await deliveries.markExhaustedIfDone(client, delivery.subscription_id);
-      } else if (status === 'SCHEDULED') {
-        // Undoing a mistake on the last meal. Without this the student cannot see the order or skip the meal.
+      } else {
+        // The order has a meal to come again. Without this the student cannot see the order or skip the meal.
         await client.query("UPDATE subscriptions SET status = 'ACTIVE' WHERE id = $1 AND status = 'EXHAUSTED'", [delivery.subscription_id]);
       }
       await client.query('COMMIT');

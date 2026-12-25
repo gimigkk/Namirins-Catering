@@ -65,10 +65,13 @@ class Model {
     meal.status = 'SKIPPED';
     this.append(this.sub(meal), 1, this.lastOf(meal.who, meal.n, 'SCHEDULED'));
   }
-  removeTail(meal, code, kept = []) {
+  dropTail(meal, code, kept = []) {
     const tail = this.meals.filter((other) => other.sub === meal.sub && other.status === 'SCHEDULED').sort((a, b) => b.n - a.n)[0];
     if (!tail || tail.n <= meal.n || kept.includes(tail)) refuse(code);
     this.meals.splice(this.meals.indexOf(tail), 1);
+  }
+  removeTail(meal, code, kept) {
+    this.dropTail(meal, code, kept);
     meal.status = 'SCHEDULED';
   }
   undo(meal) {
@@ -79,11 +82,15 @@ class Model {
   }
   edit(meal, status) {
     if (status !== 'CANCELLED' && this.of(meal.who, 'SCHEDULED', 'SKIPPED', 'DELIVERED').some((other) => other !== meal && other.n === meal.n)) refuse('DELIVERY_SLOT_CONFLICT');
-    const counts = (value) => (value === 'SCHEDULED' || value === 'DELIVERED' ? 1 : 0);
+    // A cancelled meal is lost. Any other is owed: itself, or its one replacement while it is skipped.
     const sub = this.sub(meal);
-    sub.owed += counts(status) - counts(meal.status);
+    const before = meal.status;
+    if (before === 'SKIPPED' && status !== 'SKIPPED') this.dropTail(meal, 'NO_SCHEDULED_TAIL');
+    sub.owed += Number(status !== 'CANCELLED') - Number(before !== 'CANCELLED');
     meal.status = status;
-    if (status === 'CANCELLED' || status === 'DELIVERED') this.close(sub);
+    if (status === 'SKIPPED' && before !== 'SKIPPED') this.append(sub, 1, this.lastOf(meal.who, meal.n, 'SCHEDULED'));
+    sub.status = 'ACTIVE';
+    this.close(sub);
   }
   serve(match) {
     const served = this.meals.filter((meal) => meal.status === 'SCHEDULED' && match(meal));
@@ -190,13 +197,8 @@ function choose(random, model) {
     const refilled = mine.find((item) => item.status === 'CANCELLED' && mine.some((other) => other.n === item.n && other.status !== 'CANCELLED'));
     const meal = refilled ?? random.pick(mine);
     const status = refilled ? 'DELIVERED' : random.pick(['CANCELLED', 'DELIVERED', 'SCHEDULED', 'SKIPPED']);
-    const others = mine.some((other) => other !== meal && other.sub === meal.sub && other.status === 'SCHEDULED');
-    // The contract does not say what an override does to a subscription's status when it adds a meal to a closed
-    // subscription or skips the last one, so those two edits stay out of the model.
-    if (!((status === 'SCHEDULED' && model.sub(meal).status !== 'ACTIVE') || (status === 'SKIPPED' && !others))) {
-      return [`admin sets ${show(meal.n)} ${meal.status} -> ${status}`, () => call('PATCH', `/api/v1/admin/deliveries/${meal.id}`, { as: admin, body: { status } }),
-        (next) => next.edit(next.meals.find((item) => item.id === meal.id), status)];
-    }
+    return [`admin sets ${show(meal.n)} ${meal.status} -> ${status}`, () => call('PATCH', `/api/v1/admin/deliveries/${meal.id}`, { as: admin, body: { status } }),
+      (next) => next.edit(next.meals.find((item) => item.id === meal.id), status)];
   }
   if (kind < 0.72) {
     const { n } = favour('SCHEDULED');
