@@ -1,105 +1,26 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, ChevronDown, ClipboardList, FileText, MapPin, Search, Sun, Sunset } from 'lucide-react';
+import { ChevronDown, ClipboardList, FileText, MapPin, Search, Sun, Sunset } from 'lucide-react';
 import './ManifestPage.css';
 import { AdminHeader } from '../AdminHeader.jsx';
 import { Avatar } from '../../../components/Avatar.jsx';
 import { DietaryBadges } from '../../../components/DietaryBadges.jsx';
-import { Modal } from '../../../components/Modal.jsx';
 import { Panel } from '../../../components/Panel.jsx';
 import { SegmentedControl } from '../../../components/SegmentedControl.jsx';
-import {
-  IconChevronRight,
-  IconCopy,
-  IconWhatsApp,
-} from '../../../components/Icons.jsx';
+import { IconChevronRight, IconCopy, IconWhatsApp } from '../../../components/Icons.jsx';
 import { PREVIEW_TODAY_ISO, nowWibMinutes, todayWibIso } from '../../../lib/wib.js';
-
-const STATUS_OPTIONS = [
-  { value: 'SCHEDULED', label: 'Dimasak', hint: 'Masuk daftar masak & antar' },
-  { value: 'DELIVERED', label: 'Terkirim', hint: 'Sudah diterima pelanggan' },
-  { value: 'SKIPPED', label: 'Skip', hint: 'Dilewati, diganti di akhir jadwal' },
-  { value: 'CANCELLED', label: 'Batal', hint: 'Dibatalkan manual oleh admin' },
-];
-
-const STATUS_LABELS = {
-  SCHEDULED: 'Dimasak',
-  DELIVERED: 'Terkirim',
-  SKIPPED: 'Skip',
-  CANCELLED: 'Batal',
-};
-
-const SOURCE_LABELS = {
-  SYSTEM: 'Sistem',
-  WEB_PORTAL: 'Portal Mahasiswa',
-  HITL_WA: 'Antrean WhatsApp',
-  ADMIN_MANUAL: 'Ubah manual Admin',
-};
-
-function defaultSessionForNow() {
-  return nowWibMinutes() < 10 * 60 ? 'morning' : 'afternoon';
-}
-
-function formatCompactDate(dateIso) {
-  if (!dateIso) return 'Tgl';
-  const parsed = new Date(`${dateIso}T00:00:00Z`);
-  if (Number.isNaN(parsed.getTime())) return dateIso;
-  return new Intl.DateTimeFormat('id-ID', {
-    day: 'numeric',
-    month: 'short',
-    timeZone: 'Asia/Jakarta',
-  }).format(parsed);
-}
-
-function formatShortDate(dateIso) {
-  if (!dateIso) return 'Pilih tanggal';
-  const parsed = new Date(`${dateIso}T00:00:00Z`);
-  if (Number.isNaN(parsed.getTime())) return dateIso;
-  return new Intl.DateTimeFormat('id-ID', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'Asia/Jakarta',
-  }).format(parsed);
-}
-
-function shiftIsoDate(dateIso, deltaDays) {
-  const base = dateIso || todayWibIso();
-  const parsed = new Date(`${base}T00:00:00Z`);
-  if (Number.isNaN(parsed.getTime())) return base;
-  parsed.setUTCDate(parsed.getUTCDate() + deltaDays);
-  return parsed.toISOString().slice(0, 10);
-}
-
-function hasSpecialNote(row) {
-  return (row.allergens?.length || 0) > 0 || Boolean(row.dietary_notes?.trim());
-}
-
-function formatDietarySummary(row) {
-  const parts = [];
-  if (row.allergens?.length) parts.push(`Alergi: ${row.allergens.join(', ')}`);
-  if (row.dietary_notes?.trim()) parts.push(row.dietary_notes.trim());
-  return parts.join(', ');
-}
-
-function buildShareText(date, session, rows) {
-  const sessionLabel = session === 'morning' ? 'PAGI' : 'SORE';
-  const lines = [
-    `*DAFTAR MASAK NAMIRIMS (${date})*`,
-    `Sesi: ${sessionLabel}, Total Dimasak: ${rows.length} porsi`,
-    '',
-  ];
-  rows.forEach((r, idx) => {
-    const notes = [
-      r.allergens?.length ? `ALERGI: ${r.allergens.join(', ')}` : '',
-      r.dietary_notes?.trim() || '',
-    ]
-      .filter(Boolean)
-      .join(', ');
-    lines.push(`${idx + 1}. ${r.full_name} (${r.room_detail})${notes ? ` — [${notes}]` : ''}`);
-  });
-  return lines.join('\n').trim();
-}
+import {
+  STATUS_LABELS,
+  buildShareText,
+  defaultSessionForNow,
+  formatCompactDate,
+  formatDietarySummary,
+  formatShortDate,
+  hasSpecialNote,
+  shiftIsoDate,
+} from './manifestUtils.js';
+import { UrgentAllergenCard } from './UrgentAllergenCard.jsx';
+import { ManifestRail } from './ManifestRail.jsx';
+import { ManifestModals } from './ManifestModals.jsx';
 
 function IconChevronLeft({ className = 'w-4 h-4' }) {
   return (
@@ -379,70 +300,6 @@ export function ManifestPage({
     ? <Sun className="w-4 h-4 shrink-0" aria-hidden="true" />
     : <Sunset className="w-4 h-4 shrink-0" aria-hidden="true" />;
 
-  function renderUrgentCard() {
-    if (activeSafetyRows.length === 0) return null;
-    const primary = activeSafetyRows[0];
-    const safetyBuildingCount = new Set(
-      activeSafetyRows.map((r) => r.dorm_cluster?.trim() || 'Tanpa gedung'),
-    ).size;
-    const title = activeSafetyRows.length === 1
-      ? formatDietarySummary(primary)
-      : `${activeSafetyRows.length} porsi perlu perhatian`;
-    const desc = activeSafetyRows.length === 1
-      ? `${primary.full_name} (${primary.room_detail}) — pastikan bahan terpisah saat memasak.`
-      : activeSafetyRows
-          .slice(0, 2)
-          .map((r) => `${r.full_name} (${r.room_detail}): ${formatDietarySummary(r)}`)
-          .join(' · ')
-          + (activeSafetyRows.length > 2 ? ` +${activeSafetyRows.length - 2} lainnya` : '');
-
-    return (
-      <Panel
-        tone="danger"
-        ariaLabel="Perhatian alergi dan pantangan"
-        bodyPad="sm"
-        bodyClassName="gap-2"
-        footer={
-          <div className="manifest-urgent-meta">
-            <span className="manifest-urgent-counters">
-              <span className="manifest-urgent-counter" title={`${allergenOrderCount} alergi`}>
-                <AlertTriangle className="w-3.5 h-3.5 text-[#b42318]" aria-hidden="true" />
-                {allergenOrderCount}
-              </span>
-              <span className="manifest-urgent-counter" title={`${Math.max(0, noteOnlyCount)} catatan`}>
-                <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-                {Math.max(0, noteOnlyCount)}
-              </span>
-              <span className="manifest-urgent-counter" title={`${safetyBuildingCount} gedung`}>
-                <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
-                {safetyBuildingCount}
-              </span>
-            </span>
-            <span>{formatCompactDate(date)}</span>
-          </div>
-        }
-      >
-        <p className="manifest-urgent-title">{title}</p>
-        <p className="manifest-urgent-desc">{desc}</p>
-        <div className="manifest-urgent-foot-inner">
-          <div className="manifest-avatar-stack">
-            {activeSafetyRows.slice(0, 4).map((row) => (
-              <Avatar key={row.id} name={row.full_name} size="sm" />
-            ))}
-          </div>
-          <button
-            type="button"
-            onClick={() => openRowSheet(primary.id)}
-            className="manifest-urgent-btn"
-          >
-            <span>{allergenOrderCount > 0 ? 'Wajib cek' : 'Lihat'}</span>
-            <IconChevronRight className="w-3.5 h-3.5 text-[#7c534c]" />
-          </button>
-        </div>
-      </Panel>
-    );
-  }
-
   return (
     <div className="manifest-page">
       <div className="manifest-top">
@@ -546,7 +403,7 @@ export function ManifestPage({
           {/* Group 2 (Mobile): Expanded 2-layer glassy red-tinted allergen card (matches desktop rail) */}
           {activeSafetyRows.length > 0 && (
             <div className="manifest-urgent-mobile">
-              {renderUrgentCard()}
+              <UrgentAllergenCard activeSafetyRows={activeSafetyRows} allergenOrderCount={allergenOrderCount} onOpenRow={openRowSheet} />
             </div>
           )}
 
@@ -798,268 +655,50 @@ export function ManifestPage({
           </div>
         </div>
         {/* RIGHT STICKY RAIL (Desktop >= 1024px): Urgent Allergen Card + HIDDENFOLK Receipt & Overlapping Action Dock */}
-        <aside className="manifest-rail-col manifest-enter" aria-label="Ringkasan dan tindakan dapur">
-          {renderUrgentCard()}
-
-          <Panel
-            as="div"
-            ariaLabel="Ringkasan porsi dapur"
-            bodyClassName="manifest-receipt-slip"
-            footer={
-              <div className="manifest-receipt-actions">
-                <a
-                  href={visibleScheduled.length === 0 ? undefined : shareWaHref}
-                  target={visibleScheduled.length === 0 ? undefined : '_blank'}
-                  rel={visibleScheduled.length === 0 ? undefined : 'noreferrer'}
-                  aria-disabled={visibleScheduled.length === 0 ? 'true' : undefined}
-                  onClick={(e) => {
-                    if (visibleScheduled.length === 0) e.preventDefault();
-                  }}
-                  className="btn-dark-pill no-underline text-xs min-h-[42px] px-3"
-                >
-                  <IconWhatsApp className="w-4 h-4 shrink-0" />
-                  <span className="whitespace-nowrap">Kirim ke WA</span>
-                </a>
-
-                <button
-                  type="button"
-                  disabled={finalizing || scheduledRows.length === 0}
-                  onClick={() => setConfirmOpen(true)}
-                  className="btn-primary-blue text-xs min-h-[42px] px-3"
-                >
-                  <span className="truncate">
-                    {finalizing
-                      ? 'Memproses...'
-                      : sessionCompleted
-                        ? 'Selesai'
-                        : 'Selesaikan'}
-                  </span>
-                </button>
-              </div>
-            }
-          >
-              <div className="manifest-receipt-brand">
-                <strong>NAMIRIMS DAPUR</strong>
-                <span>
-                  Sesi {sessionLabel} · {formatShortDate(date)}
-                </span>
-              </div>
-              <div className="manifest-receipt-rule" />
-              {buildingStats.length > 0 ? (
-                <div className="manifest-leader-list" role="group" aria-label="Filter gedung">
-                  {buildingStats.map(({ name, count, hasAllergen }) => {
-                    const active = clusterFilter === name;
-                    return (
-                      <button
-                        key={name}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setClusterFilter(active ? 'ALL' : name)}
-                        className="manifest-leader-row"
-                      >
-                        <span className="inline-flex items-center gap-1.5 shrink-0">
-                          <span>Gedung {name}</span>
-                          {hasAllergen && (
-                            <span
-                              className="manifest-leader-dot"
-                              title="Ada alergi"
-                              aria-label="Ada alergi"
-                            />
-                          )}
-                        </span>
-                        <span className="manifest-leader-dots" aria-hidden="true" />
-                        <strong>{count}</strong>
-                      </button>
-                    );
-                  })}
-                  {skippedRows.length > 0 && (
-                    <div className="manifest-leader-row text-[#8a4b08]">
-                      <span>Skip</span>
-                      <span className="manifest-leader-dots" aria-hidden="true" />
-                      <strong>{skippedRows.length}</strong>
-                    </div>
-                  )}
-                  {allergenOrderCount > 0 && (
-                    <div className="manifest-leader-row text-[#9e1c14]">
-                      <span>Perhatian alergi</span>
-                      <span className="manifest-leader-dots" aria-hidden="true" />
-                      <strong>{allergenOrderCount}</strong>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <p className="text-xs text-[#826f65] text-center m-0">
-                  Tidak ada porsi tersisa untuk dimasak.
-                </p>
-              )}
-              <div className="manifest-receipt-rule" />
-              <div className="manifest-receipt-total">
-                <span>Total dimasak</span>
-                <span>{scheduledRows.length} porsi</span>
-              </div>
-              {visibleScheduled.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleCopyManifest}
-                  className="manifest-receipt-copy"
-                >
-                  <IconCopy className="w-3.5 h-3.5 shrink-0" />
-                  <span>{copied ? 'Teks tersalin' : 'Salin daftar'}</span>
-                </button>
-              )}
-          </Panel>
-        </aside>
+        <ManifestRail
+          activeSafetyRows={activeSafetyRows}
+          allergenOrderCount={allergenOrderCount}
+          onOpenRow={openRowSheet}
+          visibleScheduled={visibleScheduled}
+          scheduledRows={scheduledRows}
+          skippedRows={skippedRows}
+          shareWaHref={shareWaHref}
+          sessionLabel={sessionLabel}
+          date={date}
+          finalizing={finalizing}
+          sessionCompleted={sessionCompleted}
+          buildingStats={buildingStats}
+          clusterFilter={clusterFilter}
+          setClusterFilter={setClusterFilter}
+          copied={copied}
+          onCopyManifest={handleCopyManifest}
+          onRequestFinalize={() => setConfirmOpen(true)}
+        />
       </div>}
 
-      {/* Status Override Sheet */}
-      <Modal
-        open={Boolean(selectedRow)}
-        onClose={closeRowSheet}
-        title="Ubah status porsi"
-        subtitle={selectedRow ? `${formatShortDate(date)}, Sesi ${sessionLabel}` : ''}
-      >
-        {selectedRow && (
-          <div className="space-y-4">
-            <div className="manifest-sheet-profile">
-              <Avatar name={selectedRow.full_name} size="md" />
-              <div className="min-w-0 space-y-1">
-                <p className="text-[15px] font-semibold text-[#361413]">
-                  {selectedRow.full_name}
-                </p>
-                <p className="text-xs text-[#755347] tabular-nums">{selectedRow.room_detail}</p>
-                {hasSpecialNote(selectedRow) && (
-                  <DietaryBadges
-                    allergens={selectedRow.allergens}
-                    dietaryNotes={selectedRow.dietary_notes}
-                  />
-                )}
-              </div>
-            </div>
-
-            <div className="manifest-sheet-options" role="radiogroup" aria-label="Pilih status pengantaran">
-              {STATUS_OPTIONS.map((opt) => {
-                const selected = pendingStatus === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    role="radio"
-                    disabled={updatingStatus}
-                    aria-checked={selected}
-                    data-danger={opt.value === 'CANCELLED' ? 'true' : undefined}
-                    onClick={() => {
-                      setPendingStatus(opt.value);
-                      setStatusError('');
-                    }}
-                    className="manifest-status-option"
-                  >
-                    <strong>{opt.label}</strong>
-                    <span>{opt.hint}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {statusChanged && (selectedRow.allergens?.length || 0) > 0 && (
-              <div
-                className="rounded-xl border border-[#f5c2be] bg-[#fef2f2] p-3 text-xs text-[#b42318] flex items-start gap-2"
-                role="alert"
-              >
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={2.3} aria-hidden="true" />
-                <span>
-                  Pesanan ini punya alergi (<strong>{selectedRow.allergens.join(', ')}</strong>).
-                  Pastikan dapur sudah diinfokan sebelum menyimpan perubahan status.
-                </span>
-              </div>
-            )}
-
-            {selectedRow.source && (
-              <p className="text-xs text-[#755347] m-0">
-                Sumber terakhir: {SOURCE_LABELS[selectedRow.source] || selectedRow.source}
-              </p>
-            )}
-
-            {statusError && (
-              <p className="text-xs font-semibold text-[#b42318] m-0" role="alert">
-                {statusError}
-              </p>
-            )}
-
-            <div className="flex justify-end gap-2 pt-1">
-              <button
-                type="button"
-                disabled={updatingStatus}
-                onClick={closeRowSheet}
-                className="btn-ghost min-h-[44px]"
-              >
-                Tutup
-              </button>
-              <button
-                type="button"
-                disabled={updatingStatus || !statusChanged}
-                onClick={handleConfirmStatus}
-                className="btn-primary-blue text-sm min-h-[44px]"
-              >
-                {updatingStatus ? 'Menyimpan...' : 'Simpan Status'}
-              </button>
-            </div>
-          </div>
-        )}
-      </Modal>
-
-      {/* Finalize Session Confirmation Modal */}
-      <Modal
-        open={confirmOpen}
-        onClose={() => !finalizing && setConfirmOpen(false)}
-        title={`Selesaikan ${scheduledRows.length} porsi?`}
-        subtitle={`Sesi ${sessionLabel} · ${formatShortDate(date)}`}
-      >
-        <div className="space-y-4">
-          {(isWrongDate || isBeforeAfternoonCutoff) && (
-            <p
-              className={`rounded-[12px] px-3.5 py-2.5 text-xs font-medium m-0 flex items-start gap-2 ${
-                isWrongDate
-                  ? 'bg-[#fae9e7] text-[#9e1c14]'
-                  : 'bg-[#fbf1dd] text-[#8a4b08]'
-              }`}
-              role="alert"
-            >
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-              <span>
-                {isWrongDate
-                  ? `Tanggal dipilih (${formatShortDate(date)}) bukan hari ini.`
-                  : 'Batas skip sesi Sore (12.00 WIB) belum lewat. Pastikan semua perubahan sudah masuk.'}
-              </span>
-            </p>
-          )}
-
-          <p className="text-sm text-[#563127] m-0 tabular-nums leading-relaxed">
-            <strong>{scheduledRows.length} dimasak</strong>
-            {skippedRows.length > 0 ? ` · ${skippedRows.length} skip` : ''}
-            {allergenOrderCount > 0 ? ` · ${allergenOrderCount} alergi` : ''}
-            . Semua porsi akan ditandai <strong>Terkirim</strong> dan langganan sisa 0 otomatis ditutup.
-          </p>
-          {finalizeError && <p role="alert" className="text-sm font-semibold text-[#C42424]">{finalizeError}</p>}
-          <div className="flex justify-end gap-2 pt-1">
-            <button
-              type="button"
-              disabled={finalizing}
-              onClick={() => setConfirmOpen(false)}
-              className="btn-ghost min-h-[44px]"
-            >
-              Batal
-            </button>
-            <button
-              type="button"
-              disabled={finalizing}
-              onClick={handleFinalize}
-              className="btn-primary-blue text-sm min-h-[44px]"
-            >
-              {finalizing ? 'Memproses...' : 'Ya, Selesaikan'}
-            </button>
-          </div>
-        </div>
-      </Modal>
+      <ManifestModals
+        date={date}
+        sessionLabel={sessionLabel}
+        selectedRow={selectedRow}
+        onCloseRowSheet={closeRowSheet}
+        pendingStatus={pendingStatus}
+        setPendingStatus={setPendingStatus}
+        statusChanged={statusChanged}
+        statusError={statusError}
+        setStatusError={setStatusError}
+        updatingStatus={updatingStatus}
+        onConfirmStatus={handleConfirmStatus}
+        confirmOpen={confirmOpen}
+        onCloseFinalize={() => setConfirmOpen(false)}
+        finalizing={finalizing}
+        finalizeError={finalizeError}
+        onFinalize={handleFinalize}
+        scheduledRows={scheduledRows}
+        skippedRows={skippedRows}
+        allergenOrderCount={allergenOrderCount}
+        isWrongDate={isWrongDate}
+        isBeforeAfternoonCutoff={isBeforeAfternoonCutoff}
+      />
     </div>
   );
 }

@@ -1,69 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './HomePage.css';
 import namirimsLogo from '../../../assets/namirims-marun.png';
-import stampBatikCrest from '../../../generated/stamp-batik-crest-720.avif';
 import { LogOut, Menu, X } from 'lucide-react';
 import { Avatar } from '../../../components/Avatar.jsx';
 import { Panel } from '../../../components/Panel.jsx';
-import {
-  IconArrowUpRight,
-  IconChevronRight,
-  IconLock,
-  KitchenLoadIcon,
-} from '../../../components/Icons.jsx';
-import {
-  PREVIEW_TODAY_ISO,
-  getWibGreeting,
-  todayWibIso,
-} from '../../../lib/wib.js';
-import {
-  buildHomeAnalyticsSummary,
-  formatInt,
-} from '../customers/analytics/analyticsPresentation.js';
-
-function getLoadDescription(total) {
-  if (!total || total <= 0) return 'Tidak ada jadwal masak';
-  if (total <= 40) return 'Beban ringan';
-  if (total <= 65) return 'Beban sedang';
-  if (total <= 85) return 'Beban tinggi';
-  return 'Beban sangat tinggi';
-}
-
-function buildStampPath(w, h, r = 4.5, pitch = 14, minTab = 5) {
-  if (!w || !h || w < r * 4 || h < r * 4) return '';
-  const calc = (len) => {
-    const avail = len - 2 * minTab;
-    const count = Math.max(1, Math.floor((avail + (pitch - 2 * r)) / pitch));
-    const used = (count - 1) * pitch + 2 * r;
-    const start = (len - used) / 2;
-    return { count, start };
-  };
-  const hx = calc(w);
-  const vy = calc(h);
-  const f = (n) => Number(n.toFixed(2));
-  const parts = ['M 0 0'];
-  for (let i = 0; i < hx.count; i += 1) {
-    const x1 = hx.start + i * pitch;
-    parts.push(`L ${f(x1)} 0 A ${r} ${r} 0 0 0 ${f(x1 + 2 * r)} 0`);
-  }
-  parts.push(`L ${f(w)} 0`);
-  for (let i = 0; i < vy.count; i += 1) {
-    const y1 = vy.start + i * pitch;
-    parts.push(`L ${f(w)} ${f(y1)} A ${r} ${r} 0 0 0 ${f(w)} ${f(y1 + 2 * r)}`);
-  }
-  parts.push(`L ${f(w)} ${f(h)}`);
-  for (let i = 0; i < hx.count; i += 1) {
-    const x1 = w - (hx.start + i * pitch);
-    parts.push(`L ${f(x1)} ${f(h)} A ${r} ${r} 0 0 0 ${f(x1 - 2 * r)} ${f(h)}`);
-  }
-  parts.push(`L 0 ${f(h)}`);
-  for (let i = 0; i < vy.count; i += 1) {
-    const y1 = h - (vy.start + i * pitch);
-    parts.push(`L 0 ${f(y1)} A ${r} ${r} 0 0 0 0 ${f(y1 - 2 * r)}`);
-  }
-  parts.push('Z');
-  return parts.join(' ');
-}
+import { PREVIEW_TODAY_ISO, getWibGreeting, todayWibIso } from '../../../lib/wib.js';
+import { buildHomeAnalyticsSummary } from '../customers/analytics/analyticsPresentation.js';
+import { MealStampCard } from './MealStampCard.jsx';
+import { KitchenLoadPanel } from './KitchenLoadPanel.jsx';
+import { AnalyticsSummaryCard } from './AnalyticsSummaryCard.jsx';
 
 export function HomePage({
   drafts,
@@ -100,27 +45,6 @@ export function HomePage({
   const accountRef = useRef(null);
   const stampRef = useRef(null);
   const [stampSize, setStampSize] = useState({ w: 0, h: 0 });
-
-  useEffect(() => {
-    const el = stampRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return undefined;
-    const update = () => {
-      const w = el.offsetWidth;
-      const h = el.offsetHeight;
-      if (!w || !h) return;
-      setStampSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
-    };
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [uiState]);
-
-  const stampPath = useMemo(
-    () => buildStampPath(stampSize.w, stampSize.h),
-    [stampSize.w, stampSize.h],
-  );
-
   useEffect(() => {
     if (!accountOpen) return undefined;
     const onPointerDown = (e) => {
@@ -337,97 +261,17 @@ export function HomePage({
 
       <div className="kitchen-workspace">
         <div className="kitchen-today">
-          <div className="meal-stamp-wrap home-card">
-            <section
-              ref={stampRef}
-              aria-label="Total porsi disetujui hari ini"
-              className="hero-blue-card meal-stamp"
-              style={stampPath ? { clipPath: `path("${stampPath}")` } : undefined}
-            >
-              {stampPath && (
-                <svg
-                  className="meal-stamp-stroke"
-                  viewBox={`0 0 ${stampSize.w} ${stampSize.h}`}
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                >
-                  <path
-                    d={stampPath}
-                    fill="none"
-                    stroke="#821422"
-                    strokeWidth={2.5}
-                    strokeLinejoin="miter"
-                    shapeRendering="geometricPrecision"
-                  />
-                </svg>
-              )}
-              <div className="meal-overview">
-                <div>
-                  <h2>Disetujui hari ini</h2>
-                  <p className="meal-total">{todayUnavailable ? 'Gagal dimuat' : `${totalToday} porsi`}</p>
-                </div>
-                {!todayUnavailable && (
-                  <dl className="meal-breakdown">
-                    <dt>Pagi</dt><dd>{todayStats.morning}</dd>
-                    <dt>Sore</dt><dd>{todayStats.afternoon}</dd>
-                    <dt>Skip</dt><dd>{todayStats.skipsApproved}</dd>
-                  </dl>
-                )}
-              </div>
-              <div className="meal-stamp-body">
-                <img
-                  src={stampBatikCrest}
-                  alt=""
-                  aria-hidden="true"
-                  width={864}
-                  height={874}
-                  className="meal-stamp-art"
-                />
-                <div className="meal-stamp-blur" aria-hidden="true">
-                  <span /><span /><span /><span /><span />
-                </div>
-                {showBuildings && (
-                  <div className="meal-buildings">
-                    <table aria-label="Porsi terjadwal per gedung hari ini">
-                      <thead>
-                        <tr><th>Gedung</th><th>Pagi</th><th>Sore</th><th>Total</th></tr>
-                      </thead>
-                      <tbody>
-                        {buildings.map(({ name, morning, afternoon }) => (
-                          <tr key={name}>
-                            <th scope="row">{name}</th>
-                            <td>{morning || '–'}</td>
-                            <td>{afternoon || '–'}</td>
-                            <td>{morning + afternoon}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-                <div className="meal-footer">
-                  <div className="meal-headcount">
-                    {customers.length > 0 && (
-                      <span className="flex -space-x-2" aria-hidden="true">
-                        {customers.slice(0, 3).map((customer) => (
-                          <Avatar key={customer.id} name={customer.full_name} size="sm" />
-                        ))}
-                        {customers.length > 3 && (
-                          <span className="grid size-8 place-items-center rounded-full bg-[#5b1019] text-xs font-bold text-white">
-                            +{customers.length - 3}
-                          </span>
-                        )}
-                      </span>
-                    )}
-                    <span className="sr-only">{customers.length} pelanggan</span>
-                  </div>
-                  <button type="button" onClick={() => onOpenManifest(isPreviewMode ? PREVIEW_TODAY_ISO : todayWibIso())}>
-                    Daftar Masak <IconChevronRight />
-                  </button>
-                </div>
-              </div>
-            </section>
-          </div>
+          <MealStampCard
+            uiState={uiState}
+            isPreviewMode={isPreviewMode}
+            todayStats={todayStats}
+            totalToday={totalToday}
+            showBuildings={showBuildings}
+            buildings={buildings}
+            customers={customers}
+            todayUnavailable={todayUnavailable}
+            onOpenManifest={onOpenManifest}
+          />
 
           <section
             aria-label="Ringkasan antrean chat"
@@ -489,279 +333,28 @@ export function HomePage({
           )}
         </div>
 
-        <Panel
-          headingId="beban-dapur-title"
-          title="Beban dapur"
-          meta={<span className="load-period">{currentDateLabel}</span>}
-          className="home-card kitchen-load-panel"
-          bodyClassName="flex-1"
-          footer={
-            days.length > 0 ? (
-              <div className="load-legend" aria-label="Rentang jumlah porsi">
-                {[[0, 'Kosong'], [20, '1–40'], [55, '41–65'], [75, '66–85'], [90, '86+']].map(([value, label]) => (
-                  <span key={value}><KitchenLoadIcon portions={value} className="size-4" />{label}</span>
-                ))}
-              </div>
-            ) : null
-          }
-        >
-            {days.length > 0 && (
-              <div className="load-grid">
-                <span aria-hidden="true" />
-                {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((label) => (
-                  <span key={label}>{label}</span>
-                ))}
-                {weeklyLoad.map((week, weekIdx) => (
-                  <React.Fragment key={week.weekLabel}>
-                    <span className={weekIdx >= 3 ? 'load-week load-week-extra' : 'load-week'}>{week.weekLabel}</span>
-                    {week.days.map((day) => {
-                      const dayNum = Number(String(day.date || '').slice(8, 10)) || '';
-                      const isEmpty = day.total <= 0;
-                      const isPeak = peakDay && day.date === peakDay.date && day.total > 0;
-                      return (
-                        <button
-                          key={day.date}
-                          type="button"
-                          onClick={() => setSelectedDate(day.date)}
-                          aria-pressed={selectedDate === day.date}
-                          aria-current={day.date === today ? 'date' : undefined}
-                          data-past={day.date < today ? 'true' : undefined}
-                          data-empty={isEmpty ? 'true' : undefined}
-                          data-peak={isPeak ? 'true' : undefined}
-                          aria-label={`${day.label}: ${day.total} porsi`}
-                          title={`${day.label}, ${day.total} porsi`}
-                          className={weekIdx >= 3 ? 'load-week-extra' : undefined}
-                        >
-                          <span className="load-day-num" aria-hidden="true">{dayNum}</span>
-                          <span className="load-icon"><KitchenLoadIcon portions={day.total} /></span>
-                          <span className="load-count">{day.total} <span>porsi</span></span>
-                        </button>
-                      );
-                    })}
-                  </React.Fragment>
-                ))}
-              </div>
-            )}
+        <KitchenLoadPanel
+          weeklyLoad={weeklyLoad}
+          days={days}
+          upcomingDays={upcomingDays}
+          selectedDate={selectedDate}
+          setSelectedDate={setSelectedDate}
+          selectedDay={selectedDay}
+          today={today}
+          currentDateLabel={currentDateLabel}
+          showUpcomingOverview={showUpcomingOverview}
+          tomorrowDay={tomorrowDay}
+          next7Total={next7Total}
+          peakDay={peakDay}
+          isPreviewMode={isPreviewMode}
+          onOpenManifest={onOpenManifest}
+        />
 
-            {/* Selected Day / Upcoming Schedule Strip */}
-            {showUpcomingOverview ? (
-              <div aria-live="polite" className="home-day-summary home-day-overview">
-                <div>
-                  <span className="home-stat-label">Besok</span>
-                  <strong className="home-stat-value">
-                    {tomorrowDay.total > 0 ? `${tomorrowDay.total} porsi` : 'Libur'}
-                  </strong>
-                </div>
-                {peakDay ? (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedDate(peakDay.date)}
-                    className="home-stat-action"
-                    aria-label={`Lihat hari terpadat: ${peakDay.label}, ${peakDay.total} porsi`}
-                  >
-                    <span className="home-stat-label">Terpadat</span>
-                    <strong className="home-stat-value">{peakDay.total}</strong>
-                    <span className="home-stat-sub">
-                      {new Intl.DateTimeFormat('id-ID', {
-                        day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta',
-                      }).format(new Date(peakDay.date))}
-                    </span>
-                  </button>
-                ) : (
-                  <div>
-                    <span className="home-stat-label">Terpadat</span>
-                    <strong className="home-stat-value">–</strong>
-                  </div>
-                )}
-                <div className="home-stat-extra">
-                  <span className="home-stat-label">7 hari</span>
-                  <strong className="home-stat-value">{formatInt(next7Total)} porsi</strong>
-                </div>
-              </div>
-            ) : selectedDay && (
-              <div aria-live="polite" aria-atomic="true" className="home-day-summary">
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="load-summary-icon inline-flex items-center justify-center shrink-0">
-                    <KitchenLoadIcon portions={selectedDay.total} className="w-10 h-10 sm:w-11 sm:h-11" />
-                  </span>
-                  <div className="min-w-0">
-                    <p key={selectedDay.date} className="home-value text-sm font-extrabold text-[#361413] truncate">
-                      <span className="sm:hidden">
-                        {new Date(selectedDay.date).toLocaleDateString('id-ID', {
-                          weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Jakarta',
-                        })}
-                      </span>
-                      <span className="hidden sm:inline">{selectedDay.label}</span>
-                    </p>
-                    <p className="text-xs text-[#755347]">
-                      {getLoadDescription(selectedDay.total)}
-                      {selectedDate !== today && upcomingDays.length > 0 && (
-                        <>
-                          {' · '}
-                          <button
-                            type="button"
-                            onClick={() => setSelectedDate(today)}
-                            className="font-semibold text-[#821422] underline underline-offset-2"
-                          >
-                            Ringkasan
-                          </button>
-                        </>
-                      )}
-                    </p>
-                  </div>
-                </div>
-                <dl className="home-day-stats">
-                  <div>
-                    <dt>Total</dt>
-                    <dd key={selectedDay.total} className="home-value text-[#821422] font-bold">{selectedDay.total}</dd>
-                  </div>
-                  <div>
-                    <dt className="inline-flex items-center gap-0.5">
-                      Pagi
-                      {selectedDay.morningLocked && <IconLock className="w-2.5 h-2.5 text-[#755347]" />}
-                    </dt>
-                    <dd key={`morning-${selectedDay.morning}`} className="home-value">{selectedDay.morning}</dd>
-                  </div>
-                  <div>
-                    <dt>Sore</dt>
-                    <dd key={`afternoon-${selectedDay.afternoon}`} className="home-value">{selectedDay.afternoon}</dd>
-                  </div>
-                </dl>
-              </div>
-            )}
-
-            {isPreviewMode && selectedDay && selectedDate !== PREVIEW_TODAY_ISO && (
-              <button type="button" onClick={() => onOpenManifest(selectedDate)}
-                className="admin-text-action w-full min-h-11 text-sm text-[#7b1e2b] font-semibold border-t border-[#e6e6e6]">
-                Lihat daftar masak {selectedDay.label}
-              </button>
-            )}
-        </Panel>
-
-        {/* Adaptive Analytics Summary Card — shared Panel wrapper */}
-        <Panel
-          headingId="home-analytics-title"
-          title="Perkiraan Belanja & Pola Skip"
-          meta={
-            onOpenAnalytics ? (
-              <button
-                type="button"
-                onClick={onOpenAnalytics}
-                aria-label="Buka Prediksi"
-                title="Buka Prediksi"
-                className="home-analytics-open"
-              >
-                <span>Prediksi</span>
-                <IconArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-            ) : null
-          }
-          className="home-card lg:col-span-2"
-          bodyClassName="home-analytics-body"
-        >
-            {isPreviewMode && !analyticsSummary ? (
-              <p className="text-xs text-[#755347]">
-                Masuk dengan akun Admin untuk melihat ringkasan perkiraan porsi dan pola skip dapur secara langsung.
-              </p>
-            ) : !analyticsSummary ? (
-              <p className="text-xs text-[#755347]">
-                Ringkasan prediksi belum dimuat. Buka halaman Prediksi Dapur untuk melihat status terbaru.
-              </p>
-            ) : analyticsSummary.mode === 'collecting' ? (
-              <div className="space-y-3">
-                {analyticsSummary.skipHighlight && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[#361413]">
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-semibold text-[#755347]">
-                        {analyticsSummary.skipHighlight.label}, {analyticsSummary.skipHighlight.period}
-                      </p>
-                      <p className="text-xs text-[#563127]">{analyticsSummary.skipHighlight.detail}</p>
-                    </div>
-                    <span className="text-lg font-bold tabular-nums text-[#361413]">
-                      {analyticsSummary.skipHighlight.rateText}
-                    </span>
-                  </div>
-                )}
-
-                {analyticsSummary.progress && (
-                  <div className="rounded-xl bg-[#faf3e6] px-3.5 py-2.5 space-y-1.5 text-xs text-[#6d3e14]">
-                    <div className="flex items-center justify-between gap-2 font-semibold">
-                      <span>Catatan dapur asli menuju prediksi otomatis</span>
-                      <span className="tabular-nums">
-                        {formatInt(analyticsSummary.progress.current)} / {formatInt(analyticsSummary.progress.target)} hari
-                      </span>
-                    </div>
-                    <div className="h-2 w-full rounded-full bg-[#eddab5] overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-[#b87518]"
-                        style={{
-                          width: `${Math.max(
-                            analyticsSummary.progress.percent,
-                            analyticsSummary.progress.current > 0 ? 4 : 0,
-                          )}%`,
-                        }}
-                      />
-                    </div>
-                    <p className="text-[11px] leading-relaxed">{analyticsSummary.safetyNote}</p>
-                  </div>
-                )}
-
-                {analyticsSummary.forecastSnippet && (
-                  <p className="text-xs text-[#755347] leading-relaxed">
-                    {analyticsSummary.forecastSnippet}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-0 sm:divide-x sm:divide-[#e6e6e6]">
-                  <div className="min-w-0 sm:pr-4">
-                    <p className="text-[11px] font-medium text-[#755347]">
-                      {analyticsSummary.tomorrow?.isExactTomorrow ? 'Perkiraan besok' : 'Perkiraan terdekat'}
-                    </p>
-                    {analyticsSummary.tomorrow ? (
-                      <>
-                        <p className="mt-0.5 text-lg font-bold text-[#361413] tabular-nums leading-snug">
-                          {analyticsSummary.tomorrow.isClosedOrZero
-                            ? 'Libur (0 porsi)'
-                            : `~${formatInt(analyticsSummary.tomorrow.total)} porsi`}
-                        </p>
-                        <p className="text-[11.5px] text-[#755347] tabular-nums">
-                          {analyticsSummary.tomorrow.dateLabel}, Pagi{' '}
-                          {analyticsSummary.tomorrow.morning == null ? '—' : formatInt(analyticsSummary.tomorrow.morning)}, Sore{' '}
-                          {analyticsSummary.tomorrow.afternoon == null ? '—' : formatInt(analyticsSummary.tomorrow.afternoon)}
-                        </p>
-                      </>
-                    ) : (
-                      <p className="mt-0.5 text-xs text-[#755347]">
-                        {analyticsSummary.staleNote ?? 'Menunggu periode perkiraan berikutnya.'}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="min-w-0 pt-3 border-t border-[#e6e6e6] sm:pt-0 sm:border-t-0 sm:pl-4">
-                    <p className="text-[11px] font-medium text-[#755347]">
-                      Total belanja ({analyticsSummary.periodSummary.rangeText})
-                    </p>
-                    <p className="mt-0.5 text-lg font-bold text-[#361413] tabular-nums leading-snug">
-                      {formatInt(analyticsSummary.periodSummary.totalPortions)} porsi
-                    </p>
-                    {analyticsSummary.periodSummary.busiestDay && (
-                      <p className="text-[11.5px] text-[#755347] truncate">
-                        Terpadat: {analyticsSummary.periodSummary.busiestDay}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                {analyticsSummary.skipWarning && (
-                  <p className="rounded-xl bg-[#fbf1ef] px-3.5 py-2.5 text-xs text-[#5e2923] leading-relaxed">
-                    {analyticsSummary.skipWarning.text}
-                  </p>
-                )}
-              </div>
-            )}
-        </Panel>
+        <AnalyticsSummaryCard
+          analyticsSummary={analyticsSummary}
+          isPreviewMode={isPreviewMode}
+          onOpenAnalytics={onOpenAnalytics}
+        />
       </div>
     </div>
   );
