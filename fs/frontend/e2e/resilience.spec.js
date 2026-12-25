@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, serviceDay, test } from './fixtures.js';
+import { expect, noHorizontalOverflow, serviceDay, test } from './fixtures.js';
 
 const nav = (page, name) => page.getByRole('navigation').getByRole('button', { name }).filter({ visible: true });
 
@@ -96,6 +96,45 @@ test('an API restart does not throw away what the admin is typing, and new draft
   });
   await nav(page, 'Antrean').click();
   await expect(page.getByRole('button', { name: user.full_name })).toBeVisible();
+});
+
+test('lists that never arrived are reported as missing, not as an empty kitchen, and load by themselves later', async ({ page, admin, customer, health }) => {
+  health.allow(/^500 GET /);
+  await customer({ meals: [[serviceDay(0), 'morning']] });
+  const broken = /\/api\/v1\/admin\/(manifest|hitl)/;
+  await page.route(broken, (route) => route.fulfill({ status: 500, json: { error: { code: 'INTERNAL_ERROR', message: 'x', details: {} } } }));
+  await page.goto('/admin');
+  const today = page.getByRole('region', { name: 'Total porsi disetujui hari ini' });
+  await expect(today).toContainText('Gagal dimuat');
+  await expect(today).not.toContainText('0 porsi');
+  await expect(page.getByText('Antrean gagal dimuat')).toBeVisible();
+  await expect(page.getByText('Antrean selesai')).toHaveCount(0);
+  await expect(page.getByText('Sebagian data gagal dimuat dan mungkin belum terbaru.')).toBeVisible();
+  await noHorizontalOverflow(page);
+  await nav(page, 'Antrean').click();
+  await expect(page.getByRole('alert')).toContainText('Antrean gagal dimuat');
+  await expect(page.getByText('Semua antrean sudah beres')).toHaveCount(0);
+
+  await page.unroute(broken);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByText('Sebagian data gagal dimuat dan mungkin belum terbaru.')).toHaveCount(0);
+  await nav(page, 'Beranda').click();
+  await expect(today).toContainText(/\d+ porsi/);
+});
+
+test('a server that hangs instead of answering is reported, and "Coba lagi" clears it', async ({ page, admin, health }) => {
+  health.allow(/ERR_/);
+  await page.route('**/api/v1/admin/stream', (route) => route.abort()); // so the portal polls every 5 s
+  await page.goto('/admin');
+  const today = page.getByRole('region', { name: 'Total porsi disetujui hari ini' });
+  await expect(today).toContainText('porsi');
+  await page.route('**/api/v1/health', () => {}); // never answered: the browser gives up after 8 s
+  const lost = page.getByText('Koneksi terputus. Menampilkan data terakhir.');
+  await expect(lost).toBeVisible({ timeout: 25_000 });
+  await expect(today).toContainText('porsi');
+  await page.unroute('**/api/v1/health');
+  await page.getByRole('button', { name: 'Coba lagi' }).click();
+  await expect(lost).toHaveCount(0, { timeout: 25_000 });
 });
 
 test('an admin whose session ended is sent to sign-in instead of seeing stale customer data', async ({ page, context, admin, customer, health }) => {

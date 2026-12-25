@@ -41,6 +41,10 @@ import {
 } from './data/previewData.js';
 
 import { computeStatsFromDeliveries } from './lib/manifestStats.js';
+import { createRefresher } from './lib/refresh.js';
+
+const NOTHING_MISSING = { queue: false, today: false, customers: false };
+const RETRY_MS = 5000;
 
 function cleanConfigPayload(cfg) {
   const payload = {};
@@ -126,9 +130,12 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
   const [toast, setToast] = useState(null);
   const [sessionExpired, setSessionExpired] = useState(false);
   const [connectionLost, setConnectionLost] = useState(false);
+  const [partlyLoaded, setPartlyLoaded] = useState(false); // some lists on screen are older than the last refresh
+  const [missing, setMissing] = useState(NOTHING_MISSING); // lists that never arrived, so an empty one means nothing
+  const loadedRef = useRef(NOTHING_MISSING);
   const signedInRef = useRef(false);
   const bootIdRef = useRef(0);
-  const hydrationRef = useRef(null);
+  const refreshRef = useRef(null);
 
   // Core Operational State
   const [catalogError, setCatalogError] = useState(false);
@@ -187,8 +194,11 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
   const endSession = useCallback(() => {
     if (signedInRef.current) setSessionExpired(true);
     signedInRef.current = false;
+    bootIdRef.current += 1; // a refresh still on its way belongs to the ended session
     setConnectionLost(false);
+    setPartlyLoaded(false);
     setCurrentUser(null);
+    setUiState('ready');
   }, []);
   useEffect(() => onSessionExpired(endSession), [endSession]);
 
@@ -281,8 +291,16 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
         api.getForecastJob(),
         api.getSkipMetrics(),
       ]);
-      // A slower, older answer must not overwrite a newer one. Callers still wait for the newest data.
-      if (isStale()) return hydrationRef.current;
+      if (isStale()) return;
+      const arrived = (result, key) => result.status === 'fulfilled' && Array.isArray(result.value?.data?.[key]);
+      const lists = { queue: arrived(hitlRes, 'drafts'), today: arrived(todayManifestRes, 'deliveries'), customers: arrived(custRes, 'customers') };
+      const loaded = loadedRef.current;
+      loadedRef.current = {
+        queue: loaded.queue || lists.queue, today: loaded.today || lists.today, customers: loaded.customers || lists.customers,
+      };
+      setMissing({ queue: !loadedRef.current.queue, today: !loadedRef.current.today, customers: !loadedRef.current.customers });
+      setPartlyLoaded(!lists.queue || !lists.today || !lists.customers
+        || (activeManifestDate !== todayIso && !arrived(activeManifestRes, 'deliveries')));
       const showManifest = (rows) => {
         if (manifestDateRef.current !== activeManifestDate) return;
         setManifestDeliveries(rows);
@@ -363,18 +381,32 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
     }
   }, [hydrateStudentDashboard, endSession]);
 
-  const hydrateFromBackend = useCallback(() => {
-    hydrationRef.current = hydrate();
-    return hydrationRef.current;
+  const hydrateFromBackend = useCallback(() => refreshRef.current?.(), []);
+  // Another page or person must not wait for, or see, what was requested before.
+  const startOver = useCallback(() => {
+    bootIdRef.current += 1;
+    refreshRef.current = createRefresher(hydrate);
+    return refreshRef.current();
   }, [hydrate]);
 
   useEffect(() => {
-    hydrateFromBackend();
+    startOver();
     return () => {
       bootIdRef.current += 1;
-      hydrationRef.current = null;
+      refreshRef.current = null;
     };
-  }, [path, hydrateFromBackend]);
+  }, [path, startOver]);
+
+  const outdated = connectionLost || partlyLoaded;
+  useEffect(() => {
+    if (!outdated) return undefined;
+    const timer = window.setInterval(hydrateFromBackend, RETRY_MS);
+    window.addEventListener('online', hydrateFromBackend);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('online', hydrateFromBackend);
+    };
+  }, [outdated, hydrateFromBackend]);
 
   useEffect(() => {
     if (uiState !== 'loading') {
@@ -951,8 +983,8 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
     setUiState('loading');
     const destination = user.role === 'STUDENT' ? '/order' : '/admin';
     if (path !== destination) navigate(destination);
-    else hydrateFromBackend();
-  }, [isPreviewMode, path, navigate, hydrateFromBackend, showToast]);
+    else startOver();
+  }, [isPreviewMode, path, navigate, startOver, showToast]);
 
   async function handleLogout() {
     if (!isPreviewMode) {
@@ -991,7 +1023,10 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
       notice={sessionExpired ? 'Sesimu berakhir. Silakan masuk lagi.' : ''} />;
   }
 
-  const banner = toast || (connectionLost && { message: 'Koneksi terputus. Menampilkan data terakhir.', tone: 'error' });
+  const banner = toast || (outdated && {
+    message: connectionLost ? 'Koneksi terputus. Menampilkan data terakhir.' : 'Sebagian data gagal dimuat dan mungkin belum terbaru.',
+    tone: 'error',
+  });
   return (
     <>
       <AppShell
@@ -1074,6 +1109,8 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
           <HomePage
             pendingSubs={pendingSubs}
             paymentsUnavailable={paymentsUnavailable}
+            queueUnavailable={missing.queue}
+            todayUnavailable={missing.today}
             onOpenPayments={() => {
               setCustomersSubTab('subscriptions');
               handleSelectTab('customers');
@@ -1115,7 +1152,7 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
             customers={customers}
             auditLogs={auditLogs}
             isPreviewMode={isPreviewMode}
-            uiState={uiState}
+            uiState={missing.queue ? 'error' : uiState}
             onRetryLoad={hydrateFromBackend}
             onSelectDraft={(id) => setSelectedDraftId(id)}
             onRetryParseDraft={handleRetryParseDraft}
@@ -1151,7 +1188,7 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
               customers={customers}
               pendingSubs={pendingSubs}
               isPreviewMode={isPreviewMode}
-              uiState={uiState}
+              uiState={missing.customers ? 'error' : uiState}
               onRetryLoad={hydrateFromBackend}
               onAddCustomer={handleAddCustomer}
               onEditCustomer={handleEditCustomer}
@@ -1195,6 +1232,13 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
             className="text-xs font-extrabold text-[#FCE130] shrink-0 px-2 py-1 rounded-lg hover:bg-white/10"
           >
             Tutup
+          </button>}
+          {!toast && <button
+            type="button"
+            onClick={hydrateFromBackend}
+            className="text-xs font-extrabold text-[#FCE130] shrink-0 px-2 py-1 rounded-lg hover:bg-white/10"
+          >
+            Coba lagi
           </button>}
         </div>
       )}

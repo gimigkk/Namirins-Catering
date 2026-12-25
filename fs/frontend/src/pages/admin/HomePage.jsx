@@ -49,6 +49,8 @@ export function HomePage({
   onOpenManifest,
   pendingSubs = [],
   paymentsUnavailable,
+  queueUnavailable,
+  todayUnavailable,
   onOpenPayments,
   onOpenAnalytics,
   onOpenLanding,
@@ -226,7 +228,7 @@ export function HomePage({
               <span className="queue-icon"><IconInbox className="size-5" /></span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold">
-                  {drafts.length ? `${drafts.length} kasus menunggu HITL` : 'Antrean selesai'}
+                  {queueUnavailable ? 'Antrean gagal dimuat' : drafts.length ? `${drafts.length} kasus menunggu HITL` : 'Antrean selesai'}
                 </span>
                 {drafts.length > urgentDrafts.length && (
                   <span className="block truncate text-xs text-white/70 mt-0.5">{pendingSummary}</span>
@@ -265,13 +267,15 @@ export function HomePage({
             <div className="meal-overview">
               <div>
                 <h2>Disetujui hari ini</h2>
-                <p className="meal-total">{totalToday} porsi</p>
+                <p className="meal-total">{todayUnavailable ? 'Gagal dimuat' : `${totalToday} porsi`}</p>
               </div>
-              <dl className="meal-breakdown">
-                <dt>Pagi</dt><dd>{todayStats.morning}</dd>
-                <dt>Sore</dt><dd>{todayStats.afternoon}</dd>
-                <dt>Skip</dt><dd>{todayStats.skipsApproved}</dd>
-              </dl>
+              {!todayUnavailable && (
+                <dl className="meal-breakdown">
+                  <dt>Pagi</dt><dd>{todayStats.morning}</dd>
+                  <dt>Sore</dt><dd>{todayStats.afternoon}</dd>
+                  <dt>Skip</dt><dd>{todayStats.skipsApproved}</dd>
+                </dl>
+              )}
             </div>
             {showBuildings && (
               <div className="meal-buildings">

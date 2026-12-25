@@ -165,6 +165,18 @@ test('a student can cancel an unpaid order and is told so', async ({ page, db, c
   expect((await payment(db, user.id)).status).toBe('CANCELLED');
 });
 
+test('a cancelled order is reported as cancelled even when the connection drops right after', async ({ page, db, customer, signIn, health }) => {
+  health.allow(/^502 GET \/api\/v1\/student\/dashboard$/);
+  const { user } = await customer();
+  await signIn(user);
+  await openCheckout(page, db, user);
+  await page.route('**/api/v1/student/dashboard', (route) => route.fulfill({ status: 502, body: '' }));
+  await page.getByRole('button', { name: 'Batalkan pesanan' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Ya, Batalkan Pesanan' }).click();
+  await expect(page.getByText('Pesanan berhasil dibatalkan.')).toBeVisible();
+  expect((await payment(db, user.id)).status).toBe('CANCELLED');
+});
+
 test('another customer cannot open this checkout or its proof', async ({ page, db, customer, signIn, health }) => {
   health.allow(/^404 GET \/api\/v1\/student\/subscriptions\//);
   const [owner, stranger] = [(await customer()).user, (await customer()).user];
