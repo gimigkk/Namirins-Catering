@@ -4,6 +4,11 @@ import loadLightIcon from '../generated/load-light-128.avif';
 import loadMediumIcon from '../generated/load-medium-128.avif';
 import loadHighIcon from '../generated/load-high-128.avif';
 import loadPeakIcon from '../generated/load-peak-128.avif';
+import navHomeMask from '../assets/illustrations/nav-home.png';
+import navQueueMask from '../assets/illustrations/nav-queue.png';
+import navManifestMask from '../assets/illustrations/nav-manifest.png';
+import navCustomersMask from '../assets/illustrations/nav-customers.png';
+import navSettingsMask from '../assets/illustrations/nav-settings.png';
 
 // Bespoke inline SVG icon set matching the exact editorial wireframe iconography
 // (R-04: custom kitchen pot/bowl/mug load tiers + functional navigation glyphs)
@@ -223,3 +228,20 @@ export function KitchenLoadIcon({ portions, className = 'w-5 h-5' }) {
     />
   );
 }
+
+// Imagen-generated monochrome silhouette icons for primary navigation (tinted via CSS mask-image)
+function NavMaskIcon({ src, className = 'w-[22px] h-[22px]' }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`nav-mask-icon ${className}`}
+      style={{ WebkitMaskImage: `url(${src})`, maskImage: `url(${src})` }}
+    />
+  );
+}
+
+export const IconNavHome = (props) => <NavMaskIcon src={navHomeMask} {...props} />;
+export const IconNavQueue = (props) => <NavMaskIcon src={navQueueMask} {...props} />;
+export const IconNavManifest = (props) => <NavMaskIcon src={navManifestMask} {...props} />;
+export const IconNavCustomers = (props) => <NavMaskIcon src={navCustomersMask} {...props} />;
+export const IconNavSettings = (props) => <NavMaskIcon src={navSettingsMask} {...props} />;

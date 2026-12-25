@@ -1,20 +1,21 @@
 import React, { useState } from 'react';
 import namirimsLogo from '../assets/namirims-emas.png';
 import {
-  IconHome,
-  IconInbox,
-  IconClipboardList,
+  IconNavHome,
+  IconNavQueue,
+  IconNavManifest,
+  IconNavCustomers,
+  IconNavSettings,
   IconUser,
-  IconSliders,
   IconSidebarToggle,
 } from './Icons.jsx';
 
 const NAV_ITEMS = [
-  { id: 'home', label: 'Beranda', icon: IconHome },
-  { id: 'queue', label: 'Antrean', icon: IconInbox },
-  { id: 'manifest', label: 'Daftar Masak', mobileLabel: 'Masak', icon: IconClipboardList },
-  { id: 'customers', label: 'Pelanggan', icon: IconUser },
-  { id: 'settings', label: 'Konfigurasi', icon: IconSliders },
+  { id: 'home', label: 'Beranda', icon: IconNavHome },
+  { id: 'queue', label: 'Antrean', icon: IconNavQueue },
+  { id: 'manifest', label: 'Daftar Masak', mobileLabel: 'Masak', icon: IconNavManifest },
+  { id: 'customers', label: 'Pelanggan', icon: IconNavCustomers },
+  { id: 'settings', label: 'Konfigurasi', icon: IconNavSettings },
 ];
 
 export function AppShell({
@@ -44,7 +45,7 @@ export function AppShell({
         className={`rail-nav-btn ${collapsed ? 'justify-center px-0' : ''}`}
       >
         <span className="relative inline-flex items-center justify-center shrink-0">
-          <Icon className="w-5 h-5" />
+          <Icon className="w-[22px] h-[22px]" />
           {item.id === 'queue' && pendingCount > 0 && collapsed && (
             <span className="absolute -top-1.5 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-[#C42424] text-white text-[10px] font-extrabold inline-flex items-center justify-center">
               {pendingCount}
@@ -73,7 +74,7 @@ export function AppShell({
         className="floating-nav-btn"
       >
         <span className="relative inline-flex items-center justify-center">
-          <Icon className="w-5 h-5" />
+          <Icon className="w-[22px] h-[22px]" />
           {item.id === 'queue' && pendingCount > 0 && (
             <span
               className="absolute -top-2 -right-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#C42424] text-white text-[9px] font-extrabold inline-flex items-center justify-center"
