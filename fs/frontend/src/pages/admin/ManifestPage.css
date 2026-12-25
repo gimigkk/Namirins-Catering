@@ -1,4 +1,4 @@
-/* Daftar Masak — strict reuse of Beranda / Antrean / Tinjau Pesan design system */
+/* Daftar Masak — Nested Squircle Trays + Dual-Surface Hero + Receipt Dock (Desktop & Mobile) */
 
 .manifest-page {
   display: grid;
@@ -6,7 +6,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* Level 0 + 1: Header & Unified Shift Controls */
+/* Top bar */
 .manifest-top {
   display: flex;
   flex-direction: column;
@@ -19,43 +19,73 @@
   color: #73554a;
 }
 
+/* Group 1 (Mobile): Unified Shift & Count Card (unwrapped cleanly on lg:) */
+.manifest-shift-box {
+  border-radius: 20px;
+  border: 1px solid rgba(54, 20, 19, 0.08);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 4px 12px rgba(54, 20, 19, 0.04);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  overflow: hidden;
+}
+
 .manifest-controls {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  padding: 6px;
 }
 
-.manifest-date-bar {
+/* Override higher-specificity .admin-ui :is(.manifest-date-bar, [role="tablist"]) in namirims.css */
+.admin-ui .manifest-shift-box .manifest-date-bar {
   display: inline-flex;
   align-items: center;
   flex: 1 1 auto;
   min-width: 0;
+  padding: 0;
+  gap: 2px;
+  border-radius: 12px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
-.manifest-date-step {
-  width: 44px;
+.admin-ui .manifest-shift-box .manifest-date-step {
+  width: 38px;
+  min-height: 38px;
+  border-radius: 10px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  color: #563127;
 }
 
-.manifest-date-trigger {
+.admin-ui .manifest-shift-box .manifest-date-step:hover {
+  background: rgba(54, 20, 19, 0.05);
+}
+
+.admin-ui .manifest-shift-box .manifest-date-trigger {
   flex: 1;
+  min-height: 38px;
   justify-content: center;
   min-width: 0;
-  padding-inline: 0;
+  padding-inline: 4px;
   gap: 4px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  color: #361413;
 }
 
 .manifest-today-link {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: 36px;
   padding: 0 2px;
   border: 0;
   background: transparent;
@@ -69,17 +99,57 @@
   text-decoration: underline;
 }
 
-.manifest-session-tabs {
+.admin-ui .manifest-shift-box .manifest-session-tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   flex-shrink: 0;
+  padding: 3px;
+  border-radius: 12px;
+  border: 0;
+  background: #f2ede6;
+  box-shadow: none;
+  gap: 2px;
 }
 
-.manifest-session-tab {
-  padding: 0 clamp(6px, 3vw, 12px);
+.admin-ui .manifest-shift-box .manifest-session-tab {
+  min-height: 34px;
+  padding: 0 clamp(10px, 3vw, 15px);
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #6d594e;
+  transition: background-color 140ms ease, color 140ms ease;
 }
 
-/* Workspace Grid */
+.admin-ui .manifest-shift-box .manifest-session-tab[aria-selected="true"] {
+  background: #3b0d12;
+  color: #ffffff;
+}
+
+.manifest-shift-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 14px 10px;
+  border-top: 1px solid #f0e9df;
+  background: rgba(250, 247, 242, 0.72);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.manifest-shift-total {
+  font-weight: 700;
+  color: #241715;
+}
+
+.manifest-shift-meta {
+  font-weight: 500;
+  color: #7c6a60;
+  white-space: nowrap;
+}
+
+/* Desktop 2-pane split (HIDDENFOLK proportions) */
 .manifest-workspace {
   display: grid;
   gap: 20px;
@@ -87,166 +157,130 @@
   align-items: start;
 }
 
-.manifest-summary-col {
+.manifest-main-col {
   display: grid;
-  gap: 14px;
+  gap: 20px;
   min-width: 0;
 }
 
-.manifest-list-col {
-  display: grid;
-  gap: 18px;
-  min-width: 0;
-}
-
-/* Level 2A: Signature Blue Hero Card (exact HomePage .hero-blue-card DNA) */
-.manifest-hero {
-  position: relative;
-  overflow: hidden;
-  border-radius: 22px;
-  background: linear-gradient(135deg, #2268f5, #064dcc);
-  color: #ffffff;
-  box-shadow: 0 6px 16px #124dc024, inset 0 0 0 1px #ffffff1a;
-}
-
-.manifest-hero::before {
-  content: "";
-  position: absolute;
-  inset: 2px;
-  border-radius: 20px;
-  border: 2px solid #ffffff;
-  pointer-events: none;
-  mask: linear-gradient(145deg, #0009, #000 14%, #0007 40%, #0004 75%, #0008);
-}
-
-.manifest-hero-overview {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 22px 24px;
-}
-
-.manifest-hero-overview h2 {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.9);
-}
-
-.manifest-hero-total {
-  margin: 4px 0 0;
-  font-size: clamp(34px, 10vw, 46px);
-  line-height: 1.08;
-  font-weight: 500;
-  letter-spacing: -0.045em;
-  font-variant-numeric: tabular-nums;
-}
-
-.manifest-hero-breakdown {
-  display: grid;
-  grid-template-columns: auto auto;
-  gap: 5px 20px;
-  margin: 0;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-
-.manifest-hero-breakdown dt {
-  color: rgba(255, 255, 255, 0.84);
-}
-
-.manifest-hero-breakdown dd {
-  margin: 0;
-  text-align: right;
-  font-weight: 600;
-}
-
-/* Desktop embedded building filter rows */
-.manifest-hero-buildings {
+.manifest-rail-col {
   display: none;
 }
 
-/* The alert extends the session summary only when dietary notes exist. */
-.manifest-summary-col:has(> .manifest-safety-card) {
-  gap: 0;
-  border-radius: 22px;
-  box-shadow: var(--shadow-card);
+
+
+/* 2. 2-Layer Glassy Red-Tinted Allergen Tray (no red header strip, no triple nesting) */
+.manifest-urgent-tray {
+  padding: 7px;
+  border-radius: 24px;
+  background: linear-gradient(
+    180deg,
+    rgba(196, 48, 39, 0.22) 0%,
+    rgba(196, 48, 39, 0.1) 58%,
+    rgba(246, 238, 235, 0.82) 100%
+  );
+  border: 1px solid rgba(184, 41, 32, 0.2);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 6px 18px rgba(158, 28, 20, 0.08);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
-.admin-ui .manifest-summary-col:has(> .manifest-safety-card) .manifest-hero {
-  box-shadow: none;
+.manifest-urgent-card {
+  border-radius: 17px;
+  background: #ffffff;
+  border: 1px solid rgba(184, 41, 32, 0.08);
+  padding: 14px;
+  display: grid;
+  gap: 8px;
+  box-shadow: 0 2px 8px rgba(54, 20, 19, 0.04);
 }
 
-.manifest-safety-card {
-  min-width: 0;
-  padding: 12px 24px 10px;
-  color: white;
+.manifest-urgent-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: #201311;
 }
 
-.manifest-safety-head,
-.manifest-safety-item {
+.manifest-urgent-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.42;
+  color: #7a6860;
+}
+
+.manifest-urgent-foot-inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+  padding-top: 2px;
 }
 
-.manifest-safety-head {
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.manifest-safety-count {
-  font-size: 12px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.manifest-safety-list {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 0;
-}
-
-.manifest-safety-list li {
-  border-top: 1px solid #ffffff40;
-}
-
-.manifest-safety-item {
-  width: 100%;
-  min-height: 44px;
-  padding: 9px 0;
-  text-align: left;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-
-.manifest-safety-item .truncate {
-  white-space: normal;
-  color: white;
-}
-
-.manifest-safety-item:hover strong {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.manifest-safety-card button:focus-visible {
-  outline: 2px solid #ffffff;
-  outline-offset: 2px;
-}
-
-/* Mobile Gedung Filter Strip (< 1024px) */
-.manifest-cluster-strip {
+.manifest-avatar-stack {
   display: flex;
   align-items: center;
-  gap: 6px;
+}
+
+.manifest-avatar-stack > * + * {
+  margin-left: -8px;
+}
+
+.manifest-urgent-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 9px;
+  background: #f5efeb;
+  color: #5a1c17;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 120ms ease;
+}
+
+.manifest-urgent-btn:hover {
+  background: #ede2dc;
+}
+
+.manifest-urgent-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 7px 2px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #6f4e48;
+  font-variant-numeric: tabular-nums;
+}
+
+.manifest-urgent-counters {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.manifest-urgent-counter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Mobile building chips — tucked INSIDE Group 3 tray (subtle tint so they stop fighting Sore tab) */
+.manifest-cluster-strip {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 5px;
   overflow-x: auto;
-  padding-right: 18px;
   scrollbar-width: none;
-  mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+  padding-inline: 1px;
 }
 
 .manifest-cluster-strip::-webkit-scrollbar {
@@ -254,41 +288,72 @@
 }
 
 .manifest-cluster-pill {
-  flex-shrink: 0;
-  padding: 0 12px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
+  flex: none;
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 0;
+  background: rgba(54, 20, 19, 0.055);
+  color: #5c4338;
+  font-size: 12px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
-/* Canvas-level Section Headers */
-.manifest-section {
+.manifest-cluster-pill[aria-pressed="true"] {
+  background: #2c1d1a;
+  color: #ffffff;
+}
+
+/* 3. Visitly Recessed Matte Tray + Nested Crisp White List */
+.manifest-tray {
+  padding: 8px;
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(244, 239, 232, 0.92) 0%, rgba(238, 232, 223, 0.82) 100%);
+  border: 1px solid rgba(54, 20, 19, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78), 0 6px 18px rgba(54, 20, 19, 0.045);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   display: grid;
-  gap: 10px;
-}
-
-.manifest-section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-inline: 4px;
-}
-
-.manifest-section-meta {
-  display: inline-flex;
-  align-items: center;
   gap: 8px;
 }
 
-.manifest-reset-link {
+.manifest-tray-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px 0;
+}
+
+.manifest-tray-heading {
+  margin: 0;
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #735f54;
+}
+
+.manifest-tray-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #7c6a60;
+  font-variant-numeric: tabular-nums;
+}
+
+.manifest-reset-link {
   border: 0;
   background: transparent;
-  padding: 0 4px;
+  padding: 0;
   color: var(--blue);
   font-size: 12px;
   font-weight: 600;
@@ -298,188 +363,335 @@
   text-decoration: underline;
 }
 
-.manifest-collapse-trigger {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-height: 44px;
-  padding: 4px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: #755347;
-  text-align: left;
-  transition: color 140ms ease;
-}
-
-.manifest-collapse-trigger:hover {
-  color: #351513;
-}
-
-/* Auto Search */
 .manifest-search {
   width: 100%;
-  min-height: 44px;
-  padding-right: 14px;
-  border-radius: 10px;
-  border: 1px solid #e3dcd3;
+  min-height: 42px;
+  padding: 0 14px 0 38px;
+  border-radius: 14px;
+  border: 1px solid #e6dfd5;
   background: #ffffff;
-  font-size: 13.5px;
+  font-size: 13px;
   color: #241715;
 }
 
 .manifest-search::placeholder {
-  color: #755347;
+  color: #9b887d;
 }
 
-/* Desktop Highgrown KDS Table */
-.manifest-kds-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-  font-size: 13.5px;
-}
-
-.manifest-kds-table thead th {
-  padding: 10px 16px;
-  border-bottom: 1px solid #ece6dd;
-  background: transparent;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: #826a5e;
-  white-space: nowrap;
-}
-
-.manifest-kds-row {
-  cursor: pointer;
-  border-bottom: 1px solid #f2ede5;
-  transition: background-color 120ms ease;
-}
-
-.manifest-kds-row:last-child {
-  border-bottom: 0;
-}
-
-.manifest-kds-row:hover {
-  background: #faf6f0;
-}
-
-.manifest-kds-row[data-allergen="true"] {
-  background: #fdf6f5;
-}
-
-.manifest-kds-row[data-allergen="true"]:hover {
-  background: #f9eeec;
-}
-
-.manifest-kds-row td {
-  padding: 12px 16px;
-  vertical-align: middle;
-}
-
-/* ONE Unified List Card (flat list, no location subheaders) */
-.manifest-list-card {
+.manifest-tray-inner {
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1px solid #eae2d7;
   overflow: hidden;
 }
 
-.manifest-rows {
+.manifest-visit-list {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.manifest-row-btn {
+.manifest-visit-list > li + li {
+  border-top: 1px solid #f2ede5;
+}
+
+.manifest-visit-row {
   width: 100%;
   min-height: 60px;
+  padding: 10px 14px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
-  padding: 13px 16px;
   border: 0;
-  border-bottom: 1px solid #f0e6da;
-  background: transparent;
+  background: #ffffff;
   text-align: left;
   transition: background-color 120ms ease;
 }
 
-.manifest-rows li:last-child .manifest-row-btn {
-  border-bottom: 0;
+.manifest-visit-row:hover {
+  background: #fcfaf7;
 }
 
-.manifest-row-btn:hover {
-  background: #fff8ed;
+.manifest-visit-row[data-allergen="true"] {
+  background: #fdf7f6;
 }
 
-.manifest-row-main {
+.manifest-visit-row[data-allergen="true"]:hover {
+  background: #faf0ee;
+}
+
+.manifest-visit-row[data-muted="true"] {
+  opacity: 0.72;
+}
+
+.manifest-visit-room {
+  width: 62px;
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #5c483e;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.manifest-visit-body {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+
+.manifest-visit-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #241715;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.manifest-visit-sub {
+  font-size: 12px;
+  color: #826f65;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.manifest-visit-tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.manifest-visit-tag[data-tone="delivered"] {
+  color: #2f6849;
+}
+
+.manifest-visit-tag[data-tone="skipped"] {
+  color: #8a4b08;
+}
+
+.manifest-visit-tag[data-tone="cancelled"] {
+  color: #b42318;
+}
+
+.manifest-collapse-trigger {
+  width: 100%;
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-width: 0;
-  flex: 1;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  border-radius: 12px;
 }
 
-.manifest-row-text {
-  min-width: 0;
-  flex: 1;
+.manifest-collapse-trigger:hover {
+  background: rgba(54, 20, 19, 0.04);
 }
 
-.manifest-row-name {
+.manifest-state-card {
+  padding: 28px 20px;
+  text-align: center;
+  display: grid;
+  gap: 4px;
+}
+
+.manifest-state-card h3 {
   margin: 0;
-  font-size: 14.5px;
+  font-size: 15px;
   font-weight: 600;
-  color: #1c1c1f;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
+  color: #241715;
 }
 
-.manifest-row-btn[data-muted="true"] .manifest-row-name {
-  color: #73554a;
+.manifest-state-card p {
+  margin: 0;
+  font-size: 13px;
+  color: #7c6a60;
 }
 
-.manifest-row-sub {
-  margin: 2px 0 0;
-  font-size: 12.5px;
-  color: #73554a;
+/* 4. Unified 2-Layer Frosted Receipt Tray (matches DAFTAR PENGANTARAN & glass allergen tray) */
+.manifest-receipt-tray {
+  padding: 7px;
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(244, 239, 232, 0.92) 0%, rgba(238, 232, 223, 0.82) 100%);
+  border: 1px solid rgba(54, 20, 19, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.82), 0 6px 18px rgba(54, 20, 19, 0.045);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: grid;
+  gap: 8px;
+}
+
+.manifest-receipt-slip {
+  background: #ffffff;
+  border: 1px solid rgba(54, 20, 19, 0.06);
+  border-radius: 17px;
+  padding: 16px 18px 14px;
+  display: grid;
+  gap: 8px;
+  box-shadow: 0 2px 8px rgba(54, 20, 19, 0.035);
+}
+
+.manifest-receipt-brand {
+  text-align: center;
+  display: grid;
+  gap: 1px;
+}
+
+.manifest-receipt-brand strong {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #241715;
+}
+
+.manifest-receipt-brand span {
+  font-size: 11px;
+  color: #7c6a60;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
 }
 
-.manifest-row-diet {
-  font-weight: 600;
-  color: #ba1c10;
+.manifest-receipt-rule {
+  border-top: 1px dashed #d8cfc3;
 }
 
-.manifest-row-right {
+.manifest-leader-list {
+  display: grid;
+  gap: 2px;
+}
+
+.manifest-leader-row {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 8px;
+  margin-inline: -8px;
+  width: calc(100% + 16px);
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 12.5px;
+  color: #361413;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  transition: background-color 120ms ease;
+}
+
+button.manifest-leader-row:hover {
+  background: #faf6f0;
+}
+
+button.manifest-leader-row[aria-pressed="true"] {
+  background: #f5ebe0;
+  font-weight: 700;
+  color: #3b0d12;
+}
+
+.manifest-leader-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #cf342b;
+  flex-shrink: 0;
+  align-self: center;
+}
+
+.manifest-leader-dots {
+  flex: 1;
+  border-bottom: 1px dotted #d3c7b9;
+  transform: translateY(-3px);
+}
+
+.manifest-receipt-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 700;
+  color: #241715;
+  font-variant-numeric: tabular-nums;
+}
+
+.manifest-receipt-copy {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  flex-shrink: 0;
-}
-
-.manifest-row-tag {
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid #ece5db;
+  background: #faf7f2;
+  color: #5c4338;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.manifest-receipt-copy:hover:not(:disabled) {
+  background: #f2ebe0;
+  color: #241715;
+}
+
+.manifest-receipt-actions {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+}
+
+/* Mobile bottom action bar */
+.manifest-actions-mobile {
+  display: grid;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.manifest-actions-pair {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+}
+
+:is(.manifest-receipt-actions, .manifest-actions-pair) .btn-dark-pill {
+  padding-inline: 14px;
+  gap: 6px;
+}
+
+.manifest-copy-link {
+  min-height: 40px;
+  padding: 0 12px;
+  margin-inline: auto;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
   color: #73554a;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
 
-.manifest-row-tag[data-tone="delivered"] {
-  color: #0f766e;
+.manifest-copy-link:hover:not(:disabled) {
+  color: #361413;
+  text-decoration: underline;
 }
 
-.manifest-row-tag[data-tone="skipped"] {
-  color: #92400e;
+:is(.manifest-receipt-actions, .manifest-actions-mobile) :is(a, button)[aria-disabled="true"] {
+  opacity: 0.45;
+  pointer-events: none;
 }
 
-.manifest-row-tag[data-tone="cancelled"] {
-  color: #b91c1c;
-}
 
-/* Status Override Bottom Sheet */
+
+/* Status Override Sheet */
 .manifest-sheet-profile {
   display: flex;
   align-items: center;
@@ -549,111 +761,26 @@
   line-height: 1.35;
 }
 
-/* Empty & Completed States */
-.manifest-state-card {
-  padding: 28px 20px;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-
-.manifest-state-card h3 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-  color: #1c1c1f;
-}
-
-.manifest-state-card p {
-  margin: 0;
-  font-size: 13px;
-  color: #73554a;
-  max-width: 340px;
-}
-
-/* Level 4: Hand-off & Closeout Action Pair (mirrors DraftDetailPage .draft-actions) */
-.manifest-actions {
-  display: grid;
-  gap: 4px;
-  padding-top: 2px;
-}
-
-@media (min-width: 768px) {
-  .manifest-actions--mobile-only {
-    display: none;
-  }
-}
-
-.manifest-actions-pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.manifest-copy-link {
-  min-height: 44px;
-  padding: 0 12px;
-  margin-inline: auto;
-  border: 0;
-  border-radius: 12px;
-  background: transparent;
-  color: #73554a;
-  font-size: 12.5px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  transition: color 140ms ease;
-}
-
-.manifest-copy-link:hover:not(:disabled) {
-  color: #351513;
-  text-decoration: underline;
-}
-
-.manifest-actions :is(a, button)[aria-disabled="true"] {
-  opacity: 0.45;
-  pointer-events: none;
-}
-
-/* Tablet & Desktop */
+/* Tablet & Desktop breakpoints */
 @media (min-width: 640px) {
-  .manifest-controls {
-    gap: 10px;
-  }
-
   .manifest-date-bar {
     flex: 0 0 auto;
-    width: auto;
-
   }
 
   .manifest-date-trigger {
     flex: 0 0 auto;
-    padding-inline: 12px;
-    gap: 8px;
+    padding-inline: 10px;
+    gap: 6px;
   }
 
-  .manifest-session-tabs {
-    width: auto;
-    min-width: 184px;
-  }
-
-  .manifest-session-tab {
-    padding: 0 18px;
-  }
-
-  .manifest-row-btn {
-    padding: 14px 20px;
+  .manifest-visit-row {
+    padding: 12px 18px;
   }
 }
 
 @media (min-width: 1024px) {
   .manifest-page {
-    gap: 24px;
+    gap: 22px;
   }
 
   .manifest-top {
@@ -663,90 +790,64 @@
     gap: 24px;
   }
 
-  .manifest-controls {
-    flex-wrap: nowrap;
+  .manifest-shift-box {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    overflow: visible;
     flex-shrink: 0;
-    padding-bottom: 2px;
+  }
+
+  .manifest-shift-foot {
+    display: none;
+  }
+
+  .manifest-controls {
+    flex-shrink: 0;
+    gap: 8px;
+    padding: 0 0 2px;
+  }
+
+  .admin-ui .manifest-shift-box .manifest-date-bar {
+    padding: 3px;
+    border-radius: 14px;
+    border: 1px solid rgba(54, 20, 19, 0.08);
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 8px rgba(54, 20, 19, 0.035);
+  }
+
+  .admin-ui .manifest-shift-box .manifest-session-tabs {
+    padding: 3px;
+    border-radius: 14px;
+    border: 1px solid rgba(54, 20, 19, 0.08);
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 8px rgba(54, 20, 19, 0.035);
+  }
+
+  .admin-ui .manifest-shift-box .manifest-session-tab {
+    min-height: 38px;
   }
 
   .manifest-workspace {
-    grid-template-columns: minmax(260px, 1.7fr) minmax(0, 3.3fr);
-    gap: clamp(18px, 2vw, 28px);
+    grid-template-columns: minmax(0, 1.62fr) minmax(290px, 1fr);
+    gap: 22px;
   }
 
-  .manifest-summary-col {
+  .manifest-rail-col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
     position: sticky;
-    top: 24px;
-    gap: 16px;
+    top: 20px;
+    min-width: 0;
   }
 
-  .manifest-hero-overview {
-    padding: 24px 24px 18px;
-  }
-
-  .manifest-hero-buildings {
-    display: block;
-    margin-inline: 24px;
-    padding: 10px 0 16px;
-    border-top: 1px solid rgba(255, 255, 255, 0.25);
-  }
-
-  .manifest-hero-buildings-head {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 52px;
-    padding: 2px 8px 6px;
-    font-size: 12px;
-    color: #ffe8c6;
-    text-align: right;
-  }
-
-  .manifest-hero-buildings-head span:first-child {
-    text-align: left;
-  }
-
-  .manifest-hero-building-btn {
-    width: 100%;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 52px;
-    align-items: center;
-    padding: 5px 8px;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    color: #ffffff;
-    font-size: 13px;
-    font-variant-numeric: tabular-nums;
-    text-align: right;
-    transition: background-color 120ms ease;
-  }
-
-  .manifest-hero-building-btn:hover {
-    background: rgba(255, 255, 255, 0.12);
-  }
-
-  .manifest-hero-building-btn[aria-pressed="true"] {
-    background: rgba(255, 255, 255, 0.22);
-    font-weight: 600;
-  }
-
-  .manifest-hero-building-btn span:first-child {
-    text-align: left;
-  }
-
-  .manifest-hero-buildings button:focus-visible {
-    outline: 2px solid #ffffff;
-    outline-offset: 1px;
-  }
-
-  .manifest-cluster-strip {
+  .manifest-cluster-strip,
+  .manifest-urgent-mobile,
+  .manifest-actions-mobile {
     display: none;
-  }
-}
-
-@media (max-width: 399px) {
-  .manifest-actions-pair :is(a, button) {
-    font-size: 13px;
-    padding-inline: 12px;
   }
 }
 
@@ -755,8 +856,8 @@
     animation: manifest-in 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
 
-  .manifest-page .manifest-list-col {
-    animation-delay: 40ms;
+  .manifest-page .manifest-rail-col {
+    animation-delay: 50ms;
   }
 }
 

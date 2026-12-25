@@ -1,12 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, Search } from 'lucide-react';
+import { AlertTriangle, ClipboardList, FileText, MapPin, Search, Sun, Sunset } from 'lucide-react';
 import './ManifestPage.css';
 import { AdminHeader } from './AdminHeader.jsx';
 import { Avatar } from '../../components/Avatar.jsx';
 import { DietaryBadges } from '../../components/DietaryBadges.jsx';
 import { Modal } from '../../components/Modal.jsx';
 import {
-  IconCheckCircle,
   IconChevronRight,
   IconCopy,
   IconWhatsApp,
@@ -189,12 +188,18 @@ export function ManifestPage({
     const map = new Map();
     scheduledRows.forEach((d) => {
       const name = d.dorm_cluster?.trim() || 'Tanpa gedung';
-      map.set(name, (map.get(name) || 0) + 1);
+      const cur = map.get(name) || { name, count: 0, skipped: 0, hasAllergen: false };
+      cur.count += 1;
+      if ((d.allergens?.length || 0) > 0) cur.hasAllergen = true;
+      map.set(name, cur);
     });
-    return [...map.entries()]
-      .sort(([a], [b]) => a.localeCompare(b, 'id', { numeric: true }))
-      .map(([name, count]) => ({ name, count }));
-  }, [scheduledRows]);
+    skippedRows.forEach((d) => {
+      const name = d.dorm_cluster?.trim() || 'Tanpa gedung';
+      if (!map.has(name)) return;
+      map.get(name).skipped += 1;
+    });
+    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'id', { numeric: true }));
+  }, [scheduledRows, skippedRows]);
 
   const showMobileSearch = scheduledRows.length >= 6 || Boolean(query.trim());
 
@@ -369,6 +374,69 @@ export function ManifestPage({
       : `${scheduledRows.length} porsi, ${buildingStats.length} gedung`;
 
   const statusChanged = selectedRow && pendingStatus && pendingStatus !== selectedRow.status;
+  const noteOnlyCount = activeSafetyRows.length - allergenOrderCount;
+  const sessionIcon = session === 'morning'
+    ? <Sun className="w-4 h-4 shrink-0" aria-hidden="true" />
+    : <Sunset className="w-4 h-4 shrink-0" aria-hidden="true" />;
+
+  function renderUrgentCard() {
+    if (activeSafetyRows.length === 0) return null;
+    const primary = activeSafetyRows[0];
+    const safetyBuildingCount = new Set(
+      activeSafetyRows.map((r) => r.dorm_cluster?.trim() || 'Tanpa gedung'),
+    ).size;
+    const title = activeSafetyRows.length === 1
+      ? formatDietarySummary(primary)
+      : `${activeSafetyRows.length} porsi perlu perhatian`;
+    const desc = activeSafetyRows.length === 1
+      ? `${primary.full_name} (${primary.room_detail}) — pastikan bahan terpisah saat memasak.`
+      : activeSafetyRows
+          .slice(0, 2)
+          .map((r) => `${r.full_name} (${r.room_detail}): ${formatDietarySummary(r)}`)
+          .join(' · ')
+          + (activeSafetyRows.length > 2 ? ` +${activeSafetyRows.length - 2} lainnya` : '');
+
+    return (
+      <section className="manifest-urgent-tray" aria-label="Perhatian alergi dan pantangan">
+        <div className="manifest-urgent-card">
+          <p className="manifest-urgent-title">{title}</p>
+          <p className="manifest-urgent-desc">{desc}</p>
+          <div className="manifest-urgent-foot-inner">
+            <div className="manifest-avatar-stack">
+              {activeSafetyRows.slice(0, 4).map((row) => (
+                <Avatar key={row.id} name={row.full_name} size="sm" />
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => openRowSheet(primary.id)}
+              className="manifest-urgent-btn"
+            >
+              <span>{allergenOrderCount > 0 ? 'Wajib cek' : 'Lihat'}</span>
+              <IconChevronRight className="w-3.5 h-3.5 text-[#7c534c]" />
+            </button>
+          </div>
+        </div>
+        <div className="manifest-urgent-meta">
+          <span className="manifest-urgent-counters">
+            <span className="manifest-urgent-counter" title={`${allergenOrderCount} alergi`}>
+              <AlertTriangle className="w-3.5 h-3.5 text-[#b42318]" aria-hidden="true" />
+              {allergenOrderCount}
+            </span>
+            <span className="manifest-urgent-counter" title={`${Math.max(0, noteOnlyCount)} catatan`}>
+              <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+              {Math.max(0, noteOnlyCount)}
+            </span>
+            <span className="manifest-urgent-counter" title={`${safetyBuildingCount} gedung`}>
+              <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
+              {safetyBuildingCount}
+            </span>
+          </span>
+          <span>{formatCompactDate(date)}</span>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <div className="manifest-page">
@@ -398,194 +466,102 @@ export function ManifestPage({
           Daftar Masak
         </AdminHeader>
 
-        {/* Level 1: Shift Context Controls */}
-        <div className="manifest-controls" role="region" aria-label="Tanggal dan sesi masak">
-          <div className="manifest-date-bar">
-            <button
-              type="button"
-              onClick={() => handleDateChange(shiftIsoDate(date, -1))}
-              aria-label="Tanggal sebelumnya"
-              className="manifest-date-step"
+        {/* Group 1: Unified Shift & Count Card (mobile) / clean top-right bar (desktop) */}
+        <div className="manifest-shift-box">
+          <div className="manifest-controls" role="region" aria-label="Tanggal dan sesi masak">
+            <div className="manifest-date-bar">
+              <button
+                type="button"
+                onClick={() => handleDateChange(shiftIsoDate(date, -1))}
+                aria-label="Tanggal sebelumnya"
+                className="manifest-date-step"
+              >
+                <IconChevronLeft />
+              </button>
+              <label className="hitl-date manifest-date-trigger">
+                <span className="sm:hidden">{formatCompactDate(date)}</span>
+                <span className="hidden sm:inline">{formatShortDate(date)}</span>
+                <IconChevronDown className="w-3.5 h-3.5 text-[#755347] shrink-0" />
+                <input
+                  id="manifest-date-picker"
+                  type="date"
+                  aria-label="Pilih tanggal daftar masak"
+                  value={date}
+                  onChange={(e) => handleDateChange(e.target.value)}
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => handleDateChange(shiftIsoDate(date, 1))}
+                aria-label="Tanggal berikutnya"
+                className="manifest-date-step"
+              >
+                <IconChevronRight />
+              </button>
+            </div>
+
+            <div
+              className="manifest-session-tabs"
+              role="tablist"
+              aria-label="Pilih sesi makan"
+              onKeyDown={handleSessionKeyDown}
             >
-              <IconChevronLeft />
-            </button>
-            <label className="hitl-date manifest-date-trigger">
-              <span className="sm:hidden">{formatCompactDate(date)}</span>
-              <span className="hidden sm:inline">{formatShortDate(date)}</span>
-              <IconChevronDown className="w-3.5 h-3.5 text-[#755347] shrink-0" />
-              <input
-                id="manifest-date-picker"
-                type="date"
-                aria-label="Pilih tanggal daftar masak"
-                value={date}
-                onChange={(e) => handleDateChange(e.target.value)}
-              />
-            </label>
-            <button
-              type="button"
-              onClick={() => handleDateChange(shiftIsoDate(date, 1))}
-              aria-label="Tanggal berikutnya"
-              className="manifest-date-step"
-            >
-              <IconChevronRight />
-            </button>
+              {[
+                { id: 'morning', label: 'Pagi' },
+                { id: 'afternoon', label: 'Sore' },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={session === tab.id}
+                  tabIndex={session === tab.id ? 0 : -1}
+                  onClick={() => handleSwitchSession(tab.id)}
+                  className="manifest-session-tab"
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div
-            className="manifest-session-tabs"
-            role="tablist"
-            aria-label="Pilih sesi makan"
-            onKeyDown={handleSessionKeyDown}
-          >
-            {[
-              { id: 'morning', label: 'Pagi' },
-              { id: 'afternoon', label: 'Sore' },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={session === tab.id}
-                tabIndex={session === tab.id ? 0 : -1}
-                onClick={() => handleSwitchSession(tab.id)}
-                className="manifest-session-tab"
-              >
-                {tab.label}
-              </button>
-            ))}
+          <div className="manifest-shift-foot" aria-label={`Ringkasan sesi ${sessionLabel}`}>
+            <span className="manifest-shift-total inline-flex items-center gap-1.5">
+              {sessionIcon}
+              <span>
+                {sessionCompleted
+                  ? `${deliveredRows.length} porsi selesai`
+                  : `${scheduledRows.length} porsi dimasak`}
+              </span>
+            </span>
+            <span className="manifest-shift-meta">
+              {skippedRows.length} skip · {deliveredRows.length} kirim
+              {cancelledRows.length > 0 ? ` · ${cancelledRows.length} batal` : ''}
+            </span>
           </div>
         </div>
       </div>
 
       <div className="manifest-workspace">
-        {/* Level 2: Maroon Summary Hero & Allergen Safety */}
-        <div className="manifest-summary-col">
-          <section
-            className="manifest-hero manifest-enter"
-            aria-label={`Ringkasan sesi ${sessionLabel}`}
-          >
-            <div className="manifest-hero-overview">
-              <div>
-                <h2>
-                  {sessionCompleted
-                    ? `Selesai diantar, ${sessionLabel}`
-                    : `Perlu dimasak, ${sessionLabel}`}
-                </h2>
-                <p className="manifest-hero-total">
-                  {sessionCompleted ? deliveredRows.length : scheduledRows.length} porsi
-                </p>
-              </div>
-              <dl className="manifest-hero-breakdown">
-                <dt>Skip</dt>
-                <dd>{skippedRows.length}</dd>
-                <dt>{sessionCompleted ? 'Dimasak' : 'Terkirim'}</dt>
-                <dd>{sessionCompleted ? 0 : deliveredRows.length}</dd>
-                {cancelledRows.length > 0 && (
-                  <>
-                    <dt>Batal</dt>
-                    <dd>{cancelledRows.length}</dd>
-                  </>
-                )}
-              </dl>
-            </div>
-
-            {buildingStats.length > 0 && (
-              <div className="manifest-hero-buildings" aria-label="Porsi per gedung">
-                <div className="manifest-hero-buildings-head" aria-hidden="true">
-                  <span>Gedung</span>
-                  <span>Porsi</span>
-                </div>
-                {buildingStats.map(({ name, count }) => {
-                  const active = clusterFilter === name;
-                  return (
-                    <button
-                      key={name}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setClusterFilter(active ? 'ALL' : name)}
-                      className="manifest-hero-building-btn"
-                    >
-                      <span>{name}</span>
-                      <span>{count}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-
+        {/* LEFT COLUMN (Primary workspace): Group 2 Safety Strip (mobile) + Group 3 Visitly Packing List */}
+        <div className="manifest-main-col manifest-enter">
+          {/* Group 2 (Mobile): Expanded 2-layer glassy red-tinted allergen card (matches desktop rail) */}
           {activeSafetyRows.length > 0 && (
-            <section
-              className="manifest-safety-card manifest-enter"
-              aria-label="Perhatian alergi dan pantangan"
-            >
-              <div className="manifest-safety-head">
-                <span className="manifest-safety-pill inline-flex items-center gap-1.5">
-                  <AlertTriangle className="w-4 h-4 shrink-0" strokeWidth={2.4} aria-hidden="true" />
-                  Perhatian alergi
-                </span>
-                <span className="manifest-safety-count">{activeSafetyRows.length} porsi</span>
-              </div>
-              <ul className="manifest-safety-list">
-                {activeSafetyRows.map((row) => (
-                  <li key={row.id}>
-                    <button
-                      type="button"
-                      onClick={() => openRowSheet(row.id)}
-                      className="manifest-safety-item"
-                    >
-                      <span className="min-w-0">
-                        <strong className="font-semibold inline-flex items-center gap-1.5">
-                          {(row.allergens?.length || 0) > 0 && (
-                            <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#ffcf7d]" strokeWidth={2.5} aria-hidden="true" />
-                          )}
-                          <span>{formatDietarySummary(row)}</span>
-                        </strong>
-                        <span className="block text-xs text-white/90 mt-0.5 truncate">
-                          {row.full_name}, {row.room_detail}
-                        </span>
-                      </span>
-                      <IconChevronRight className="w-4 h-4 shrink-0 text-white/90" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </div>
-
-        {/* Level 3 & 4: Highgrown KDS Table (desktop) + Packing List (mobile) + Closeout */}
-        <div className="manifest-list-col manifest-enter">
-          {buildingStats.length > 1 && (
-            <div className="manifest-cluster-strip" role="group" aria-label="Filter gedung">
-              <button
-                type="button"
-                aria-pressed={clusterFilter === 'ALL'}
-                onClick={() => setClusterFilter('ALL')}
-                className="manifest-cluster-pill"
-              >
-                Semua ({scheduledRows.length})
-              </button>
-              {buildingStats.map(({ name, count }) => (
-                <button
-                  key={name}
-                  type="button"
-                  aria-pressed={clusterFilter === name}
-                  onClick={() => setClusterFilter(clusterFilter === name ? 'ALL' : name)}
-                  className="manifest-cluster-pill"
-                >
-                  {name} ({count})
-                </button>
-              ))}
+            <div className="manifest-urgent-mobile">
+              {renderUrgentCard()}
             </div>
           )}
 
-          <section className="manifest-section" aria-label="Daftar pengantaran">
-            <div className="manifest-section-head">
-              <h2 className="panel-heading">
-                {clusterFilter === 'ALL' ? 'DAFTAR PENGANTARAN' : `GEDUNG ${clusterFilter}`}
+          {/* Group 3: Visitly Recessed Matte Tray Packing List (Search + Building Chips INSIDE tray!) */}
+          <section className="manifest-tray" aria-label="Daftar pengantaran">
+            <div className="manifest-tray-head">
+              <h2 className="manifest-tray-heading">
+                <ClipboardList className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {clusterFilter === 'ALL' ? 'Daftar Pengantaran' : `Gedung ${clusterFilter}`}
+                </span>
               </h2>
-              <span className="manifest-section-meta panel-meta">
+              <span className="manifest-tray-meta">
                 {!sessionCompleted && scheduledRows.length > 0 && <span>{activeMeta}</span>}
                 {(clusterFilter !== 'ALL' || query.trim()) && (
                   <button
@@ -596,7 +572,7 @@ export function ManifestPage({
                     }}
                     className="manifest-reset-link"
                   >
-                    Tampilkan semua
+                    Reset
                   </button>
                 )}
               </span>
@@ -608,7 +584,7 @@ export function ManifestPage({
                   Cari nama, kamar, atau alergi
                 </label>
                 <Search
-                  className="w-4 h-4 text-[#755347] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  className="w-4 h-4 text-[#826f65] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   aria-hidden="true"
                 />
                 <input
@@ -617,280 +593,198 @@ export function ManifestPage({
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Cari nama, kamar, atau alergi..."
-                  className="manifest-search pl-10"
+                  className="manifest-search"
                 />
               </div>
             )}
 
-            {sessionCompleted ? (
-              <div className="surface-card manifest-state-card">
-                <h3>Sesi {sessionLabel} selesai</h3>
-                <p>
-                  Semua {deliveredRows.length} porsi telah diselesaikan. Buka daftar di bawah
-                  jika perlu koreksi.
-                </p>
-              </div>
-            ) : visibleScheduled.length === 0 ? (
-              <div className="surface-card manifest-state-card">
-                <h3>
-                  {scheduledRows.length === 0
-                    ? `Belum ada porsi sesi ${sessionLabel}`
-                    : 'Tidak ada hasil sesuai filter'}
-                </h3>
-                <p>
-                  {scheduledRows.length === 0
-                    ? 'Pilih sesi atau tanggal lain untuk melihat jadwal pengantaran.'
-                    : 'Hapus kata kunci atau pilih gedung lain.'}
-                </p>
-                {(clusterFilter !== 'ALL' || query.trim()) && (
+            {buildingStats.length > 1 && (
+              <div className="manifest-cluster-strip" role="group" aria-label="Filter gedung">
+                <button
+                  type="button"
+                  aria-pressed={clusterFilter === 'ALL'}
+                  onClick={() => setClusterFilter('ALL')}
+                  className="manifest-cluster-pill"
+                >
+                  Semua ({scheduledRows.length})
+                </button>
+                {buildingStats.map(({ name, count }) => (
                   <button
+                    key={name}
                     type="button"
-                    onClick={() => {
-                      setClusterFilter('ALL');
-                      setQuery('');
-                    }}
-                    className="manifest-reset-link mt-1"
+                    aria-pressed={clusterFilter === name}
+                    onClick={() => setClusterFilter(clusterFilter === name ? 'ALL' : name)}
+                    className="manifest-cluster-pill"
                   >
-                    Reset filter
+                    {name} ({count})
                   </button>
-                )}
+                ))}
               </div>
-            ) : (
-              <>
-                {/* Desktop: Clean Highgrown-style KDS Table + Integrated Action Footer */}
-                <div className="hidden md:block surface-card overflow-hidden">
-                  <div className="overflow-x-auto">
-                    <table className="manifest-kds-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">Pelanggan</th>
-                          <th scope="col">Asrama</th>
-                          <th scope="col">Catatan &amp; Alergi</th>
-                          <th scope="col" className="text-right w-14"><span className="sr-only">Ubah status</span></th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {visibleScheduled.map((row) => {
-                          const hasAllergen = (row.allergens?.length || 0) > 0;
-                          return (
-                            <tr
-                              key={row.id}
-                              data-allergen={hasAllergen ? 'true' : undefined}
-                              onClick={() => openRowSheet(row.id)}
-                              className="manifest-kds-row group"
-                            >
-                              <td>
-                                <div className="flex items-center gap-3 min-w-0">
-                                  <Avatar name={row.full_name} size="sm" />
-                                  <span className="font-medium text-[#361413] truncate">
-                                    {row.full_name}
-                                  </span>
-                                </div>
-                              </td>
-                              <td className="tabular-nums text-[#563127] whitespace-nowrap">
-                                {row.room_detail}
-                              </td>
-                              <td>
-                                {hasSpecialNote(row) ? (
-                                  <DietaryBadges
-                                    allergens={row.allergens}
-                                    dietaryNotes={row.dietary_notes}
-                                  />
-                                ) : (
-                                  <span className="text-xs text-[#b5a396]">—</span>
-                                )}
-                              </td>
-                              <td className="text-right whitespace-nowrap">
-                                <button
-                                  type="button"
-                                  aria-label={`Ubah status ${row.full_name}`}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    openRowSheet(row.id);
-                                  }}
-                                  className="inline-flex items-center justify-center w-8 h-8 rounded-full text-[#8c786d] group-hover:text-[#361413] group-hover:bg-[#f4eee5] transition-colors"
-                                >
-                                  <IconChevronRight className="w-4 h-4" />
-                                </button>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                  <div className="border-t border-[#efe9e0] bg-[#faf7f2] px-4 py-3 flex items-center justify-between gap-3">
+            )}
+
+            <div className="manifest-tray-inner">
+              {sessionCompleted ? (
+                <div className="manifest-state-card">
+                  <h3>Sesi {sessionLabel} selesai</h3>
+                  <p>
+                    Semua {deliveredRows.length} porsi telah ditandai terkirim. Buka daftar di bawah jika perlu koreksi.
+                  </p>
+                </div>
+              ) : visibleScheduled.length === 0 ? (
+                <div className="manifest-state-card">
+                  <h3>
+                    {scheduledRows.length === 0
+                      ? `Belum ada porsi sesi ${sessionLabel}`
+                      : 'Tidak ada hasil sesuai filter'}
+                  </h3>
+                  <p>
+                    {scheduledRows.length === 0
+                      ? 'Pilih sesi atau tanggal lain untuk melihat jadwal pengantaran.'
+                      : 'Hapus kata kunci atau pilih gedung lain.'}
+                  </p>
+                  {(clusterFilter !== 'ALL' || query.trim()) && (
                     <button
                       type="button"
-                      onClick={handleCopyManifest}
-                      className="inline-flex items-center gap-1.5 min-h-[38px] px-2.5 rounded-[10px] text-xs font-semibold text-[#6d594e] hover:text-[#361413] hover:bg-[#f0e9df] transition-colors"
+                      onClick={() => {
+                        setClusterFilter('ALL');
+                        setQuery('');
+                      }}
+                      className="manifest-reset-link mt-1 mx-auto"
                     >
-                      <IconCopy className="w-3.5 h-3.5 shrink-0" />
-                      <span>{copied ? 'Teks tersalin' : 'Salin daftar'}</span>
+                      Tampilkan semua
                     </button>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <a
-                        href={shareWaHref}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="btn-dark-pill no-underline text-xs min-h-[40px] px-4"
-                      >
-                        <IconWhatsApp className="w-4 h-4 shrink-0" />
-                        <span>Kirim ke WA</span>
-                      </a>
-                      <button
-                        type="button"
-                        disabled={finalizing || scheduledRows.length === 0}
-                        onClick={() => setConfirmOpen(true)}
-                        className="btn-primary-blue text-xs min-h-[40px] px-4"
-                      >
-                        <IconCheckCircle className="w-4 h-4 shrink-0" />
-                        <span>
-                          {finalizing
-                            ? 'Memproses...'
-                            : sessionCompleted
-                              ? 'Sesi Selesai'
-                              : 'Selesaikan Sesi'}
-                        </span>
-                      </button>
-                    </div>
-                  </div>
+                  )}
                 </div>
-
-                {/* Mobile: Wet-hand Friendly Hairline Packing Cards */}
-                <ul className="md:hidden surface-card manifest-list-card manifest-rows">
-                  {visibleScheduled.map((row) => (
-                    <li key={row.id}>
-                      <button
-                        type="button"
-                        onClick={() => openRowSheet(row.id)}
-                        className="manifest-row-btn"
-                      >
-                        <span className="manifest-row-main">
-                          <Avatar name={row.full_name} size="md" />
-                          <span className="manifest-row-text">
-                            <span className="block manifest-row-name">{row.full_name}</span>
-                            <span className="block manifest-row-sub">{row.room_detail}</span>
+              ) : (
+                <ul className="manifest-visit-list">
+                  {visibleScheduled.map((row) => {
+                    const hasAllergen = (row.allergens?.length || 0) > 0;
+                    return (
+                      <li key={row.id}>
+                        <button
+                          type="button"
+                          data-allergen={hasAllergen ? 'true' : undefined}
+                          onClick={() => openRowSheet(row.id)}
+                          className="manifest-visit-row"
+                        >
+                          <span className="manifest-visit-room">{row.room_detail}</span>
+                          <Avatar name={row.full_name} size="sm" />
+                          <span className="manifest-visit-body">
+                            <span className="manifest-visit-name">{row.full_name}</span>
                             {hasSpecialNote(row) && (
                               <DietaryBadges
                                 allergens={row.allergens}
                                 dietaryNotes={row.dietary_notes}
-                                className="mt-1.5"
+                                className="mt-0.5"
                               />
                             )}
                           </span>
-                        </span>
-                        <span className="manifest-row-right">
-                          <IconChevronRight className="w-4 h-4 text-[#755347]" />
-                        </span>
-                      </button>
-                    </li>
-                  ))}
+                          <IconChevronRight className="w-4 h-4 shrink-0 text-[#9a877c]" />
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
-              </>
-            )}
+              )}
+            </div>
           </section>
 
+          {/* Collapsible Delivered Tray */}
           {deliveredRows.length > 0 && (
-            <section className="manifest-section" aria-label="Porsi selesai diantar">
+            <section className="manifest-tray" aria-label="Porsi selesai diantar">
               <button
                 type="button"
                 aria-expanded={showDelivered}
                 onClick={() => setShowDelivered((v) => !v)}
                 className="manifest-collapse-trigger"
               >
-                <span className="panel-heading">SELESAI DIANTAR</span>
-                <span className="manifest-section-meta panel-meta">
+                <span className="manifest-tray-heading">Selesai Diantar</span>
+                <span className="manifest-tray-meta">
                   <span>{deliveredRows.length} terkirim</span>
                   <IconChevronDown
                     className={`w-4 h-4 transition-transform ${showDelivered ? 'rotate-180' : ''}`}
                   />
                 </span>
               </button>
-
               {showDelivered && (
-                <ul className="surface-card manifest-list-card manifest-rows">
-                  {deliveredRows.map((row) => (
-                    <li key={row.id}>
-                      <button
-                        type="button"
-                        onClick={() => openRowSheet(row.id)}
-                        className="manifest-row-btn"
-                      >
-                        <span className="manifest-row-main">
-                          <Avatar name={row.full_name} size="md" />
-                          <span className="manifest-row-text">
-                            <span className="block manifest-row-name">{row.full_name}</span>
-                            <span className="block manifest-row-sub">{row.room_detail}</span>
+                <div className="manifest-tray-inner">
+                  <ul className="manifest-visit-list">
+                    {deliveredRows.map((row) => (
+                      <li key={row.id}>
+                        <button
+                          type="button"
+                          onClick={() => openRowSheet(row.id)}
+                          className="manifest-visit-row"
+                        >
+                          <span className="manifest-visit-room">{row.room_detail}</span>
+                          <Avatar name={row.full_name} size="sm" />
+                          <span className="manifest-visit-body">
+                            <span className="manifest-visit-name">{row.full_name}</span>
+                            <span className="manifest-visit-sub">{row.dorm_cluster || 'Terkirim'}</span>
                           </span>
-                        </span>
-                        <span className="manifest-row-right">
-                          <span className="manifest-row-tag" data-tone="delivered">
-                            Terkirim
-                          </span>
-                          <IconChevronRight className="w-4 h-4 text-[#755347]" />
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                          <span className="manifest-visit-tag" data-tone="delivered">Terkirim</span>
+                          <IconChevronRight className="w-4 h-4 shrink-0 text-[#9a877c]" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
             </section>
           )}
 
+          {/* Collapsible Not Cooked Tray */}
           {notCookedRows.length > 0 && (
-            <section className="manifest-section" aria-label="Porsi tidak dimasak">
+            <section className="manifest-tray" aria-label="Porsi tidak dimasak">
               <button
                 type="button"
                 aria-expanded={showNotCooked}
                 onClick={() => setShowNotCooked((v) => !v)}
                 className="manifest-collapse-trigger"
               >
-                <span className="panel-heading">TIDAK DIMASAK</span>
-                <span className="manifest-section-meta panel-meta">
+                <span className="manifest-tray-heading">Tidak Dimasak</span>
+                <span className="manifest-tray-meta">
                   <span>{notCookedMeta}</span>
                   <IconChevronDown
                     className={`w-4 h-4 transition-transform ${showNotCooked ? 'rotate-180' : ''}`}
                   />
                 </span>
               </button>
-
               {showNotCooked && (
-                <ul className="surface-card manifest-list-card manifest-rows">
-                  {notCookedRows.map((row) => (
-                    <li key={row.id}>
-                      <button
-                        type="button"
-                        data-muted="true"
-                        onClick={() => openRowSheet(row.id)}
-                        className="manifest-row-btn"
-                      >
-                        <span className="manifest-row-main">
-                          <Avatar name={row.full_name} size="md" className="opacity-60" />
-                          <span className="manifest-row-text">
-                            <span className="block manifest-row-name">{row.full_name}</span>
-                            <span className="block manifest-row-sub">{row.room_detail}</span>
+                <div className="manifest-tray-inner">
+                  <ul className="manifest-visit-list">
+                    {notCookedRows.map((row) => (
+                      <li key={row.id}>
+                        <button
+                          type="button"
+                          data-muted="true"
+                          onClick={() => openRowSheet(row.id)}
+                          className="manifest-visit-row"
+                        >
+                          <span className="manifest-visit-room">{row.room_detail}</span>
+                          <Avatar name={row.full_name} size="sm" className="opacity-60" />
+                          <span className="manifest-visit-body">
+                            <span className="manifest-visit-name">{row.full_name}</span>
+                            <span className="manifest-visit-sub">{row.dorm_cluster || 'Dilewati'}</span>
                           </span>
-                        </span>
-                        <span className="manifest-row-right">
                           <span
-                            className="manifest-row-tag"
+                            className="manifest-visit-tag"
                             data-tone={row.status === 'SKIPPED' ? 'skipped' : 'cancelled'}
                           >
                             {STATUS_LABELS[row.status]}
                           </span>
-                          <IconChevronRight className="w-4 h-4 text-[#755347]" />
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                          <IconChevronRight className="w-4 h-4 shrink-0 text-[#9a877c]" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
             </section>
           )}
 
-          {/* Level 4: Mobile thumb-friendly hand-off & closeout bar (desktop uses integrated table footer above) */}
-          <div className={visibleScheduled.length > 0 && !sessionCompleted ? 'manifest-actions manifest-actions--mobile-only' : 'manifest-actions'}>
+          {/* Mobile hand-off & closeout bar (hidden on lg: where sticky right rail takes over) */}
+          <div className="manifest-actions-mobile">
             <div className="manifest-actions-pair">
               <a
                 href={visibleScheduled.length === 0 ? undefined : shareWaHref}
@@ -902,8 +796,8 @@ export function ManifestPage({
                 }}
                 className="btn-dark-pill no-underline text-sm"
               >
-                <IconWhatsApp className="w-5 h-5 shrink-0" />
-                <span className="truncate">Kirim ke WA</span>
+                <IconWhatsApp className="w-4 h-4 shrink-0" />
+                <span className="whitespace-nowrap">Kirim ke WA</span>
               </a>
 
               <button
@@ -912,13 +806,12 @@ export function ManifestPage({
                 onClick={() => setConfirmOpen(true)}
                 className="btn-primary-blue text-sm"
               >
-                <IconCheckCircle className="w-5 h-5 shrink-0" />
                 <span className="truncate">
                   {finalizing
                     ? 'Memproses...'
                     : sessionCompleted
-                      ? 'Sesi Selesai'
-                      : 'Selesaikan Sesi'}
+                      ? 'Selesai'
+                      : 'Selesaikan'}
                 </span>
               </button>
             </div>
@@ -931,9 +824,119 @@ export function ManifestPage({
             )}
           </div>
         </div>
+
+        {/* RIGHT STICKY RAIL (Desktop >= 1024px): Urgent Allergen Card + HIDDENFOLK Receipt & Overlapping Action Dock */}
+        <aside className="manifest-rail-col manifest-enter" aria-label="Ringkasan dan tindakan dapur">
+          {renderUrgentCard()}
+
+          <div className="manifest-receipt-tray">
+            <div className="manifest-receipt-slip">
+              <div className="manifest-receipt-brand">
+                <strong>NAMIRIMS DAPUR</strong>
+                <span>
+                  Sesi {sessionLabel} · {formatShortDate(date)}
+                </span>
+              </div>
+              <div className="manifest-receipt-rule" />
+              {buildingStats.length > 0 ? (
+                <div className="manifest-leader-list" role="group" aria-label="Filter gedung">
+                  {buildingStats.map(({ name, count, hasAllergen }) => {
+                    const active = clusterFilter === name;
+                    return (
+                      <button
+                        key={name}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setClusterFilter(active ? 'ALL' : name)}
+                        className="manifest-leader-row"
+                      >
+                        <span className="inline-flex items-center gap-1.5 shrink-0">
+                          <span>Gedung {name}</span>
+                          {hasAllergen && (
+                            <span
+                              className="manifest-leader-dot"
+                              title="Ada alergi"
+                              aria-label="Ada alergi"
+                            />
+                          )}
+                        </span>
+                        <span className="manifest-leader-dots" aria-hidden="true" />
+                        <strong>{count}</strong>
+                      </button>
+                    );
+                  })}
+                  {skippedRows.length > 0 && (
+                    <div className="manifest-leader-row text-[#8a4b08]">
+                      <span>Skip</span>
+                      <span className="manifest-leader-dots" aria-hidden="true" />
+                      <strong>{skippedRows.length}</strong>
+                    </div>
+                  )}
+                  {allergenOrderCount > 0 && (
+                    <div className="manifest-leader-row text-[#9e1c14]">
+                      <span>Perhatian alergi</span>
+                      <span className="manifest-leader-dots" aria-hidden="true" />
+                      <strong>{allergenOrderCount}</strong>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs text-[#826f65] text-center m-0">
+                  Tidak ada porsi tersisa untuk dimasak.
+                </p>
+              )}
+              <div className="manifest-receipt-rule" />
+              <div className="manifest-receipt-total">
+                <span>Total dimasak</span>
+                <span>{scheduledRows.length} porsi</span>
+              </div>
+              {visibleScheduled.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleCopyManifest}
+                  className="manifest-receipt-copy"
+                >
+                  <IconCopy className="w-3.5 h-3.5 shrink-0" />
+                  <span>{copied ? 'Teks tersalin' : 'Salin daftar'}</span>
+                </button>
+              )}
+            </div>
+
+            <div className="manifest-receipt-actions">
+              <a
+                href={visibleScheduled.length === 0 ? undefined : shareWaHref}
+                target={visibleScheduled.length === 0 ? undefined : '_blank'}
+                rel={visibleScheduled.length === 0 ? undefined : 'noreferrer'}
+                aria-disabled={visibleScheduled.length === 0 ? 'true' : undefined}
+                onClick={(e) => {
+                  if (visibleScheduled.length === 0) e.preventDefault();
+                }}
+                className="btn-dark-pill no-underline text-xs min-h-[42px] px-3"
+              >
+                <IconWhatsApp className="w-4 h-4 shrink-0" />
+                <span className="whitespace-nowrap">Kirim ke WA</span>
+              </a>
+
+              <button
+                type="button"
+                disabled={finalizing || scheduledRows.length === 0}
+                onClick={() => setConfirmOpen(true)}
+                className="btn-primary-blue text-xs min-h-[42px] px-3"
+              >
+                <span className="truncate">
+                  {finalizing
+                    ? 'Memproses...'
+                    : sessionCompleted
+                      ? 'Selesai'
+                      : 'Selesaikan'}
+                </span>
+              </button>
+            </div>
+          </div>
+        </aside>
       </div>
 
-      {/* Safe Status Override Sheet (W2-4) */}
+      {/* Status Override Sheet */}
       <Modal
         open={Boolean(selectedRow)}
         onClose={closeRowSheet}
@@ -1029,73 +1032,40 @@ export function ManifestPage({
         )}
       </Modal>
 
-      {/* Tactile Kitchen-Receipt Finalize Modal (W2-12) */}
+      {/* Finalize Session Confirmation Modal */}
       <Modal
         open={confirmOpen}
         onClose={() => !finalizing && setConfirmOpen(false)}
-        title={`Selesaikan Sesi ${sessionLabel}?`}
-        subtitle="Periksa tiket ringkasan sebelum mengubah status massal."
+        title={`Selesaikan ${scheduledRows.length} porsi?`}
+        subtitle={`Sesi ${sessionLabel} · ${formatShortDate(date)}`}
       >
         <div className="space-y-4">
           {(isWrongDate || isBeforeAfternoonCutoff) && (
-            <div
-              className={`rounded-xl border p-3 text-xs flex items-start gap-2 ${
+            <p
+              className={`rounded-[12px] px-3.5 py-2.5 text-xs font-medium m-0 flex items-start gap-2 ${
                 isWrongDate
-                  ? 'border-[#f5c2be] bg-[#fef2f2] text-[#b42318]'
-                  : 'border-[#ebd4b9] bg-[#fef6e4] text-[#8a4b08]'
+                  ? 'bg-[#fae9e7] text-[#9e1c14]'
+                  : 'bg-[#fbf1dd] text-[#8a4b08]'
               }`}
               role="alert"
             >
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={2.3} aria-hidden="true" />
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
               <span>
                 {isWrongDate
-                  ? `Perhatian: tanggal yang dipilih (${formatShortDate(date)}) bukan hari ini!`
+                  ? `Tanggal dipilih (${formatShortDate(date)}) bukan hari ini.`
                   : 'Batas skip sesi Sore (12.00 WIB) belum lewat. Pastikan semua perubahan sudah masuk.'}
               </span>
-            </div>
+            </p>
           )}
 
-          <div className="rounded-2xl border border-[#e8ddd0] bg-[#faf6f0] overflow-hidden">
-            <div className="flex items-center justify-between gap-2 px-4 py-3">
-              <span className="text-xs font-bold uppercase tracking-[0.06em] text-[#755347]">
-                Tiket Sesi {sessionLabel}
-              </span>
-              <span className="text-xs font-semibold text-[#361413] tabular-nums">
-                {formatShortDate(date)}
-              </span>
-            </div>
-            <div className="border-t border-dashed border-[#d8c4b0]" />
-            <div className="grid grid-cols-3 divide-x divide-[#e8ddd0] bg-white">
-              <div className="p-3 text-center">
-                <span className="block text-[11px] font-semibold text-[#755347]">Dimasak</span>
-                <span className="kpi-serif block text-2xl font-bold text-[#361413] mt-0.5">
-                  {scheduledRows.length}
-                </span>
-              </div>
-              <div className="p-3 text-center">
-                <span className="block text-[11px] font-semibold text-[#755347]">Skip</span>
-                <span className="kpi-serif block text-2xl font-bold text-[#8a4b08] mt-0.5">
-                  {skippedRows.length}
-                </span>
-              </div>
-              <div className="p-3 text-center">
-                <span className="block text-[11px] font-semibold text-[#755347]">Alergi</span>
-                <span
-                  className={`kpi-serif block text-2xl font-bold mt-0.5 ${
-                    allergenOrderCount > 0 ? 'text-[#b42318]' : 'text-[#361413]'
-                  }`}
-                >
-                  {allergenOrderCount}
-                </span>
-              </div>
-            </div>
-            <div className="border-t border-dashed border-[#d8c4b0] px-4 py-2.5 text-xs text-[#563127]">
-              Semua <strong>{scheduledRows.length} porsi</strong> akan ditandai <strong>Terkirim</strong>.
-              Langganan dengan sisa 0 porsi otomatis ditutup.
-            </div>
-          </div>
+          <p className="text-sm text-[#563127] m-0 tabular-nums leading-relaxed">
+            <strong>{scheduledRows.length} dimasak</strong>
+            {skippedRows.length > 0 ? ` · ${skippedRows.length} skip` : ''}
+            {allergenOrderCount > 0 ? ` · ${allergenOrderCount} alergi` : ''}
+            . Semua porsi akan ditandai <strong>Terkirim</strong> dan langganan sisa 0 otomatis ditutup.
+          </p>
 
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-1">
             <button
               type="button"
               disabled={finalizing}
@@ -1110,7 +1080,7 @@ export function ManifestPage({
               onClick={handleFinalize}
               className="btn-primary-blue text-sm min-h-[44px]"
             >
-              {finalizing ? 'Memproses...' : 'Ya, Selesaikan Sesi'}
+              {finalizing ? 'Memproses...' : 'Ya, Selesaikan'}
             </button>
           </div>
         </div>
