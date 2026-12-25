@@ -133,20 +133,42 @@ function DrawerHost({ id, open, clear, onClose, children, className, onCancel, v
 
   function start(e) {
     if (!open || !e.isPrimary || e.button !== 0) return;
+    if (!window.matchMedia('(max-width: 1023px)').matches) return;
+    if (e.target.closest('button, a, input, select, textarea, details, [role="slider"], .recharts-wrapper')) return;
     const node = ref.current;
-    if (!e.target.closest('.drawer-header') || e.target.closest('button, a, input, details') ||
-        !window.matchMedia('(max-width: 1023px)').matches) return;
+    const fromHeader = Boolean(e.target.closest('.drawer-header'));
+    if (!fromHeader && node.scrollTop > 0) return;
     const offset = node.getBoundingClientRect().bottom - window.innerHeight;
-    drag.current = { id: e.pointerId, y: e.clientY, offset };
-    node.style.setProperty('--pull', Math.max(0, offset) + 'px');
-    node.dataset.dragging = '';
-    node.setPointerCapture(e.pointerId);
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, offset, active: fromHeader };
+    if (fromHeader) {
+      node.style.setProperty('--pull', Math.max(0, offset) + 'px');
+      node.dataset.dragging = '';
+      node.setPointerCapture(e.pointerId);
+    }
+  }
+
+  function move(e) {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    const dy = e.clientY - d.y;
+    const dx = e.clientX - d.x;
+    if (!d.active) {
+      if (dy < -8 || Math.abs(dx) > 14) { drag.current = null; return; }
+      if (dy <= 10 || dy <= Math.abs(dx) * 1.5) return;
+      d.active = true;
+      d.y = e.clientY;
+      ref.current.dataset.dragging = '';
+      ref.current.setPointerCapture(e.pointerId);
+    }
+    ref.current.style.setProperty('--pull', Math.max(0, d.offset + e.clientY - d.y) + 'px');
   }
 
   function end(e) {
-    if (drag.current?.id !== e.pointerId) return;
-    const distance = e.clientY - drag.current.y;
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    const distance = e.clientY - d.y;
     drag.current = null;
+    if (!d.active) return;
     const node = ref.current;
     delete node.dataset.dragging;
     node.style.removeProperty('--pull');
@@ -165,10 +187,7 @@ function DrawerHost({ id, open, clear, onClose, children, className, onCancel, v
         if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) onClose();
       }}
       onPointerDownCapture={start}
-      onPointerMove={e => {
-        if (drag.current?.id === e.pointerId)
-          ref.current.style.setProperty('--pull', Math.max(0, drag.current.offset + e.clientY - drag.current.y) + 'px');
-      }}
+      onPointerMove={move}
       onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
       <React.Fragment key={id}>{children}</React.Fragment>
     </dialog>

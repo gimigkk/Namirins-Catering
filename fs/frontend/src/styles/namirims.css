@@ -553,6 +553,9 @@ body .btn-primary-blue:hover:not(:disabled) {
   --pill: clamp(108px, 31vw, 124px);
   position: relative;
   gap: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
   background: linear-gradient(
     160deg,
     rgba(64, 7, 15, 0.70) 0%,
@@ -842,7 +845,7 @@ body .btn-primary-blue:hover:not(:disabled) {
   flex: 0 1 calc((100% - var(--pill)) / 4);
   padding-inline: 0;
 }
-.admin-ui .floating-nav-btn[aria-current] {
+.admin-ui .floating-nav-btn[data-active='true'] {
   flex-basis: var(--pill);
   background: transparent;
   gap: 6px;
@@ -851,7 +854,7 @@ body .btn-primary-blue:hover:not(:disabled) {
   max-width: 0;
   text-overflow: clip;
 }
-.admin-ui .floating-nav-btn[aria-current] > .truncate {
+.admin-ui .floating-nav-btn[data-active='true'] > .truncate {
   max-width: 6em;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -867,6 +870,7 @@ body .btn-primary-blue:hover:not(:disabled) {
 }
 .admin-ui [class*='text-[#6B778C]'] { color: #70564c; }
 .admin-ui [class*='hover:bg-[#DCE5F1]']:hover { background: #f9e1bd; }
+.drawer,
 .modal-panel { overscroll-behavior: contain; }
 .modal-panel input::placeholder, .admin-ui input::placeholder {
   color: #806458;
