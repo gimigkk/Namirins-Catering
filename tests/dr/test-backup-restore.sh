@@ -44,6 +44,8 @@ echo "== Backup"
 mkdir "$work/backups"
 touch -d '15 days ago' "$work/backups/namirims-old.sql.gz" "$work/backups/unrelated.txt"
 touch -d '13 days ago' "$work/backups/namirims-recent.sql.gz"
+touch -d '2 days ago' "$work/backups/namirims-crashed.sql.gz.partial"
+touch "$work/backups/namirims-running.sql.gz.partial"
 started=$(now_ms)
 backup "$work/backups" "$source_url"
 backup_ms=$(($(now_ms) - started))
@@ -53,6 +55,9 @@ pass 'archive exists and passes gzip -t'
 [[ ! -e $work/backups/namirims-old.sql.gz ]] || fail 'the 15-day-old archive was kept'
 [[ -e $work/backups/namirims-recent.sql.gz && -e $work/backups/unrelated.txt ]] || fail 'retention deleted a file it must keep'
 pass 'retention removes only backups older than 14 days'
+[[ ! -e $work/backups/namirims-crashed.sql.gz.partial ]] || fail 'the leftover of a crashed dump stays on the disk forever'
+[[ -e $work/backups/namirims-running.sql.gz.partial ]] || fail 'the dump of another running backup was deleted'
+pass 'only the leftover of a crashed dump is removed'
 if [[ $(uname -s) == Linux ]]; then
   same 'archive is readable by its owner only (0600)' 600 "$(stat -c %a "$archive")"
 else

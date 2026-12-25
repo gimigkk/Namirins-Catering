@@ -61,7 +61,6 @@ security() {
 dr() { database; tests/dr/test-backup-restore.sh; }
 load() { database; bundle; node tests/load/run.mjs; }
 images() {
-  started_compose=true
   "${compose[@]}" --profile images up -d --build --wait
   "${compose[@]}" exec -T fs-api sh -c '[ "$(id -u)" != 0 ]' || { echo 'fs-api runs as root' >&2; return 1; }
   "${compose[@]}" exec -T ae-api sh -c '[ "$(id -u)" != 0 ]' || { echo 'ae-api runs as root' >&2; return 1; }
@@ -89,6 +88,10 @@ for argument in "$@"; do
   esac
 done
 for suite in "${suites[@]}"; do case $suite in frontend | ae | images) ;; *) database; break ;; esac; done
-for suite in "${suites[@]}"; do run "$suite"; done
+# Each suite runs in a subshell, so what the cleanup needs to know is set out here.
+for suite in "${suites[@]}"; do
+  [[ $suite != images ]] || started_compose=true
+  run "$suite"
+done
 printf '\n%s\n' "${summary[@]}"
 [[ ${summary[*]} != *FAIL* ]]

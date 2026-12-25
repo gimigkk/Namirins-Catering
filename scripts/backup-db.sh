@@ -33,4 +33,6 @@ if ! gzip -cd "$PARTIAL" | tail -n 10 | grep -q 'PostgreSQL database dump comple
 fi
 mv "$PARTIAL" "$OUT_FILE"
 find "$BACKUP_DIR" -name 'namirims-*.sql.gz' -type f -mtime +"$RETENTION_DAYS" -delete
+# Left behind when the server lost power or memory during a dump. Never touches one that is still running.
+find "$BACKUP_DIR" -name 'namirims-*.sql.gz.partial' -type f -mtime +0 -delete
 echo "Backup complete: $OUT_FILE ($(du -h "$OUT_FILE" | cut -f1))"
