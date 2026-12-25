@@ -10,6 +10,13 @@ from app.reply_policy import response_context
 MENU = {"lunch": "Ayam Bakar + Sayur Asem", "dinner": "Telur Balado + Capcay"}
 
 
+def test_schedule_question_goes_to_the_owner_because_fs_never_confirms_who_is_asking():
+    """The tests below add account_access and pending_skips by hand. fs-api does not send them (TESTING_STRATEGY section 5)."""
+    slot = {"handling": "routine", "topics": ["delivery"], "date": "2026-11-29", "session": "lunch"}
+    outcome, _ = response_context(slot, fs_turn()["customer_dossier"], context())
+    assert outcome.takeover and outcome.gate_reason == "unverified", outcome
+
+
 def dossier(**changes):
     return {**fs_turn()["customer_dossier"], "account_access": True, "pending_skips": [], **changes}
 

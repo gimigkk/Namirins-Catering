@@ -25,13 +25,14 @@ log = logging.getLogger(__name__)
 
 # Covers a blue/green switch or container restart of fs-api, about 30 seconds in total.
 FS_RETRY_DELAYS = (1.0, 2.0, 4.0, 8.0, 15.0)
+_MAX_UNANSWERED = 1000
 
 
-def _never_applied(exc: httpx.HTTPError) -> bool:
-    """A timeout or dropped response may hide a committed ingest, so only these are safe to replay."""
+def _may_succeed_later(exc: httpx.HTTPError) -> bool:
+    """fs-api ignores a second ingest of a turn, so a lost response is as safe to repeat as a refused connection."""
     if isinstance(exc, httpx.HTTPStatusError):
-        return exc.response.status_code in (500, 502, 503)
-    return isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout))
+        return exc.response.status_code in (500, 502, 503, 504)
+    return isinstance(exc, httpx.TransportError)
 
 
 def _parse_raw_json(raw_output: Any) -> Dict[str, Any]:
@@ -168,6 +169,22 @@ class LivingBuffer:
         self._epoch_counter = itertools.count(1)
         self._tasks: Dict[str, asyncio.Task[Any]] = {}
         self._contexts: Dict[str, Dict[str, Any]] = {}
+        self._unanswered: Dict[str, None] = {}
+
+    async def persist_turn(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        """Store a message. If fs-api stored it before but its answer got lost, WAHA's retry is no duplicate for us."""
+        wamid = payload["wamid"]
+        try:
+            turn_resp = await self.fs.persist_turn(payload)
+        except httpx.HTTPError:
+            self._unanswered[wamid] = None
+            if len(self._unanswered) > _MAX_UNANSWERED:
+                del self._unanswered[next(iter(self._unanswered))]
+            raise
+        if wamid in self._unanswered:
+            del self._unanswered[wamid]
+            return {**turn_resp, "duplicate": False}
+        return turn_resp
 
     async def on_turn_persisted(
         self,
@@ -175,6 +192,7 @@ class LivingBuffer:
         wa_chat_id: str,
         turn_resp: Dict[str, Any],
         delay_override: Optional[float] = None,
+        sender_role: str = "user",
     ) -> Dict[str, Any]:
         """Queue debounced inference; short-circuit immediately on duplicate wamid."""
         if turn_resp.get("duplicate"):
@@ -191,6 +209,7 @@ class LivingBuffer:
             "chat_key": chat_key,
             "wa_chat_id": wa_chat_id,
             "last_turn_id": turn_resp["turn_id"],
+            "sender_role": sender_role,
             "active_mode": str(turn_resp.get("active_mode") or "PASSIVE").upper(),
             "bot_schedule": turn_resp.get("bot_schedule"),
             "clock_wib": str(turn_resp.get("clock_wib") or ""),
@@ -215,7 +234,7 @@ class LivingBuffer:
             if self._epochs.get(chat_key) != epoch:
                 return
             ctx = self._contexts.get(chat_key)
-            if not ctx or not ctx.get("turns"):
+            if not ctx or not (ctx["turns"] or ctx["sender_role"] == "user"):
                 return
             await self._process_episode(chat_key, epoch, ctx)
         except asyncio.CancelledError:
@@ -235,6 +254,9 @@ class LivingBuffer:
         t0 = time.perf_counter()
         degraded = False
         try:
+            if not ctx["turns"]:
+                # fs-api leaves messages older than 12 hours out of the window. A person still has to see this one.
+                raise ValueError("the message arrived too late for the conversation window")
             raw_decision = await self.palipi.decide(clock=ctx["clock_wib"], turns=ctx["turns"])
             decision = normalize_decision_for_ingest(raw_decision)
             latency_ms = int(round(float(raw_decision.get("latency_ms", (time.perf_counter() - t0) * 1000.0))))
@@ -289,16 +311,24 @@ class LivingBuffer:
             "agent_reply_text": agent_reply_text,
             "deescalation_attempted": clarified,
         }
-        return await self._when_reachable(
-            lambda: self.fs.ingest_hitl(ingest_payload), wanted=lambda: self._epochs.get(chat_key) == epoch)
+
+        async def ingest() -> Dict[str, Any]:
+            try:
+                return await self.fs.ingest_hitl(ingest_payload)
+            except httpx.HTTPError:
+                # The owner may have answered meanwhile, and that message may be stuck in the same outage.
+                ingest_payload["agent_reply_text"] = None
+                raise
+
+        return await self._when_reachable(ingest, wanted=lambda: self._epochs.get(chat_key) == epoch)
 
     async def _when_reachable(self, call: Callable[[], Awaitable[Any]], wanted: Callable[[], bool] = lambda: True) -> Any:
-        """Retry only while fs-api cannot have applied the request and its result is still wanted."""
+        """Retry through a short fs-api outage while the result is still wanted."""
         for delay in (*FS_RETRY_DELAYS, None):
             try:
                 return await call()
             except httpx.HTTPError as exc:
-                if delay is None or not _never_applied(exc):
+                if delay is None or not _may_succeed_later(exc):
                     raise
                 log.warning("fs-api unreachable (%s), retrying in %gs", exc, delay)
             await asyncio.sleep(delay)

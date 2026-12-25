@@ -8,7 +8,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from ae_support import CHAT, JID, fs_turn, http, sign
+from ae_support import CHAT, JID, fs_turn, http, run_virtual, sign
 from app import main as M
 from app.waha import WahaClient, extract_sent_at_iso
 from palipi.common import WIB
@@ -35,7 +35,7 @@ def rig(monkeypatch):
         Rig.persisted.append(payload)
         return fs_turn(7)
 
-    async def queue(chat_key, jid, response):
+    async def queue(chat_key, jid, response, **options):
         Rig.queued.append((chat_key, jid, response["turn_id"]))
         return {"queued": True}
 
@@ -101,7 +101,7 @@ def test_absurd_timestamp_falls_back_to_arrival_time(stamp, monkeypatch):
     assert extract_sent_at_iso({"timestamp": stamp}) == NOW.isoformat(), "A wrong time drops the message from the 12h window or misjudges cutoffs"
 
 
-@pytest.mark.parametrize("sent, stored", [("skip\x00 besok", "skip besok"), ("halo \ud83d", "halo ?"), ("nasi 🍚", "nasi 🍚")],
+@pytest.mark.parametrize("sent, stored", [("skip\x00 besok", "skip besok"), ("halo \ud83d", "halo \ufffd"), ("nasi 🍚", "nasi 🍚")],
                          ids=["nul", "half-emoji", "emoji"])
 def test_text_postgres_cannot_store_does_not_lose_the_message(rig, sent, stored):
     assert rig.message(body=sent).json()["queued"], "fs-api or httpx fails and the message is lost after 8 retries"
@@ -288,6 +288,58 @@ def test_outbound_message_returns_the_whatsapp_id_even_if_read_receipt_fails(wah
     assert response.json() == {"wamid": wamid, "dry_run": False}
     assert [path for _, path, _ in seen] == ["/api/sendSeen", "/api/sendText"]
     assert seen[1][2] == {"session": "default", "chatId": JID, "text": "OTP 123456"}
+
+
+@pytest.mark.parametrize("slow, status, took", [("sendSeen", 200, 1.0), ("sendText", 502, 4.2), ("both", 502, 4.2)])
+def test_slow_whatsapp_ends_before_fs_api_gives_up_and_sends_again(slow, status, took):
+    """fs-api waits 4.5 s (fs/backend/src/services/ae-client.js). A send that still runs then reaches the customer twice."""
+    async def run():
+        async def handle(request):
+            if slow == "both" or request.url.path.endswith(slow):
+                await asyncio.sleep(60)
+            return httpx.Response(201, json={"id": "true_1"})
+        client = WahaClient("http://waha:3000")
+        client._client = http(handle)
+        loop = asyncio.get_running_loop()
+        started = loop.time()
+        if status == 200:
+            assert (await client.send_text(JID, "x"))["wamid"] == "true_1", "A slow read receipt must not cost the message"
+        else:
+            with pytest.raises(TimeoutError):
+                await client.send_text(JID, "x")
+        assert loop.time() - started == pytest.approx(took)
+    run_virtual(run())
+
+
+def test_retry_of_a_message_whose_answer_got_lost_is_processed(monkeypatch):
+    """fs-api stored it, then the connection broke. WAHA sends it again and fs-api calls that a duplicate."""
+    answers = iter([httpx.ReadTimeout("slow"), fs_turn(7, duplicate=True), fs_turn(7, duplicate=True)])
+    queued = []
+
+    async def persist(payload):
+        answer = next(answers)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    async def queue(chat_key, jid, response, **options):
+        queued.append(response["duplicate"])
+        return {}
+    monkeypatch.setattr(M.fs_client, "persist_turn", persist)
+    monkeypatch.setattr(M.living_buffer, "on_turn_persisted", queue)
+    body = json.dumps({"event": "message.any", "payload": {"id": "w-1", "from": JID, "fromMe": False, "body": "Saya alergi telur"}})
+    client = TestClient(M.app, raise_server_exceptions=False)
+    codes = [client.post("/internal/webhooks/waha", content=body, headers={"X-Webhook-Hmac": sign(body.encode())}).status_code for _ in range(3)]
+    assert codes == [500, 200, 200] and queued == [False, True], "Only the first retry stands for the lost answer"
+
+
+def test_half_an_emoji_does_not_turn_an_allergy_into_a_question():
+    from app.waha import extract_message_body
+    from ds.allergens.allergen_ner import review_dietary
+    for text in ("Saya alergi udang \ud83e", "\udd90 Saya alergi udang"):
+        body, _ = extract_message_body({"body": text})
+        body.encode("utf-8")
+        assert review_dietary(body)["dietary_notes"], body
 
 
 def test_outbound_message_without_an_id_gets_a_unique_one(waha):

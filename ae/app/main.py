@@ -212,7 +212,7 @@ async def waha_webhook(
         await fs_client.post_google_whatsapp(token=command[1], phone=chat_key, wamid=wamid)
         return {"status": "ok", "handled": "google_link"}
 
-    turn_resp = await fs_client.persist_turn(
+    turn_resp = await living_buffer.persist_turn(
         {
             "wamid": wamid,
             "chat_key": chat_key,
@@ -223,7 +223,7 @@ async def waha_webhook(
             "sent_at": extract_sent_at_iso(payload),
         }
     )
-    buf_res = await living_buffer.on_turn_persisted(chat_key, resolved_jid, turn_resp)
+    buf_res = await living_buffer.on_turn_persisted(chat_key, resolved_jid, turn_resp, sender_role=sender_role)
     return {"status": "ok", "chat_key": chat_key, **buf_res}
 
 

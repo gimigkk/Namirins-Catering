@@ -81,8 +81,9 @@ REFUSED = httpx.ConnectError("connection refused")
 
 
 @pytest.mark.parametrize("fs", [
-    outage(REFUSED), outage(httpx.ConnectTimeout("no route")), outage(500), outage(502), outage(503), outage(REFUSED, 502, REFUSED, 503),
-], ids=["refused", "connect-timeout", "500", "502", "503", "mixed"])
+    outage(REFUSED), outage(httpx.ConnectTimeout("no route")), outage(500), outage(502), outage(503), outage(504), outage(REFUSED, 502, REFUSED, 503),
+    outage(httpx.ReadTimeout("slow")), outage(httpx.ReadError("reset")), outage(httpx.RemoteProtocolError("closed")), outage(httpx.WriteError("reset")),
+], ids=["refused", "connect-timeout", "500", "502", "503", "504", "mixed", "read-timeout", "reset", "closed", "write"])
 def test_draft_survives_a_short_fs_outage_during_a_deploy(fs):
     async def run():
         rig = Rig(fs=fs)
@@ -93,15 +94,24 @@ def test_draft_survives_a_short_fs_outage_during_a_deploy(fs):
     run_virtual(run())
 
 
-@pytest.mark.parametrize("failure", [
-    httpx.ReadTimeout("slow"), httpx.ReadError("reset"), httpx.RemoteProtocolError("closed"), httpx.WriteError("reset"), 504, 400, 401, 422,
-], ids=lambda f: type(f).__name__ if isinstance(f, Exception) else str(f))
-def test_ingest_that_may_have_been_applied_or_is_rejected_is_not_replayed(failure):
+def test_retry_after_an_outage_keeps_the_draft_but_not_the_automatic_reply():
+    async def run():
+        rig = Rig(fs=[REFUSED])
+        await rig.turn(1, active_mode="AGENTIC")
+        await rig.buf.drain()
+        sent, = rig.ingests
+        assert sent["agent_reply_text"] is None, "The owner may have answered during the outage"
+        assert sent["decision"]["action"] == "APPLY_SKIP"
+    run_virtual(run())
+
+
+@pytest.mark.parametrize("failure", [400, 401, 422])
+def test_rejected_ingest_is_not_replayed(failure):
     async def run():
         rig = Rig(fs=[failure])
         await rig.turn(1)
         await rig.buf.drain()
-        assert len(rig.times("ingest")) == 1, "A replay can enqueue the same WhatsApp reply twice"
+        assert len(rig.times("ingest")) == 1
     run_virtual(run())
 
 
@@ -166,7 +176,7 @@ def test_restart_recovers_every_pending_chat_at_once():
 
 def test_recovery_waits_for_fs_api_when_the_whole_server_reboots():
     async def run():
-        rig = Rig(fs=[REFUSED, 502], episodes=[episode(5)])
+        rig = Rig(fs=[httpx.ReadTimeout("slow"), 502], episodes=[episode(5)])
         assert await rig.buf.recover_pending_episodes() == 1, f"Pending chats stay lost until the next ae-api restart: {rig.log}"
         await rig.buf.drain()
         assert rig.turn_ids() == [5] and rig.times("pending-episodes") == [0, 1, 3]
@@ -336,12 +346,25 @@ def test_ingest_carries_the_contract_2_fields():
     run_virtual(run())
 
 
-def test_empty_history_is_not_sent_to_the_model():
+@pytest.mark.parametrize("role, hold, opened", [("user", False, True), ("admin", False, False), ("user", True, False)])
+def test_message_that_arrives_after_12_hours_still_reaches_a_person(role, hold, opened):
+    """fs-api stores it but its conversation window is empty, for example after a night without connection."""
     async def run():
         rig = Rig()
-        await rig.buf.on_turn_persisted(CHAT, JID, {**fs_turn(1), "turns": []})
+        await rig.buf.on_turn_persisted(CHAT, JID, fs_turn(1, active_mode="AGENTIC", owner_takeover=hold) | {"turns": []}, sender_role=role)
         await rig.buf.drain()
-        assert rig.log == []
+        assert [name for name, *_ in rig.log] == (["ingest"] if opened else []), "Neither the model nor the bot can judge an empty chat"
+        assert [(p["degraded"], p["decision"]["action"], p["agent_reply_text"]) for p in rig.ingests] == ([(True, "DEGRADED_MANUAL", None)] if opened else [])
+    run_virtual(run())
+
+
+def test_lost_answers_do_not_fill_the_memory():
+    async def run():
+        rig = Rig(fs=[503] * 1200)
+        for n in range(1200):
+            with pytest.raises(httpx.HTTPStatusError):
+                await rig.buf.persist_turn({"wamid": f"w{n}"})
+        assert len(rig.buf._unanswered) == 1000 and "w1199" in rig.buf._unanswered
     run_virtual(run())
 
 
