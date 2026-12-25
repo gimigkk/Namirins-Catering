@@ -4,7 +4,7 @@ import { Avatar } from '../../../components/Avatar.jsx';
 import { DietaryBadges } from '../../../components/DietaryBadges.jsx';
 import { Panel } from '../../../components/Panel.jsx';
 import { SegmentedControl } from '../../../components/SegmentedControl.jsx';
-import { IconPencil } from '../../../components/Icons.jsx';
+import { IconPencil, IconPlus } from '../../../components/Icons.jsx';
 
 export function CustomerDirectoryPanel({
   customers,
@@ -16,6 +16,7 @@ export function CustomerDirectoryPanel({
   setCustFilter,
   onOpenProfile,
   onOpenEdit,
+  onOpenAdd,
 }) {
   return (
         <Panel
@@ -28,6 +29,7 @@ export function CustomerDirectoryPanel({
                   mode="group"
                   size="sm"
                   ariaLabel="Filter pelanggan"
+                  className="cust-filter-tabs"
                   value={custFilter}
                   onChange={setCustFilter}
                   options={[
@@ -37,34 +39,35 @@ export function CustomerDirectoryPanel({
                     { id: 'exhausted', label: `Habis (${quotaStats.exhausted})` },
                   ]}
                 />
-
-                {(custFilter !== 'all' || query.trim()) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCustFilter('all');
-                      setQuery('');
-                    }}
-                    className="cust-reset-btn"
-                  >
-                    Reset
-                  </button>
-                )}
               </div>
 
-              <div className="cust-search-wrap">
-                <label htmlFor="customer-search" className="sr-only">
-                  Cari nama, asrama, alergi, atau nomor WhatsApp pelanggan
-                </label>
-                <Search className="cust-search-icon" aria-hidden="true" />
-                <input
-                  id="customer-search"
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Cari nama, kamar, WA..."
-                  className="cust-search-input"
-                />
+              <div className="cust-search-row">
+                <div className="cust-search-wrap">
+                  <label htmlFor="customer-search" className="sr-only">
+                    Cari nama, asrama, alergi, atau nomor WhatsApp pelanggan
+                  </label>
+                  <Search className="cust-search-icon" aria-hidden="true" />
+                  <input
+                    id="customer-search"
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Nama, kamar, WA..."
+                    className="cust-search-input"
+                  />
+                </div>
+
+                {onOpenAdd && (
+                  <button
+                    type="button"
+                    onClick={onOpenAdd}
+                    aria-label="Tambah Pelanggan"
+                    className="btn-primary-blue cust-add-mobile text-xs"
+                  >
+                    <IconPlus className="w-4 h-4 shrink-0" />
+                    <span>Tambah</span>
+                  </button>
+                )}
               </div>
             </div>
           }

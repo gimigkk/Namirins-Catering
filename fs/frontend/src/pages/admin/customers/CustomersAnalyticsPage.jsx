@@ -310,7 +310,7 @@ export function CustomersAnalyticsPage({
 
         <div className="cust-top-actions">
           {subTab === 'customers' && (
-            <button type="button" onClick={openAddModal} className="btn-primary-blue cust-add-btn text-xs">
+            <button type="button" onClick={openAddModal} className="btn-primary-blue cust-add-btn cust-add-desktop text-xs">
               <IconPlus className="w-4 h-4" />
               <span>Tambah Pelanggan</span>
             </button>
@@ -319,6 +319,7 @@ export function CustomersAnalyticsPage({
           <SegmentedControl
             mode="tabs"
             ariaLabel="Bagian pelanggan dan prediksi"
+            className="cust-subtabs"
             value={subTab}
             onChange={switchSubTab}
             onKeyDown={handleTabListKeyDown}
@@ -359,6 +360,7 @@ export function CustomersAnalyticsPage({
           setCustFilter={setCustFilter}
           onOpenProfile={setProfileCustomerId}
           onOpenEdit={openEditModal}
+          onOpenAdd={openAddModal}
         />
       )}
 

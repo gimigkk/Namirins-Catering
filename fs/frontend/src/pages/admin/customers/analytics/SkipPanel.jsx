@@ -118,7 +118,7 @@ export function SkipPanel({ isPreviewMode = false }) {
   const activeSource = source || data?.source;
 
   return (
-    <div className="space-y-3 min-w-0" aria-labelledby="ds-skip-title">
+    <div className="flex flex-col gap-[var(--panel-gap)] min-w-0" aria-labelledby="ds-skip-title">
       {/* Flat Skip Control Panel */}
       <Panel as="div" nested={false}>
         <div className="pred-skip-header">
@@ -212,7 +212,7 @@ export function SkipPanel({ isPreviewMode = false }) {
           </Panel>
         ) : (
           /* 2 matching frosted trays side-by-side */
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-[var(--panel-gap)] items-start">
             {/* LEFT TRAY: Proportion & Location Bars */}
             <Panel bodyPad="lg" bodyClassName="space-y-5">
               <div className="space-y-3 pb-5 border-b border-[#e5e5e5]">

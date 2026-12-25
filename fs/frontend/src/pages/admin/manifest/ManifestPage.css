@@ -2,7 +2,7 @@
 
 .manifest-page {
   display: grid;
-  gap: 20px;
+  gap: var(--page-gap);
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -10,7 +10,7 @@
 .manifest-top {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--panel-gap);
 }
 
 .manifest-top .admin-heading-sub {
@@ -125,14 +125,14 @@
 /* Desktop 2-pane split (HIDDENFOLK proportions) */
 .manifest-workspace {
   display: grid;
-  gap: 20px;
+  gap: var(--panel-gap);
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
 }
 
 .manifest-main-col {
   display: grid;
-  gap: 20px;
+  gap: var(--panel-gap);
   min-width: 0;
 }
 
@@ -677,13 +677,13 @@ button.manifest-leader-row[aria-pressed="true"] {
 
   .manifest-workspace {
     grid-template-columns: minmax(0, 1.62fr) minmax(290px, 1fr);
-    gap: 22px;
+    gap: var(--panel-gap);
   }
 
   .manifest-rail-col {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--panel-gap);
     position: sticky;
     top: 20px;
     min-width: 0;

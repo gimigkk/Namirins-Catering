@@ -92,9 +92,14 @@
   padding: 16px 18px;
 }
 
-.admin-home, .kitchen-workspace, .kitchen-today {
+.admin-home {
   display: grid;
-  gap: 10px;
+  gap: var(--page-gap);
+  grid-template-columns: minmax(0, 1fr);
+}
+.kitchen-workspace, .kitchen-today {
+  display: grid;
+  gap: var(--panel-gap);
   grid-template-columns: minmax(0, 1fr);
 }
 .kitchen-bar, .home-day-summary, .load-legend {
@@ -104,7 +109,6 @@
   gap: 8px;
 }
 .kitchen-intro h1 { text-wrap: balance; }
-.kitchen-today { gap: 10px; }
 .queue-summary {
   display: flex;
   flex-direction: column;
@@ -518,25 +522,24 @@
   .admin-home {
     grid-template-columns: 1fr auto;
     align-items: start;
-    gap: 14px;
+    gap: var(--page-gap);
   }
   .kitchen-intro { grid-area: 1 / 1; }
   .kitchen-bar { grid-area: 1 / 2; gap: 20px; }
   .kitchen-workspace {
     grid-column: 1 / -1;
     grid-template-columns: minmax(278px, 2fr) minmax(0, 3fr);
-    gap: 12px;
+    gap: var(--panel-gap);
     align-items: stretch;
   }
   .kitchen-today {
-    gap: 12px;
+    gap: var(--panel-gap);
     grid-template-rows: 1fr auto;
   }
   .kitchen-load-panel .load-grid {
     flex: 1;
     align-content: space-evenly;
   }
-  .kitchen-today { gap: 12px; }
   .meal-overview { padding-block: 24px; }
   .meal-buildings {
     display: block;

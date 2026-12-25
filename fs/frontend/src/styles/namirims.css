@@ -40,6 +40,14 @@
 }
 .app-layout.admin-ui {
   --bg-canvas: #e0e0e0;
+  --panel-gap: 10px;
+  --page-gap: 12px;
+}
+@media (min-width: 1024px) {
+  .app-layout.admin-ui {
+    --panel-gap: 12px;
+    --page-gap: 14px;
+  }
 }
 body {
   background: linear-gradient(#fff5e8ed, #fff6ebfa), url(/kawung.svg);
@@ -268,7 +276,7 @@ body .btn-primary-blue:hover:not(:disabled) {
   font-weight: 700;
 }
 .admin-ui .admin-heading {
-  padding-bottom: 16px;
+  padding-bottom: 0;
 }
 .admin-ui .admin-heading img {
   filter: sepia(0.85) hue-rotate(325deg) saturate(1.5);

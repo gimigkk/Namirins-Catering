@@ -2,7 +2,7 @@
 
 .settings-page {
   display: grid;
-  gap: 14px;
+  gap: var(--page-gap);
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -10,7 +10,7 @@
 .settings-top {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--panel-gap);
 }
 
 .settings-top-copy {
@@ -20,7 +20,7 @@
 /* Main 2-pane split (Desktop >= 1024px) */
 .settings-layout {
   display: grid;
-  gap: 12px;
+  gap: var(--panel-gap);
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
 }
@@ -832,14 +832,14 @@
 
   .settings-layout {
     grid-template-columns: minmax(0, 1.58fr) minmax(300px, 1fr);
-    gap: 14px;
+    gap: var(--panel-gap);
   }
 
   .settings-main,
   .settings-rail {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--panel-gap);
     min-width: 0;
   }
 

@@ -26,7 +26,7 @@
 
 .queue-page {
   display: grid;
-  gap: 14px;
+  gap: var(--page-gap);
   min-width: 0;
 }
 
@@ -66,7 +66,7 @@
 .queue-grid-3col {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
+  gap: var(--panel-gap);
   align-items: start;
   min-width: 0;
 }
@@ -75,7 +75,7 @@
 .queue-col-action {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--panel-gap);
   min-width: 0;
 }
 
@@ -99,7 +99,7 @@
     display: none;
   }
   .queue-page[data-has-selection="true"] .queue-grid-3col {
-    gap: 12px;
+    gap: var(--panel-gap);
     padding-bottom: 108px;
   }
 }
@@ -137,7 +137,7 @@
   .queue-grid-3col[data-split="true"] {
     grid-template-columns: 256px minmax(0, 1.15fr) 316px;
     grid-template-rows: auto auto;
-    row-gap: 12px;
+    row-gap: var(--panel-gap);
     column-gap: 14px;
     align-items: start;
   }
