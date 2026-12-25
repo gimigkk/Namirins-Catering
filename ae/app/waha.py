@@ -1,10 +1,12 @@
 """WAHA GOWS webhook parsing, HMAC-SHA512 verification, @lid resolution, and outbound client."""
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime
 import hashlib
 import hmac
 import logging
+import re
 from typing import Any, Dict, Optional, Tuple
 from urllib.parse import quote
 from uuid import uuid4
@@ -16,6 +18,12 @@ from palipi.common import WIB
 log = logging.getLogger(__name__)
 
 _IGNORED_JID_SUFFIXES = ("@g.us", "@broadcast", "@newsletter")
+_MIN_SENT_AT = 1_577_836_800  # 2020-01-01 UTC
+_MAX_CLOCK_SKEW_SEC = 300
+_MEDIA_MIME_MAX = 64  # Contract 1 chat_messages.media_mime
+# fs-api stops waiting for a send after 4.5 s (services/ae-client.js) and then sends it again.
+_SEND_BUDGET_SEC = 4.2
+_SEEN_BUDGET_SEC = 1.0
 
 
 def verify_waha_hmac(raw_body: bytes, header_sig: Optional[str], secret: str) -> bool:
@@ -23,7 +31,8 @@ def verify_waha_hmac(raw_body: bytes, header_sig: Optional[str], secret: str) ->
     if not secret or not header_sig:
         return False
     expected = hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha512).hexdigest()
-    return hmac.compare_digest(header_sig.strip().lower(), expected.lower())
+    # Bytes, because compare_digest raises on non-ASCII text.
+    return hmac.compare_digest(header_sig.strip().lower().encode("utf-8"), expected.encode("ascii"))
 
 
 def normalize_phone(raw: str) -> str:
@@ -49,7 +58,7 @@ def extract_chat_jid(event_body: Dict[str, Any]) -> Optional[str]:
     payload = event_body.get("payload") or {}
     raw_jid = str(payload.get("from") or "").strip()
     if payload.get("fromMe"):
-        me = event_body.get("me") or {}
+        me = event_body.get("me") if isinstance(event_body.get("me"), dict) else {}
         me_ids = {str(me.get("id") or "").strip(), str(me.get("lid") or "").strip()} - {""}
         to_jid = str(payload.get("to") or "").strip()
         if raw_jid in me_ids and to_jid:
@@ -57,25 +66,31 @@ def extract_chat_jid(event_body: Dict[str, Any]) -> Optional[str]:
     return raw_jid or None
 
 
+def _storable(text: Any) -> str:
+    """PostgreSQL rejects NUL and UTF-8 has no lone surrogates. Either one would lose the whole message."""
+    # Not "?": that would turn "saya alergi udang" with a broken emoji into a question.
+    return re.sub("[\ud800-\udfff]", "\ufffd", str(text or "").replace("\x00", "")).strip()
+
+
 def extract_message_body(payload: Dict[str, Any]) -> Tuple[str, Optional[str]]:
     """Extract text body and optional media caption tag [MEDIA:<mime>]."""
-    text = str(payload.get("body") or "").strip()
+    text = _storable(payload.get("body"))
     media = payload.get("media") if isinstance(payload.get("media"), dict) else None
     has_media = bool(payload.get("hasMedia")) or bool(media)
-    mime = str((media or {}).get("mimetype") or payload.get("mimetype") or "").strip() or None
+    mime = _storable((media or {}).get("mimetype") or payload.get("mimetype")) or None
     if has_media:
         mime = mime or "application/octet-stream"
         tag = f"[MEDIA:{mime}]"
-        return (f"{tag} {text}" if text else tag), mime
+        return (f"{tag} {text}" if text else tag), mime[:_MEDIA_MIME_MAX]
     return text, None
 
 
 def extract_sent_at_iso(payload: Dict[str, Any]) -> str:
-    """Convert WAHA Unix epoch seconds to Asia/Jakarta ISO-8601 timestamp."""
-    ts = payload.get("timestamp")
-    if isinstance(ts, (int, float)) and ts > 0:
+    """Convert WAHA Unix epoch seconds to Asia/Jakarta ISO-8601. Implausible values become the arrival time."""
+    ts, now = payload.get("timestamp"), datetime.now(tz=WIB)
+    if isinstance(ts, (int, float)) and _MIN_SENT_AT <= ts <= now.timestamp() + _MAX_CLOCK_SKEW_SEC:
         return datetime.fromtimestamp(float(ts), tz=WIB).isoformat()
-    return datetime.now(tz=WIB).isoformat()
+    return now.isoformat()
 
 
 def is_allowed_by_dev_allowlist(chat_key: str, allowlist_raw: str) -> bool:
@@ -156,18 +171,20 @@ class WahaClient:
             wamid = f"dry_{uuid4().hex[:16]}"
             log.info("[WAHA_DRY_RUN] send_text to=%s len=%d wamid=%s", chat_id, len(text), wamid)
             return {"wamid": wamid, "dry_run": True}
-        if send_seen:
-            try:
-                await self._http().post(
-                    f"{self.base_url}/api/sendSeen",
-                    json={"session": self.session, "chatId": chat_id},
-                )
-            except Exception:
-                pass
-        resp = await self._http().post(
-            f"{self.base_url}/api/sendText",
-            json={"session": self.session, "chatId": chat_id, "text": text},
-        )
+        async with asyncio.timeout(_SEND_BUDGET_SEC):
+            if send_seen:
+                try:
+                    async with asyncio.timeout(_SEEN_BUDGET_SEC):
+                        await self._http().post(
+                            f"{self.base_url}/api/sendSeen",
+                            json={"session": self.session, "chatId": chat_id},
+                        )
+                except Exception:
+                    pass
+            resp = await self._http().post(
+                f"{self.base_url}/api/sendText",
+                json={"session": self.session, "chatId": chat_id, "text": text},
+            )
         resp.raise_for_status()
         return {"wamid": _extract_wamid(resp.json()), "dry_run": False}
 

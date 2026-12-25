@@ -14,7 +14,8 @@
     "db:seed:analytics": "node src/db/cli.js seed-analytics",
     "lint": "eslint .",
     "build": "node --check src/server.js",
-    "test": "node --test --test-concurrency=1"
+    "test": "node --test --test-concurrency=1",
+    "test:coverage": "node test-support/coverage-gate.js"
   },
   "dependencies": {
     "bcrypt": "6.0.0",

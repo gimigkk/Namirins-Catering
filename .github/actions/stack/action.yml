@@ -1,0 +1,28 @@
+name: Prepare the local stack
+description: Node, Python, the production Caddy binary and the frontend bundle built earlier in this run
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+        cache: npm
+        cache-dependency-path: fs/*/package-lock.json
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+        cache: pip
+        cache-dependency-path: ae/requirements*.txt
+    - shell: bash
+      run: |
+        npm ci --prefix fs/backend
+        pip install -r ae/requirements-dev.txt
+        # The same Caddy build that infra/Dockerfile ships.
+        id=$(docker create caddy:2-alpine)
+        docker cp "$id:/usr/bin/caddy" /tmp/caddy && docker rm "$id" >/dev/null
+        sudo install -m 755 /tmp/caddy /usr/local/bin/caddy
+        caddy version
+    - uses: actions/download-artifact@v4
+      with:
+        name: frontend-dist
+        path: fs/frontend/dist

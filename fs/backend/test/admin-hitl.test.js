@@ -130,10 +130,10 @@ for (const [reason, version, steps] of [
   });
 }
 
-test('reject archives messages without changing deliveries or queuing a receipt', async () => {
+test('reject archives the reviewed messages without changing deliveries or queuing a receipt', async () => {
   const rejected = { ...draft, status: 'REJECTED', resolved_by: 'admin-1' };
   const { status, result, events } = await post('reject', {}, [
-    archive,
+    [/consumed_by_draft_id IS NULL AND id <= \$3$/, [draft.id, draft.chat_key, draft.last_turn_id]],
     [/UPDATE hitl_drafts SET status = 'REJECTED', resolved_by = \$1, resolved_at = NOW\(\)/,
       ['admin-1', draft.id], [rejected]],
   ]);
@@ -155,7 +155,9 @@ for (const existing of [true, false]) {
         assert.match(hash, /^\$2[aby]\$/);
       }, [{ id: student.id }]]);
     }
-    steps.push([/UPDATE hitl_drafts SET customer_id = \$1/, [student.id, row.id], [linked]]);
+    steps.push([/FROM users u WHERE u.id = \$1/, [student.id, row.last_turn_id], [{ id: student.id }]]);
+    steps.push([/FROM subscriptions WHERE customer_id = \$1/, [student.id], []]);
+    steps.push([/UPDATE hitl_drafts SET customer_id = \$1/, [student.id, row.id, '["NO_ACTIVE_SUBSCRIPTION"]'], [linked]]);
     const { status, result } = await post('link-customer', {
       full_name: 'Test Student', phone: '0800-0000-0000',
     }, steps, { row });
@@ -168,7 +170,7 @@ const date = '2026-12-19';
 const morning = { delivery_date: date, session: 'morning', status: 'SCHEDULED' };
 const afternoon = { ...morning, session: 'afternoon' };
 for (const [name, options, expected] of [
-  ['unknown phone', { registered: false }, ['UNREGISTERED_PHONE']],
+  ['unknown customer', { registered: false }, ['UNREGISTERED_PHONE']],
   ['inactive subscription', { active: false }, ['NO_ACTIVE_SUBSCRIPTION']],
   ['missing afternoon', { deliveries: [morning] }, ['NO_DELIVERY_ON_DATE']],
   ['skipped morning', { deliveries: [{ ...morning, status: 'SKIPPED' }, afternoon] }, ['ALREADY_SKIPPED']],
@@ -184,7 +186,7 @@ for (const [name, options, expected] of [
     const client = {
       async query(sql, params) {
         if (sql.includes('FROM users')) {
-          assert.deepEqual(params, [phone, draft.last_turn_id]);
+          assert.deepEqual(params, [draft.customer_id, draft.last_turn_id]);
           return { rows: registered ? [{ id: draft.customer_id, last_turn_sent_at: clockIso }] : [] };
         }
         assert.equal(params[0], draft.customer_id);
@@ -198,7 +200,7 @@ for (const [name, options, expected] of [
       },
     };
     const warnings = await computeValidationWarnings(client, {
-      chatKey: phone, targetSlots: [{ date, session: 'both' }], lastTurnId: draft.last_turn_id,
+      customerId: draft.customer_id, targetSlots: [{ date, session: 'both' }], lastTurnId: draft.last_turn_id,
     });
     assert.deepEqual(warnings, expected);
   });

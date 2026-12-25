@@ -11,5 +11,8 @@ export function createPool(connectionString) {
     options: '-c timezone=Asia/Jakarta',
   });
   pool.on('error', () => console.error('PostgreSQL idle connection failed.'));
+  // pg-pool stops listening while a client is checked out, and an unheard 'error' would end the process.
+  // The interrupted query still rejects, so its caller handles the failure.
+  pool.on('connect', (client) => client.on('error', () => {}));
   return pool;
 }

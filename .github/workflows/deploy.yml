@@ -16,64 +16,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Every job of ci.yml must pass; a red job there blocks build-and-deploy below.
   verify:
-    runs-on: ubuntu-24.04-arm
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: namirims
-          POSTGRES_DB: namirims
-          POSTGRES_PASSWORD: ci-test-password
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U namirims -d namirims"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: npm
-          cache-dependency-path: |
-            fs/frontend/package-lock.json
-            fs/backend/package-lock.json
-
-      - name: Install frontend dependencies
-        working-directory: fs/frontend
-        run: npm ci
-
-      - name: Test frontend
-        working-directory: fs/frontend
-        run: npm test
-
-      - name: Build frontend
-        working-directory: fs/frontend
-        run: npm run build
-
-      - name: Install backend dependencies
-        working-directory: fs/backend
-        run: npm ci
-
-      - name: Lint and check backend
-        working-directory: fs/backend
-        run: npm run lint && npm run build
-
-      - name: Test backend
-        working-directory: fs/backend
-        env:
-          DATABASE_URL: postgresql://namirims:ci-test-password@127.0.0.1:5432/namirims
-          NODE_ENV: test
-        run: npm test
+    uses: ./.github/workflows/ci.yml
 
   build-and-deploy:
     needs: verify
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:

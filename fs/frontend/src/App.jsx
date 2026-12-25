@@ -24,7 +24,7 @@ const CustomersAnalyticsPage = lazy(() =>
     default: m.CustomersAnalyticsPage,
   })),
 );
-import { api, extractApiError, normalizePhone, subscribeAdminStream } from './lib/api.js';
+import { api, extractApiError, normalizePhone, onSessionExpired, subscribeAdminStream } from './lib/api.js';
 import {
   MOCK_MODE,
   INITIAL_ANALYTICS_OVERVIEW,
@@ -41,6 +41,10 @@ import {
 } from './data/previewData.js';
 
 import { computeStatsFromDeliveries } from './lib/manifestStats.js';
+import { createRefresher } from './lib/refresh.js';
+
+const NOTHING_MISSING = { queue: false, today: false, customers: false };
+const RETRY_MS = 5000;
 
 function cleanConfigPayload(cfg) {
   const payload = {};
@@ -92,6 +96,7 @@ export default function App() {
     draftId,
     manifestDate: routeManifestDate,
     customerSubTab,
+    hash,
     navigate,
   } = useRoute();
 
@@ -118,17 +123,24 @@ export default function App() {
       draftId={draftId}
       routeManifestDate={routeManifestDate}
       customerSubTab={customerSubTab}
+      hash={hash}
       navigate={navigate}
     />
   );
 }
 
-function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDate, customerSubTab, navigate }) {
+function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDate, customerSubTab, hash, navigate }) {
   const portalMode = path === '/order' ? 'student' : 'admin';
 
   const [paymentLink, setPaymentLink] = useState(() => path === '/admin'
     ? window.location.hash.match(/^#proof=([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i)?.[1]
     : null);
+  // Closing the proof steps back to the entry with the link in it. Without this a reload would open it again.
+  useEffect(() => {
+    if (path === '/admin' && !paymentLink && hash.startsWith('#proof=')) {
+      navigate(buildAdminUrl({ tab: 'customers', sub: 'subscriptions' }), { replace: true });
+    }
+  }, [path, paymentLink, hash, navigate]);
   const activeTab = paymentLink && adminTab === 'home' ? 'customers' : adminTab;
   const selectedDraftId = activeTab === 'queue' ? draftId : null;
   const customersSubTab = activeTab === 'customers'
@@ -161,7 +173,14 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
   const [uiState, setUiState] = useState('loading');
   const [showSlowLoader, setShowSlowLoader] = useState(false);
   const [toast, setToast] = useState(null);
+  const [sessionExpired, setSessionExpired] = useState(false);
+  const [connectionLost, setConnectionLost] = useState(false);
+  const [partlyLoaded, setPartlyLoaded] = useState(false); // some lists on screen are older than the last refresh
+  const [missing, setMissing] = useState(NOTHING_MISSING); // lists that never arrived, so an empty one means nothing
+  const loadedRef = useRef(NOTHING_MISSING);
+  const signedInRef = useRef(false);
   const bootIdRef = useRef(0);
+  const refreshRef = useRef(null);
 
   // Core Operational State
   const [catalogError, setCatalogError] = useState(false);
@@ -171,6 +190,7 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
   const [weeklyLoad, setWeeklyLoad] = useState(INITIAL_WEEKLY_LOAD);
   const [todayStats, setTodayStats] = useState(INITIAL_TODAY_STATS);
   const [manifestDeliveries, setManifestDeliveries] = useState(INITIAL_MANIFEST_DELIVERIES);
+  const [manifestLoad, setManifestLoad] = useState({ date: null, failed: false, attempt: 0 });
   const previewStats = useMemo(() => isPreviewMode
     ? computeStatsFromDeliveries(manifestDeliveries, PREVIEW_TODAY_ISO)
     : null, [isPreviewMode, manifestDeliveries]);
@@ -178,6 +198,7 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
   const [pendingSubs, setPendingSubs] = useState(INITIAL_PENDING_SUBS);
   const [config, setConfig] = useState(INITIAL_CONFIG);
   const [waQrData, setWaQrData] = useState(null);
+  const [waUnavailable, setWaUnavailable] = useState(false);
   const [auditLogs, setAuditLogs] = useState(INITIAL_AUDIT_LOGS);
   const [analyticsOverview, setAnalyticsOverview] = useState(null);
   const [studentData, setStudentData] = useState({
@@ -215,7 +236,18 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
     }
   }, []);
 
-  const hydrateFromBackend = useCallback(async () => {
+  const endSession = useCallback(() => {
+    if (signedInRef.current) setSessionExpired(true);
+    signedInRef.current = false;
+    bootIdRef.current += 1; // a refresh still on its way belongs to the ended session
+    setConnectionLost(false);
+    setPartlyLoaded(false);
+    setCurrentUser(null);
+    setUiState('ready');
+  }, []);
+  useEffect(() => onSessionExpired(endSession), [endSession]);
+
+  const hydrate = useCallback(async () => {
     const bootId = ++bootIdRef.current;
     const isStale = () => bootIdRef.current !== bootId;
     if (MOCK_MODE) {
@@ -247,7 +279,7 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
       if (meSettled.status === 'rejected') {
         const err = meSettled.reason;
         if (err?.response?.status === 401) {
-          setCurrentUser(null);
+          endSession();
           setDrafts([]);
           setCustomers([]);
           setManifestDeliveries([]);
@@ -266,6 +298,8 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
         setCatalogError(!Array.isArray(pkgRes?.data?.packages));
         await hydrateStudentDashboard();
         if (isStale()) return;
+        signedInRef.current = true;
+        setConnectionLost(false);
         setCurrentUser(user);
         setUiState('ready');
         return;
@@ -302,6 +336,21 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
         api.getForecastJob(),
         api.getSkipMetrics(),
       ]);
+      if (isStale()) return;
+      const arrived = (result, key) => result.status === 'fulfilled' && Array.isArray(result.value?.data?.[key]);
+      const lists = { queue: arrived(hitlRes, 'drafts'), today: arrived(todayManifestRes, 'deliveries'), customers: arrived(custRes, 'customers') };
+      const loaded = loadedRef.current;
+      loadedRef.current = {
+        queue: loaded.queue || lists.queue, today: loaded.today || lists.today, customers: loaded.customers || lists.customers,
+      };
+      setMissing({ queue: !loadedRef.current.queue, today: !loadedRef.current.today, customers: !loadedRef.current.customers });
+      setPartlyLoaded(!lists.queue || !lists.today || !lists.customers
+        || (activeManifestDate !== todayIso && !arrived(activeManifestRes, 'deliveries')));
+      const showManifest = (rows) => {
+        if (manifestDateRef.current !== activeManifestDate) return;
+        setManifestDeliveries(rows);
+        setManifestLoad((prev) => ({ ...prev, date: activeManifestDate, failed: false }));
+      };
 
       if (hitlRes.status === 'fulfilled' && Array.isArray(hitlRes.value.data?.drafts)) {
         const openDrafts = hitlRes.value.data.drafts.filter(
@@ -315,16 +364,14 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
       ) {
         const todayRows = todayManifestRes.value.data.deliveries;
         setTodayStats(computeStatsFromDeliveries(todayRows, todayIso));
-        if (activeManifestDate === todayIso) {
-          setManifestDeliveries(todayRows);
-        }
+        if (activeManifestDate === todayIso) showManifest(todayRows);
       }
       if (
         activeManifestDate !== todayIso &&
         activeManifestRes.status === 'fulfilled' &&
         Array.isArray(activeManifestRes.value?.data?.deliveries)
       ) {
-        setManifestDeliveries(activeManifestRes.value.data.deliveries);
+        showManifest(activeManifestRes.value.data.deliveries);
       }
       if (custRes.status === 'fulfilled' && Array.isArray(custRes.value.data?.customers)) {
         setCustomers(custRes.value.data.customers);
@@ -358,11 +405,17 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
           ? { forecast: nextForecast, job: nextJob, skips: nextSkips }
           : null,
       );
-      if (isStale()) return;
+      signedInRef.current = true;
+      setConnectionLost(false);
       setCurrentUser(user);
       setUiState('ready');
     } catch {
       if (isStale()) return;
+      // Keep an open portal, and whatever is being typed in it, through a short outage.
+      if (signedInRef.current) {
+        setConnectionLost(true);
+        return;
+      }
       // Only local development may open offline sample data.
       if (import.meta.env.DEV && !online) {
         setIsPreviewMode(true);
@@ -371,14 +424,34 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
         setUiState('error');
       }
     }
-  }, [hydrateStudentDashboard]);
+  }, [hydrateStudentDashboard, endSession]);
+
+  const hydrateFromBackend = useCallback(() => refreshRef.current?.(), []);
+  // Another page or person must not wait for, or see, what was requested before.
+  const startOver = useCallback(() => {
+    bootIdRef.current += 1;
+    refreshRef.current = createRefresher(hydrate);
+    return refreshRef.current();
+  }, [hydrate]);
 
   useEffect(() => {
-    hydrateFromBackend();
+    startOver();
     return () => {
       bootIdRef.current += 1;
+      refreshRef.current = null;
     };
-  }, [path, hydrateFromBackend]);
+  }, [path, startOver]);
+
+  const outdated = connectionLost || partlyLoaded;
+  useEffect(() => {
+    if (!outdated) return undefined;
+    const timer = window.setInterval(hydrateFromBackend, RETRY_MS);
+    window.addEventListener('online', hydrateFromBackend);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('online', hydrateFromBackend);
+    };
+  }, [outdated, hydrateFromBackend]);
 
   useEffect(() => {
     if (uiState !== 'loading') {
@@ -415,16 +488,21 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
 
   // Refetch manifest when viewing a specific date against live backend
   useEffect(() => {
-    if (isPreviewMode || !manifestDate || currentUserRole !== 'ADMIN') return;
+    if (isPreviewMode || !manifestDate || currentUserRole !== 'ADMIN') return undefined;
+    let current = true;
+    setManifestLoad((prev) => ({ ...prev, failed: false }));
     api
       .getManifest(manifestDate)
       .then((res) => {
-        if (Array.isArray(res.data?.deliveries)) {
-          setManifestDeliveries(res.data.deliveries);
-        }
+        if (!current) return;
+        setManifestDeliveries(res.data.deliveries);
+        setManifestLoad((prev) => ({ ...prev, date: manifestDate, failed: false }));
       })
-      .catch(() => {});
-  }, [isPreviewMode, manifestDate, currentUserId, currentUserRole]);
+      .catch(() => {
+        if (current) setManifestLoad((prev) => ({ ...prev, failed: true }));
+      });
+    return () => { current = false; };
+  }, [isPreviewMode, manifestDate, manifestLoad.attempt, currentUserId, currentUserRole]);
 
   const selectedDraft = useMemo(
     () => drafts.find((d) => d.id === selectedDraftId) || null,
@@ -464,9 +542,7 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
   }
 
   function clearPaymentLink() {
-    if (!paymentLink) return;
     setPaymentLink(null);
-    window.history.replaceState(window.history.state || {}, '', window.location.pathname + window.location.search);
   }
 
   function handleSelectTab(tab) {
@@ -535,20 +611,26 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
     showToast(`Keputusan untuk ${custName} berhasil disimpan.`, 'success');
   }
 
+  // Refresh after a conflict too: the refused change means this screen is out of date.
+  async function saveAndRefresh(request, fallback) {
+    try {
+      await request();
+      await hydrateFromBackend();
+    } catch (err) {
+      if (err?.response?.status === 409) await hydrateFromBackend();
+      const msg = extractApiError(err, fallback);
+      showToast(msg, 'error');
+      throw new Error(msg);
+    }
+  }
+
   async function handleRejectDraft(draftId) {
     const targetDraft = drafts.find((d) => d.id === draftId);
     const cust = customers.find((c) => c.id === targetDraft?.customer_id);
     const custName = cust?.full_name || targetDraft?.chat_key || 'Pelanggan';
 
     if (!isPreviewMode) {
-      try {
-        await api.rejectHitlDraft(draftId);
-        await hydrateFromBackend();
-      } catch (err) {
-        const msg = extractApiError(err, 'Gagal menolak draf.');
-        showToast(msg, 'error');
-        throw new Error(msg);
-      }
+      await saveAndRefresh(() => api.rejectHitlDraft(draftId), 'Gagal menolak draf.');
     } else {
       setDrafts((prev) => prev.filter((d) => d.id !== draftId));
       pushAudit('HITL_REJECT', `Draf Ditolak – ${custName}`, 'Chat diarsipkan tanpa perubahan daftar masak.');
@@ -560,14 +642,7 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
   async function handleLinkCustomer(draftId, { full_name, phone }) {
     const normalized = normalizePhone(phone);
     if (!isPreviewMode) {
-      try {
-        await api.linkHitlCustomer(draftId, { full_name, phone: normalized });
-        await hydrateFromBackend();
-      } catch (err) {
-        const msg = extractApiError(err, 'Gagal menautkan pelanggan.');
-        showToast(msg, 'error');
-        throw new Error(msg);
-      }
+      await saveAndRefresh(() => api.linkHitlCustomer(draftId, { full_name, phone: normalized }), 'Gagal menautkan pelanggan.');
     } else {
       const newId = `cust-${Date.now()}`;
       setCustomers((prev) => [
@@ -635,8 +710,13 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
 
   async function handleRequestPairCode(phoneRaw) {
     if (!isPreviewMode) {
-      const res = await api.requestWaPairCode(phoneRaw);
-      return res.data?.code || 'ABCD-EFGH';
+      try {
+        const { data } = await api.requestWaPairCode(phoneRaw);
+        if (!data?.code) throw new Error('Kode pairing tidak diterima. Coba lagi.');
+        return data.code;
+      } catch (err) {
+        throw new Error(extractApiError(err, 'Gagal meminta kode pairing WhatsApp.'));
+      }
     }
     await new Promise((resolve) => window.setTimeout(resolve, 350));
     return 'NMRM-2026';
@@ -644,17 +724,14 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
 
   async function handleRefreshWaStatus() {
     if (!isPreviewMode) {
-      try {
-        const [st, qr] = await Promise.allSettled([api.getWaStatus(), api.getWaQr()]);
-        if (st.status === 'fulfilled' && st.value.data) {
-          setConfig((prev) => ({ ...prev, wa_status: st.value.data }));
-        }
-        if (qr.status === 'fulfilled' && qr.value.data?.data) {
-          setWaQrData(qr.value.data);
-        }
+      const [st, qr] = await Promise.allSettled([api.getWaStatus(), api.getWaQr()]);
+      setWaQrData(qr.status === 'fulfilled' && qr.value.data?.data ? qr.value.data : null);
+      setWaUnavailable(st.status !== 'fulfilled');
+      if (st.status === 'fulfilled') {
+        setConfig((prev) => ({ ...prev, wa_status: st.value.data }));
         showToast('Status WAHA diperbarui.', 'info');
-      } catch (err) {
-        showToast(extractApiError(err), 'error');
+      } else {
+        showToast(extractApiError(st.reason, 'Status WhatsApp gagal dimuat.'), 'error');
       }
       return;
     }
@@ -670,14 +747,7 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
 
   async function handleChangeDeliveryStatus(deliveryId, status) {
     if (!isPreviewMode) {
-      try {
-        await api.updateDeliveryStatus(deliveryId, { status });
-        await hydrateFromBackend();
-      } catch (err) {
-        const msg = extractApiError(err, 'Gagal mengubah status pengantaran.');
-        showToast(msg, 'error');
-        throw new Error(msg);
-      }
+      await saveAndRefresh(() => api.updateDeliveryStatus(deliveryId, { status }), 'Gagal mengubah status pengantaran.');
     } else {
       const prevRow = manifestDeliveries.find((r) => r.id === deliveryId);
       setManifestDeliveries((prev) =>
@@ -709,14 +779,7 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
 
   async function handleFinalizeSession(date, session) {
     if (!isPreviewMode) {
-      try {
-        await api.finalizeSession({ date, session });
-        await hydrateFromBackend();
-      } catch (err) {
-        const msg = extractApiError(err, 'Gagal memfinalisasi sesi.');
-        showToast(msg, 'error');
-        throw new Error(msg);
-      }
+      await saveAndRefresh(() => api.finalizeSession({ date, session }), 'Gagal memfinalisasi sesi.');
     } else {
       setManifestDeliveries((prev) =>
         prev.map((row) =>
@@ -741,14 +804,7 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
 
   async function handleAddCustomer(newCust) {
     if (!isPreviewMode) {
-      try {
-        await api.createCustomer(newCust);
-        await hydrateFromBackend();
-      } catch (err) {
-        const msg = extractApiError(err, 'Gagal menambahkan pelanggan.');
-        showToast(msg, 'error');
-        throw new Error(msg);
-      }
+      await saveAndRefresh(() => api.createCustomer(newCust), 'Gagal menambahkan pelanggan.');
     } else {
       setCustomers((prev) => [
         {
@@ -772,14 +828,7 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
       phone: patch.phone ? normalizePhone(patch.phone) : undefined,
     };
     if (!isPreviewMode) {
-      try {
-        await api.updateCustomer(customerId, payload);
-        await hydrateFromBackend();
-      } catch (err) {
-        const msg = extractApiError(err, 'Gagal memperbarui data pelanggan.');
-        showToast(msg, 'error');
-        throw new Error(msg);
-      }
+      await saveAndRefresh(() => api.updateCustomer(customerId, payload), 'Gagal memperbarui data pelanggan.');
     } else {
       setCustomers((prev) =>
         prev.map((c) => (c.id === customerId ? { ...c, ...payload } : c)),
@@ -797,14 +846,7 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
     const sub = pendingSubs.find((s) => s.id === subId);
     if (!sub) return;
     if (!isPreviewMode) {
-      try {
-        await api.approveSubscription(subId);
-        await hydrateFromBackend();
-      } catch (err) {
-        const msg = extractApiError(err, 'Gagal menyetujui langganan.');
-        showToast(msg, 'error');
-        throw new Error(msg);
-      }
+      await saveAndRefresh(() => api.approveSubscription(subId), 'Gagal menyetujui langganan.');
     } else {
       setPendingSubs((prev) => prev.filter((s) => s.id !== subId));
       setCustomers((prev) =>
@@ -830,14 +872,7 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
   async function handleRejectSub(subId, decision) {
     const sub = pendingSubs.find((s) => s.id === subId);
     if (!isPreviewMode) {
-      try {
-        await api.rejectSubscription(subId, decision);
-        await hydrateFromBackend();
-      } catch (err) {
-        const msg = extractApiError(err, 'Gagal menolak pengajuan langganan.');
-        showToast(msg, 'error');
-        throw new Error(msg);
-      }
+      await saveAndRefresh(() => api.rejectSubscription(subId, decision), 'Gagal menolak pengajuan langganan.');
     } else {
       setPendingSubs((prev) => prev.filter((s) => s.id !== subId));
       if (sub) {
@@ -848,15 +883,21 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
   }
 
   // Student Portal Mutations (live API when connected, conserving COUNT(SCHEDULED) per ADR-09)
+  async function changeSchedule(request, fallback) {
+    try {
+      await request();
+    } catch (err) {
+      if (err?.response?.status === 409) await hydrateStudentDashboard().catch(() => {});
+      throw new Error(extractApiError(err, fallback));
+    }
+    await hydrateStudentDashboard().catch(() => {
+      throw new Error('Perubahan sudah tersimpan. Muat ulang halaman untuk melihat jadwal terbaru.');
+    });
+  }
+
   async function handleStudentSkip(deliveryId) {
     if (!isPreviewMode) {
-      try {
-        await api.createStudentSkip({ delivery_id: deliveryId });
-        await hydrateStudentDashboard();
-        return;
-      } catch (err) {
-        throw new Error(extractApiError(err, 'Gagal mengajukan skip.'));
-      }
+      return changeSchedule(() => api.createStudentSkip({ delivery_id: deliveryId }), 'Gagal mengajukan skip.');
     }
     setStudentData((prev) => {
       const updated = prev.deliveries.map((d) =>
@@ -875,13 +916,7 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
 
   async function handleStudentCancelSkip(deliveryId) {
     if (!isPreviewMode) {
-      try {
-        await api.cancelStudentSkip(deliveryId);
-        await hydrateStudentDashboard();
-        return;
-      } catch (err) {
-        throw new Error(extractApiError(err, 'Gagal membatalkan skip.'));
-      }
+      return changeSchedule(() => api.cancelStudentSkip(deliveryId), 'Gagal membatalkan skip.');
     }
     setStudentData((prev) => {
       const scheduled = prev.deliveries.filter((d) => d.status === 'SCHEDULED');
@@ -902,7 +937,7 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
         const res = await api.createStudentSubscription({ package_id: pkg.id });
         const sub = res.data?.subscription;
         if (!sub?.id) throw new Error('Respons server tidak lengkap.');
-        await hydrateStudentDashboard();
+        await hydrateStudentDashboard().catch(() => {}); // the checkout loads its own data
         navigate(`/order?checkout=${encodeURIComponent(sub.id)}`);
         return;
       } catch (err) {
@@ -968,8 +1003,8 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
   async function handleStudentProfileUpdate(patch) {
     if (!isPreviewMode) {
       try {
-        await api.updateStudentProfile(patch);
-        await hydrateStudentDashboard();
+        const { data } = await api.updateStudentProfile(patch);
+        setStudentData((prev) => ({ ...prev, profile: data.profile }));
         return;
       } catch (err) {
         throw new Error(extractApiError(err, 'Gagal memperbarui profil.'));
@@ -987,11 +1022,12 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
       setCurrentUser(user);
       return;
     }
+    setSessionExpired(false);
     setUiState('loading');
     const destination = user.role === 'STUDENT' ? '/order' : '/admin';
     if (path !== destination) navigate(destination);
-    else hydrateFromBackend();
-  }, [isPreviewMode, path, navigate, hydrateFromBackend, showToast]);
+    else startOver();
+  }, [isPreviewMode, path, navigate, startOver, showToast]);
 
   async function handleLogout() {
     if (!isPreviewMode) {
@@ -1026,9 +1062,14 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
     );
   }
   if (!isPreviewMode && !currentUser) {
-    return <SignInPage adminLogin={Boolean(paymentLink)} onAuthenticated={handleAuthenticated} onBack={() => navigate('/')} packageCode={pkgCode} packages={packages} />;
+    return <SignInPage adminLogin={Boolean(paymentLink)} onAuthenticated={handleAuthenticated} onBack={() => navigate('/')} packageCode={pkgCode} packages={packages}
+      notice={sessionExpired ? 'Sesimu berakhir. Silakan masuk lagi.' : ''} />;
   }
 
+  const banner = toast || (outdated && {
+    message: connectionLost ? 'Koneksi terputus. Menampilkan data terakhir.' : 'Sebagian data gagal dimuat dan mungkin belum terbaru.',
+    tone: 'error',
+  });
   return (
     <>
       <AppShell
@@ -1111,6 +1152,8 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
           <HomePage
             pendingSubs={pendingSubs}
             paymentsUnavailable={paymentsUnavailable}
+            queueUnavailable={missing.queue}
+            todayUnavailable={missing.today}
             onOpenPayments={() => {
               navigate(buildAdminUrl({ tab: 'customers', sub: 'subscriptions' }));
             }}
@@ -1149,7 +1192,7 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
             customers={customers}
             auditLogs={auditLogs}
             isPreviewMode={isPreviewMode}
-            uiState={uiState}
+            uiState={missing.queue ? 'error' : uiState}
             onRetryLoad={hydrateFromBackend}
             onSelectDraft={(id) => setSelectedDraftId(id)}
             onRetryParseDraft={handleRetryParseDraft}
@@ -1161,7 +1204,8 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
             deliveries={manifestDeliveries}
             isPreviewMode={isPreviewMode}
             uiState={uiState}
-            onRetryLoad={hydrateFromBackend}
+            dayState={isPreviewMode ? 'ready' : manifestLoad.failed ? 'error' : manifestLoad.date === manifestDate ? 'ready' : 'loading'}
+            onRetryLoad={() => setManifestLoad((prev) => ({ ...prev, attempt: prev.attempt + 1 }))}
             onChangeDate={(nextDate) => {
               setManifestDate(nextDate);
               navigate(buildAdminUrl({ tab: 'manifest', date: nextDate }), { replace: true });
@@ -1188,7 +1232,7 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
               customers={customers}
               pendingSubs={pendingSubs}
               isPreviewMode={isPreviewMode}
-              uiState={uiState}
+              uiState={missing.customers ? 'error' : uiState}
               onRetryLoad={hydrateFromBackend}
               onAddCustomer={handleAddCustomer}
               onEditCustomer={handleEditCustomer}
@@ -1201,6 +1245,7 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
             onBack={() => handleSelectTab('home')}
             config={config}
             waQrData={waQrData}
+            waUnavailable={waUnavailable}
             isPreviewMode={isPreviewMode}
             onUpdateConfig={handleUpdateConfig}
             onRequestPairCode={handleRequestPairCode}
@@ -1210,28 +1255,35 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
       </AppShell>
 
       {/* Global Toast Notification */}
-      {toast && (
+      {banner && (
         <div
           role="status"
           aria-live="polite"
           className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,420px)] px-4 py-3 rounded-2xl shadow-lg text-sm font-bold text-white flex items-center justify-between gap-3"
           style={{
             backgroundColor:
-              toast.tone === 'error'
+              banner.tone === 'error'
                 ? '#991B1B'
-                : toast.tone === 'success'
+                : banner.tone === 'success'
                   ? '#2B0602'
                   : '#851827',
           }}
         >
-          <span>{toast.message}</span>
-          <button
+          <span>{banner.message}</span>
+          {toast && <button
             type="button"
             onClick={() => setToast(null)}
             className="text-xs font-extrabold text-[#FCE130] shrink-0 px-2 py-1 rounded-lg hover:bg-white/10"
           >
             Tutup
-          </button>
+          </button>}
+          {!toast && <button
+            type="button"
+            onClick={hydrateFromBackend}
+            className="text-xs font-extrabold text-[#FCE130] shrink-0 px-2 py-1 rounded-lg hover:bg-white/10"
+          >
+            Coba lagi
+          </button>}
         </div>
       )}
     </>

@@ -21,8 +21,20 @@ export function extractApiError(error, fallback = 'Terjadi gangguan saat menghub
   if (error?.response?.data?.error?.message) {
     return error.response.data.error.message;
   }
-  if (error?.message) return error.message;
-  return fallback;
+  // Axios describes transport failures in English. Only our own errors carry text meant for users.
+  if (axios.isAxiosError(error)) {
+    return error.response ? fallback : 'Tidak bisa terhubung. Periksa koneksi internetmu dan coba lagi.';
+  }
+  return error?.message || fallback;
+}
+
+// Signing in and the session check answer 401 by design. Anywhere else it means the session has ended.
+export function onSessionExpired(callback) {
+  const id = apiClient.interceptors.response.use(undefined, (error) => {
+    if (error.response?.status === 401 && !error.config?.url?.startsWith('/auth/')) callback();
+    return Promise.reject(error);
+  });
+  return () => apiClient.interceptors.response.eject(id);
 }
 
 // Public & Health
@@ -139,6 +151,8 @@ export function subscribeAdminStream({ onEvent, onStatus, onPollFallback }) {
     try {
       source = new window.EventSource('/api/v1/admin/stream', { withCredentials: true });
       source.onopen = () => {
+        // Events are not replayed, so anything published while disconnected must be fetched.
+        if (retryCount > 0) onPollFallback?.();
         retryCount = 0;
         stopPolling();
         onStatus?.('connected');
@@ -156,8 +170,8 @@ export function subscribeAdminStream({ onEvent, onStatus, onPollFallback }) {
         source?.close();
         source = null;
         startPolling();
-        if (!closed && retryCount < RETRY_DELAYS.length) {
-          const delay = RETRY_DELAYS[retryCount];
+        if (!closed) {
+          const delay = RETRY_DELAYS[Math.min(retryCount, RETRY_DELAYS.length - 1)];
           retryCount += 1;
           reconnectTimer = window.setTimeout(connect, delay);
         }

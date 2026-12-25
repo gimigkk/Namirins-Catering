@@ -4,6 +4,7 @@ import express from 'express';
 import { createAdminSubsRouter } from '../src/routes/admin-subs.js';
 import { createAdminCustomersRouter } from '../src/routes/admin-customers.js';
 import { createAdminAuditRouter } from '../src/routes/admin-audit.js';
+import { listenSafely } from '../test-support/serve.js';
 
 const ADMIN_ID = '11111111-1111-4111-8111-111111111111';
 const SUB_ID = '22222222-2222-4222-8222-222222222222';
@@ -32,8 +33,7 @@ function createTestApp(router) {
 }
 
 async function serve(t, app) {
-  const server = app.listen(0, '127.0.0.1');
-  await new Promise((resolve) => server.once('listening', resolve));
+  const server = await listenSafely(app);
   t.after(() => new Promise((resolve) => server.close(resolve)));
   return `http://127.0.0.1:${server.address().port}`;
 }
@@ -113,15 +113,16 @@ test('approve locks customer, activates subscription, schedules deliveries, and 
   assert.equal(calls.released, 1);
   assert.deepEqual(
     calls.clientQueries.map((call) => call.text.trim().split(/\s+/)[0]),
-    ['BEGIN', 'SELECT', 'SELECT', 'SELECT', 'SELECT', 'UPDATE', 'UPDATE', 'SELECT', 'COMMIT'],
+    ['BEGIN', 'SELECT', 'SELECT', 'SELECT', 'SELECT', 'SELECT', 'UPDATE', 'UPDATE', 'SELECT', 'COMMIT'],
   );
   assert.match(calls.clientQueries[2].text, /pg_advisory_xact_lock/);
   assert.deepEqual(calls.clientQueries[2].params, [CUSTOMER_ID]);
-  assert.match(calls.clientQueries[3].text, /FROM users WHERE id = \$1 FOR UPDATE/);
-  assert.deepEqual(calls.clientQueries[5].params, [SUB_ID, ADMIN_ID]);
-  assert.match(calls.clientQueries[5].text, /status = 'ACTIVE'/);
-  assert.match(calls.clientQueries[6].text, /UPDATE subscription_payments/);
+  assert.match(calls.clientQueries[3].text, /FROM subscriptions WHERE id = \$1 FOR UPDATE/);
+  assert.match(calls.clientQueries[4].text, /FROM users WHERE id = \$1 FOR UPDATE/);
   assert.deepEqual(calls.clientQueries[6].params, [SUB_ID, ADMIN_ID]);
+  assert.match(calls.clientQueries[6].text, /status = 'ACTIVE'/);
+  assert.match(calls.clientQueries[7].text, /UPDATE subscription_payments/);
+  assert.deepEqual(calls.clientQueries[7].params, [SUB_ID, ADMIN_ID]);
   assert.equal(scheduled.length, 1);
   assert.equal(typeof scheduledClient[0].query, 'function');
   assert.deepEqual(scheduled[0].payload, {
@@ -239,7 +240,7 @@ test('reject cancels a pending subscription without creating deliveries', async 
   const cancelled = { id: SUB_ID, customer_id: CUSTOMER_ID, package_id: PACKAGE_ID, status: 'CANCELLED' };
   const { db, calls } = createScriptedDb({
     clientQuery(text) {
-      if (text.includes('SELECT id, status FROM subscriptions')) {
+      if (text.startsWith('SELECT') && text.includes('FROM subscriptions')) {
         return { rows: [{ id: SUB_ID, status: 'PENDING_PAYMENT' }] };
       }
       if (text.startsWith('UPDATE subscriptions')) return { rows: [cancelled] };
@@ -265,7 +266,7 @@ test('reject cancels a pending subscription without creating deliveries', async 
 test('reject refuses a non-pending subscription without mutating it', async (t) => {
   const { db, calls } = createScriptedDb({
     clientQuery(text) {
-      if (text.includes('SELECT id, status FROM subscriptions')) {
+      if (text.startsWith('SELECT') && text.includes('FROM subscriptions')) {
         return { rows: [{ id: SUB_ID, status: 'CANCELLED' }] };
       }
       return { rows: [] };

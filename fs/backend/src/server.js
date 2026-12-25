@@ -29,13 +29,18 @@ try {
   async function shutdown() {
     if (stopping) return;
     stopping = true;
-    const timeout = setTimeout(() => process.exit(1), 10000);
+    // Above the slowest message (status plus send), below the 15 s that Compose and infra/rollout.sh wait.
+    const timeout = setTimeout(() => process.exit(1), 13000);
     timeout.unref();
-    outbox.stop();
+    const outboxIdle = outbox.stop();
     cron?.stop();
     sse.close();
+    const analyticsIdle = analytics?.stop();
+    // Browsers and proxies keep connections open after their last answer.
+    const idle = globalThis.setInterval(() => server.closeIdleConnections(), 100);
     await new Promise((resolve) => server.close(resolve));
-    await analytics?.stop();
+    globalThis.clearInterval(idle);
+    await Promise.all([outboxIdle, analyticsIdle]);
     await pool.end();
     clearTimeout(timeout);
   }

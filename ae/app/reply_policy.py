@@ -127,6 +127,10 @@ def ground_date(plan, history, clock):
     return result
 
 
+# Contract 2 stores sessions as morning/afternoon. The router and the reply facts say lunch/dinner.
+FS_SESSION = {"lunch": "morning", "dinner": "afternoon"}
+
+
 def _slot_status(rows, day, session):
     matches = {row.get("status") for row in rows or []
                if row.get("date") == day and row.get("session") == session}
@@ -193,9 +197,10 @@ def response_context(plan, dossier, context, attempted=False):
     meals = {"lunch", "dinner"} if "menu" in topics else topics & {"lunch", "dinner"}
     if meals:
         menu = ctx.get("today_menu") or {}
-        if not isinstance(menu, dict) or any(not isinstance(menu.get(m), str) or not menu[m].strip() for m in meals):
+        if not isinstance(menu, dict) or any(
+                not isinstance(menu.get(FS_SESSION[m]), str) or not menu[FS_SESSION[m]].strip() for m in meals):
             return hold("missing_menu")
-        facts["today_menu"] = {m: menu[m] for m in sorted(meals)}
+        facts["today_menu"] = {m: menu[FS_SESSION[m]] for m in sorted(meals)}
 
     day, session = plan.get("date"), plan.get("session")
     limits = {"lunch": LUNCH_CUTOFF, "dinner": DINNER_CUTOFF}
@@ -216,11 +221,11 @@ def response_context(plan, dossier, context, attempted=False):
                 return hold("eligibility_needs_review")
             facts["windows"][meal] = "closed" if closed else "open"
             if "delivery" in topics:
-                status = _slot_status(dossier.get("upcoming_deliveries"), day, meal)
+                status = _slot_status(dossier.get("upcoming_deliveries"), day, FS_SESSION[meal])
                 pending = dossier.get("pending_skips")
                 if (day < today or not status or not isinstance(pending, list)
                         or (status == "SCHEDULED" and dossier.get("remaining_quota") == 0)
-                        or any((row.get("date"), row.get("session")) == (day, meal) for row in pending)):
+                        or any((row.get("date"), row.get("session")) == (day, FS_SESSION[meal]) for row in pending)):
                     return hold("unconfirmed_schedule")
                 facts.setdefault("schedules", {})[meal] = status
         if topics == {"delivery"}:

@@ -25,7 +25,7 @@ DOSSIER = {
 }
 CONTEXT = {
     "clock_wib": "2026-12-18 08:29:00",
-    "today_menu": {"lunch": "Ayam Bakar + Sayur Asem", "dinner": "Telur Balado + Capcay"},
+    "today_menu": {"morning": "Ayam Bakar + Sayur Asem", "afternoon": "Telur Balado + Capcay"},
     "sop_faq": "Paket Harian Rp12.000-16.000/porsi. Cutoff skip: Siang < 00:00 WIB, Malam < 12:00 WIB. Perubahan resmi setelah konfirmasi Admin.",
 }
 

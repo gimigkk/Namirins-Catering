@@ -5,6 +5,7 @@ import toolboxIllustration from '../../generated/ops-toolbox-300.avif';
 import { Modal } from '../../components/Modal.jsx';
 import { IconPencil, IconPlus, IconTrash } from '../../components/Icons.jsx';
 import { nowWibDayKey } from '../../lib/wib.js';
+import { DAYS, buildWeeklySegments } from '../../lib/botSchedule.js';
 
 function PaymentRecipient({ saved, onSave, botPhone }) {
   const [draft, setDraft] = useState(null);
@@ -63,22 +64,14 @@ const BOT_MODES = [
   { id: 'AUTO', title: 'Terjadwal', description: 'Bot membalas sesuai jadwal mingguan.' },
 ];
 
-const DAYS = [
-  { key: 'MON', label: 'Sen' },
-  { key: 'TUE', label: 'Sel' },
-  { key: 'WED', label: 'Rab' },
-  { key: 'THU', label: 'Kam' },
-  { key: 'FRI', label: 'Jum' },
-  { key: 'SAT', label: 'Sab' },
-  { key: 'SUN', label: 'Min' },
-];
+const WA_STATUS_TEXT = {
+  SCAN_QR_CODE: 'Belum terhubung, menunggu scan QR',
+  STARTING: 'Sedang menghubungkan',
+  STOPPED: 'Belum terhubung, sesi WhatsApp berhenti',
+  FAILED: 'Koneksi gagal, tautkan ulang perangkat',
+};
 
 const HOURS_AXIS = ['00:00', '04:00', '08:00', '12:00', '16:00', '20:00', '24:00'];
-
-function parseMinutes(hhmm) {
-  const [h, m] = String(hhmm || '00:00').split(':').map(Number);
-  return (h || 0) * 60 + (m || 0);
-}
 
 function formatHour(minutes) {
   const clamped = Math.max(0, Math.min(1440, minutes));
@@ -103,43 +96,6 @@ function formatDaysIndonesian(dayKeys) {
     SUN: 'Minggu',
   };
   return dayKeys.map((k) => map[k] || k).join(', ');
-}
-
-// Compute merged active [startMin, endMin] segments for each day from enabled rules
-function buildWeeklySegments(rules) {
-  const byDay = Object.fromEntries(DAYS.map((d) => [d.key, []]));
-
-  rules
-    .filter((r) => r.enabled)
-    .forEach((rule) => {
-      const start = parseMinutes(rule.start);
-      const end = parseMinutes(rule.end);
-      rule.days.forEach((dayKey) => {
-        if (!byDay[dayKey]) return;
-        if (start < end) {
-          byDay[dayKey].push([start, end]);
-        } else if (start > end) {
-          // Overnight wrap (e.g. 21:00 -> 08:00): [0, end] and [start, 1440]
-          byDay[dayKey].push([0, end]);
-          byDay[dayKey].push([start, 1440]);
-        }
-      });
-    });
-
-  DAYS.forEach(({ key }) => {
-    const sorted = byDay[key].sort((a, b) => a[0] - b[0]);
-    const merged = [];
-    sorted.forEach(([s, e]) => {
-      if (!merged.length || s > merged[merged.length - 1][1]) {
-        merged.push([s, e]);
-      } else {
-        merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], e);
-      }
-    });
-    byDay[key] = merged;
-  });
-
-  return byDay;
 }
 
 // Crisp deterministic SVG QR matrix for preview mode (replaced by real WAHA base64 PNG when live)
@@ -186,6 +142,7 @@ export function AgenticSettingsPage({
   onBack,
   config,
   waQrData,
+  waUnavailable,
   isPreviewMode,
   onUpdateConfig,
   onRequestPairCode,
@@ -206,6 +163,7 @@ export function AgenticSettingsPage({
   const [newEnd, setNewEnd] = useState('12:00');
   const [newDays, setNewDays] = useState(['MON', 'TUE', 'WED', 'THU', 'FRI']);
   const [ruleError, setRuleError] = useState('');
+  const [ruleSaving, setRuleSaving] = useState(false);
 
   // Menu & SOP inline editor state (synced when live config hydrates)
   const [menuMorning, setMenuMorning] = useState(config.today_menu?.morning || '');
@@ -268,7 +226,7 @@ export function AgenticSettingsPage({
 
   async function handleAddRule(e) {
     e.preventDefault();
-    if (!newLabel.trim() || newDays.length === 0) return;
+    if (ruleSaving || !newLabel.trim() || newDays.length === 0) return;
     if (newStart === newEnd) {
       setRuleError('Jam mulai dan jam selesai tidak boleh sama.');
       return;
@@ -292,13 +250,15 @@ export function AgenticSettingsPage({
             enabled: true,
           },
         ];
+    setRuleSaving(true);
     try {
       await onUpdateConfig({ bot_schedule: nextSchedule });
       setNewLabel('');
-      setEditingRuleId(null);
       setAddRuleOpen(false);
-    } catch {
-      setRuleError('Gagal menyimpan jadwal baru.');
+    } catch (err) {
+      setRuleError(err.message);
+    } finally {
+      setRuleSaving(false);
     }
   }
 
@@ -353,7 +313,10 @@ export function AgenticSettingsPage({
     }
   }
 
-  const waWorking = config.wa_status?.status === 'WORKING';
+  const waWorking = !waUnavailable && config.wa_status?.status === 'WORKING';
+  const waText = waUnavailable ? 'Status tidak diketahui, layanan WhatsApp tidak dapat dihubungi'
+    : waWorking ? `Terhubung, ${config.wa_status?.me_phone || 'Aktif'}`
+      : WA_STATUS_TEXT[config.wa_status?.status] || `Belum terhubung (${config.wa_status?.status || 'status belum ada'})`;
 
   return (
     <div className="space-y-3">
@@ -617,9 +580,7 @@ export function AgenticSettingsPage({
                     waWorking ? 'text-[#0F766E]' : 'text-[#861826]'
                   }`}
                 >
-                  {waWorking
-                    ? `Terhubung, ${config.wa_status?.me_phone || 'Aktif'}`
-                    : 'Belum terhubung, menunggu scan QR!'}
+                  {waText}
                 </p>
               </div>
               <button
@@ -656,7 +617,7 @@ export function AgenticSettingsPage({
             {waTab === 'qr' ? (
               <div className="space-y-4">
                 <div className="p-4 rounded-2xl bg-white border border-[#f9ecdc] flex flex-col items-center">
-                  {waQrData ? (
+                  {waQrData && !waWorking ? (
                     <img
                       src={`data:${waQrData.mimetype || 'image/png'};base64,${waQrData.data}`}
                       alt="Kode QR WhatsApp WAHA"
@@ -664,8 +625,10 @@ export function AgenticSettingsPage({
                       height={208}
                       className="w-[208px] h-[208px]"
                     />
-                  ) : (
-                    <PreviewQrSvg />
+                  ) : isPreviewMode ? <PreviewQrSvg /> : (
+                    <p className="text-sm text-[#73554a] text-center">
+                      {waWorking ? 'WhatsApp sudah terhubung. Tidak perlu memindai QR.' : 'Kode QR belum tersedia. Ketuk Segarkan untuk memuatnya.'}
+                    </p>
                   )}
                   {isPreviewMode && (
                     <p className="mt-2 text-[11px] font-semibold text-[#73554a]">
@@ -820,7 +783,7 @@ export function AgenticSettingsPage({
       <Modal
         open={addRuleOpen}
         onClose={() => setAddRuleOpen(false)}
-        title="Tambah Jadwal Bot"
+        title={editingRuleId ? 'Edit Jadwal Bot' : 'Tambah Jadwal Bot'}
         subtitle="Tentukan jam aktif Agentic Reply Bot dalam zona waktu WIB."
       >
         <form onSubmit={handleAddRule} className="space-y-4">
@@ -901,8 +864,8 @@ export function AgenticSettingsPage({
             <button type="button" onClick={() => setAddRuleOpen(false)} className="btn-ghost">
               Batal
             </button>
-            <button type="submit" disabled={newDays.length === 0} className="btn-primary-blue">
-              Simpan Jadwal
+            <button type="submit" disabled={ruleSaving || newDays.length === 0} className="btn-primary-blue">
+              {ruleSaving ? 'Menyimpan…' : 'Simpan Jadwal'}
             </button>
           </div>
         </form>

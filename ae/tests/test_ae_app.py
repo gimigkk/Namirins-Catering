@@ -15,11 +15,6 @@ import httpx
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-os.environ["PALIPI_SKIP_WARMUP"] = "1"
-os.environ["AE_SKIP_RECOVERY"] = "1"
-os.environ["INTERNAL_API_KEY"] = "test-internal-key"
-os.environ["WHATSAPP_HOOK_HMAC_KEY"] = "test-waha-hmac"
-
 from app import main as M
 from app.agent_bot import (
     AGENT_SYSTEM_PROMPT,
@@ -398,7 +393,7 @@ def test_whatsapp_google_link_is_private_and_never_enters_chat() -> None:
         buffer.assert_not_awaited()
 
 
-def test_fastapi_endpoints_webhook_and_swagger() -> None:
+def test_fastapi_endpoints_webhook_and_swagger(monkeypatch) -> None:
     client = TestClient(M.app)
     hdr = {"X-Internal-Api-Key": "test-internal-key"}
 
@@ -411,7 +406,7 @@ def test_fastapi_endpoints_webhook_and_swagger() -> None:
 
     # Internal WA routes require X-Internal-Api-Key
     assert client.post("/internal/wa/pair-code", json={"phone_number": "08123456789"}).status_code == 401
-    M.waha_client.dry_run = True
+    monkeypatch.setattr(M.waha_client, "dry_run", True)
     r_pair = client.post("/internal/wa/pair-code", headers=hdr, json={"phone_number": "08123456789"})
     assert r_pair.status_code == 200 and r_pair.json()["code"] == "DRY0-CODE"
     r_send = client.post("/internal/wa/send", headers=hdr, json={"chat_id": "628123@c.us", "text": "OTP 123456"})

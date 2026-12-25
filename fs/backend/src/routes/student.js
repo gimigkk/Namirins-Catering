@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import express from 'express';
 import { enqueuePaymentNotice } from '../services/payment-notice.js';
 import Joi from 'joi';
-import { appendMeals, getRemainingQuota, inTransaction, lockCustomer } from '../services/deliveries.js';
+import { appendMeals, getRemainingQuota, inTransaction, lockCustomer, removeReplacement } from '../services/deliveries.js';
 import { createIpLimiter } from '../services/otp.js';
 import {
   ALLOWED_PROOF_MIMES,
@@ -13,7 +13,7 @@ import {
   loadPaymentInfo,
 } from '../services/payment-proof.js';
 import { MENU_OPTIONS, MENU_OPTION_IDS, loadTodayMenu, resolveMenuLabels } from '../services/menu-options.js';
-import { isBeforeCutoff, todayWib } from '../services/wib.js';
+import { isBeforeCutoff, isCalendarDate, todayWib } from '../services/wib.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_START_DAYS_AHEAD = 30;
@@ -25,11 +25,7 @@ const profileSchema = Joi.object({
   dietary_notes: Joi.string().trim().max(2000).allow(''),
   allergens: Joi.array().items(Joi.string().trim().max(64)),
 }).min(1);
-const dateString = Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).custom((date, helpers) => {
-  const parsed = new Date(date);
-  return date.startsWith('0000') || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date
-    ? helpers.error('any.invalid') : date;
-});
+const dateString = Joi.string().custom((date, helpers) => (isCalendarDate(date) ? date : helpers.error('any.invalid')));
 const subscriptionSchema = Joi.object({
   package_id: Joi.string().guid().required(),
   start_date: dateString,
@@ -156,20 +152,6 @@ function validate(schema, body) {
   return value;
 }
 
-async function removeTail(client, customerId, target) {
-  const { rows: [tail] } = await client.query(`
-    SELECT id FROM catering_deliveries
-    WHERE customer_id = $1 AND subscription_id = $2 AND status = 'SCHEDULED'
-      AND (delivery_date > $3 OR (delivery_date = $3 AND session = 'afternoon' AND $4 = 'morning'))
-    ORDER BY delivery_date DESC, (session = 'afternoon') DESC
-    LIMIT 1 FOR UPDATE
-  `, [customerId, target.subscription_id, target.delivery_date, target.session]);
-  if (!tail || String(tail.id) === String(target.id)) {
-    throw failure(409, 'NO_SCHEDULED_TAIL', 'Tidak ada jadwal pengganti yang dapat dibatalkan.');
-  }
-  await client.query('DELETE FROM catering_deliveries WHERE id = $1', [tail.id]);
-}
-
 async function changeSkip(client, customerId, id, cancel, now) {
   await lockCustomer(client, customerId);
   const { rows: [target] } = await client.query(`
@@ -190,7 +172,7 @@ async function changeSkip(client, customerId, id, cancel, now) {
       `Batas waktu skip makan ${morning ? 'pagi (00:00 WIB)' : 'sore (12:00 WIB)'} sudah terlewat.`);
   }
 
-  if (cancel) await removeTail(client, customerId, target);
+  if (cancel) await removeReplacement(client, target);
   const { rows: [delivery] } = await client.query(`
     UPDATE catering_deliveries SET status = $2, source = 'WEB_PORTAL', updated_at = NOW()
     WHERE id = $1 RETURNING id, subscription_id, delivery_date::text AS delivery_date, session, status, source
@@ -198,7 +180,7 @@ async function changeSkip(client, customerId, id, cancel, now) {
   if (!cancel) {
     await appendMeals(client, {
       subscriptionId: target.subscription_id, customerId, packageRow: target,
-      startDate: target.delivery_date, afterSession: target.session, source: 'WEB_PORTAL', count: 1,
+      startDate: target.delivery_date, afterSession: target.session, source: 'WEB_PORTAL', count: 1, now: now(),
     });
   }
   return delivery;
@@ -370,6 +352,7 @@ export function createStudentRouter({ db, config, guards, sse, now = () => new D
     const { customerId } = res.locals;
 
     const checkout = await inTransaction(db, async (client) => {
+      await lockCustomer(client, customerId);
       const { rows: [sub] } = await client.query(`
         SELECT s.id, s.status, p.price_idr
         FROM subscriptions s
@@ -435,6 +418,7 @@ export function createStudentRouter({ db, config, guards, sse, now = () => new D
 
     const { customerId } = res.locals;
     const payment = await inTransaction(db, async (client) => {
+      await lockCustomer(client, customerId);
       const { rows: [sub] } = await client.query(`
         SELECT s.id, s.status, p.price_idr
         FROM subscriptions s
@@ -506,6 +490,7 @@ export function createStudentRouter({ db, config, guards, sse, now = () => new D
     const id = assertUuid(req.params.id);
     const { customerId } = res.locals;
     const subscription = await inTransaction(db, async (client) => {
+      await lockCustomer(client, customerId);
       const { rows: [sub] } = await client.query(`
         SELECT id, status FROM subscriptions WHERE id = $1 AND customer_id = $2 FOR UPDATE
       `, [id, customerId]);

@@ -2,14 +2,15 @@ import express from 'express';
 import Joi from 'joi';
 import bcrypt from 'bcrypt';
 import { createAuthGuards, publicUser } from '../middleware/auth.js';
-import { normalizePhone } from '../services/phone.js';
+import { UNUSABLE_HASH, hashPassword, isOutdatedHash } from '../services/passwords.js';
+import { canLogIn, normalizePhone } from '../services/phone.js';
 import { createIpLimiter, requestOtp, withVerifiedOtp } from '../services/otp.js';
 import { cookieOptions, setSession } from '../services/tokens.js';
 import { createGoogleRouter, clearGoogleCookies } from './google.js';
 
 const phone = Joi.string().custom((value, helpers) => {
   const normalized = normalizePhone(value);
-  return /^62[0-9]{8,13}$/.test(normalized) ? normalized : helpers.error('any.invalid');
+  return canLogIn(normalized) ? normalized : helpers.error('any.invalid');
 }).required();
 const password = Joi.string().max(72, 'utf8').required();
 const verification = { phone, password, otp_code: Joi.string().pattern(/^\d{6}$/).required() };
@@ -21,7 +22,7 @@ const registerSchema = Joi.object({
   full_name: Joi.string().trim().max(120).required(),
   email: Joi.string().trim().email({ tlds: { allow: false } }).max(160).empty('').default(null).allow(null),
   dorm_cluster: Joi.string().trim().max(64).empty('').default('UNASSIGNED'),
-  room_detail: Joi.string().trim().max(64).empty('').default(null).allow(null),
+  room_detail: Joi.string().trim().max(255).empty('').default(null).allow(null),
   dietary_notes: Joi.string().trim().allow('').default(''),
   allergens: Joi.array().items(Joi.string().trim()).default([]),
 });
@@ -59,7 +60,7 @@ export function createAuthRouter(services) {
     const data = validate(registerSchema, req.body);
     try {
       const user = await withVerifiedOtp(services, data, 'REGISTER', async client => {
-        const hash = await bcrypt.hash(data.password, 10);
+        const hash = await hashPassword(data.password);
         const { rows } = await client.query(
           `INSERT INTO users (phone, password_hash, full_name, email, dorm_cluster, room_detail,
                              dietary_notes, allergens, role, phone_verified)
@@ -80,7 +81,7 @@ export function createAuthRouter(services) {
   router.post('/reset-password', limitAuthWrite, async (req, res) => {
     const data = validate(resetSchema, req.body);
     await withVerifiedOtp(services, data, 'RESET_PASSWORD', async client => {
-      const hash = await bcrypt.hash(data.password, 10);
+      const hash = await hashPassword(data.password);
       const { rows } = await client.query(
         'UPDATE users SET password_hash = $2, updated_at = NOW() WHERE phone = $1 RETURNING id',
         [data.phone, hash],
@@ -93,8 +94,13 @@ export function createAuthRouter(services) {
   router.post('/login', limitLoginIp, limitLoginPair, async (req, res) => {
     const data = validate(loginSchema, req.body);
     const { rows: [user] } = await db.query('SELECT * FROM users WHERE phone = $1', [data.phone]);
-    if (!user?.is_active || !user.password_hash || !await bcrypt.compare(data.password, user.password_hash)) {
+    const matches = await bcrypt.compare(data.password, user?.password_hash ?? UNUSABLE_HASH);
+    if (!matches || !user?.is_active || !user.password_hash) {
       throw Object.assign(new Error('Nomor atau kata sandi salah.'), { status: 401, code: 'INVALID_CREDENTIALS' });
+    }
+    if (isOutdatedHash(user.password_hash)) {
+      await db.query('UPDATE users SET password_hash = $2 WHERE id = $1 AND password_hash = $3',
+        [user.id, await hashPassword(data.password), user.password_hash]);
     }
     setSession(res, config, user);
     res.json({ user: publicUser(user) });

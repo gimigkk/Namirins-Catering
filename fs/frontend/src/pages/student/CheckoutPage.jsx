@@ -450,7 +450,8 @@ export function CheckoutPage({
         onPreviewCancel?.(checkout.id);
       } else {
         await api.cancelStudentSubscription(checkout.id);
-        await onRefreshDashboard?.();
+        // The order is cancelled now, whether or not the next page load works.
+        await onRefreshDashboard?.().catch(() => {});
       }
       setCancelOpen(false);
       onBack?.('Pesanan berhasil dibatalkan.');

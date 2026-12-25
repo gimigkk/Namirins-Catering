@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { CLUSTERS, SESSIONS, verifiedMetrics, enqueueSnapshotRevision } from '../services/analytics-snapshots.js';
-import { enqueueManualForecast, evaluateForecast, currentCycle, operationalHistoryDays, isDate, shiftDate } from '../services/analytics-forecast.js';
-import { todayWib } from '../services/wib.js';
+import { enqueueManualForecast, evaluateForecast, currentCycle, operationalHistoryDays, shiftDate } from '../services/analytics-forecast.js';
+import { isCalendarDate, todayWib } from '../services/wib.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function failure(status, code, message) { return Object.assign(new Error(message),{status,code,details:{}}); }
@@ -80,7 +80,7 @@ export function createAdminAnalyticsRouter({ db, guards }) {
   router.get('/analytics/skips',async(req,res)=>{
     const {source:requested,dorm_cluster:dorm='all',session='all',days,from,to}=req.query;
     if((requested!==undefined&&!['operational','synthetic'].includes(requested))||!['all',...CLUSTERS].includes(dorm)||!['all',...SESSIONS].includes(session))throw bad('Filter analytics tidak valid.');
-    if((days!==undefined&&!['7','14','30'].includes(days))||((from!==undefined||to!==undefined)&&(!isDate(from)||!isDate(to)||from>to||days!==undefined)))throw bad('Rentang tanggal tidak valid.');
+    if((days!==undefined&&!['7','14','30'].includes(days))||((from!==undefined||to!==undefined)&&(!isCalendarDate(from)||!isCalendarDate(to)||from>to||days!==undefined)))throw bad('Rentang tanggal tidak valid.');
     if(from&&Date.parse(to)-Date.parse(from)>DAY*3660)throw bad('Rentang terlalu panjang.');
     const {rows:[available]}=await db.query(`SELECT EXISTS(SELECT 1 FROM ${verifiedMetrics} WHERE source='operational') AS operational`);const source=requested??(available.operational?'operational':'synthetic');
     const {rows:[bounds]}=await db.query(`SELECT MIN(metric_date)::text AS first,MAX(metric_date)::text AS last,MAX(refreshed_at) AS last_refreshed_at FROM ${verifiedMetrics} WHERE source=$1 AND (source='synthetic' OR snapshot_version IS NOT NULL)`,[source]);
@@ -105,7 +105,7 @@ export function createAdminAnalyticsRouter({ db, guards }) {
   });
   router.post('/analytics/skips/snapshots/:date/:session/revisions',async(req,res)=>{
     const {date,session}=req.params,{expected_version,reason}=req.body??{};
-    if(!isDate(date)||!SESSIONS.includes(session)||!Number.isInteger(expected_version)||expected_version<1||typeof reason!=='string'||!reason.trim()||reason.length>500)throw bad('Revisi snapshot tidak valid.');
+    if(!isCalendarDate(date)||!SESSIONS.includes(session)||!Number.isInteger(expected_version)||expected_version<1||typeof reason!=='string'||!reason.trim()||reason.length>500)throw bad('Revisi snapshot tidak valid.');
     const job=await enqueueSnapshotRevision(db,{date,session,expectedVersion:expected_version,reason:reason.trim(),actor:req.user.id});res.status(202).json({job});
   });
   return router;
