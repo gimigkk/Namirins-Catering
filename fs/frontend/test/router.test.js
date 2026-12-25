@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildAdminUrl, navigateTo, readRouteState } from '../src/lib/router.js';
+import { buildAdminUrl, isKnownPathname, navigateTo, normalizePathname, readRouteState } from '../src/lib/router.js';
 
 function withMockWindow(initialUrl, fn) {
   const prevWindow = globalThis.window;
@@ -143,4 +143,37 @@ test('navigateTo skips duplicate pushState, forwards state on PopStateEvent, and
     assert.equal(getIndex(), 0);
     assert.equal(readRouteState().adminTab, 'home');
   });
+});
+
+test('trailing slashes open the same page and unknown paths fall back to the landing page', () => {
+  for (const [raw, path] of [['/', '/'], ['', '/'], [null, '/'], ['/order', '/order'], ['/order///', '/order'], ['/admin/', '/admin'], ['/Admin', '/'], ['/order/1', '/'], ['/internal', '/']]) {
+    assert.equal(normalizePathname(raw), path, String(raw));
+  }
+  assert.equal(isKnownPathname('/order/'), true);
+  assert.equal(isKnownPathname('/unknown'), false);
+});
+
+test('links into the portal keep the chosen package and the checkout to resume', () => {
+  const { path, pkgCode, checkoutId, hash } = withMockWindow('/order/?pkg=HARIAN%2020&checkout=abc#top', readRouteState);
+  assert.deepEqual([path, pkgCode, checkoutId, hash], ['/order', 'HARIAN 20', 'abc', '#top']);
+});
+
+test('empty parameters are treated as absent, so no broken checkout opens', () => {
+  const { pkgCode, checkoutId } = withMockWindow('/order?pkg=&checkout=', readRouteState);
+  assert.deepEqual([pkgCode, checkoutId], [null, null]);
+});
+
+test('redirects replace the history entry, and no navigation can leave the site', () => {
+  withMockWindow('/', ({ historyStack }) => {
+    navigateTo('/order/?checkout=1#a');
+    navigateTo('/admin', { replace: true });
+    navigateTo('https://evil.example/phish?x=1');
+    assert.deepEqual(historyStack.map(({ url }) => url.replace('http://localhost:5173', '')), ['/', '/admin', '/']);
+  });
+});
+
+test('prerendering without a browser renders the landing route', () => {
+  const { path, adminTab, checkoutId } = readRouteState();
+  assert.deepEqual([path, adminTab, checkoutId], ['/', 'home', null]);
+  assert.doesNotThrow(() => navigateTo('/order'));
 });

@@ -204,8 +204,8 @@ test('unskip deletes only the latest scheduled replacement of the same subscript
   const { send, calls } = fixture((sql, params) => {
     if (sql.includes('FOR UPDATE OF d')) return [{ ...target, status: 'SKIPPED' }];
     if (sql.startsWith('SELECT id')) {
-      assert.match(sql, /subscription_id = \$2 AND status = 'SCHEDULED'.*ORDER BY delivery_date DESC, \(session = 'afternoon'\) DESC LIMIT 1 FOR UPDATE/);
-      assert.deepEqual(params, [customer, 'sub', saturday, 'morning']);
+      assert.match(sql, /subscription_id = \$1 AND status = 'SCHEDULED'.*ORDER BY delivery_date DESC, \(session = 'afternoon'\) DESC LIMIT 1 FOR UPDATE/);
+      assert.deepEqual(params, ['sub', saturday, 'morning']);
       return [{ id: '12' }];
     }
     if (sql.startsWith('DELETE')) {
@@ -238,7 +238,7 @@ test('missing or identical tail, incorrect state, ownership and cutoff failures 
 test('approval respects requested start, schedules after morning and rolls into the next allowed day', async () => {
   const date = '2099-01-03'; // Saturday
   const { db, calls } = fixture((sql, params) => {
-    if (sql.includes('FROM subscriptions')) return [{ start_date: date }];
+    if (sql.includes('FROM subscriptions')) return [{ start_date: date, total_meals: packageRow.meals_included }];
     if (sql.startsWith('SELECT')) {
       assert.equal(params[1], date);
       return [{ ...target, delivery_date: date }];

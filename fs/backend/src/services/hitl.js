@@ -1,3 +1,5 @@
+import { isCalendarDate } from './wib.js';
+
 const WIB_FORMATTER = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Jakarta',
   year: 'numeric',
@@ -30,12 +32,6 @@ export function todayWibDate(now = new Date()) {
   return wibParts(now).date;
 }
 
-function isIsoDate(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
-}
-
 export function normalizeTargetSlots(input) {
   if (!Array.isArray(input)) return [];
   const seen = new Set();
@@ -43,7 +39,7 @@ export function normalizeTargetSlots(input) {
   for (const item of input) {
     if (!item || typeof item !== 'object') continue;
     const date = String(item.date ?? '').trim();
-    if (!isIsoDate(date)) continue;
+    if (!isCalendarDate(date)) continue;
     const rawSession = String(item.session ?? '').trim().toLowerCase();
     const sessions = rawSession === 'both'
       ? ['morning', 'afternoon']
@@ -59,7 +55,7 @@ export function normalizeTargetSlots(input) {
 }
 
 export function isSlotBeforeCutoff(date, session, now = new Date()) {
-  if (!isIsoDate(date) || !(session in CUTOFF_MINUTES)) return false;
+  if (!isCalendarDate(date) || !(session in CUTOFF_MINUTES)) return false;
   const parts = wibParts(now);
   if (date < parts.date) return false;
   if (date > parts.date) return true;
@@ -70,17 +66,17 @@ function toIsoDate(value) {
   if (value instanceof Date) return value.toISOString().slice(0, 10);
   if (value == null) return null;
   const text = String(value).slice(0, 10);
-  return isIsoDate(text) ? text : null;
+  return isCalendarDate(text) ? text : null;
 }
 
-export async function computeValidationWarnings(client, { chatKey, targetSlots, lastTurnId } = {}) {
+export async function computeValidationWarnings(client, { customerId, targetSlots, lastTurnId } = {}) {
   const { rows: [user] } = await client.query(
     `SELECT u.id,
             (SELECT m.sent_at FROM chat_messages m WHERE m.id = $2) AS last_turn_sent_at
        FROM users u
-      WHERE u.phone = $1 AND u.role = 'STUDENT'
+      WHERE u.id = $1 AND u.role = 'STUDENT'
       LIMIT 1`,
-    [chatKey, lastTurnId ?? null],
+    [customerId, lastTurnId ?? null],
   );
   if (!user) return ['UNREGISTERED_PHONE'];
 

@@ -2,6 +2,7 @@ const KEEPALIVE_MS = 25000;
 
 export function createSseHub() {
   const clients = new Set();
+  let closed = false;
 
   function remove(client) {
     if (!clients.delete(client)) return;
@@ -15,6 +16,11 @@ export function createSseHub() {
     res.setHeader('Connection', 'keep-alive');
     res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders?.();
+    // A request that was still signing in when shutdown began must not keep the server open.
+    if (closed) {
+      res.end();
+      return;
+    }
     res.write(': connected\n\n');
 
     const client = { res, keepalive: null };
@@ -58,6 +64,7 @@ export function createSseHub() {
   }
 
   function close() {
+    closed = true;
     for (const client of [...clients]) {
       remove(client);
       if (!client.res.writableEnded && !client.res.destroyed) client.res.end();

@@ -3,6 +3,7 @@ import express from 'express';
 import test from 'node:test';
 import { createInternalRouter } from '../src/routes/internal.js';
 import { createOutboxWorker } from '../src/services/outbox.js';
+import { listenSafely } from '../test-support/serve.js';
 
 const INTERNAL_KEY = 'test-internal-key';
 const CHAT_KEY = '6281234567890';
@@ -148,14 +149,14 @@ function createFakeDb() {
         .map((row) => row.id);
       return { rows: [{ max_id: ids.length ? Math.max(...ids) : null }], rowCount: 1 };
     }
-    if (text === 'SELECT id FROM users WHERE phone = $1') {
+    if (text === "SELECT id FROM users WHERE phone = $1 AND role = 'STUDENT'") {
       const user = state.users.get(params[0]);
       return user ? { rows: [{ id: user.id }], rowCount: 1 } : empty;
     }
     if (text.startsWith('SELECT id FROM hitl_drafts WHERE chat_key')) {
       return { rows: state.drafts.filter(row => row.chat_key === params[0] && row.owner_takeover) };
     }
-    if (text.startsWith('SELECT id, status, version, target_slots, ai_action, retraction_hint, validation_warnings FROM hitl_drafts')) {
+    if (text.startsWith('SELECT id, customer_id, status, version, target_slots, ai_action, retraction_hint, validation_warnings FROM hitl_drafts')) {
       const draft = state.drafts.find(
         (row) => row.chat_key === params[0] && ['DRAFT_PENDING', 'PROCESSING_DEGRADED'].includes(row.status),
       );
@@ -324,8 +325,7 @@ async function serveRouter(t, { db, sse, config = { internalApiKey: INTERNAL_KEY
       error: { code: error.code || 'INTERNAL_ERROR', message: error.message, details: error.details || {} },
     });
   });
-  const server = app.listen(0, '127.0.0.1');
-  await new Promise((resolve) => server.once('listening', resolve));
+  const server = await listenSafely(app);
   t.after(() => new Promise((resolve) => server.close(resolve)));
   return `http://127.0.0.1:${server.address().port}`;
 }

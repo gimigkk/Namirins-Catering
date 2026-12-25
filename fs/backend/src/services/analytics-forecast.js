@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { inTransaction } from './deliveries.js';
-import { todayWib, isBeforeCutoff } from './wib.js';
+import { todayWib, isBeforeCutoff, isCalendarDate } from './wib.js';
 import { CLUSTERS, SESSIONS, verifiedMetrics } from './analytics-snapshots.js';
 
 const ANCHOR = '2026-12-21';
@@ -10,12 +10,6 @@ const DAY_MS = 86400000;
 const WEEK_MS = DAY_MS * 14;
 const RETRY_MS = 30 * 60000;
 const TIMEOUT = 120000;
-const FORMAT = /^\d{4}-\d{2}-\d{2}$/;
-export function isDate(value) {
-  if (typeof value !== 'string' || !FORMAT.test(value)) return false;
-  const time = Date.parse(value + 'T00:00:00Z');
-  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
-}
 export function shiftDate(date, offset) { return new Date(Date.parse(date + 'T00:00:00Z') + offset * DAY_MS).toISOString().slice(0, 10); }
 export function currentCycle(now = new Date()) {
   const today = todayWib(now);
@@ -50,15 +44,15 @@ export async function enqueueManualForecast(db, requestKey, now = new Date()) {
   });
 }
 
-export function runDs(command, payload) {
+export function runDs(command, payload, { signal, start = spawn } = {}) {
   const dockerPython = '/opt/ds-venv/bin/python';
   const inImage = existsSync(dockerPython);
   const root = fileURLToPath(new URL(inImage ? '../../' : '../../../../', import.meta.url));
   const localVenvPython = fileURLToPath(new URL('../../../../.venv/bin/python', import.meta.url));
   const pythonBin = inImage ? dockerPython : (existsSync(localVenvPython) ? localVenvPython : 'python3');
   return new Promise((resolve, reject) => {
-    const child = spawn(pythonBin, ['-m', 'ds.forecasting.runner', command], {
-      cwd: root, env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: '/tmp', MPLCONFIGDIR: '/tmp' }, stdio: ['pipe', 'pipe', 'pipe'],
+    const child = start(pythonBin, ['-m', 'ds.forecasting.runner', command], {
+      cwd: root, env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: '/tmp', MPLCONFIGDIR: '/tmp' }, stdio: ['pipe', 'pipe', 'pipe'], signal, killSignal: 'SIGKILL',
     });
     let output = '', settled = false;
     const finish = (error, result) => {
@@ -118,7 +112,7 @@ async function sourceFor(db, job, now) {
 export function validateForecast(job, payload, source) {
   if (!payload || payload.job_id !== job.id || payload.issue_date !== job.origin || payload.source !== source
       || !['LightGBM','Seasonal Naive lag 7'].includes(payload.model_name) || !/^[a-f0-9]{64}$/.test(payload.model_version)
-      || !isDate(payload.training_start) || !isDate(payload.training_end) || payload.training_start > payload.training_end
+      || !isCalendarDate(payload.training_start) || !isCalendarDate(payload.training_end) || payload.training_start > payload.training_end
       || payload.training_end >= job.origin || payload.comparison?.winner !== payload.model_name || !Array.isArray(payload.predictions)) throw new Error('DS_INVALID_OUTPUT');
   const expected = new Set();
   for (let day = job.origin; day <= job.cycle_end; day = shiftDate(day,1)) {
@@ -151,7 +145,7 @@ async function publishForecast(db, job, payload, reason, clock) {
   });
 }
 
-export async function runNextForecast(db, { worker = runDs, clock = () => new Date() } = {}) {
+export async function runNextForecast(db, { worker = runDs, clock = () => new Date(), signal } = {}) {
   // Hold a session-scoped advisory lock across child execution, including on parallel FS instances.
   const lock = await db.connect();
   let acquired = false;
@@ -171,6 +165,11 @@ export async function runNextForecast(db, { worker = runDs, clock = () => new Da
       validateForecast(job,payload,data.source);
       await publishForecast(db,job,payload,data.reason,clock);
     } catch (error) {
+      if (signal?.aborted) {
+        // Stopped by a deploy, not by the model: the next process runs it, whatever its deadline.
+        await db.query(`UPDATE ds_forecast_jobs SET status='QUEUED',error_code=NULL,lease_until=NULL,next_attempt_at=NOW() WHERE id=$1 AND status='RUNNING' AND attempts=$2`,[job.id,job.attempts]);
+        return true;
+      }
       const code = ['OPERATIONAL_HISTORY_INCOMPLETE','CYCLE_EXPIRED','DS_TIMEOUT','DS_UNAVAILABLE','DS_INVALID_OUTPUT','DS_EXECUTION_FAILED'].includes(error.message) ? error.message : 'FORECAST_FAILED';
       const now = clock();
       const retry = code !== 'CYCLE_EXPIRED' && now < deadline(job);

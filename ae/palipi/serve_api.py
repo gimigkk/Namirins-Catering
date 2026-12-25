@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 import hmac
+import json
 import os
 from typing import Any, Dict, List, Literal, Optional
 
@@ -24,7 +25,7 @@ api_key_header = APIKeyHeader(name="X-Internal-Api-Key", auto_error=False)
 
 def verify_internal_api_key(api_key: Optional[str] = Security(api_key_header)) -> None:
     expected = os.environ.get("INTERNAL_API_KEY", "").strip()
-    if not expected or not api_key or not hmac.compare_digest(api_key, expected):
+    if not expected or not api_key or not hmac.compare_digest(api_key.encode("utf-8"), expected.encode("utf-8")):
         raise HTTPException(status_code=401, detail="Invalid or missing X-Internal-Api-Key")
 
 
@@ -92,6 +93,8 @@ async def decide(req: DecisionRequest) -> Dict[str, Any]:
             turns=[t.model_dump() for t in req.turns],
             confidence_threshold=req.confidence_threshold,
         )
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=503, detail="llama-server returned invalid JSON") from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception as exc:

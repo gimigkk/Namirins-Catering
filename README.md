@@ -112,7 +112,7 @@ Namirims-Catering/
 │   ├── seed_analytics.sql              # Seed SQL 42 prakiraan 7 hari + 516 metrik skip simulasi
 │   ├── DATA_DICTIONARY.md              # Kamus data, kontrak analitik & asal-usul data
 │   ├── PROJECT_BRIEF_DS.md             # Draf & ringkasan QA angka Data Science
-│   ├── requirements.txt                # Dependensi DS (pandas, lightgbm, scikit-learn, pytest)
+│   ├── requirements.txt                # Dependensi DS (pandas, lightgbm, scikit-learn); requirements-dev.txt menambah pytest
 │   └── tests/                          # test_allergen_ner, test_ds01, test_forecast_runner, test_skip_metrics (77 tes)
 │
 ├── infra/                              # [OPS] Caddyfile & Dockerfile (multi-stage frontend + Caddy reverse proxy)

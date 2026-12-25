@@ -6,7 +6,7 @@ import { AuthModal } from './AuthModal.jsx';
 import { GoogleSignIn } from './GoogleSignIn.jsx';
 import { WhatsAppLink } from './WhatsAppLink.jsx';
 
-export function SignInPage({ adminLogin, onAuthenticated, onBack, packageCode, packages }) {
+export function SignInPage({ adminLogin, onAuthenticated, onBack, packageCode, packages, notice }) {
   const selected = packageCode && packages.find((p) => p.code?.toUpperCase() === packageCode.toUpperCase());
   const [manual, setManual] = useState(adminLogin ? 'admin' : null);
   const [account, setAccount] = useState(null);
@@ -34,6 +34,7 @@ export function SignInPage({ adminLogin, onAuthenticated, onBack, packageCode, p
                 <p className="mt-2 mb-6 text-sm text-[#73554a]">
                   {selected ? selected.name + ' · Rp' + selected.price_idr.toLocaleString('id-ID') : 'Masuk untuk memesan paket dan mengatur jadwal makanmu.'}
                 </p>
+                {notice && <p role="status" className="-mt-2 mb-5 text-sm font-bold text-[#861826]">{notice}</p>}
                 {!manual && <GoogleSignIn onResult={handleGoogle} />}
                 <button type="button" onClick={() => setManual('student')} className="btn-primary-blue w-full text-sm">
                   Masuk dengan nomor WhatsApp

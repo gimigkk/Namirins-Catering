@@ -1,6 +1,7 @@
 """FastAPI production entrypoint for ae-api (--workers 1, Contract 2 & 3)."""
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
 import json
 import logging
@@ -67,17 +68,27 @@ living_buffer = LivingBuffer(
 )
 
 
+async def _recover() -> None:
+    try:
+        recovered = await living_buffer.recover_pending_episodes()
+        if recovered:
+            log.info("Recovered %d pending chat episodes on startup", recovered)
+    except Exception:
+        log.exception("Startup orphan recovery failed")
+
+
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
     if os.environ.get("PALIPI_SKIP_WARMUP", "0") != "1":
         await palipi_engine.warmup()
-    if os.environ.get("AE_SKIP_RECOVERY", "0") != "1":
-        recovered = await living_buffer.recover_pending_episodes()
-        if recovered:
-            log.info("Recovered %d pending chat episodes on startup", recovered)
+    # Recovery may wait for fs-api after a reboot. New webhooks must not wait with it.
+    recovery = asyncio.create_task(_recover()) if os.environ.get("AE_SKIP_RECOVERY", "0") != "1" else None
     try:
         yield
     finally:
+        if recovery:
+            recovery.cancel()
+            await asyncio.gather(recovery, return_exceptions=True)
         await living_buffer.shutdown()
         await palipi_engine.aclose()
         await waha_client.aclose()
@@ -139,6 +150,8 @@ async def waha_webhook(
 
     try:
         body = json.loads(raw_body.decode("utf-8"))
+        if not isinstance(body, dict):
+            raise ValueError("payload must be an object")
     except Exception as exc:
         raise HTTPException(status_code=400, detail="Invalid JSON payload") from exc
 
@@ -199,7 +212,7 @@ async def waha_webhook(
         await fs_client.post_google_whatsapp(token=command[1], phone=chat_key, wamid=wamid)
         return {"status": "ok", "handled": "google_link"}
 
-    turn_resp = await fs_client.persist_turn(
+    turn_resp = await living_buffer.persist_turn(
         {
             "wamid": wamid,
             "chat_key": chat_key,
@@ -210,7 +223,7 @@ async def waha_webhook(
             "sent_at": extract_sent_at_iso(payload),
         }
     )
-    buf_res = await living_buffer.on_turn_persisted(chat_key, resolved_jid, turn_resp)
+    buf_res = await living_buffer.on_turn_persisted(chat_key, resolved_jid, turn_resp, sender_role=sender_role)
     return {"status": "ok", "chat_key": chat_key, **buf_res}
 
 

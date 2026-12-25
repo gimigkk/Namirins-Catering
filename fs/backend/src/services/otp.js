@@ -46,6 +46,19 @@ function bypass(config) {
   return config.nodeEnv !== 'production' && config.devOtpBypass === true;
 }
 
+async function deliverCode(ae, phone, text) {
+  let timer;
+  try {
+    const receipt = await Promise.race([
+      ae.sendWaMessage({ chatId: phone + '@c.us', text }),
+      new Promise((_, reject) => { timer = setTimeout(reject, 5000); }),
+    ]);
+    if (receipt?.dry_run) throw new Error('WhatsApp dry run');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function requestOtp({ db, config, ae }, { phone, purpose, linkHash }) {
   const code = bypass(config) ? '000000' : String(randomInt(1, 1000000)).padStart(6, '0');
   const send = await withPhoneLock(db, phone, async client => {
@@ -80,24 +93,22 @@ export async function requestOtp({ db, config, ae }, { phone, purpose, linkHash 
     return known && !bypass(config);
   });
   if (!send) return;
-  let timer;
+  const delivery = deliverCode(ae, phone, purpose === 'GOOGLE_LINK'
+    ? `Kode penautan Google Namirims: ${code}. Berlaku 5 menit. Jangan bagikan kode ini. Abaikan jika Anda tidak meminta penautan.`
+    : `Kode OTP Namirims: ${code}. Berlaku 5 menit. Jangan bagikan kode ini.`);
+  if (purpose === 'RESET_PASSWORD') {
+    // Waiting for the send, or reporting its failure, would reveal that the account exists.
+    delivery.catch(() => {});
+    return;
+  }
   try {
-    const receipt = await Promise.race([
-      ae.sendWaMessage({ chatId: phone + '@c.us', text: purpose === 'GOOGLE_LINK'
-        ? `Kode penautan Google Namirims: ${code}. Berlaku 5 menit. Jangan bagikan kode ini. Abaikan jika Anda tidak meminta penautan.`
-        : `Kode OTP Namirims: ${code}. Berlaku 5 menit. Jangan bagikan kode ini.` }),
-      new Promise((_, reject) => { timer = setTimeout(reject, 5000); }),
-    ]);
-    if (receipt?.dry_run) throw new Error('WhatsApp dry run');
+    await delivery;
   } catch {
-    if (purpose === 'RESET_PASSWORD') return;
     if (purpose === 'GOOGLE_LINK') {
       // Keep the cooldown even on failure, and never show a failed delivery as sent.
       await db.query('UPDATE phone_otps SET expires_at = NOW() WHERE link_hash = $1', [linkHash]);
     }
     throw Object.assign(new Error('Gagal mengirim OTP.'), { status: 503, code: 'AE_UNAVAILABLE' });
-  } finally {
-    clearTimeout(timer);
   }
 }
 

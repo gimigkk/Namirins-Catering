@@ -195,7 +195,7 @@ export function AppShell({
         }}
         aria-current={activeTab === item.id ? 'page' : undefined}
         data-active={isActive ? 'true' : undefined}
-        aria-label={item.label}
+        aria-label={item.mobileLabel && item.label} // only where the visible text is shortened: a label would hide the badge
         className="floating-nav-btn"
       >
         <span className="relative inline-flex items-center justify-center">
@@ -203,9 +203,8 @@ export function AppShell({
           {item.id === 'queue' && pendingCount > 0 && (
             <span
               className="absolute -top-2 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-[#B42318] text-white text-[11px] font-extrabold leading-none inline-flex items-center justify-center tabular-nums"
-              aria-label={`${pendingCount} antrean menunggu`}
             >
-              {pendingCount}
+              {pendingCount}<span className="sr-only"> menunggu, </span>
             </span>
           )}
         </span>

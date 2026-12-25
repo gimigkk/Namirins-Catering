@@ -1,13 +1,16 @@
-import { randomBytes } from 'node:crypto';
-import bcrypt from 'bcrypt';
 import express from 'express';
 import Joi from 'joi';
+import { markExhaustedIfDone } from '../services/deliveries.js';
 import {
+  computeValidationWarnings,
   isSlotBeforeCutoff,
   normalizeTargetSlots,
   todayWibDate,
   wibParts,
 } from '../services/hitl.js';
+import { canLogIn, normalizePhone } from '../services/phone.js';
+import { unusablePasswordHash } from '../services/passwords.js';
+import { isCalendarDate } from '../services/wib.js';
 
 const OPEN_STATUSES = new Set(['DRAFT_PENDING', 'PROCESSING_DEGRADED']);
 const executionOrder = ['ESCALATE_OWNER', 'CANCEL_SKIP', 'APPLY_SKIP', 'UPDATE_DIETARY', 'RENEW_PACKAGE', 'QUERY_ONLY'];
@@ -43,12 +46,7 @@ const idParamsSchema = Joi.object({
 });
 
 const slotSchema = Joi.object({
-  date: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).custom((value, helpers) => {
-    const parsed = new Date(`${value}T00:00:00Z`);
-    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
-      ? value
-      : helpers.error('any.invalid');
-  }).required(),
+  date: Joi.string().custom((value, helpers) => (isCalendarDate(value) ? value : helpers.error('any.invalid'))).required(),
   session: Joi.string().valid('morning', 'afternoon', 'both').required(),
 });
 
@@ -132,15 +130,16 @@ function parse(schema, value) {
 
 function sendError(res, error) {
   if (res.headersSent) return;
-  let status = Number.isInteger(error?.status) ? error.status : 500;
-  if (status === 500 && error?.code === '22P02') status = 400;
-  const safe = status < 500;
+  const ours = Number.isInteger(error?.status);
+  // SQLSTATE class 22: PostgreSQL could not read a value of the request. Never show its own code or text.
+  const status = ours ? error.status : (/^22/.test(error?.code) ? 400 : 500);
+  const safe = ours && status < 500;
   const code = safe && typeof error?.code === 'string'
     ? error.code
     : (status === 400 ? 'INVALID_IDENTIFIER' : 'INTERNAL_ERROR');
   const message = safe && typeof error?.message === 'string' && error.message
     ? error.message
-    : 'Terjadi kesalahan pada server.';
+    : (status === 400 ? 'Data permintaan tidak valid.' : 'Terjadi kesalahan pada server.');
   const envelope = code === 'STALE_DRAFT'
     ? { code, message }
     : { code, message, details: error?.details && typeof error.details === 'object' ? error.details : {} };
@@ -165,12 +164,6 @@ function publish(sse, type, data) {
   } catch {
     // SSE delivery is best effort after a committed transaction.
   }
-}
-
-function normalizePhone(raw) {
-  const digits = String(raw ?? '').replace(/\D/g, '');
-  if (!digits) return '';
-  return digits.startsWith('0') ? `62${digits.slice(1)}` : digits;
 }
 
 function formatWibTime(value) {
@@ -515,6 +508,7 @@ async function applyBatch(client, draft, actions, adminId) {
             count: item.compensation_quota, excludedSlot, source: 'HITL_WA',
           });
         }
+        await markExhaustedIfDone(client, row.subscription_id);
       }
     }
     if (item.action === 'UPDATE_DIETARY') await updateDietary(client, customerId, item);
@@ -677,11 +671,12 @@ export function createAdminHitlRouter({ db, guards, sse } = {}) {
         if (!OPEN_STATUSES.has(draft.status)) {
           throw httpError(409, 'DRAFT_NOT_OPEN', 'Draf sudah diselesaikan.');
         }
+        // A message that arrived after this draft was not reviewed yet and must still open its own.
         await client.query(
           `UPDATE chat_messages
               SET consumed_by_draft_id = $1
-            WHERE chat_key = $2 AND consumed_by_draft_id IS NULL`,
-          [draft.id, draft.chat_key],
+            WHERE chat_key = $2 AND consumed_by_draft_id IS NULL AND id <= $3`,
+          [draft.id, draft.chat_key, draft.last_turn_id],
         );
         const { rows: [row] } = await client.query(
           `UPDATE hitl_drafts
@@ -707,7 +702,7 @@ export function createAdminHitlRouter({ db, guards, sse } = {}) {
       const { id } = parse(idParamsSchema, req.params);
       const { full_name: fullName, phone } = parse(linkSchema, req.body ?? {});
       const normalizedPhone = normalizePhone(phone);
-      if (!/^[0-9]{10,15}$/.test(normalizedPhone)) {
+      if (!canLogIn(normalizedPhone)) {
         throw httpError(400, 'INVALID_PHONE', 'Nomor telepon tidak valid.', {
           fields: ['phone'],
         });
@@ -725,7 +720,7 @@ export function createAdminHitlRouter({ db, guards, sse } = {}) {
           throw httpError(409, 'PHONE_IN_USE', 'Nomor telepon sudah digunakan oleh akun non-pelanggan.');
         }
         if (!customer) {
-          const passwordHash = await bcrypt.hash(randomBytes(32).toString('hex'), 12);
+          const passwordHash = await unusablePasswordHash();
           const { rows: [created] } = await client.query(
             `INSERT INTO users (role, phone, full_name, password_hash)
              VALUES ('STUDENT', $1, $2, $3)
@@ -747,12 +742,15 @@ export function createAdminHitlRouter({ db, guards, sse } = {}) {
             customer = raced;
           }
         }
+        const warnings = await computeValidationWarnings(client, {
+          customerId: customer.id, targetSlots: draft.target_slots, lastTurnId: draft.last_turn_id,
+        });
         const { rows: [row] } = await client.query(
           `UPDATE hitl_drafts
-              SET customer_id = $1, version = version + 1, updated_at = NOW()
+              SET customer_id = $1, validation_warnings = $3::jsonb, version = version + 1, updated_at = NOW()
             WHERE id = $2
             RETURNING *`,
-          [customer.id, draft.id],
+          [customer.id, draft.id, JSON.stringify(warnings)],
         );
         return row;
       });

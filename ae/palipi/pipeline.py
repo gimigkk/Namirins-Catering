@@ -209,7 +209,7 @@ def parse_compact_json(text: str, row: Dict[str, Any]) -> Tuple[Dict[str, Any], 
         for x in d_val:
             try:
                 xi = int(x)
-                if 0 <= xi < C.WINDOW_DAYS:
+                if 0 <= xi < C.WINDOW_DAYS and xi == float(x) and not isinstance(x, bool):
                     dates_vec[xi] = 1
                 else:
                     schema_ok = False

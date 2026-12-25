@@ -4,12 +4,12 @@ import express from 'express';
 import { buildSkipSummary, createAdminAnalyticsRouter } from '../src/routes/admin-analytics.js';
 import { createAdminStreamRouter } from '../src/routes/admin-stream.js';
 import { createSseHub } from '../src/services/sse.js';
+import { listenSafely } from '../test-support/serve.js';
 
 const allowAdmin = (_req, _res, next) => next();
 
 async function listen(t, app) {
-  const server = app.listen(0, '127.0.0.1');
-  await new Promise((resolve) => server.once('listening', resolve));
+  const server = await listenSafely(app);
   t.after(() => new Promise((resolve) => server.close(resolve)));
   return `http://127.0.0.1:${server.address().port}`;
 }
@@ -185,8 +185,7 @@ test('admin stream route requires admin guard and sends SSE events until client 
   };
   const app = express();
   app.use('/api/v1/admin', createAdminStreamRouter({ guards, sse: hub }));
-  const server = app.listen(0, '127.0.0.1');
-  await new Promise((resolve) => server.once('listening', resolve));
+  const server = await listenSafely(app);
   t.after(async () => {
     hub.close();
     server.closeAllConnections?.();

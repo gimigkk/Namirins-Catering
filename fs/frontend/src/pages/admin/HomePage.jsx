@@ -82,6 +82,8 @@ export function HomePage({
   onOpenManifest,
   pendingSubs = [],
   paymentsUnavailable,
+  queueUnavailable,
+  todayUnavailable,
   onOpenPayments,
   onOpenAnalytics,
   onOpenLanding,
@@ -359,13 +361,15 @@ export function HomePage({
               <div className="meal-overview">
                 <div>
                   <h2>Disetujui hari ini</h2>
-                  <p className="meal-total">{totalToday} porsi</p>
+                  <p className="meal-total">{todayUnavailable ? 'Gagal dimuat' : `${totalToday} porsi`}</p>
                 </div>
-                <dl className="meal-breakdown">
-                  <dt>Pagi</dt><dd>{todayStats.morning}</dd>
-                  <dt>Sore</dt><dd>{todayStats.afternoon}</dd>
-                  <dt>Skip</dt><dd>{todayStats.skipsApproved}</dd>
-                </dl>
+                {!todayUnavailable && (
+                  <dl className="meal-breakdown">
+                    <dt>Pagi</dt><dd>{todayStats.morning}</dd>
+                    <dt>Sore</dt><dd>{todayStats.afternoon}</dd>
+                    <dt>Skip</dt><dd>{todayStats.skipsApproved}</dd>
+                  </dl>
+                )}
               </div>
               <div className="meal-stamp-body">
                 <img
@@ -430,16 +434,16 @@ export function HomePage({
             <button type="button" onClick={onOpenQueue} className="queue-link">
               <span
                 className="queue-count"
-                data-empty={drafts.length === 0 ? 'true' : undefined}
+                data-empty={!queueUnavailable && drafts.length === 0 ? 'true' : undefined}
               >
-                {drafts.length}
+                {queueUnavailable ? '!' : drafts.length}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="queue-primary-title">
-                  {drafts.length ? 'pesan perlu ditinjau' : 'Antrean selesai'}
+                  {queueUnavailable ? 'Antrean gagal dimuat' : drafts.length ? 'pesan perlu ditinjau' : 'Antrean selesai'}
                 </span>
                 <span className="queue-primary-sub">
-                  {drafts.length ? pendingSummary : 'Semua pesan sudah diproses'}
+                  {queueUnavailable ? 'Buka Antrean untuk mencoba lagi' : drafts.length ? pendingSummary : 'Semua pesan sudah diproses'}
                 </span>
               </span>
               <span

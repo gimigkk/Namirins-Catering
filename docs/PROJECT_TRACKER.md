@@ -26,21 +26,21 @@ Lock or override before Day-2 sprint kickoff:
 - [ ] **F-AUTH-01 (`P0` `[FS]`):** Phone-rooted Student Registration (`628...` normalized, no email required) with synchronous 6-digit WhatsApp OTP verification (`POST /api/v1/auth/otp/request` -> `ae-api /internal/wa/send`, 5s timeout, 5m TTL, max 5 attempts, rate-limited `1/60s/phone` & `10/15m/IP`).
 - [ ] **F-AUTH-02 (`P0` `[FS]`):** Password reset via WhatsApp OTP (`POST /api/v1/auth/reset-password`, `purpose='RESET_PASSWORD'`, sends only to registered phones with generic `200 OK`).
 - [ ] **F-AUTH-03 (`P0` `[FS]`):** HttpOnly `SameSite=Lax; Secure` JWT cookie Login/Logout/`GET /auth/me` with `bcrypt` hashing and strict `STUDENT` vs `ADMIN` RBAC route guards (`401`/`403`).
-- [ ] **F-AUTH-04 (`P0` `[FS]`):** Non-prod `DEV_OTP_BYPASS=true` toggle hard-blocked whenever `NODE_ENV=production`.
+- [x] **F-AUTH-04 (`P0` `[FS]`):** Non-prod `DEV_OTP_BYPASS=true` toggle hard-blocked whenever `NODE_ENV=production`.
 
 Google Sign-In extends F-AUTH-01 and F-AUTH-03 for students. First use requires a WhatsApp OTP after click-to-chat or manual number entry. Local checks cover simulated Google and WhatsApp responses with PostgreSQL 16. Live Google origin, WAHA delivery and track approvals remain pending.
 
 ### 1.2 Student Web Portal — Mobile-First (`[FS]`)
 - [ ] **F-STU-01 (`P0` `[FS]`):** Student Dashboard showing active subscription, derived `remaining_quota` (`COUNT(SCHEDULED)`), upcoming meal calendar, skip history (`skip_history[]`), and profile/dietary summary.
 - [ ] **F-STU-02 (`P0` `[FS]`):** Package Catalog & Subscription Request form (`POST /api/v1/student/subscriptions` -> `PENDING_PAYMENT` awaiting Admin approval).
-- [ ] **F-STU-03 (`P0` `[FS]`):** Interactive Skip Calendar (`POST /api/v1/student/skips`) enforcing deterministic `Asia/Jakarta` WIB cutoff (`morning < 00:00`, `afternoon < 12:00`) + atomic `+1` tail rollover slot on next valid `delivery_days`.
-- [ ] **F-STU-04 (`P0` `[FS]`):** Cancel Skip (`DELETE /api/v1/student/skips/:deliveryId`) before cutoff flipping `SKIPPED -> SCHEDULED` + removing the single latest `SCHEDULED` tail row (strict meal conservation).
-- [ ] **F-STU-05 (`P0` `[FS]`):** Self-service Profile & Dietary Editor (`PATCH /api/v1/student/profile`) updating `full_name`, `dorm_cluster`, `room_detail`, `dietary_notes`, and `allergens[]`.
+- [x] **F-STU-03 (`P0` `[FS]`):** Interactive Skip Calendar (`POST /api/v1/student/skips`) enforcing deterministic `Asia/Jakarta` WIB cutoff (`morning < 00:00`, `afternoon < 12:00`) + atomic `+1` tail rollover slot on next valid `delivery_days`.
+- [x] **F-STU-04 (`P0` `[FS]`):** Cancel Skip (`DELETE /api/v1/student/skips/:deliveryId`) before cutoff flipping `SKIPPED -> SCHEDULED` + removing the single latest `SCHEDULED` tail row (strict meal conservation).
+- [x] **F-STU-05 (`P0` `[FS]`):** Self-service Profile & Dietary Editor (`PATCH /api/v1/student/profile`) updating `full_name`, `dorm_cluster`, `room_detail`, `dietary_notes`, and `allergens[]`.
 
 ### 1.3 Admin Kitchen Manifest & Operations — Mobile-First (`[FS]`)
 - [ ] **F-ADM-01 (`P0` `[FS]`):** Live Kitchen Manifest (`GET /api/v1/admin/manifest?date=YYYY-MM-DD`) showing total portions per session (`morning`/`afternoon`), grouped by `dorm_cluster` (Asrama IPB, Asrama Cifor, Kost), with highlighted dietary/allergen badges.
-- [ ] **F-ADM-02 (`P0` `[FS]`):** Manual Delivery Override (`PATCH /api/v1/admin/deliveries/:id`) to toggle any meal (`SCHEDULED`/`SKIPPED`/`DELIVERED`/`CANCELLED`) with `ae-api` offline.
-- [ ] **F-ADM-03 (`P0` `[FS]`):** Session Finalization: 1-click "Mark Session Delivered" (`POST /api/v1/admin/deliveries/finalize-session`) + automatic midnight WIB cron flipping past `SCHEDULED` rows to `DELIVERED` & marking zero-meal subscriptions `EXHAUSTED`.
+- [x] **F-ADM-02 (`P0` `[FS]`):** Manual Delivery Override (`PATCH /api/v1/admin/deliveries/:id`) to toggle any meal (`SCHEDULED`/`SKIPPED`/`DELIVERED`/`CANCELLED`) with `ae-api` offline.
+- [x] **F-ADM-03 (`P0` `[FS]`):** Session Finalization: 1-click "Mark Session Delivered" (`POST /api/v1/admin/deliveries/finalize-session`) + automatic midnight WIB cron flipping past `SCHEDULED` rows to `DELIVERED` & marking zero-meal subscriptions `EXHAUSTED`.
 - [ ] **F-ADM-04 (`P0` `[FS]`):** Pending Subscription Queue (`GET /api/v1/admin/subscriptions` + `approve`/`reject`) that activates subscriptions and pre-materializes `N` `SCHEDULED` rows after `COALESCE(MAX(existing SCHEDULED date), today_wib)`.
 - [ ] **F-ADM-05 (`P0` `[FS]`):** Customer Directory & CRUD (`GET/POST/PATCH /api/v1/admin/customers`) including quick manual registration for WhatsApp-only customers.
 - [ ] **F-ADM-06 (`P0` `[FS]`):** Realtime SSE stream (`GET /api/v1/admin/stream`) pushing `hitl.updated`, `manifest.updated`, `wa.status` (<3s UI refresh, 25s heartbeat, 5s polling fallback).
@@ -54,8 +54,8 @@ Google Sign-In extends F-AUTH-01 and F-AUTH-03 for students. First use requires 
 - [ ] **F-HITL-02 (`P0` `[FS]`):** Support granular `target_slots[]` (including partial-cutoff `session="mixed"`), visible `rejected_slots[]` notice, `validation_warnings[]` badges, `retraction_hint` banner, `P0` red banner for `ESCALATE_OWNER`, and `PROCESSING_DEGRADED` manual mode when AI is offline.
 - [ ] **F-HITL-03 (`P0` `[FS]`):** `RENEW_PACKAGE` HITL card shows AI-detected tier + `package_id` selector so 1-click Approve activates subscription and schedules `N` rollover-safe meals immediately.
 - [ ] **F-HITL-04 (`P0` `[FS]`):** Quick-Link / Quick-Register flow (`POST /api/v1/admin/hitl/:id/link-customer`) for unregistered WhatsApp senders (`customer_id = NULL`).
-- [ ] **F-HITL-05 (`P0` `[FS]`):** Atomic multi-action 1-Click Approve TX (`expected_version` + `last_turn_id` watermark under `pg_advisory_xact_lock`, returns `409 Conflict` + `latest_draft` on stale approve), soft-archives `chat_messages` (never deletes), and optionally enqueues one combined, hold-aware `APPROVE_RECEIPT` WhatsApp confirmation.
-- [ ] **F-HITL-06 (`P0` `[FS]`):** Reject draft action (`POST /api/v1/admin/hitl/:id/reject`, soft-archives turns, leaves manifest untouched).
+- [x] **F-HITL-05 (`P0` `[FS]`):** Atomic multi-action 1-Click Approve TX (`expected_version` + `last_turn_id` watermark under `pg_advisory_xact_lock`, returns `409 Conflict` + `latest_draft` on stale approve), soft-archives `chat_messages` (never deletes), and optionally enqueues one combined, hold-aware `APPROVE_RECEIPT` WhatsApp confirmation.
+- [x] **F-HITL-06 (`P0` `[FS]`):** Reject draft action (`POST /api/v1/admin/hitl/:id/reject`, soft-archives turns, leaves manifest untouched).
 
 ### 1.5 WhatsApp Gateway, Living Buffer, `PaLiPi` & Agentic Reply Bot (`[AE]` + `[FS]`)
 - [ ] **F-AI-01 (`P0` `[AE]`):** WAHA GOWS (`gows-arm-2026.10.1` / `gows-2026.10.1` on `amd64`) ingress on private Docker LAN with `WHATSAPP_START_SESSION=default`, `WAHA_SESSION_CONFIG_IGNORE_*=true` (groups/status/broadcast/channels), `HMAC-SHA512` verification, `message.any` + `session.status` only, bot-echo drop (`fromMe && source=="api"`), URL-encoded `@lid` resolution with safe fallback, `Accept: application/json` QR header, no custom `deviceName` (preserves Pairing Code), and media caption capture (`[MEDIA:<mime>]`).
@@ -206,7 +206,7 @@ Status values: `TODO` | `IN_PROGRESS` | `BLOCKED` | `DONE`
 - **Coolify Topology (`Namirims-Catering` -> `production`):**
   - `namirims` (`docker-compose.coolify.yml`): `namirims-db` (`postgres:16-alpine`), `migrate`, `fs-api`, `caddy` — **Running (healthy)**.
   - `namirims-ae` (`docker-compose.ae.coolify.yml`): `llama-server`, `waha`, `ae-api` — pre-configured on shared `namirims-net` with synced `INTERNAL_API_KEY`; pending GGUF upload to `/opt/namirims/models/` + `LLM_BASE_URL`/`LLM_API_KEY` (9router) before Deploy.
-- **CI/CD (`.github/workflows/deploy.yml`):** Native `ubuntu-24.04-arm` builds & pushes `ghcr.io/gimigkk/namirims-api:latest`, `ghcr.io/gimigkk/namirims-web:latest`, and `ghcr.io/gimigkk/namirims-ae:latest` on push to `main`, triggering Coolify webhooks.
+- **CI/CD (`.github/workflows/deploy.yml`):** Native `ubuntu-24.04-arm` builds & pushes `ghcr.io/gimigkk/namirims-api:latest`, `ghcr.io/gimigkk/namirims-web:latest`, and `ghcr.io/gimigkk/namirims-ae:latest` on push to `main`, triggering Coolify webhooks. Both pull requests and `main` first run `.github/workflows/ci.yml`; nothing is published unless every job passes. See [`TESTING_STRATEGY.md`](./TESTING_STRATEGY.md).
 - **Production DB Seed State (`namirims-db`):** `users=1` (admin), `packages=1` (`REGULER`), `ds_demand_forecasts=42`, `ds_skip_metrics=504`, `app_config=5`.
 - **Verified Live Endpoints:** `GET /` -> `200`, `GET /api/v1/health` -> `200`, `GET /api/v1/packages` -> `200`, `GET /api/v1/auth/me` -> `401`, `GET /api/v1/admin/manifest` -> `401`, `GET /internal/chat/turns` -> `404`.
 - **FE Handoff:** Use `https://namirims.raftfeed.dev/api/v1` with `withCredentials: true` (same-origin HttpOnly JWT cookies). Manual Student/Admin workflows run independently of `namirims-ae`.

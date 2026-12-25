@@ -268,6 +268,13 @@ const DAYS = [
   { key: 'SUN', label: 'Min', full: 'Minggu' },
 ];
 
+const WA_STATUS_TEXT = {
+  SCAN_QR_CODE: 'Belum terhubung, menunggu scan QR',
+  STARTING: 'Sedang menghubungkan',
+  STOPPED: 'Belum terhubung, sesi WhatsApp berhenti',
+  FAILED: 'Koneksi gagal, tautkan ulang perangkat',
+};
+
 const HOURS_AXIS = [0, 4, 8, 12, 16, 20, 24];
 
 function formatDaysIndonesian(dayKeys) {
@@ -325,6 +332,7 @@ function buildWeeklySegments(rules) {
   return byDay;
 }
 
+// Crisp deterministic SVG QR matrix for preview mode (replaced by real WAHA base64 PNG when live)
 function PreviewQrSvg() {
   const size = 21;
   const cells = [];
@@ -367,6 +375,7 @@ function PreviewQrSvg() {
 export function AgenticSettingsPage({
   config,
   waQrData,
+  waUnavailable,
   isPreviewMode,
   onUpdateConfig,
   onRequestPairCode,
@@ -395,6 +404,7 @@ export function AgenticSettingsPage({
   const [newEnd, setNewEnd] = useState('14:00');
   const [newDays, setNewDays] = useState(['MON', 'TUE', 'WED', 'THU', 'FRI']);
   const [ruleError, setRuleError] = useState('');
+  const [ruleSaving, setRuleSaving] = useState(false);
 
   // Menu & Aturan inline editor state
   const [menuMorning, setMenuMorning] = useState(config.today_menu?.morning || '');
@@ -496,7 +506,7 @@ export function AgenticSettingsPage({
 
   async function handleSaveRule(e) {
     e.preventDefault();
-    if (!newLabel.trim() || newDays.length === 0) return;
+    if (ruleSaving || !newLabel.trim() || newDays.length === 0) return;
     if (newStart === newEnd) {
       setRuleError('Jam mulai dan jam selesai tidak boleh sama.');
       return;
@@ -519,13 +529,15 @@ export function AgenticSettingsPage({
             enabled: true,
           },
         ];
+    setRuleSaving(true);
     try {
       await onUpdateConfig({ bot_schedule: nextSchedule });
       setNewLabel('');
-      setEditingRuleId(null);
       setAddRuleOpen(false);
-    } catch {
-      setRuleError('Gagal menyimpan jadwal baru. Coba lagi.');
+    } catch (err) {
+      setRuleError(err?.message || 'Gagal menyimpan jadwal baru. Coba lagi.');
+    } finally {
+      setRuleSaving(false);
     }
   }
 
@@ -581,7 +593,10 @@ export function AgenticSettingsPage({
     }
   }
 
-  const waWorking = config.wa_status?.status === 'WORKING';
+  const waWorking = !waUnavailable && config.wa_status?.status === 'WORKING';
+  const waText = waUnavailable ? 'Status tidak diketahui, layanan WhatsApp tidak dapat dihubungi'
+    : waWorking ? `Terhubung, ${config.wa_status?.me_phone || 'Aktif'}`
+      : WA_STATUS_TEXT[config.wa_status?.status] || `Belum terhubung (${config.wa_status?.status || 'status belum ada'})`;
 
   return (
     <div className="settings-page">
@@ -1174,10 +1189,10 @@ export function AgenticSettingsPage({
               </button>
               <button
                 type="submit"
-                disabled={newDays.length === 0}
+                disabled={ruleSaving || newDays.length === 0}
                 className="btn-primary-blue min-h-[44px] px-5"
               >
-                Simpan Jadwal
+                {ruleSaving ? 'Menyimpan…' : 'Simpan Jadwal'}
               </button>
             </div>
           </div>

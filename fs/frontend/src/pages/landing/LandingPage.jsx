@@ -45,9 +45,9 @@ const phone = String(import.meta.env.VITE_NAMIRIMS_WA_PHONE || '').replace(/\D/g
 const price = (n) => 'Rp' + n.toLocaleString('id-ID');
 function Brand() {
   return (
-    <a className="brand" href="/" aria-label="Namirims Catering">
+    <a className="brand" href="/">
       <img src={logo} alt="" width="46" height="46" />
-      Namirims<small>Catering</small>
+      Namirims{' '}<small>Catering</small>
     </a>
   );
 }

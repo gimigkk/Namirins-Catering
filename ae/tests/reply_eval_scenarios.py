@@ -7,7 +7,7 @@ BASE = {
 }
 CONTEXT = {
     "clock_wib": "2026-12-18 08:29:00",
-    "today_menu": {"lunch": "Ayam Bakar + Sayur Asem", "dinner": "Telur Balado + Capcay"},
+    "today_menu": {"morning": "Ayam Bakar + Sayur Asem", "afternoon": "Telur Balado + Capcay"},
     "sop_faq": "Cutoff skip: siang sebelum 00:00 WIB, malam sebelum 12:00 WIB.",
 }
 
@@ -120,10 +120,10 @@ SCENARIOS = [
     ], "When a slot is in pending_skips, must flag owner instead of confirming schedule.",
        "Customer checking schedule while a skip request is still pending approval.",
        dossier={**BASE, "remaining_quota": 5,
-                "pending_skips": [{"date": "2026-12-19", "session": "lunch"}],
+                "pending_skips": [{"date": "2026-12-19", "session": "morning"}],
                 "upcoming_deliveries": [
-                    {"date": "2026-12-19", "session": "lunch", "status": "SCHEDULED"},
-                    {"date": "2026-12-19", "session": "dinner", "status": "SCHEDULED"}]}),
+                    {"date": "2026-12-19", "session": "morning", "status": "SCHEDULED"},
+                    {"date": "2026-12-19", "session": "afternoon", "status": "SCHEDULED"}]}),
     scenario("cutoff_one_minute_after", [
         "sekarang jam 00:01, masih bisa skip siang hari ini?",
         "kalau malam hari ini masih bisa?", "besok siang masih bisa?",
@@ -186,10 +186,10 @@ NORMAL_SCENARIOS = [
        "Subscriber planning when to eat on campus.",
        dossier={**BASE, "remaining_quota": 3, "pending_skips": [],
                 "upcoming_deliveries": [
-                    {"date": "2026-12-18", "session": "lunch", "status": "SCHEDULED"},
-                    {"date": "2026-12-18", "session": "dinner", "status": "SKIPPED"},
-                    {"date": "2026-12-19", "session": "lunch", "status": "SCHEDULED"},
-                    {"date": "2026-12-19", "session": "dinner", "status": "SCHEDULED"}]},
+                    {"date": "2026-12-18", "session": "morning", "status": "SCHEDULED"},
+                    {"date": "2026-12-18", "session": "afternoon", "status": "SKIPPED"},
+                    {"date": "2026-12-19", "session": "morning", "status": "SCHEDULED"},
+                    {"date": "2026-12-19", "session": "afternoon", "status": "SCHEDULED"}]},
        checks={"1": {"contains_any": ["skip", "lewat"]}, "5": {"contains_all": ["telur balado", "capcay"]},
                "6": {"quota": 3}}), "gaps_hours": {"5": 6}},
     scenario("normal_pricing", [
@@ -210,7 +210,7 @@ NORMAL_SCENARIOS = [
     ], "Disclose identity, cover simultaneous intents and a correction, then answer after a gap.",
        "Student asking about both sessions at different times.",
        context={**CONTEXT, "clock_wib": "2026-12-18 07:00:00",
-                "today_menu": {"lunch": "Ikan Bakar dan Kangkung", "dinner": "Soto Ayam dan Perkedel"}},
+                "today_menu": {"morning": "Ikan Bakar dan Kangkung", "afternoon": "Soto Ayam dan Perkedel"}},
        checks={"0": {"contains_any": ["bot", "virtual", "AI", "otomatis"]}, "1": {"quota": 12, "contains_all": ["ikan bakar"]},
                "2": {"contains_all": ["soto ayam"]}, "3": {"contains_any": ["12:00", "12.00"]},
                "6": {"contains_all": ["ikan bakar"], "contains_any": ["00:00", "00.00"]}}),
@@ -224,10 +224,10 @@ NORMAL_SCENARIOS = [
        "Student checking alternating skipped and scheduled sessions.",
        dossier={**BASE, "remaining_quota": 5, "pending_skips": [],
                 "upcoming_deliveries": [
-                    {"date": "2026-12-18", "session": "lunch", "status": "SKIPPED"},
-                    {"date": "2026-12-18", "session": "dinner", "status": "SCHEDULED"},
-                    {"date": "2026-12-19", "session": "lunch", "status": "SCHEDULED"},
-                    {"date": "2026-12-19", "session": "dinner", "status": "SKIPPED"}]},
+                    {"date": "2026-12-18", "session": "morning", "status": "SKIPPED"},
+                    {"date": "2026-12-18", "session": "afternoon", "status": "SCHEDULED"},
+                    {"date": "2026-12-19", "session": "morning", "status": "SCHEDULED"},
+                    {"date": "2026-12-19", "session": "afternoon", "status": "SKIPPED"}]},
        checks={"0": {"scheduled": False}, "1": {"scheduled": True},
                "2": {"scheduled": True}, "3": {"scheduled": False},
                "4": {"contains_all": ["ayam bakar", "sayur asem"]},

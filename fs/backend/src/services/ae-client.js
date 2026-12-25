@@ -1,4 +1,7 @@
 const DEFAULT_TIMEOUT_MS = 5000;
+// A send runs under the chat lock, and others waiting for that lock give up after 5 s (db/pool.js).
+// ae-api ends its own work sooner (ae/app/waha.py), so a slow send is not repeated while it still runs.
+const SEND_TIMEOUT_MS = 4500;
 
 function aeUnavailable() {
   return Object.assign(new Error('Layanan AE tidak tersedia.'), {
@@ -12,7 +15,7 @@ export function createAeClient({ baseUrl, internalApiKey, timeoutMs = DEFAULT_TI
   const root = String(baseUrl || '').replace(/\/+$/, '');
   const timeout = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : DEFAULT_TIMEOUT_MS;
 
-  async function request(path, { method = 'GET', body } = {}) {
+  async function request(path, { method = 'GET', body, limit = timeout } = {}) {
     let timer;
     let response;
     try {
@@ -26,10 +29,10 @@ export function createAeClient({ baseUrl, internalApiKey, timeoutMs = DEFAULT_TI
           method,
           headers,
           body: body === undefined ? undefined : JSON.stringify(body),
-          signal: globalThis.AbortSignal.timeout(timeout),
+          signal: globalThis.AbortSignal.timeout(limit),
         }),
         new Promise((_, reject) => {
-          timer = setTimeout(() => reject(new Error('AE request timed out')), timeout);
+          timer = setTimeout(() => reject(new Error('AE request timed out')), limit);
         }),
       ]);
     } catch {
@@ -50,6 +53,7 @@ export function createAeClient({ baseUrl, internalApiKey, timeoutMs = DEFAULT_TI
       request('/internal/wa/send', {
         method: 'POST',
         body: { chat_id: chatId, text, send_seen: sendSeen },
+        limit: Math.min(timeout, SEND_TIMEOUT_MS),
       }),
     requestPairCode: (phoneNumber) =>
       request('/internal/wa/pair-code', {

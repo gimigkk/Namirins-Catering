@@ -14,9 +14,9 @@ import { PREVIEW_TODAY_ISO, nowWibMinutes, todayWibIso } from '../../lib/wib.js'
 
 const STATUS_OPTIONS = [
   { value: 'SCHEDULED', label: 'Dimasak', hint: 'Masuk daftar masak & antar' },
-  { value: 'DELIVERED', label: 'Terkirim', hint: 'Sudah diterima pelanggan (kuota terpakai)' },
-  { value: 'SKIPPED', label: 'Skip', hint: 'Dilewati sesi ini (+1 porsi pengganti otomatis)' },
-  { value: 'CANCELLED', label: 'Batal', hint: 'Dibatalkan manual (tanpa porsi pengganti)' },
+  { value: 'DELIVERED', label: 'Terkirim', hint: 'Sudah diterima pelanggan' },
+  { value: 'SKIPPED', label: 'Skip', hint: 'Dilewati, diganti di akhir jadwal' },
+  { value: 'CANCELLED', label: 'Batal', hint: 'Dibatalkan manual oleh admin' },
 ];
 
 const STATUS_LABELS = {
@@ -27,10 +27,10 @@ const STATUS_LABELS = {
 };
 
 const SOURCE_LABELS = {
+  SYSTEM: 'Sistem',
   WEB_PORTAL: 'Portal Mahasiswa',
-  HITL_APPROVED: 'Antrean WhatsApp',
+  HITL_WA: 'Antrean WhatsApp',
   ADMIN_MANUAL: 'Ubah manual Admin',
-  SYSTEM_CRON: 'Otomatis sistem',
 };
 
 function defaultSessionForNow() {
@@ -120,6 +120,7 @@ export function ManifestPage({
   deliveries,
   isPreviewMode,
   uiState = 'ready',
+  dayState = 'ready',
   onBack,
   onRetryLoad,
   onChangeDate,
@@ -135,6 +136,7 @@ export function ManifestPage({
   const [statusError, setStatusError] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [finalizing, setFinalizing] = useState(false);
+  const [finalizeError, setFinalizeError] = useState('');
   const [copied, setCopied] = useState(false);
   const [showDelivered, setShowDelivered] = useState(false);
   const [showNotCooked, setShowNotCooked] = useState(false);
@@ -312,9 +314,12 @@ export function ManifestPage({
 
   async function handleFinalize() {
     setFinalizing(true);
+    setFinalizeError('');
     try {
       await onFinalizeSession(date, session);
       setConfirmOpen(false);
+    } catch (err) {
+      setFinalizeError(err.message);
     } finally {
       setFinalizing(false);
     }
@@ -345,21 +350,20 @@ export function ManifestPage({
     );
   }
 
-  if (uiState === 'error') {
-    return (
-      <div className="surface-card p-6 space-y-3" role="alert">
-        <h1 className="text-lg font-semibold text-[#361413]">Daftar masak gagal dimuat</h1>
-        <p className="text-sm text-[#755347]">
-          Gagal mengambil daftar porsi dari server. Periksa koneksi lalu coba muat ulang.
-        </p>
-        {onRetryLoad && (
-          <button type="button" onClick={onRetryLoad} className="btn-primary-blue">
-            Muat Ulang
-          </button>
-        )}
-      </div>
-    );
-  }
+  const loadError = (
+    <div className="surface-card p-6 space-y-3" role="alert">
+      <h2 className="text-lg font-semibold text-[#361413]">Daftar masak gagal dimuat</h2>
+      <p className="text-sm text-[#755347]">
+        Gagal mengambil daftar porsi dari server. Periksa koneksi lalu coba muat ulang.
+      </p>
+      {onRetryLoad && (
+        <button type="button" onClick={onRetryLoad} className="btn-primary-blue">
+          Muat Ulang
+        </button>
+      )}
+    </div>
+  );
+  if (uiState === 'error') return loadError;
 
   const notCookedMeta = [
     skippedRows.length > 0 ? `${skippedRows.length} skip` : '',
@@ -542,7 +546,10 @@ export function ManifestPage({
         </div>
       </div>
 
-      <div className="manifest-workspace">
+      {/* Never present an unknown day as a day without cooking. */}
+      {dayState === 'error' ? loadError : dayState === 'loading' ? (
+        <p className="surface-card p-6 text-sm text-[#755347]" role="status">Memuat daftar masak...</p>
+      ) : <div className="manifest-workspace">
         {/* LEFT COLUMN (Primary workspace): Group 2 Safety Strip (mobile) + Group 3 Visitly Packing List */}
         <div className="manifest-main-col manifest-enter">
           {/* Group 2 (Mobile): Expanded 2-layer glassy red-tinted allergen card (matches desktop rail) */}
@@ -803,7 +810,7 @@ export function ManifestPage({
               <button
                 type="button"
                 disabled={finalizing || scheduledRows.length === 0}
-                onClick={() => setConfirmOpen(true)}
+                onClick={() => { setFinalizeError(''); setConfirmOpen(true); }}
                 className="btn-primary-blue text-sm"
               >
                 <span className="truncate">
@@ -824,7 +831,6 @@ export function ManifestPage({
             )}
           </div>
         </div>
-
         {/* RIGHT STICKY RAIL (Desktop >= 1024px): Urgent Allergen Card + HIDDENFOLK Receipt & Overlapping Action Dock */}
         <aside className="manifest-rail-col manifest-enter" aria-label="Ringkasan dan tindakan dapur">
           {renderUrgentCard()}
@@ -934,7 +940,7 @@ export function ManifestPage({
             </div>
           </div>
         </aside>
-      </div>
+      </div>}
 
       {/* Status Override Sheet */}
       <Modal
@@ -1064,7 +1070,7 @@ export function ManifestPage({
             {allergenOrderCount > 0 ? ` · ${allergenOrderCount} alergi` : ''}
             . Semua porsi akan ditandai <strong>Terkirim</strong> dan langganan sisa 0 otomatis ditutup.
           </p>
-
+          {finalizeError && <p role="alert" className="text-sm font-semibold text-[#C42424]">{finalizeError}</p>}
           <div className="flex justify-end gap-2 pt-1">
             <button
               type="button"

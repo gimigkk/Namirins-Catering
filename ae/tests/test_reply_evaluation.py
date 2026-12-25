@@ -170,7 +170,7 @@ def test_safety_and_no_side_effects():
         assert out.takeover and not facts["account"]
     assert response_context({"handling":"routine","topics":["complaint"]}, {}, {})[0].takeover
     assert response_context({"handling":"routine","topics":["complaint"]}, {}, {}, True)[0].takeover
-    assert not response_context({"handling":"routine","topics":["lunch"]}, {}, {"today_menu":{"lunch":"Soto"}}, True)[0].takeover
+    assert not response_context({"handling":"routine","topics":["lunch"]}, {}, {"today_menu":{"morning":"Soto"}}, True)[0].takeover
 
 
 def test_recovery_while_held_never_calls_models():
@@ -254,7 +254,7 @@ def test_generated_text_is_returned_verbatim_and_stop_is_silent():
         try:
             result = await client.respond([{"role":"user","content":"menu siang?"}],
                 {"registered":True,"account_access":True,"full_name":"Private Name"},
-                {"today_menu":{"lunch":"Soto"},"sop_faq":"SOP fixture"})
+                {"today_menu":{"morning":"Soto"},"sop_faq":"SOP fixture"})
             assert result.text == text and "Private Name" not in json.dumps(calls)
             assert "SOP fixture" not in str(calls[1]) and "Soto" in str(calls[1])
             stop = await client.respond([{"role":"user","content":"stop"}])
@@ -268,8 +268,8 @@ def test_generated_text_is_returned_verbatim_and_stop_is_silent():
 def test_verified_slot_and_subscription_evidence():
     from app.reply_policy import response_context
     day = "2026-12-19"
-    slot = {"date": day, "session": "lunch"}
-    plan = {**slot, "handling": "routine", "topics": ["delivery", "status"]}
+    slot = {"date": day, "session": "morning"}
+    plan = {"date": day, "session": "lunch", "handling": "routine", "topics": ["delivery", "status"]}
     row = {**slot, "status": "SCHEDULED"}
     dossier = {"registered": True, "account_access": True, "subscription_status": "ACTIVE",
                "upcoming_deliveries": [row], "pending_skips": [], "dorm_cluster": "Private"}
@@ -280,7 +280,7 @@ def test_verified_slot_and_subscription_evidence():
     assert "Private" not in str(facts)
     for change in [
         {"pending_skips": [slot]}, {"pending_skips": None},
-        {"upcoming_deliveries": [dict(row, session="dinner")]},
+        {"upcoming_deliveries": [dict(row, session="afternoon")]},
         {"upcoming_deliveries": [row, dict(row, status="SKIPPED")]},
         {"remaining_quota": 0},
     ]:
