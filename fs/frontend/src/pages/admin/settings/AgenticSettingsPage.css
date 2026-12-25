@@ -17,6 +17,15 @@
   min-width: 0;
 }
 
+.settings-top .seg-control.settings-mode-tabs {
+  width: 100%;
+  display: flex;
+}
+
+.settings-top .settings-mode-tabs .seg-btn {
+  flex: 1;
+}
+
 /* Main 2-pane split (Desktop >= 1024px) */
 .settings-layout {
   display: grid;
@@ -828,6 +837,15 @@
     align-items: flex-end;
     justify-content: space-between;
     gap: 20px;
+  }
+
+  .settings-top .seg-control.settings-mode-tabs {
+    width: auto;
+    display: inline-flex;
+  }
+
+  .settings-top .settings-mode-tabs .seg-btn {
+    flex: none;
   }
 
   .settings-layout {

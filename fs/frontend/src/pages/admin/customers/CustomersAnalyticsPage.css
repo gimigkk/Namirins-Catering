@@ -482,6 +482,15 @@
   min-width: 0;
 }
 
+.pred-toolbar .seg-control.pred-week-tabs {
+  width: 100%;
+  display: flex;
+}
+
+.pred-toolbar .pred-week-tabs .seg-btn {
+  flex: 1;
+}
+
 .pred-controls-pair {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -538,6 +547,15 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
+  }
+
+  .pred-toolbar .seg-control.pred-week-tabs {
+    width: auto;
+    display: inline-flex;
+  }
+
+  .pred-toolbar .pred-week-tabs .seg-btn {
+    flex: none;
   }
 
   .pred-controls-pair {

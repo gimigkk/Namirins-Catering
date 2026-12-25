@@ -201,6 +201,7 @@ export function ForecastPanel({ isPreviewMode = false }) {
             <SegmentedControl
               mode="group"
               size="sm"
+              className="pred-week-tabs"
               ariaLabel="Tampilan minggu"
               value={week}
               onChange={setWeek}

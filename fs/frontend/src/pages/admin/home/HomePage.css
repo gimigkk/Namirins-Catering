@@ -178,7 +178,7 @@
 }
 
 .home-mini-cell[data-kind="afternoon"] {
-  background: #d99b26;
+  background: #c8542a;
 }
 
 .home-mini-cell[data-kind="morning"] {
@@ -238,7 +238,7 @@
 }
 
 .home-mini-dot-afternoon {
-  background: #d99b26;
+  background: #c8542a;
 }
 
 /* Skip hotspot compact horizontal cell meters */

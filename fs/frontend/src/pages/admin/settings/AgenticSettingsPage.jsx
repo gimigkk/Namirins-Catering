@@ -282,6 +282,7 @@ export function AgenticSettingsPage({
 
         <SegmentedControl
           mode="radio"
+          className="settings-mode-tabs"
           ariaLabel="Mode balasan WhatsApp"
           value={botMode}
           onChange={handleModeChange}

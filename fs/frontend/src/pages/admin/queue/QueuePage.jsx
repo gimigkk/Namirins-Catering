@@ -145,9 +145,14 @@ export function QueuePage({
           className="queue-tray-enter"
         >
           {auditLogs.length === 0 ? (
-            <p className="p-10 text-sm text-[#5c473e] text-center">
-              Belum ada riwayat keputusan yang tersimpan.
-            </p>
+            <div className="p-10 text-center space-y-1.5">
+              <p className="kpi-serif text-lg font-bold text-[#361413]">
+                Belum ada riwayat keputusan
+              </p>
+              <p className="text-sm text-[#755347] max-w-[46ch] mx-auto">
+                Keputusan yang disetujui atau diarsipkan akan tercatat di sini.
+              </p>
+            </div>
           ) : (
             <ul className="queue-history-list">
               {auditLogs.map((log) => (

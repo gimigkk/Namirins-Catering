@@ -68,8 +68,8 @@ export function WeeklySchedulePanel({
                 <div className="schedule-axis-track">
                   {HOURS_AXIS.map((hour) => {
                     const pct = (hour / 24) * 100;
-                    const overlapsNow = Math.abs(pct - currentPct) < 10;
                     const edge = hour === 0 ? 'start' : hour === 24 ? 'end' : undefined;
+                    const overlapsNow = Math.abs(pct - currentPct) < (edge ? 16 : 12);
                     return (
                       <span
                         key={hour}
