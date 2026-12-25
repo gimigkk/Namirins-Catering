@@ -1,23 +1,23 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { FileCheck2, Search } from 'lucide-react';
 import './CustomersAnalyticsPage.css';
-import { AdminHeader } from './AdminHeader.jsx';
-import { AnalyticsDashboard } from './AnalyticsDashboard.jsx';
-import { Avatar } from '../../components/Avatar.jsx';
-import { DietaryBadges } from '../../components/DietaryBadges.jsx';
-import { Modal } from '../../components/Modal.jsx';
-import { Panel } from '../../components/Panel.jsx';
-import { SegmentedControl } from '../../components/SegmentedControl.jsx';
+import { AdminHeader } from '../AdminHeader.jsx';
+import { AnalyticsDashboard } from './analytics/AnalyticsDashboard.jsx';
+import { Avatar } from '../../../components/Avatar.jsx';
+import { DietaryBadges } from '../../../components/DietaryBadges.jsx';
+import { Modal } from '../../../components/Modal.jsx';
+import { Panel } from '../../../components/Panel.jsx';
+import { SegmentedControl } from '../../../components/SegmentedControl.jsx';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '../../components/Select.jsx';
-import { IconPencil, IconPlus, IconWhatsApp } from '../../components/Icons.jsx';
-import { DietaryEditor } from '../../components/DietaryEditor.jsx';
-import { DORM_BUILDINGS, formatWibDateTime } from '../../lib/wib.js';
+} from '../../../components/Select.jsx';
+import { IconPencil, IconPlus, IconWhatsApp } from '../../../components/Icons.jsx';
+import { DietaryEditor } from '../../../components/DietaryEditor.jsx';
+import { DORM_BUILDINGS, formatWibDateTime } from '../../../lib/wib.js';
 
 const DELIVERY_STATUS_META = {
   SCHEDULED: { label: 'Dimasak', cls: 'bg-[#f4f4f4] text-[#5c4338]' },

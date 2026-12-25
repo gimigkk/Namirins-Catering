@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { SegmentedControl } from '../../components/SegmentedControl.jsx';
+import { SegmentedControl } from '../../../../components/SegmentedControl.jsx';
 import {
   Bar,
   BarChart,
@@ -10,16 +10,16 @@ import {
   YAxis,
 } from 'recharts';
 import { Calendar, ChevronDown, Flame, Layers, TrendingUp } from 'lucide-react';
-import { api, extractApiError } from '../../lib/api.js';
-import { Modal } from '../../components/Modal.jsx';
-import { Panel } from '../../components/Panel.jsx';
+import { api, extractApiError } from '../../../../lib/api.js';
+import { Modal } from '../../../../components/Modal.jsx';
+import { Panel } from '../../../../components/Panel.jsx';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '../../components/Select.jsx';
+} from '../../../../components/Select.jsx';
 
 const LATEST_EDITION = '__latest__';
 import {

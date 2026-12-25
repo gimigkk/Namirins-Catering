@@ -3,10 +3,10 @@ import { actionLabels, resolutions } from './lib/hitlActions.js';
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppShell } from './components/AppShell.jsx';
 import { LandingPage } from './pages/landing/LandingPage.jsx';
-import { HomePage } from './pages/admin/HomePage.jsx';
-import { QueuePage } from './pages/admin/QueuePage.jsx';
-import { AgenticSettingsPage } from './pages/admin/AgenticSettingsPage.jsx';
-import { ManifestPage } from './pages/admin/ManifestPage.jsx';
+import { HomePage } from './pages/admin/home/HomePage.jsx';
+import { QueuePage } from './pages/admin/queue/QueuePage.jsx';
+import { AgenticSettingsPage } from './pages/admin/settings/AgenticSettingsPage.jsx';
+import { ManifestPage } from './pages/admin/manifest/ManifestPage.jsx';
 import { StudentPortalPage } from './pages/student/StudentPortalPage.jsx';
 import { CheckoutPage } from './pages/student/CheckoutPage.jsx';
 import { SignInPage } from './pages/auth/SignInPage.jsx';
@@ -19,7 +19,7 @@ import {
 } from './lib/wib.js';
 
 const CustomersAnalyticsPage = lazy(() =>
-  import('./pages/admin/CustomersAnalyticsPage.jsx').then((m) => ({
+  import('./pages/admin/customers/CustomersAnalyticsPage.jsx').then((m) => ({
     default: m.CustomersAnalyticsPage,
   })),
 );

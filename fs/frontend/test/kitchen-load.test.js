@@ -13,7 +13,7 @@ test('the weekly calendar keeps Excel portions when the live manifest is empty',
     server: { middlewareMode: true, hmr: false, watch: null },
   });
   t.after(() => vite.close());
-  const { HomePage } = await vite.ssrLoadModule('/src/pages/admin/HomePage.jsx');
+  const { HomePage } = await vite.ssrLoadModule('/src/pages/admin/home/HomePage.jsx');
   const day = { date: todayWibIso(), label: 'Hari ini', morning: 8, afternoon: 8, total: 16 };
   const html = renderToStaticMarkup(createElement(HomePage, {
     weeklyLoad: [{ weekLabel: 'Minggu ini', days: [day] }],
@@ -39,7 +39,7 @@ test('the weekly calendar footer shows upcoming summary instead of duplicating t
     server: { middlewareMode: true, hmr: false, watch: null },
   });
   t.after(() => vite.close());
-  const { HomePage } = await vite.ssrLoadModule('/src/pages/admin/HomePage.jsx');
+  const { HomePage } = await vite.ssrLoadModule('/src/pages/admin/home/HomePage.jsx');
   const today = todayWibIso();
   const addDays = (offset) => {
     const d = new Date(`${today}T00:00:00Z`);

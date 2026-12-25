@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './ReviewAction.css';
-import { Drawer } from '../../components/Drawer.jsx';
-import { IconChevronRight, IconMinus, IconPlus } from '../../components/Icons.jsx';
-import { DietaryEditor } from '../../components/DietaryEditor.jsx';
-import { actionLabels, eligibleMeals, expandedSlots, newAction, resolutions, resolveEscalation } from '../../lib/hitlActions.js';
+import { Drawer } from '../../../components/Drawer.jsx';
+import { IconChevronRight, IconMinus, IconPlus } from '../../../components/Icons.jsx';
+import { DietaryEditor } from '../../../components/DietaryEditor.jsx';
+import { actionLabels, eligibleMeals, expandedSlots, newAction, resolutions, resolveEscalation } from '../../../lib/hitlActions.js';
 
 const sessions = { morning: 'Pagi', afternoon: 'Sore', both: 'Keduanya' };
 

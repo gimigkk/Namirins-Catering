@@ -1,25 +1,25 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './HomePage.css';
-import namirimsLogo from '../../assets/namirims-marun.png';
-import stampBatikCrest from '../../generated/stamp-batik-crest-720.avif';
+import namirimsLogo from '../../../assets/namirims-marun.png';
+import stampBatikCrest from '../../../generated/stamp-batik-crest-720.avif';
 import { LogOut, Menu, X } from 'lucide-react';
-import { Avatar } from '../../components/Avatar.jsx';
-import { Panel } from '../../components/Panel.jsx';
+import { Avatar } from '../../../components/Avatar.jsx';
+import { Panel } from '../../../components/Panel.jsx';
 import {
   IconArrowUpRight,
   IconChevronRight,
   IconLock,
   KitchenLoadIcon,
-} from '../../components/Icons.jsx';
+} from '../../../components/Icons.jsx';
 import {
   PREVIEW_TODAY_ISO,
   getWibGreeting,
   todayWibIso,
-} from '../../lib/wib.js';
+} from '../../../lib/wib.js';
 import {
   buildHomeAnalyticsSummary,
   formatInt,
-} from './analyticsPresentation.js';
+} from '../customers/analytics/analyticsPresentation.js';
 
 function getLoadDescription(total) {
   if (!total || total <= 0) return 'Tidak ada jadwal masak';

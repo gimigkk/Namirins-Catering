@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { AlertTriangle, ChevronLeft, Info } from 'lucide-react';
-import { Avatar } from '../../components/Avatar.jsx';
-import { Modal } from '../../components/Modal.jsx';
-import { Panel } from '../../components/Panel.jsx';
-import { IconArchive, IconWhatsApp } from '../../components/Icons.jsx';
+import { Avatar } from '../../../components/Avatar.jsx';
+import { Modal } from '../../../components/Modal.jsx';
+import { Panel } from '../../../components/Panel.jsx';
+import { IconArchive, IconWhatsApp } from '../../../components/Icons.jsx';
 import { ReviewAction } from './ReviewAction.jsx';
-import { expandedSlots, initialActions, quotaChange, reviewError } from '../../lib/hitlActions.js';
-import { PREVIEW_TODAY_ISO, todayWibIso } from '../../lib/wib.js';
+import { expandedSlots, initialActions, quotaChange, reviewError } from '../../../lib/hitlActions.js';
+import { PREVIEW_TODAY_ISO, todayWibIso } from '../../../lib/wib.js';
 
 export function DraftDetailPage({
   draft,

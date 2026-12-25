@@ -1,19 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import './AgenticSettingsPage.css';
-import { normalizePhone } from '../../lib/api.js';
-import { AdminHeader } from './AdminHeader.jsx';
-import { Modal } from '../../components/Modal.jsx';
-import { Panel } from '../../components/Panel.jsx';
-import { SegmentedControl } from '../../components/SegmentedControl.jsx';
+import { normalizePhone } from '../../../lib/api.js';
+import { AdminHeader } from '../AdminHeader.jsx';
+import { Modal } from '../../../components/Modal.jsx';
+import { Panel } from '../../../components/Panel.jsx';
+import { SegmentedControl } from '../../../components/SegmentedControl.jsx';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '../../components/Select.jsx';
-import { IconPencil, IconPlus, IconTrash } from '../../components/Icons.jsx';
-import { nowWibDayKey, nowWibMinutes } from '../../lib/wib.js';
+} from '../../../components/Select.jsx';
+import { IconPencil, IconPlus, IconTrash } from '../../../components/Icons.jsx';
+import { nowWibDayKey, nowWibMinutes } from '../../../lib/wib.js';
 
 function formatWibClock(hhmm) {
   return String(hhmm || '00:00').replace(':', '.');

@@ -22,7 +22,7 @@ import {
   sourceMeta,
   summarizeForecastByDorm,
   summarizeForecastRows,
-} from '../src/pages/admin/analyticsPresentation.js';
+} from '../src/pages/admin/customers/analytics/analyticsPresentation.js';
 
 test('formatInt and formatPercent use consistent Indonesian formatting', () => {
   assert.equal(formatInt(1122), '1.122');
@@ -186,7 +186,7 @@ test('AnalyticsDashboard SSR renders plain-language headings, dorm filter, and c
     server: { middlewareMode: true, hmr: false, watch: null },
   });
   t.after(() => vite.close());
-  const { AnalyticsDashboard } = await vite.ssrLoadModule('/src/pages/admin/AnalyticsDashboard.jsx');
+  const { AnalyticsDashboard } = await vite.ssrLoadModule('/src/pages/admin/customers/analytics/AnalyticsDashboard.jsx');
   const html = renderToStaticMarkup(createElement(AnalyticsDashboard));
   assert.ok(html.includes('Perkiraan Porsi Masak'));
   assert.ok(html.includes('Kebiasaan Libur (Skip) Pelanggan'));
@@ -270,7 +270,7 @@ test('HomePage SSR renders adaptive analytics summary card for collecting and op
     server: { middlewareMode: true, hmr: false, watch: null },
   });
   t.after(() => vite.close());
-  const { HomePage } = await vite.ssrLoadModule('/src/pages/admin/HomePage.jsx');
+  const { HomePage } = await vite.ssrLoadModule('/src/pages/admin/home/HomePage.jsx');
   const baseProps = {
     weeklyLoad: [],
     todayStats: { morning: 8, afternoon: 8, skipsApproved: 0 },

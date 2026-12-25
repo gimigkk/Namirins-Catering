@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import './QueuePage.css';
-import { Avatar } from '../../components/Avatar.jsx';
-import { Panel } from '../../components/Panel.jsx';
-import { SegmentedControl } from '../../components/SegmentedControl.jsx';
+import { Avatar } from '../../../components/Avatar.jsx';
+import { Panel } from '../../../components/Panel.jsx';
+import { SegmentedControl } from '../../../components/SegmentedControl.jsx';
 import { DraftDetailPage } from './DraftDetailPage.jsx';
 
 function getIntentShortLabel(draft) {
