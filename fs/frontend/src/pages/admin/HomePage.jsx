@@ -179,6 +179,15 @@ export function HomePage({
   const days = weeklyLoad.flatMap((week) => week.days);
   const selectedDay = days.find((day) => day.date === selectedDate);
   const today = isPreviewMode ? PREVIEW_TODAY_ISO : todayWibIso();
+  const upcomingDays = days.filter((day) => day.date > today).sort((a, b) => a.date.localeCompare(b.date));
+  const tomorrowDay = upcomingDays[0] || null;
+  const next7Days = upcomingDays.slice(0, 7);
+  const next7Total = next7Days.reduce((sum, day) => sum + day.total, 0);
+  const peakDay = upcomingDays.reduce(
+    (best, day) => (day.total > (best?.total || 0) ? day : best),
+    null,
+  );
+  const showUpcomingOverview = selectedDate === today && upcomingDays.length > 0;
   const periodFmt = new Intl.DateTimeFormat('id-ID', {
     day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta',
   });
@@ -485,6 +494,7 @@ export function HomePage({
                       onClick={() => setSelectedDate(day.date)}
                       aria-pressed={selectedDate === day.date}
                       aria-current={day.date === today ? 'date' : undefined}
+                      data-past={day.date < today ? 'true' : undefined}
                       aria-label={`${day.label}: ${day.total} porsi`}
                       title={`${day.label}, ${day.total} porsi`}
                       className={weekIdx >= 3 ? 'load-week-extra' : undefined}
@@ -498,12 +508,46 @@ export function HomePage({
             </div>
           )}
 
-          {/* Selected Day Summary Strip */}
-          {selectedDay && (
+          {/* Selected Day / Upcoming Schedule Strip */}
+          {showUpcomingOverview ? (
+            <div aria-live="polite" className="home-day-summary home-day-overview">
+              <div>
+                <span className="home-stat-label">Besok</span>
+                <strong className="home-stat-value">
+                  {tomorrowDay.total > 0 ? `${tomorrowDay.total} porsi` : 'Libur'}
+                </strong>
+              </div>
+              {peakDay ? (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDate(peakDay.date)}
+                  className="home-stat-action"
+                  aria-label={`Lihat hari terpadat: ${peakDay.label}, ${peakDay.total} porsi`}
+                >
+                  <span className="home-stat-label">Terpadat</span>
+                  <strong className="home-stat-value">{peakDay.total}</strong>
+                  <span className="home-stat-sub">
+                    {new Intl.DateTimeFormat('id-ID', {
+                      day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta',
+                    }).format(new Date(peakDay.date))}
+                  </span>
+                </button>
+              ) : (
+                <div>
+                  <span className="home-stat-label">Terpadat</span>
+                  <strong className="home-stat-value">–</strong>
+                </div>
+              )}
+              <div className="home-stat-extra">
+                <span className="home-stat-label">7 hari</span>
+                <strong className="home-stat-value">{formatInt(next7Total)} porsi</strong>
+              </div>
+            </div>
+          ) : selectedDay && (
             <div aria-live="polite" aria-atomic="true" className="home-day-summary">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="load-summary-icon inline-flex items-center justify-center shrink-0">
-                  <KitchenLoadIcon portions={selectedDay.total} className="w-11 h-11" />
+                  <KitchenLoadIcon portions={selectedDay.total} className="w-10 h-10 sm:w-11 sm:h-11" />
                 </span>
                 <div className="min-w-0">
                   <p key={selectedDay.date} className="home-value text-sm font-extrabold text-[#111827] truncate">
@@ -514,19 +558,40 @@ export function HomePage({
                     </span>
                     <span className="hidden sm:inline">{selectedDay.label}</span>
                   </p>
-                  <p className="text-xs text-[#526071]">{getLoadDescription(selectedDay.total)}</p>
+                  <p className="text-xs text-[#755347]">
+                    {getLoadDescription(selectedDay.total)}
+                    {selectedDate !== today && upcomingDays.length > 0 && (
+                      <>
+                        {' · '}
+                        <button
+                          type="button"
+                          onClick={() => setSelectedDate(today)}
+                          className="font-semibold text-[#821422] underline underline-offset-2"
+                        >
+                          Ringkasan
+                        </button>
+                      </>
+                    )}
+                  </p>
                 </div>
               </div>
-              <div className="text-right shrink-0">
-                <p className="text-sm font-extrabold text-[#111827] tabular-nums">
-                  <span key={selectedDay.total} className="home-value inline-block text-[#125CE0] text-base">{selectedDay.total}</span> porsi
-                </p>
-                <p className="text-xs text-[#526071] font-medium inline-flex items-center gap-1 tabular-nums">
-                  <span className="home-value" key={`morning-${selectedDay.morning}`}>Pagi {selectedDay.morning}</span>
-                  {selectedDay.morningLocked && <IconLock className="w-3 h-3 text-[#526071]" />}
-                  <span className="home-value" key={`afternoon-${selectedDay.afternoon}`}>Sore {selectedDay.afternoon}</span>
-                </p>
-              </div>
+              <dl className="home-day-stats">
+                <div>
+                  <dt>Total</dt>
+                  <dd key={selectedDay.total} className="home-value text-[#821422] font-bold">{selectedDay.total}</dd>
+                </div>
+                <div>
+                  <dt className="inline-flex items-center gap-0.5">
+                    Pagi
+                    {selectedDay.morningLocked && <IconLock className="w-2.5 h-2.5 text-[#755347]" />}
+                  </dt>
+                  <dd key={`morning-${selectedDay.morning}`} className="home-value">{selectedDay.morning}</dd>
+                </div>
+                <div>
+                  <dt>Sore</dt>
+                  <dd key={`afternoon-${selectedDay.afternoon}`} className="home-value">{selectedDay.afternoon}</dd>
+                </div>
+              </dl>
             </div>
           )}
 
@@ -582,7 +647,7 @@ export function HomePage({
           ) : analyticsSummary.mode === 'collecting' ? (
             <div className="space-y-2.5">
               {analyticsSummary.skipHighlight && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F4F7FC] px-3 py-2 text-[#111827]">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#ede9e4] pt-3 text-[#111827]">
                   <div className="min-w-0">
                     <p className="text-[11px] font-semibold">
                       {analyticsSummary.skipHighlight.label}, {analyticsSummary.skipHighlight.period}
@@ -596,7 +661,7 @@ export function HomePage({
               )}
 
               {analyticsSummary.progress && (
-                <div className="rounded-xl bg-[#FFFBEB] p-3 space-y-1.5 text-xs text-[#92400E]">
+                <div className="border-l-2 border-[#d97706] pl-3 py-1 space-y-1.5 text-xs text-[#713212]">
                   <div className="flex items-center justify-between gap-2 font-semibold">
                     <span>Catatan dapur asli menuju prediksi otomatis</span>
                     <span className="tabular-nums">
@@ -626,9 +691,9 @@ export function HomePage({
             </div>
           ) : (
             <div className="space-y-2.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div className="rounded-xl bg-[#F4F7FC] p-3 min-w-0">
-                  <p className="text-[11px] text-[#526071]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 border-t border-[#ede9e4] pt-3 gap-3 sm:gap-0 sm:divide-x sm:divide-[#ede9e4]">
+                <div className="min-w-0 sm:pr-4">
+                  <p className="text-[11px] text-[#755347]">
                     {analyticsSummary.tomorrow?.isExactTomorrow ? 'Perkiraan besok' : 'Perkiraan terdekat'}
                   </p>
                   {analyticsSummary.tomorrow ? (
@@ -638,28 +703,28 @@ export function HomePage({
                           ? 'Libur (0 porsi)'
                           : `~${formatInt(analyticsSummary.tomorrow.total)} porsi`}
                       </p>
-                      <p className="text-[11px] text-[#526071]">
+                      <p className="text-[11px] text-[#755347]">
                         {analyticsSummary.tomorrow.dateLabel}, Pagi{' '}
                         {analyticsSummary.tomorrow.morning == null ? '—' : formatInt(analyticsSummary.tomorrow.morning)}, Sore{' '}
                         {analyticsSummary.tomorrow.afternoon == null ? '—' : formatInt(analyticsSummary.tomorrow.afternoon)}
                       </p>
                     </>
                   ) : (
-                    <p className="mt-0.5 text-xs text-[#526071]">
+                    <p className="mt-0.5 text-xs text-[#755347]">
                       {analyticsSummary.staleNote ?? 'Menunggu periode perkiraan berikutnya.'}
                     </p>
                   )}
                 </div>
 
-                <div className="rounded-xl bg-[#F4F7FC] p-3 min-w-0">
-                  <p className="text-[11px] text-[#526071]">
+                <div className="min-w-0 pt-3 border-t border-[#ede9e4] sm:pt-0 sm:border-t-0 sm:pl-4">
+                  <p className="text-[11px] text-[#755347]">
                     Total belanja ({analyticsSummary.periodSummary.rangeText})
                   </p>
                   <p className="mt-0.5 text-base font-semibold text-[#111827] tabular-nums">
                     {formatInt(analyticsSummary.periodSummary.totalPortions)} porsi
                   </p>
                   {analyticsSummary.periodSummary.busiestDay && (
-                    <p className="text-[11px] text-[#526071] truncate">
+                    <p className="text-[11px] text-[#755347] truncate">
                       Terpadat: {analyticsSummary.periodSummary.busiestDay}
                     </p>
                   )}
@@ -667,7 +732,7 @@ export function HomePage({
               </div>
 
               {analyticsSummary.skipWarning && (
-                <p className="rounded-xl bg-[#EFF6FF] px-3 py-2 text-xs text-[#1E3A8A] leading-relaxed">
+                <p className="border-l-2 border-[#821422] pl-3 py-0.5 text-xs text-[#563127] leading-relaxed">
                   {analyticsSummary.skipWarning.text}
                 </p>
               )}

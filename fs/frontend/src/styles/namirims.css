@@ -174,7 +174,7 @@ body .btn-primary-blue:hover:not(:disabled) {
   background: #f9e8ce;
 }
 .admin-ui .home-day-summary {
-  background: #faebd8;
+  background: transparent;
 }
 .admin-ui :is(.manifest-date-bar, [role="tablist"]) {
   padding: 4px;
@@ -915,18 +915,15 @@ body .btn-primary-blue:hover:not(:disabled) {
 .admin-ui .manifest-status-option[aria-pressed='true'] strong { color: #791424; }
 @media (min-width: 640px) {
   .admin-ui .home-day-summary {
-    margin-top: 16px;
-    padding: 14px 16px;
-    border: 0;
-    border-radius: 16px;
+    margin: 16px -24px 0;
+    padding: 14px 24px 0;
+    border-radius: 0;
+    border-top: 1px solid #ede9e4;
+    border-bottom: 0;
     font-variant-numeric: tabular-nums;
   }
-  .admin-ui .home-day-summary .text-right {
-    display: grid;
-    justify-items: end;
-  }
   .admin-ui .home-day-summary p + p {
-    margin-top: 3px;
+    margin-top: 2px;
     color: var(--ink-muted);
   }
   .admin-ui .load-legend {
