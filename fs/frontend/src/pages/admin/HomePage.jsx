@@ -7,7 +7,6 @@ import { Avatar } from '../../components/Avatar.jsx';
 import {
   IconArrowUpRight,
   IconChevronRight,
-  IconInbox,
   IconLock,
   KitchenLoadIcon,
 } from '../../components/Icons.jsx';
@@ -173,8 +172,9 @@ export function HomePage({
     if (counts.allergy) parts.push(`${counts.allergy} alergi`);
     if (counts.renew) parts.push(`${counts.renew} paket`);
     if (counts.other) parts.push(`${counts.other} tindak lanjut`);
-    return parts.join(', ');
-  }, [drafts]);
+    if (urgentDrafts.length) parts.push(`${urgentDrafts.length} darurat`);
+    return parts.join(' · ');
+  }, [drafts, urgentDrafts.length]);
 
   const days = weeklyLoad.flatMap((week) => week.days);
   const selectedDay = days.find((day) => day.date === selectedDate);
@@ -188,12 +188,10 @@ export function HomePage({
     null,
   );
   const showUpcomingOverview = selectedDate === today && upcomingDays.length > 0;
-  const periodFmt = new Intl.DateTimeFormat('id-ID', {
-    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta',
+  const todayFmt = new Intl.DateTimeFormat('id-ID', {
+    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta',
   });
-  const period = days.length ? periodFmt.formatRange(new Date(days[0].date), new Date(days.at(-1).date)) : '';
-  const mobileDays = weeklyLoad.slice(0, 3).flatMap((week) => week.days);
-  const mobilePeriod = mobileDays.length ? periodFmt.formatRange(new Date(mobileDays[0].date), new Date(mobileDays.at(-1).date)) : '';
+  const currentDateLabel = todayFmt.format(new Date(`${today}T12:00:00+07:00`));
 
   const urgentCustomerName = useMemo(() => {
     if (urgentDrafts.length === 0) return '';
@@ -209,7 +207,7 @@ export function HomePage({
         <div className="h-48 w-full rounded-[22px] bg-[#D8E5F8] animate-pulse" />
         <div className="h-64 w-full rounded-[22px] bg-white animate-pulse" />
         <p className="text-sm text-[#526071] font-medium" role="status">
-          Memuat daftar masak dan antrean HITL hari ini...
+          Memuat daftar masak dan antrean pesan hari ini...
         </p>
       </section>
     );
@@ -325,7 +323,7 @@ export function HomePage({
       <section className="kitchen-intro hidden sm:block" aria-labelledby="home-greeting">
         <h1
           id="home-greeting"
-          className="text-[26px] sm:text-[34px] font-extrabold text-[#111827] leading-[1.12] tracking-[-0.025em]"
+          className="text-[26px] sm:text-[34px] font-extrabold text-[#361413] leading-[1.12] tracking-[-0.025em]"
         >
           {greetingWord}, {operatorName}!
           <br />{' '}Daftar masak hari ini.
@@ -334,46 +332,6 @@ export function HomePage({
 
       <div className="kitchen-workspace">
         <div className="kitchen-today">
-          <section aria-label="Ringkasan antrean chat" className="home-card queue-summary">
-            <button type="button" onClick={onOpenQueue} className="queue-link">
-              <span className="queue-icon"><IconInbox className="size-5" /></span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold">
-                  {drafts.length ? `${drafts.length} kasus menunggu HITL` : 'Antrean selesai'}
-                </span>
-                {drafts.length > urgentDrafts.length && (
-                  <span className="block truncate text-xs text-white/70 mt-0.5">{pendingSummary}</span>
-                )}
-              </span>
-              <span className="queue-icon rounded-full"><IconArrowUpRight className="size-6" /></span>
-            </button>
-            {urgentDrafts.length > 0 && (
-              <button
-                type="button"
-                onClick={() => onOpenDraft(urgentDrafts[0].id)}
-                className="queue-urgent"
-              >
-                {urgentDrafts.length === 1 ? `1 kasus darurat dari ${urgentCustomerName}` : `${urgentDrafts.length} kasus darurat`}
-              </button>
-            )}
-          </section>
-
-          {(paymentsUnavailable || pendingSubs.length > 0) && (
-            <button type="button" onClick={onOpenPayments}
-              className="surface-card flex items-center gap-3 w-full p-4 text-left">
-              <span className="min-w-0 flex-1">
-                <strong className="block text-sm">
-                  {paymentsUnavailable ? 'Pembayaran gagal dimuat' : proofCount
-                    ? proofCount + ' bukti perlu diperiksa' : 'Menunggu pembayaran'}
-                </strong>
-                <span className="block mt-1 text-xs text-[#73554a]">
-                  {paymentsUnavailable ? 'Buka Langganan untuk mencoba lagi' : pendingSubs.length + ' pengajuan langganan'}
-                </span>
-              </span>
-              <span className="text-sm font-bold text-[#791424] underline underline-offset-4">Lihat</span>
-            </button>
-          )}
-
           <div className="meal-stamp-wrap home-card">
             <section
               ref={stampRef}
@@ -463,281 +421,345 @@ export function HomePage({
               </div>
             </section>
           </div>
-        </div>
 
-        <section aria-labelledby="beban-dapur-title" className="home-card surface-card kitchen-load">
-          <div className="load-heading">
-            <h2 id="beban-dapur-title">Beban dapur</h2>
-            <p className="load-period">
-              {period ? (
-                <>
-                  <span className="sm:hidden">{mobilePeriod}</span>
-                  <span className="hidden sm:inline">{period}</span>
-                </>
-              ) : 'Jadwal mingguan belum tersedia'}
-            </p>
-          </div>
-
-          {days.length > 0 && (
-            <div className="load-grid">
-              <span aria-hidden="true" />
-              {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((label) => (
-                <span key={label}>{label}</span>
-              ))}
-              {weeklyLoad.map((week, weekIdx) => (
-                <React.Fragment key={week.weekLabel}>
-                  <span className={weekIdx >= 3 ? 'load-week load-week-extra' : 'load-week'}>{week.weekLabel}</span>
-                  {week.days.map((day) => (
-                    <button
-                      key={day.date}
-                      type="button"
-                      onClick={() => setSelectedDate(day.date)}
-                      aria-pressed={selectedDate === day.date}
-                      aria-current={day.date === today ? 'date' : undefined}
-                      data-past={day.date < today ? 'true' : undefined}
-                      aria-label={`${day.label}: ${day.total} porsi`}
-                      title={`${day.label}, ${day.total} porsi`}
-                      className={weekIdx >= 3 ? 'load-week-extra' : undefined}
-                    >
-                      <span className="load-icon"><KitchenLoadIcon portions={day.total} /></span>
-                      <span className="load-count">{day.total} <span>porsi</span></span>
-                    </button>
-                  ))}
-                </React.Fragment>
-              ))}
-            </div>
-          )}
-
-          {/* Selected Day / Upcoming Schedule Strip */}
-          {showUpcomingOverview ? (
-            <div aria-live="polite" className="home-day-summary home-day-overview">
-              <div>
-                <span className="home-stat-label">Besok</span>
-                <strong className="home-stat-value">
-                  {tomorrowDay.total > 0 ? `${tomorrowDay.total} porsi` : 'Libur'}
-                </strong>
-              </div>
-              {peakDay ? (
-                <button
-                  type="button"
-                  onClick={() => setSelectedDate(peakDay.date)}
-                  className="home-stat-action"
-                  aria-label={`Lihat hari terpadat: ${peakDay.label}, ${peakDay.total} porsi`}
-                >
-                  <span className="home-stat-label">Terpadat</span>
-                  <strong className="home-stat-value">{peakDay.total}</strong>
-                  <span className="home-stat-sub">
-                    {new Intl.DateTimeFormat('id-ID', {
-                      day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta',
-                    }).format(new Date(peakDay.date))}
-                  </span>
-                </button>
-              ) : (
-                <div>
-                  <span className="home-stat-label">Terpadat</span>
-                  <strong className="home-stat-value">–</strong>
-                </div>
-              )}
-              <div className="home-stat-extra">
-                <span className="home-stat-label">7 hari</span>
-                <strong className="home-stat-value">{formatInt(next7Total)} porsi</strong>
-              </div>
-            </div>
-          ) : selectedDay && (
-            <div aria-live="polite" aria-atomic="true" className="home-day-summary">
-              <div className="flex items-center gap-3 min-w-0">
-                <span className="load-summary-icon inline-flex items-center justify-center shrink-0">
-                  <KitchenLoadIcon portions={selectedDay.total} className="w-10 h-10 sm:w-11 sm:h-11" />
+          <section
+            aria-label="Ringkasan antrean chat"
+            className="home-card queue-summary"
+            data-alert={urgentDrafts.length > 0 ? 'danger' : undefined}
+          >
+            <button type="button" onClick={onOpenQueue} className="queue-link">
+              <span
+                className="queue-count"
+                data-empty={drafts.length === 0 ? 'true' : undefined}
+              >
+                {drafts.length}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="queue-primary-title">
+                  {drafts.length ? 'pesan perlu ditinjau' : 'Antrean selesai'}
                 </span>
-                <div className="min-w-0">
-                  <p key={selectedDay.date} className="home-value text-sm font-extrabold text-[#111827] truncate">
-                    <span className="sm:hidden">
-                      {new Date(selectedDay.date).toLocaleDateString('id-ID', {
-                        weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Jakarta',
-                      })}
-                    </span>
-                    <span className="hidden sm:inline">{selectedDay.label}</span>
-                  </p>
-                  <p className="text-xs text-[#755347]">
-                    {getLoadDescription(selectedDay.total)}
-                    {selectedDate !== today && upcomingDays.length > 0 && (
-                      <>
-                        {' · '}
-                        <button
-                          type="button"
-                          onClick={() => setSelectedDate(today)}
-                          className="font-semibold text-[#821422] underline underline-offset-2"
-                        >
-                          Ringkasan
-                        </button>
-                      </>
-                    )}
-                  </p>
-                </div>
-              </div>
-              <dl className="home-day-stats">
-                <div>
-                  <dt>Total</dt>
-                  <dd key={selectedDay.total} className="home-value text-[#821422] font-bold">{selectedDay.total}</dd>
-                </div>
-                <div>
-                  <dt className="inline-flex items-center gap-0.5">
-                    Pagi
-                    {selectedDay.morningLocked && <IconLock className="w-2.5 h-2.5 text-[#755347]" />}
-                  </dt>
-                  <dd key={`morning-${selectedDay.morning}`} className="home-value">{selectedDay.morning}</dd>
-                </div>
-                <div>
-                  <dt>Sore</dt>
-                  <dd key={`afternoon-${selectedDay.afternoon}`} className="home-value">{selectedDay.afternoon}</dd>
-                </div>
-              </dl>
-            </div>
-          )}
+                <span className="queue-primary-sub">
+                  {drafts.length ? pendingSummary : 'Semua pesan sudah diproses'}
+                </span>
+              </span>
+              <span
+                className="queue-action-label"
+                data-empty={drafts.length === 0 ? 'true' : undefined}
+              >
+                {drafts.length ? 'Lihat' : 'Buka'}
+              </span>
+            </button>
+            {urgentDrafts.length > 0 && (
+              <button
+                type="button"
+                onClick={() => onOpenDraft(urgentDrafts[0].id)}
+                className="queue-urgent"
+              >
+                <span className="queue-urgent-label">Darurat</span>
+                <span className="min-w-0 truncate">
+                  {urgentDrafts.length === 1
+                    ? urgentCustomerName
+                    : `${urgentDrafts.length} kasus menunggu`}
+                </span>
+              </button>
+            )}
+          </section>
 
-          {isPreviewMode && selectedDay && selectedDate !== PREVIEW_TODAY_ISO && (
-            <button type="button" onClick={() => onOpenManifest(selectedDate)}
-              className="admin-text-action w-full min-h-11 text-sm text-blue-700 font-medium">
-              Lihat daftar masak {selectedDay.label}
+          {(paymentsUnavailable || pendingSubs.length > 0) && (
+            <button type="button" onClick={onOpenPayments}
+              className="surface-card flex items-center gap-3 w-full p-4 text-left">
+              <span className="min-w-0 flex-1">
+                <strong className="block text-sm">
+                  {paymentsUnavailable ? 'Pembayaran gagal dimuat' : proofCount
+                    ? proofCount + ' bukti perlu diperiksa' : 'Menunggu pembayaran'}
+                </strong>
+                <span className="block mt-1 text-xs text-[#73554a]">
+                  {paymentsUnavailable ? 'Buka Langganan untuk mencoba lagi' : pendingSubs.length + ' pengajuan langganan'}
+                </span>
+              </span>
+              <span className="text-sm font-bold text-[#791424] underline underline-offset-4">Lihat</span>
             </button>
           )}
+        </div>
+
+        <section aria-labelledby="beban-dapur-title" className="home-card kitchen-load-tray">
+          <div className="kitchen-load-head">
+            <h2 id="beban-dapur-title" className="kitchen-load-kicker">Beban dapur</h2>
+            <p className="load-period">{currentDateLabel}</p>
+          </div>
+
+          <div className="kitchen-load-card">
+            {days.length > 0 && (
+              <div className="load-grid">
+                <span aria-hidden="true" />
+                {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((label) => (
+                  <span key={label}>{label}</span>
+                ))}
+                {weeklyLoad.map((week, weekIdx) => (
+                  <React.Fragment key={week.weekLabel}>
+                    <span className={weekIdx >= 3 ? 'load-week load-week-extra' : 'load-week'}>{week.weekLabel}</span>
+                    {week.days.map((day) => {
+                      const dayNum = Number(String(day.date || '').slice(8, 10)) || '';
+                      const isEmpty = day.total <= 0;
+                      const isPeak = peakDay && day.date === peakDay.date && day.total > 0;
+                      return (
+                        <button
+                          key={day.date}
+                          type="button"
+                          onClick={() => setSelectedDate(day.date)}
+                          aria-pressed={selectedDate === day.date}
+                          aria-current={day.date === today ? 'date' : undefined}
+                          data-past={day.date < today ? 'true' : undefined}
+                          data-empty={isEmpty ? 'true' : undefined}
+                          data-peak={isPeak ? 'true' : undefined}
+                          aria-label={`${day.label}: ${day.total} porsi`}
+                          title={`${day.label}, ${day.total} porsi`}
+                          className={weekIdx >= 3 ? 'load-week-extra' : undefined}
+                        >
+                          <span className="load-day-num" aria-hidden="true">{dayNum}</span>
+                          <span className="load-icon"><KitchenLoadIcon portions={day.total} /></span>
+                          <span className="load-count">{day.total} <span>porsi</span></span>
+                        </button>
+                      );
+                    })}
+                  </React.Fragment>
+                ))}
+              </div>
+            )}
+
+            {/* Selected Day / Upcoming Schedule Strip */}
+            {showUpcomingOverview ? (
+              <div aria-live="polite" className="home-day-summary home-day-overview">
+                <div>
+                  <span className="home-stat-label">Besok</span>
+                  <strong className="home-stat-value">
+                    {tomorrowDay.total > 0 ? `${tomorrowDay.total} porsi` : 'Libur'}
+                  </strong>
+                </div>
+                {peakDay ? (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDate(peakDay.date)}
+                    className="home-stat-action"
+                    aria-label={`Lihat hari terpadat: ${peakDay.label}, ${peakDay.total} porsi`}
+                  >
+                    <span className="home-stat-label">Terpadat</span>
+                    <strong className="home-stat-value">{peakDay.total}</strong>
+                    <span className="home-stat-sub">
+                      {new Intl.DateTimeFormat('id-ID', {
+                        day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta',
+                      }).format(new Date(peakDay.date))}
+                    </span>
+                  </button>
+                ) : (
+                  <div>
+                    <span className="home-stat-label">Terpadat</span>
+                    <strong className="home-stat-value">–</strong>
+                  </div>
+                )}
+                <div className="home-stat-extra">
+                  <span className="home-stat-label">7 hari</span>
+                  <strong className="home-stat-value">{formatInt(next7Total)} porsi</strong>
+                </div>
+              </div>
+            ) : selectedDay && (
+              <div aria-live="polite" aria-atomic="true" className="home-day-summary">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="load-summary-icon inline-flex items-center justify-center shrink-0">
+                    <KitchenLoadIcon portions={selectedDay.total} className="w-10 h-10 sm:w-11 sm:h-11" />
+                  </span>
+                  <div className="min-w-0">
+                    <p key={selectedDay.date} className="home-value text-sm font-extrabold text-[#361413] truncate">
+                      <span className="sm:hidden">
+                        {new Date(selectedDay.date).toLocaleDateString('id-ID', {
+                          weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Jakarta',
+                        })}
+                      </span>
+                      <span className="hidden sm:inline">{selectedDay.label}</span>
+                    </p>
+                    <p className="text-xs text-[#755347]">
+                      {getLoadDescription(selectedDay.total)}
+                      {selectedDate !== today && upcomingDays.length > 0 && (
+                        <>
+                          {' · '}
+                          <button
+                            type="button"
+                            onClick={() => setSelectedDate(today)}
+                            className="font-semibold text-[#821422] underline underline-offset-2"
+                          >
+                            Ringkasan
+                          </button>
+                        </>
+                      )}
+                    </p>
+                  </div>
+                </div>
+                <dl className="home-day-stats">
+                  <div>
+                    <dt>Total</dt>
+                    <dd key={selectedDay.total} className="home-value text-[#821422] font-bold">{selectedDay.total}</dd>
+                  </div>
+                  <div>
+                    <dt className="inline-flex items-center gap-0.5">
+                      Pagi
+                      {selectedDay.morningLocked && <IconLock className="w-2.5 h-2.5 text-[#755347]" />}
+                    </dt>
+                    <dd key={`morning-${selectedDay.morning}`} className="home-value">{selectedDay.morning}</dd>
+                  </div>
+                  <div>
+                    <dt>Sore</dt>
+                    <dd key={`afternoon-${selectedDay.afternoon}`} className="home-value">{selectedDay.afternoon}</dd>
+                  </div>
+                </dl>
+              </div>
+            )}
+
+            {isPreviewMode && selectedDay && selectedDate !== PREVIEW_TODAY_ISO && (
+              <button type="button" onClick={() => onOpenManifest(selectedDate)}
+                className="admin-text-action w-full min-h-11 text-sm text-[#7b1e2b] font-semibold border-t border-[#f0e8dd]">
+                Lihat daftar masak {selectedDay.label}
+              </button>
+            )}
+          </div>
 
           {days.length > 0 && (
             <div className="load-legend" aria-label="Rentang jumlah porsi">
               {[[0, 'Kosong'], [20, '1–40'], [55, '41–65'], [75, '66–85'], [90, '86+']].map(([value, label]) => (
-                <span key={value}><KitchenLoadIcon portions={value} className="size-5" />{label}</span>
+                <span key={value}><KitchenLoadIcon portions={value} className="size-4" />{label}</span>
               ))}
             </div>
           )}
         </section>
 
-        {/* Adaptive Analytics Summary Card (from Kiemm's analytics) */}
+        {/* Adaptive Analytics Summary Card — 2-layer frosted tray matching Daftar Masak / Pengaturan / Pelanggan */}
         <section
           aria-labelledby="home-analytics-title"
-          className="home-card surface-card relative p-5 space-y-3 lg:col-span-2"
+          className="home-card home-analytics-tray lg:col-span-2"
         >
-          <div className="min-w-0 pr-12">
-            <h2 id="home-analytics-title" className="text-[16px] font-semibold text-[#111827]">
-              Perkiraan Belanja &amp; Pola Skip
-            </h2>
-            <p className="text-[11px] text-[#526071] font-medium mt-0.5">
-              Ringkasan cepat dari halaman Prediksi Dapur.
-            </p>
+          <div className="home-analytics-head">
+            <div className="min-w-0">
+              <h2 id="home-analytics-title" className="home-analytics-kicker">
+                Perkiraan Belanja &amp; Pola Skip
+              </h2>
+            </div>
+            {onOpenAnalytics && (
+              <button
+                type="button"
+                onClick={onOpenAnalytics}
+                aria-label="Buka Prediksi"
+                title="Buka Prediksi"
+                className="home-analytics-open"
+              >
+                <span>Prediksi</span>
+                <IconArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
           </div>
-          {onOpenAnalytics && (
-            <button
-              type="button"
-              onClick={onOpenAnalytics}
-              aria-label="Buka Prediksi"
-              title="Buka Prediksi"
-              className="absolute right-3 top-3 grid size-11 place-items-center rounded-xl text-[#125CE0] hover:bg-[#E8F0FE] transition-colors"
-            >
-              <IconArrowUpRight className="w-4 h-4" aria-hidden="true" />
-            </button>
-          )}
 
-          {isPreviewMode && !analyticsSummary ? (
-            <p className="text-xs text-[#526071]">
-              Masuk dengan akun Admin untuk melihat ringkasan perkiraan porsi dan pola skip dapur secara langsung.
-            </p>
-          ) : !analyticsSummary ? (
-            <p className="text-xs text-[#526071]">
-              Ringkasan prediksi belum dimuat. Buka halaman Prediksi Dapur untuk melihat status terbaru.
-            </p>
-          ) : analyticsSummary.mode === 'collecting' ? (
-            <div className="space-y-2.5">
-              {analyticsSummary.skipHighlight && (
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#ede9e4] pt-3 text-[#111827]">
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-semibold">
-                      {analyticsSummary.skipHighlight.label}, {analyticsSummary.skipHighlight.period}
-                    </p>
-                    <p className="text-xs opacity-90">{analyticsSummary.skipHighlight.detail}</p>
-                  </div>
-                  <span className="text-lg font-semibold tabular-nums">
-                    {analyticsSummary.skipHighlight.rateText}
-                  </span>
-                </div>
-              )}
-
-              {analyticsSummary.progress && (
-                <div className="border-l-2 border-[#d97706] pl-3 py-1 space-y-1.5 text-xs text-[#713212]">
-                  <div className="flex items-center justify-between gap-2 font-semibold">
-                    <span>Catatan dapur asli menuju prediksi otomatis</span>
-                    <span className="tabular-nums">
-                      {formatInt(analyticsSummary.progress.current)} / {formatInt(analyticsSummary.progress.target)} hari
+          <div className="home-analytics-card">
+            {isPreviewMode && !analyticsSummary ? (
+              <p className="text-xs text-[#755347]">
+                Masuk dengan akun Admin untuk melihat ringkasan perkiraan porsi dan pola skip dapur secara langsung.
+              </p>
+            ) : !analyticsSummary ? (
+              <p className="text-xs text-[#755347]">
+                Ringkasan prediksi belum dimuat. Buka halaman Prediksi Dapur untuk melihat status terbaru.
+              </p>
+            ) : analyticsSummary.mode === 'collecting' ? (
+              <div className="space-y-3">
+                {analyticsSummary.skipHighlight && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[#361413]">
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-semibold text-[#755347]">
+                        {analyticsSummary.skipHighlight.label}, {analyticsSummary.skipHighlight.period}
+                      </p>
+                      <p className="text-xs text-[#563127]">{analyticsSummary.skipHighlight.detail}</p>
+                    </div>
+                    <span className="text-lg font-bold tabular-nums text-[#361413]">
+                      {analyticsSummary.skipHighlight.rateText}
                     </span>
                   </div>
-                  <div className="h-2 w-full rounded-full bg-[#FDE68A] overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-[#D97706]"
-                      style={{
-                        width: `${Math.max(
-                          analyticsSummary.progress.percent,
-                          analyticsSummary.progress.current > 0 ? 4 : 0,
-                        )}%`,
-                      }}
-                    />
+                )}
+
+                {analyticsSummary.progress && (
+                  <div className="rounded-xl bg-[#faf3e6] px-3.5 py-2.5 space-y-1.5 text-xs text-[#6d3e14]">
+                    <div className="flex items-center justify-between gap-2 font-semibold">
+                      <span>Catatan dapur asli menuju prediksi otomatis</span>
+                      <span className="tabular-nums">
+                        {formatInt(analyticsSummary.progress.current)} / {formatInt(analyticsSummary.progress.target)} hari
+                      </span>
+                    </div>
+                    <div className="h-2 w-full rounded-full bg-[#eddab5] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#b87518]"
+                        style={{
+                          width: `${Math.max(
+                            analyticsSummary.progress.percent,
+                            analyticsSummary.progress.current > 0 ? 4 : 0,
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                    <p className="text-[11px] leading-relaxed">{analyticsSummary.safetyNote}</p>
                   </div>
-                  <p className="text-[11px] leading-relaxed">{analyticsSummary.safetyNote}</p>
-                </div>
-              )}
+                )}
 
-              {analyticsSummary.forecastSnippet && (
-                <p className="text-xs text-[#526071] leading-relaxed">
-                  {analyticsSummary.forecastSnippet}
-                </p>
-              )}
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 border-t border-[#ede9e4] pt-3 gap-3 sm:gap-0 sm:divide-x sm:divide-[#ede9e4]">
-                <div className="min-w-0 sm:pr-4">
-                  <p className="text-[11px] text-[#755347]">
-                    {analyticsSummary.tomorrow?.isExactTomorrow ? 'Perkiraan besok' : 'Perkiraan terdekat'}
+                {analyticsSummary.forecastSnippet && (
+                  <p className="text-xs text-[#755347] leading-relaxed">
+                    {analyticsSummary.forecastSnippet}
                   </p>
-                  {analyticsSummary.tomorrow ? (
-                    <>
-                      <p className="mt-0.5 text-base font-semibold text-[#111827] tabular-nums">
-                        {analyticsSummary.tomorrow.isClosedOrZero
-                          ? 'Libur (0 porsi)'
-                          : `~${formatInt(analyticsSummary.tomorrow.total)} porsi`}
-                      </p>
-                      <p className="text-[11px] text-[#755347]">
-                        {analyticsSummary.tomorrow.dateLabel}, Pagi{' '}
-                        {analyticsSummary.tomorrow.morning == null ? '—' : formatInt(analyticsSummary.tomorrow.morning)}, Sore{' '}
-                        {analyticsSummary.tomorrow.afternoon == null ? '—' : formatInt(analyticsSummary.tomorrow.afternoon)}
-                      </p>
-                    </>
-                  ) : (
-                    <p className="mt-0.5 text-xs text-[#755347]">
-                      {analyticsSummary.staleNote ?? 'Menunggu periode perkiraan berikutnya.'}
-                    </p>
-                  )}
-                </div>
-
-                <div className="min-w-0 pt-3 border-t border-[#ede9e4] sm:pt-0 sm:border-t-0 sm:pl-4">
-                  <p className="text-[11px] text-[#755347]">
-                    Total belanja ({analyticsSummary.periodSummary.rangeText})
-                  </p>
-                  <p className="mt-0.5 text-base font-semibold text-[#111827] tabular-nums">
-                    {formatInt(analyticsSummary.periodSummary.totalPortions)} porsi
-                  </p>
-                  {analyticsSummary.periodSummary.busiestDay && (
-                    <p className="text-[11px] text-[#755347] truncate">
-                      Terpadat: {analyticsSummary.periodSummary.busiestDay}
-                    </p>
-                  )}
-                </div>
+                )}
               </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-0 sm:divide-x sm:divide-[#f0e8dd]">
+                  <div className="min-w-0 sm:pr-4">
+                    <p className="text-[11px] font-medium text-[#755347]">
+                      {analyticsSummary.tomorrow?.isExactTomorrow ? 'Perkiraan besok' : 'Perkiraan terdekat'}
+                    </p>
+                    {analyticsSummary.tomorrow ? (
+                      <>
+                        <p className="mt-0.5 text-lg font-bold text-[#361413] tabular-nums leading-snug">
+                          {analyticsSummary.tomorrow.isClosedOrZero
+                            ? 'Libur (0 porsi)'
+                            : `~${formatInt(analyticsSummary.tomorrow.total)} porsi`}
+                        </p>
+                        <p className="text-[11.5px] text-[#755347] tabular-nums">
+                          {analyticsSummary.tomorrow.dateLabel}, Pagi{' '}
+                          {analyticsSummary.tomorrow.morning == null ? '—' : formatInt(analyticsSummary.tomorrow.morning)}, Sore{' '}
+                          {analyticsSummary.tomorrow.afternoon == null ? '—' : formatInt(analyticsSummary.tomorrow.afternoon)}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="mt-0.5 text-xs text-[#755347]">
+                        {analyticsSummary.staleNote ?? 'Menunggu periode perkiraan berikutnya.'}
+                      </p>
+                    )}
+                  </div>
 
-              {analyticsSummary.skipWarning && (
-                <p className="border-l-2 border-[#821422] pl-3 py-0.5 text-xs text-[#563127] leading-relaxed">
-                  {analyticsSummary.skipWarning.text}
-                </p>
-              )}
-            </div>
-          )}
+                  <div className="min-w-0 pt-3 border-t border-[#f0e8dd] sm:pt-0 sm:border-t-0 sm:pl-4">
+                    <p className="text-[11px] font-medium text-[#755347]">
+                      Total belanja ({analyticsSummary.periodSummary.rangeText})
+                    </p>
+                    <p className="mt-0.5 text-lg font-bold text-[#361413] tabular-nums leading-snug">
+                      {formatInt(analyticsSummary.periodSummary.totalPortions)} porsi
+                    </p>
+                    {analyticsSummary.periodSummary.busiestDay && (
+                      <p className="text-[11.5px] text-[#755347] truncate">
+                        Terpadat: {analyticsSummary.periodSummary.busiestDay}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {analyticsSummary.skipWarning && (
+                  <p className="rounded-xl bg-[#fbf1ef] px-3.5 py-2.5 text-xs text-[#5e2923] leading-relaxed">
+                    {analyticsSummary.skipWarning.text}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
         </section>
       </div>
     </div>

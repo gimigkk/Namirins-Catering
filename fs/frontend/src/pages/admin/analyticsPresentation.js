@@ -370,9 +370,10 @@ export function describeSkipSummary(data) {
 
     const prefix = data.source === 'synthetic' ? 'Gambaran data contoh: ' : '';
     const lead = topRows.length > 1 ? 'paling sering skip (setara) di ' : 'paling sering skip di ';
+    const leadText = prefix ? `${prefix}${lead}` : `${lead[0].toUpperCase()}${lead.slice(1)}`;
     advice = {
       tone: 'blue',
-      text: `${prefix}${lead}${itemsText}. ${cutoffTip}`,
+      text: `${leadText}${itemsText}. ${cutoffTip}`,
     };
   }
 

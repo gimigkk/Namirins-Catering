@@ -32,10 +32,6 @@ import {
   summarizeForecastRows,
 } from './analyticsPresentation.js';
 
-// Clean silk-paper control matching Autumn toolbar (no thick dark brown wireframe boxes)
-const controlField =
-  'min-h-[38px] rounded-[8px] border border-[#e2dbd1] bg-white px-3 text-[13px] font-medium text-[#2c1d1a] min-w-0 hover:border-[#c4b6a6] transition-colors';
-
 const technicalStateLabel = {
   empty: 'Belum ada data',
   pending: 'Menunggu data lengkap',
@@ -413,15 +409,11 @@ function ForecastPanel({ isPreviewMode = false }) {
   }
 
   return (
-    <div className="space-y-4 min-w-0">
-      {/* Autumn outer filter row — clean silk paper controls ABOVE the white card */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <div
-            className="inline-flex rounded-[8px] border border-[#e3dcd3] bg-white p-0.5"
-            role="group"
-            aria-label="Tampilan minggu"
-          >
+    <div className="min-w-0">
+      {/* Unified 2-Layer Frosted Forecast Tray (Integrated Controls + Chart + KPI Strip + Footer) */}
+      <section className="pred-tray" aria-labelledby="ds-forecast-title">
+        <div className="pred-toolbar">
+          <div className="pred-seg" role="group" aria-label="Tampilan minggu">
             {[
               { id: 'all', label: 'Semua hari' },
               { id: '1', label: 'Minggu 1' },
@@ -434,11 +426,7 @@ function ForecastPanel({ isPreviewMode = false }) {
                   type="button"
                   aria-pressed={active}
                   onClick={() => setWeek(opt.id)}
-                  className={`min-h-[34px] px-3 rounded-[6px] text-[12px] font-semibold whitespace-nowrap transition-colors ${
-                    active
-                      ? 'bg-[#2c1d1a] text-white'
-                      : 'text-[#6d594e] hover:text-[#2c1d1a]'
-                  }`}
+                  className="pred-seg-btn"
                 >
                   {opt.label}
                 </button>
@@ -446,36 +434,36 @@ function ForecastPanel({ isPreviewMode = false }) {
             })}
           </div>
 
-          <select
-            aria-label="Periode perkiraan"
-            className={`${controlField} max-w-[240px] truncate`}
-            value={selection}
-            onChange={(e) => setSelection(e.target.value)}
-          >
-            <option value="">Perkiraan terbaru</option>
-            {history.data?.editions?.map((e) => (
-              <option value={e.id} key={e.id}>
-                {formatShortDate(e.cycle_start)} – {formatShortDate(e.cycle_end)} · {sourceMeta(e.source).shortLabel}
-              </option>
-            ))}
-          </select>
+          <div className="pred-controls-pair">
+            <select
+              aria-label="Periode perkiraan"
+              className="pred-select truncate"
+              value={selection}
+              onChange={(e) => setSelection(e.target.value)}
+            >
+              <option value="">Perkiraan terbaru</option>
+              {history.data?.editions?.map((e) => (
+                <option value={e.id} key={e.id}>
+                  {formatShortDate(e.cycle_start)} – {formatShortDate(e.cycle_end)} · {sourceMeta(e.source).shortLabel}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Lokasi perkiraan"
+              className="pred-select"
+              value={dorm}
+              onChange={(e) => setDorm(e.target.value)}
+            >
+              <option value="all">Semua lokasi</option>
+              {CANONICAL_DORMS.map((v) => (
+                <option value={v} key={v}>{v}</option>
+              ))}
+            </select>
+          </div>
         </div>
 
-        <select
-          aria-label="Lokasi perkiraan"
-          className={`${controlField} self-start sm:self-auto sm:w-auto`}
-          value={dorm}
-          onChange={(e) => setDorm(e.target.value)}
-        >
-          <option value="all">Semua lokasi</option>
-          {CANONICAL_DORMS.map((v) => (
-            <option value={v} key={v}>{v}</option>
-          ))}
-        </select>
-      </div>
-
-      {/* Main Autumn Card: Dot-Matrix Trend + Attached 4-Col Hairline KPI Strip */}
-      <section className="surface-card rounded-[16px] overflow-hidden min-w-0" aria-labelledby="ds-forecast-title">
+        <div className="pred-inner-card">
         <div className="p-5 sm:p-6 space-y-5">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <div>
@@ -589,17 +577,17 @@ function ForecastPanel({ isPreviewMode = false }) {
           )}
         </div>
 
-        {/* Autumn Attached 4-Column Hairline KPI Strip — crisp dark icon box + clean sans numerals */}
+        {/* Attached 4-Column Hairline KPI Strip (gap-px eliminates broken divide-x/y seams) */}
         {edition && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 border-t border-[#361413]/15 divide-x divide-y sm:divide-y-0 divide-[#ece6dd]">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-[#ece6dd] border-t border-[#ece6dd]">
             <div className="p-4 sm:p-5 bg-[#faf8f5]">
               <div className="flex items-center gap-2 text-[12px] font-medium text-[#56433a]">
-                <span className="size-6 rounded-[6px] bg-[#241715] text-white inline-flex items-center justify-center shrink-0">
+                <span className="size-6 rounded-[6px] bg-[#361413] text-white inline-flex items-center justify-center shrink-0">
                   <Layers className="w-3.5 h-3.5" aria-hidden="true" />
                 </span>
                 <span className="truncate">Total periode</span>
               </div>
-              <p className="kpi-num text-[26px] font-semibold text-[#241715] leading-tight mt-3">
+              <p className="kpi-num text-[26px] font-semibold text-[#361413] leading-tight mt-3">
                 {summary.hasAnyPrediction ? formatInt(summary.totalPortions) : '—'}
               </p>
               <p className="text-[11px] font-medium text-[#7c6a60] tabular-nums mt-1">
@@ -609,14 +597,14 @@ function ForecastPanel({ isPreviewMode = false }) {
               </p>
             </div>
 
-            <div className="p-4 sm:p-5 bg-white">
+            <div className="p-4 sm:p-5 bg-[#fffdfb]">
               <div className="flex items-center gap-2 text-[12px] font-medium text-[#7c6a60]">
                 <span className="size-6 rounded-[6px] bg-[#f2ede7] text-[#56433a] inline-flex items-center justify-center shrink-0">
                   <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
                 </span>
                 <span className="truncate">Rata-rata / hari</span>
               </div>
-              <p className="kpi-num text-[26px] font-semibold text-[#241715] leading-tight mt-3">
+              <p className="kpi-num text-[26px] font-semibold text-[#361413] leading-tight mt-3">
                 {summary.avgDailyTotal == null ? '—' : formatInt(summary.avgDailyTotal)}
               </p>
               <p className="text-[11px] font-medium text-[#7c6a60] tabular-nums mt-1">
@@ -624,14 +612,14 @@ function ForecastPanel({ isPreviewMode = false }) {
               </p>
             </div>
 
-            <div className="p-4 sm:p-5 bg-white">
+            <div className="p-4 sm:p-5 bg-[#fffdfb]">
               <div className="flex items-center gap-2 text-[12px] font-medium text-[#7c6a60]">
                 <span className="size-6 rounded-[6px] bg-[#f2ede7] text-[#6b1520] inline-flex items-center justify-center shrink-0">
                   <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
                 </span>
                 <span className="truncate">Puncak pagi</span>
               </div>
-              <p className="kpi-num text-[26px] font-semibold text-[#241715] leading-tight mt-3">
+              <p className="kpi-num text-[26px] font-semibold text-[#361413] leading-tight mt-3">
                 {summary.maxMorning ? formatInt(summary.maxMorning.value) : '—'}
               </p>
               <p className="text-[11px] font-medium text-[#7c6a60] mt-1">
@@ -639,14 +627,14 @@ function ForecastPanel({ isPreviewMode = false }) {
               </p>
             </div>
 
-            <div className="p-4 sm:p-5 bg-white">
+            <div className="p-4 sm:p-5 bg-[#fffdfb]">
               <div className="flex items-center gap-2 text-[12px] font-medium text-[#7c6a60]">
                 <span className="size-6 rounded-[6px] bg-[#f2ede7] text-[#c8542a] inline-flex items-center justify-center shrink-0">
                   <Flame className="w-3.5 h-3.5" aria-hidden="true" />
                 </span>
                 <span className="truncate">Puncak sore</span>
               </div>
-              <p className="kpi-num text-[26px] font-semibold text-[#241715] leading-tight mt-3">
+              <p className="kpi-num text-[26px] font-semibold text-[#361413] leading-tight mt-3">
                 {summary.maxAfternoon ? formatInt(summary.maxAfternoon.value) : '—'}
               </p>
               <p className="text-[11px] font-medium text-[#7c6a60] mt-1">
@@ -760,6 +748,7 @@ function ForecastPanel({ isPreviewMode = false }) {
             </p>
           )}
         </div>
+        </div>
       </section>
 
       <Modal
@@ -861,97 +850,89 @@ function SkipPanel({ isPreviewMode = false }) {
   const activeSource = source || data?.source;
 
   return (
-    <div className="space-y-4 min-w-0" aria-labelledby="ds-skip-title">
-      {/* Clean outer header & controls — exact Autumn / Statistics 79% rhythm */}
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 pt-2">
-        <div>
-          <h2 id="ds-skip-title" className="text-[16px] font-semibold text-[#241715]">
-            Kebiasaan Libur (Skip) Pelanggan
-          </h2>
-          <p className="text-[12px] text-[#7c6a60] mt-0.5">
-            {skipInfo?.periodText || 'Proporsi porsi dimasak vs skip agar dapur tidak masak berlebih.'}
-          </p>
+    <div className="space-y-3 min-w-0" aria-labelledby="ds-skip-title">
+      {/* Unified Frosted Skip Control Tray */}
+      <div className="pred-tray">
+        <div className="pred-skip-header">
+          <div>
+            <h2 id="ds-skip-title" className="text-[15px] font-semibold text-[#361413]">
+              Kebiasaan Libur (Skip) Pelanggan
+            </h2>
+            <p className="text-[12px] text-[#7c6a60] mt-0.5">
+              {skipInfo?.periodText || 'Proporsi porsi dimasak vs skip agar dapur tidak masak berlebih.'}
+            </p>
+          </div>
+
+          <div className="pred-seg self-start sm:self-auto">
+            <button
+              type="button"
+              className="pred-seg-btn"
+              aria-pressed={activeSource === 'operational'}
+              onClick={() => changeSource('operational')}
+            >
+              Data Asli Dapur
+            </button>
+            <button
+              type="button"
+              className="pred-seg-btn"
+              aria-pressed={activeSource === 'synthetic'}
+              onClick={() => changeSource('synthetic')}
+            >
+              Data Contoh (Simulasi)
+            </button>
+          </div>
         </div>
 
-        {/* Clean monochrome segmented control (NO green/amber outlined pill slop) */}
-        <div className="inline-flex rounded-[8px] border border-[#e3dcd3] bg-white p-0.5 self-start sm:self-auto">
-          <button
-            type="button"
-            className={`min-h-[34px] px-3 rounded-[6px] text-[12px] font-semibold whitespace-nowrap transition-colors ${
-              activeSource === 'operational'
-                ? 'bg-[#2c1d1a] text-white'
-                : 'text-[#6d594e] hover:text-[#2c1d1a]'
-            }`}
-            aria-pressed={activeSource === 'operational'}
-            onClick={() => changeSource('operational')}
+        <div className="pred-skip-filters">
+          <select
+            aria-label="Rentang waktu"
+            className="pred-select"
+            value={period}
+            onChange={(e) => setPeriod(e.target.value)}
           >
-            Data Asli Dapur
-          </button>
-          <button
-            type="button"
-            className={`min-h-[34px] px-3 rounded-[6px] text-[12px] font-semibold whitespace-nowrap transition-colors ${
-              activeSource === 'synthetic'
-                ? 'bg-[#2c1d1a] text-white'
-                : 'text-[#6d594e] hover:text-[#2c1d1a]'
-            }`}
-            aria-pressed={activeSource === 'synthetic'}
-            onClick={() => changeSource('synthetic')}
+            {(period === 'all' || source === 'synthetic' || data?.source === 'synthetic') && (
+              <option value="all">
+                {data?.source === 'operational' ? '7 hari terakhir' : 'Seluruh data contoh'}
+              </option>
+            )}
+            <option value="7">7 hari terakhir</option>
+            <option value="14">14 hari terakhir</option>
+            <option value="30">30 hari terakhir</option>
+            <option value="custom">Pilih tanggal</option>
+          </select>
+          <select
+            aria-label="Lokasi"
+            className="pred-select"
+            value={dorm}
+            onChange={(e) => setDorm(e.target.value)}
           >
-            Data Contoh (Simulasi)
-          </button>
-        </div>
-      </div>
-
-      {/* Flat inline filter row */}
-      <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
-        <select
-          aria-label="Rentang waktu"
-          className={`${controlField} w-full sm:w-auto`}
-          value={period}
-          onChange={(e) => setPeriod(e.target.value)}
-        >
-          {(period === 'all' || source === 'synthetic' || data?.source === 'synthetic') && (
-            <option value="all">
-              {data?.source === 'operational' ? '7 hari terakhir' : 'Seluruh data contoh'}
-            </option>
+            {['all', ...CANONICAL_DORMS].map((v) => (
+              <option value={v} key={v}>
+                {v === 'all' ? 'Semua lokasi' : v}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Waktu makan"
+            className="pred-select"
+            value={session}
+            onChange={(e) => setSession(e.target.value)}
+          >
+            <option value="all">Semua waktu</option>
+            <option value="morning">Makan Pagi</option>
+            <option value="afternoon">Makan Sore</option>
+          </select>
+          {period === 'custom' && (
+            <>
+              <input type="date" aria-label="Tanggal awal" className="pred-select" value={from} onChange={(e) => setFrom(e.target.value)} />
+              <input type="date" aria-label="Tanggal akhir" className="pred-select" value={to} onChange={(e) => setTo(e.target.value)} />
+            </>
           )}
-          <option value="7">7 hari terakhir</option>
-          <option value="14">14 hari terakhir</option>
-          <option value="30">30 hari terakhir</option>
-          <option value="custom">Pilih tanggal</option>
-        </select>
-        <select
-          aria-label="Lokasi"
-          className={`${controlField} w-full sm:w-auto`}
-          value={dorm}
-          onChange={(e) => setDorm(e.target.value)}
-        >
-          {['all', ...CANONICAL_DORMS].map((v) => (
-            <option value={v} key={v}>
-              {v === 'all' ? 'Semua lokasi' : v}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Waktu makan"
-          className={`${controlField} w-full sm:w-auto`}
-          value={session}
-          onChange={(e) => setSession(e.target.value)}
-        >
-          <option value="all">Semua waktu</option>
-          <option value="morning">Makan Pagi</option>
-          <option value="afternoon">Makan Sore</option>
-        </select>
-        {period === 'custom' && (
-          <>
-            <input type="date" aria-label="Tanggal awal" className={controlField} value={from} onChange={(e) => setFrom(e.target.value)} />
-            <input type="date" aria-label="Tanggal akhir" className={controlField} value={to} onChange={(e) => setTo(e.target.value)} />
-          </>
-        )}
+        </div>
       </div>
 
       {data?.source === 'synthetic' && (
-        <p className="rounded-[10px] bg-[#faf3e6] px-3.5 py-2 text-xs text-[#70460b]">
+        <p className="rounded-xl bg-[#faf3e6] px-3.5 py-2 text-xs text-[#70460b]">
           <strong>Data contoh (simulasi)</strong> — untuk gambaran pola awal, bukan transaksi asli Namirims.
         </p>
       )}
@@ -961,20 +942,23 @@ function SkipPanel({ isPreviewMode = false }) {
 
       {data && skipInfo && (
         data.coverage.complete_days === 0 ? (
-          <div className="surface-card rounded-[16px] p-5 text-sm text-[#755347]">
-            {data.source === 'operational'
-              ? 'Belum ada hari dengan catatan dapur lengkap. Data akan muncul otomatis setelah sesi makan selesai.'
-              : 'Belum ada data contoh yang dimuat.'}
+          <div className="pred-tray">
+            <div className="pred-inner-card p-5 text-sm text-[#755347]">
+              {data.source === 'operational'
+                ? 'Belum ada hari dengan catatan dapur lengkap. Data akan muncul otomatis setelah sesi makan selesai.'
+                : 'Belum ada data contoh yang dimuat.'}
+            </div>
           </div>
         ) : (
-          /* 2 separate calm cards side-by-side — exact Statistics 79% + Miron rhythm (NO box-in-box!) */
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-            {/* LEFT CARD: Faithful Statistics 79% Editorial Proportion & Sharp Stacked Bars */}
-            <section className="surface-card rounded-[16px] p-5 sm:p-6 space-y-5">
+          /* 2 matching frosted trays side-by-side */
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
+            {/* LEFT TRAY: Proportion & Location Bars */}
+            <section className="pred-tray">
+              <div className="pred-inner-card p-5 sm:p-6 space-y-5">
               <div className="space-y-3 pb-5 border-b border-[#ece6dd]">
                 <div className="flex items-end justify-between gap-3">
                   <div>
-                    <p className="text-[13px] font-semibold text-[#241715]">Dimasak penuh</p>
+                    <p className="text-[13px] font-semibold text-[#361413]">Dimasak penuh</p>
                     <p className="text-[13px] text-[#7c6a60] tabular-nums mt-0.5">
                       {formatInt(totalCooked)} dari {formatInt(totalScheduled)} porsi
                     </p>
@@ -1053,18 +1037,20 @@ function SkipPanel({ isPreviewMode = false }) {
                     </div>
                   </div>
 
-                  <div className="h-[220px] w-full min-w-0">
+                  <div className="h-[192px] w-full min-w-0">
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={dormChartData} margin={{ top: 8, right: 6, left: -16, bottom: 0 }} barSize={22}>
+                      <BarChart data={dormChartData} margin={{ top: 8, right: 2, left: 2, bottom: 2 }} barSize={28}>
                         <CartesianGrid strokeDasharray="0" stroke="#f0ebe3" vertical={false} />
                         <XAxis
                           dataKey="dorm"
+                          interval={0}
                           axisLine={false}
                           tickLine={false}
-                          tick={{ fill: '#241715', fontSize: 12, fontWeight: 500 }}
+                          tick={{ fill: '#361413', fontSize: 12, fontWeight: 600 }}
                         />
                         <YAxis
                           orientation="right"
+                          width={34}
                           unit={chartMode === 'percent' ? '%' : ''}
                           axisLine={false}
                           tickLine={false}
@@ -1078,14 +1064,14 @@ function SkipPanel({ isPreviewMode = false }) {
                           contentStyle={{
                             borderRadius: 10,
                             borderColor: '#e3dcd3',
-                            backgroundColor: '#ffffff',
-                            color: '#241715',
+                            backgroundColor: '#fffdfb',
+                            color: '#361413',
                             fontSize: 12,
-                            boxShadow: '0 8px 24px rgba(36,20,16,0.1)',
+                            boxShadow: '0 8px 24px rgba(54,20,19,0.1)',
                           }}
                         />
-                        <Bar isAnimationActive={false} stackId="skip" dataKey="morning" name="Skip Pagi" fill="#241715" radius={0} />
-                        <Bar isAnimationActive={false} stackId="skip" dataKey="afternoon" name="Skip Sore" fill="#c8542a" radius={0} />
+                        <Bar isAnimationActive={false} stackId="skip" dataKey="morning" name="Skip Pagi" fill="#361413" radius={0} />
+                        <Bar isAnimationActive={false} stackId="skip" dataKey="afternoon" name="Skip Sore" fill="#c46237" radius={[3, 3, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -1105,10 +1091,12 @@ function SkipPanel({ isPreviewMode = false }) {
                   </p>
                 )}
               </div>
+              </div>
             </section>
 
-            {/* RIGHT CARD: Faithful Miron Terracotta Heatmap + Quiet Hairline Table */}
-            <section className="surface-card rounded-[16px] p-5 sm:p-6 space-y-5">
+            {/* RIGHT TRAY: Terracotta Heatmap + Quiet Hairline Table */}
+            <section className="pred-tray">
+              <div className="pred-inner-card p-5 sm:p-6 space-y-5">
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-[14px] font-semibold text-[#241715]">Peta intensitas skip</h3>
@@ -1234,6 +1222,7 @@ function SkipPanel({ isPreviewMode = false }) {
                   <p>Pembaruan terakhir: {formatWibDateTime(data.last_refreshed_at)}</p>
                 </div>
               </details>
+              </div>
             </section>
           </div>
         )

@@ -84,7 +84,7 @@ export const mockAdminData = {
       state: 'ready',
       edition: { source: 'operational', cycle_start: '2026-12-20', cycle_end: '2026-12-26' },
       rows: [
-        { forecast_date: '2026-12-20', morning: 38, afternoon: 42 },
+        { forecast_date: '2026-12-20', morning: 0, afternoon: 0 },
         { forecast_date: '2026-12-21', morning: 44, afternoon: 48 },
         { forecast_date: '2026-12-22', morning: 40, afternoon: 46 },
         { forecast_date: '2026-12-23', morning: 42, afternoon: 45 },

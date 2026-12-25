@@ -224,11 +224,11 @@ body .btn-primary-blue:hover:not(:disabled) {
 .manifest-hero-total {
   color: #ffc95b;
 }
-.admin-ui :is(.kitchen-today .hero-blue-card, .manifest-hero, .queue-link, .urgent-red-card) {
+.admin-ui :is(.kitchen-today .hero-blue-card, .manifest-hero, .urgent-red-card) {
   background: var(--maroon);
   box-shadow: var(--shadow-card);
 }
-.admin-ui :is(.queue-link, .urgent-red-card):hover {
+.admin-ui .urgent-red-card:hover {
   background-color: #73111c;
   filter: brightness(1.13);
 }
@@ -240,7 +240,6 @@ body .btn-primary-blue:hover:not(:disabled) {
 .conversation-card .transcript-card { background: var(--maroon); }
 .conversation-card.has-customer { color: white; }
 .admin-ui .conversation-card.has-customer,
-.admin-ui .queue-summary,
 .admin-ui .manifest-summary-col:has(> .manifest-safety-card) {
   background: #a62b1d;
 }
@@ -602,11 +601,6 @@ body .btn-primary-blue:hover:not(:disabled) {
     margin-top: 0;
     padding-block: 16px 20px;
   }
-}
-.admin-ui .queue-link {
-  background:
-    linear-gradient(100deg, #6c1019fd 5%, #580a11f2 56%, #480910a8),
-    var(--batik) right center/cover;
 }
 .admin-home .load-heading button,
 .admin-home .home-day-summary .text-right p:first-child span {
@@ -1149,7 +1143,6 @@ body .btn-primary-blue:hover:not(:disabled) {
   }
   :is(
     .rounded-full,
-    .queue-icon.rounded-full,
     .admin-ui .floating-nav,
     .admin-ui .meal-headcount > span > *,
     .admin-ui .kitchen-today .hero-blue-card.meal-stamp
