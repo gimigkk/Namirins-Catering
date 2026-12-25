@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
+import { AlertTriangle, Search } from 'lucide-react';
 import './ManifestPage.css';
 import { AdminHeader } from './AdminHeader.jsx';
 import { Avatar } from '../../components/Avatar.jsx';
+import { DietaryBadges } from '../../components/DietaryBadges.jsx';
 import { Modal } from '../../components/Modal.jsx';
 import {
   IconCheckCircle,
@@ -13,9 +15,9 @@ import { PREVIEW_TODAY_ISO, nowWibMinutes, todayWibIso } from '../../lib/wib.js'
 
 const STATUS_OPTIONS = [
   { value: 'SCHEDULED', label: 'Dimasak', hint: 'Masuk daftar masak & antar' },
-  { value: 'DELIVERED', label: 'Terkirim', hint: 'Sudah diterima pelanggan' },
-  { value: 'SKIPPED', label: 'Skip', hint: 'Dilewati pada sesi ini' },
-  { value: 'CANCELLED', label: 'Batal', hint: 'Dibatalkan manual oleh admin' },
+  { value: 'DELIVERED', label: 'Terkirim', hint: 'Sudah diterima pelanggan (kuota terpakai)' },
+  { value: 'SKIPPED', label: 'Skip', hint: 'Dilewati sesi ini (+1 porsi pengganti otomatis)' },
+  { value: 'CANCELLED', label: 'Batal', hint: 'Dibatalkan manual (tanpa porsi pengganti)' },
 ];
 
 const STATUS_LABELS = {
@@ -129,6 +131,7 @@ export function ManifestPage({
   const [clusterFilter, setClusterFilter] = useState('ALL');
   const [query, setQuery] = useState('');
   const [selectedRowId, setSelectedRowId] = useState(null);
+  const [pendingStatus, setPendingStatus] = useState(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [statusError, setStatusError] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -177,6 +180,10 @@ export function ManifestPage({
     () => scheduledRows.filter(hasSpecialNote),
     [scheduledRows],
   );
+  const allergenOrderCount = useMemo(
+    () => scheduledRows.filter((row) => (row.allergens?.length || 0) > 0).length,
+    [scheduledRows],
+  );
 
   const buildingStats = useMemo(() => {
     const map = new Map();
@@ -189,7 +196,7 @@ export function ManifestPage({
       .map(([name, count]) => ({ name, count }));
   }, [scheduledRows]);
 
-  const showSearch = sessionDeliveries.length >= 12;
+  const showMobileSearch = scheduledRows.length >= 6 || Boolean(query.trim());
 
   const visibleScheduled = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -234,15 +241,21 @@ export function ManifestPage({
   );
   const shareWaHref = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
   const sessionCompleted = scheduledRows.length === 0 && deliveredRows.length > 0;
+  const isWrongDate = date !== todayRef;
+  const isBeforeAfternoonCutoff =
+    session === 'afternoon' && date === todayRef && nowWibMinutes() < 12 * 60;
 
   function openRowSheet(rowId) {
+    const row = sessionDeliveries.find((r) => r.id === rowId);
     setStatusError('');
+    setPendingStatus(row?.status || null);
     setSelectedRowId(rowId);
   }
 
   function closeRowSheet() {
     if (updatingStatus) return;
     setSelectedRowId(null);
+    setPendingStatus(null);
     setStatusError('');
   }
 
@@ -251,6 +264,17 @@ export function ManifestPage({
     setClusterFilter('ALL');
     setQuery('');
     setSelectedRowId(null);
+    setPendingStatus(null);
+  }
+
+  function handleSessionKeyDown(e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const next = session === 'morning' ? 'afternoon' : 'morning';
+    handleSwitchSession(next);
+    const tabs = Array.from(e.currentTarget.querySelectorAll('[role="tab"]'));
+    const nextTab = tabs[next === 'morning' ? 0 : 1];
+    nextTab?.focus();
   }
 
   function handleDateChange(nextDate) {
@@ -259,19 +283,21 @@ export function ManifestPage({
     setClusterFilter('ALL');
     setQuery('');
     setSelectedRowId(null);
+    setPendingStatus(null);
   }
 
-  async function handleSelectStatus(nextStatus) {
-    if (!selectedRow || updatingStatus) return;
-    if (nextStatus === selectedRow.status) {
+  async function handleConfirmStatus() {
+    if (!selectedRow || !pendingStatus || updatingStatus) return;
+    if (pendingStatus === selectedRow.status) {
       closeRowSheet();
       return;
     }
     setUpdatingStatus(true);
     setStatusError('');
     try {
-      await onChangeDeliveryStatus(selectedRow.id, nextStatus);
+      await onChangeDeliveryStatus(selectedRow.id, pendingStatus);
       setSelectedRowId(null);
+      setPendingStatus(null);
     } catch (err) {
       setStatusError(err instanceof Error ? err.message : 'Gagal mengubah status porsi.');
     } finally {
@@ -303,13 +329,13 @@ export function ManifestPage({
   if (uiState === 'loading') {
     return (
       <div className="space-y-4" aria-busy="true" role="status">
-        <div className="h-12 w-48 bg-[#E2E9F3] rounded-2xl animate-pulse" />
-        <div className="h-12 w-full bg-[#E2E9F3] rounded-2xl animate-pulse" />
+        <div className="h-12 w-48 bg-[#efe5d8] rounded-2xl animate-pulse" />
+        <div className="h-12 w-full bg-[#efe5d8] rounded-2xl animate-pulse" />
         <div className="grid grid-cols-1 lg:grid-cols-[2fr_3fr] gap-5">
-          <div className="h-56 bg-[#D8E5F8] rounded-[22px] animate-pulse" />
-          <div className="h-72 bg-white border border-[#E5E7EC] rounded-[22px] animate-pulse" />
+          <div className="h-56 bg-[#e9d9c8] rounded-[22px] animate-pulse" />
+          <div className="h-72 bg-white border border-[#e8ddd0] rounded-[22px] animate-pulse" />
         </div>
-        <p className="text-xs text-[#73554a]">Memuat daftar masak...</p>
+        <p className="text-xs text-[#755347]">Memuat daftar masak...</p>
       </div>
     );
   }
@@ -317,8 +343,8 @@ export function ManifestPage({
   if (uiState === 'error') {
     return (
       <div className="surface-card p-6 space-y-3" role="alert">
-        <h1 className="text-lg font-semibold text-[#351513]">Daftar masak gagal dimuat</h1>
-        <p className="text-sm text-[#73554a]">
+        <h1 className="text-lg font-semibold text-[#361413]">Daftar masak gagal dimuat</h1>
+        <p className="text-sm text-[#755347]">
           Gagal mengambil daftar porsi dari server. Periksa koneksi lalu coba muat ulang.
         </p>
         {onRetryLoad && (
@@ -338,9 +364,11 @@ export function ManifestPage({
     .join(', ');
 
   const activeMeta =
-    clusterFilter !== 'ALL'
+    clusterFilter !== 'ALL' || query.trim()
       ? `${visibleScheduled.length} porsi`
       : `${scheduledRows.length} porsi, ${buildingStats.length} gedung`;
+
+  const statusChanged = selectedRow && pendingStatus && pendingStatus !== selectedRow.status;
 
   return (
     <div className="manifest-page">
@@ -349,29 +377,28 @@ export function ManifestPage({
           onBack={onBack}
           preview={isPreviewMode}
           subtitle={
-            <>
-              {session === 'morning'
-                ? 'Batas skip sesi Pagi, 00.00 WIB (H-1)'
-                : 'Batas skip sesi Sore, 12.00 WIB'}
+            <span className="inline-flex flex-wrap items-center gap-x-1.5">
+              <span>
+                {session === 'morning'
+                  ? 'Batas skip sesi Pagi, 00.00 WIB (H-1)'
+                  : 'Batas skip sesi Sore, 12.00 WIB'}
+              </span>
               {date !== todayRef && (
-                <>
-                  {', '}
-                  <button
-                    type="button"
-                    onClick={() => handleDateChange(todayRef)}
-                    className="manifest-today-link"
-                  >
-                    Hari ini
-                  </button>
-                </>
+                <button
+                  type="button"
+                  onClick={() => handleDateChange(todayRef)}
+                  className="manifest-today-link"
+                >
+                  Kembali ke hari ini
+                </button>
               )}
-            </>
+            </span>
           }
         >
           Daftar Masak
         </AdminHeader>
 
-        {/* Level 1: Shift Context Controls (unified date pill + binary session toggle) */}
+        {/* Level 1: Shift Context Controls */}
         <div className="manifest-controls" role="region" aria-label="Tanggal dan sesi masak">
           <div className="manifest-date-bar">
             <button
@@ -385,7 +412,7 @@ export function ManifestPage({
             <label className="hitl-date manifest-date-trigger">
               <span className="sm:hidden">{formatCompactDate(date)}</span>
               <span className="hidden sm:inline">{formatShortDate(date)}</span>
-              <IconChevronDown className="w-3.5 h-3.5 text-[#73554a] shrink-0" />
+              <IconChevronDown className="w-3.5 h-3.5 text-[#755347] shrink-0" />
               <input
                 id="manifest-date-picker"
                 type="date"
@@ -404,7 +431,12 @@ export function ManifestPage({
             </button>
           </div>
 
-          <div className="manifest-session-tabs" role="tablist" aria-label="Pilih sesi makan">
+          <div
+            className="manifest-session-tabs"
+            role="tablist"
+            aria-label="Pilih sesi makan"
+            onKeyDown={handleSessionKeyDown}
+          >
             {[
               { id: 'morning', label: 'Pagi' },
               { id: 'afternoon', label: 'Sore' },
@@ -414,6 +446,7 @@ export function ManifestPage({
                 type="button"
                 role="tab"
                 aria-selected={session === tab.id}
+                tabIndex={session === tab.id ? 0 : -1}
                 onClick={() => handleSwitchSession(tab.id)}
                 className="manifest-session-tab"
               >
@@ -425,7 +458,7 @@ export function ManifestPage({
       </div>
 
       <div className="manifest-workspace">
-        {/* Level 2: Prep Summary & Allergen Safety */}
+        {/* Level 2: Maroon Summary Hero & Allergen Safety */}
         <div className="manifest-summary-col">
           <section
             className="manifest-hero manifest-enter"
@@ -487,7 +520,10 @@ export function ManifestPage({
               aria-label="Perhatian alergi dan pantangan"
             >
               <div className="manifest-safety-head">
-                <span className="manifest-safety-pill">Perhatian alergi</span>
+                <span className="manifest-safety-pill inline-flex items-center gap-1.5">
+                  <AlertTriangle className="w-4 h-4 shrink-0" strokeWidth={2.4} aria-hidden="true" />
+                  Perhatian alergi
+                </span>
                 <span className="manifest-safety-count">{activeSafetyRows.length} porsi</span>
               </div>
               <ul className="manifest-safety-list">
@@ -499,12 +535,17 @@ export function ManifestPage({
                       className="manifest-safety-item"
                     >
                       <span className="min-w-0">
-                        <strong className="font-semibold">{formatDietarySummary(row)}</strong>
-                        <span className="block text-xs text-white/85 mt-0.5 truncate">
+                        <strong className="font-semibold inline-flex items-center gap-1.5">
+                          {(row.allergens?.length || 0) > 0 && (
+                            <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#ffcf7d]" strokeWidth={2.5} aria-hidden="true" />
+                          )}
+                          <span>{formatDietarySummary(row)}</span>
+                        </strong>
+                        <span className="block text-xs text-white/90 mt-0.5 truncate">
                           {row.full_name}, {row.room_detail}
                         </span>
                       </span>
-                      <IconChevronRight className="w-4 h-4 shrink-0 text-white/85" />
+                      <IconChevronRight className="w-4 h-4 shrink-0 text-white/90" />
                     </button>
                   </li>
                 ))}
@@ -513,7 +554,7 @@ export function ManifestPage({
           )}
         </div>
 
-        {/* Level 3 & Level 4: Unified Packing List + Action Pair */}
+        {/* Level 3 & 4: Highgrown KDS Table (desktop) + Packing List (mobile) + Closeout */}
         <div className="manifest-list-col manifest-enter">
           {buildingStats.length > 1 && (
             <div className="manifest-cluster-strip" role="group" aria-label="Filter gedung">
@@ -546,10 +587,13 @@ export function ManifestPage({
               </h2>
               <span className="manifest-section-meta panel-meta">
                 {!sessionCompleted && scheduledRows.length > 0 && <span>{activeMeta}</span>}
-                {clusterFilter !== 'ALL' && (
+                {(clusterFilter !== 'ALL' || query.trim()) && (
                   <button
                     type="button"
-                    onClick={() => setClusterFilter('ALL')}
+                    onClick={() => {
+                      setClusterFilter('ALL');
+                      setQuery('');
+                    }}
                     className="manifest-reset-link"
                   >
                     Tampilkan semua
@@ -558,18 +602,22 @@ export function ManifestPage({
               </span>
             </div>
 
-            {showSearch && (
-              <div>
+            {scheduledRows.length > 0 && (
+              <div className={showMobileSearch ? 'relative' : 'relative hidden md:block'}>
                 <label htmlFor="manifest-search" className="sr-only">
                   Cari nama, kamar, atau alergi
                 </label>
+                <Search
+                  className="w-4 h-4 text-[#755347] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
                 <input
                   id="manifest-search"
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Cari nama, kamar, atau alergi"
-                  className="manifest-search"
+                  placeholder="Cari nama, kamar, atau alergi..."
+                  className="manifest-search pl-10"
                 />
               </div>
             )}
@@ -578,7 +626,7 @@ export function ManifestPage({
               <div className="surface-card manifest-state-card">
                 <h3>Sesi {sessionLabel} selesai</h3>
                 <p>
-                  Semua {deliveredRows.length} porsi telah ditandai terkirim. Buka daftar di bawah
+                  Semua {deliveredRows.length} porsi telah diselesaikan. Buka daftar di bawah
                   jika perlu koreksi.
                 </p>
               </div>
@@ -608,10 +656,110 @@ export function ManifestPage({
                 )}
               </div>
             ) : (
-              <ul className="surface-card manifest-list-card manifest-rows">
-                {visibleScheduled.map((row) => {
-                  const dietText = formatDietarySummary(row);
-                  return (
+              <>
+                {/* Desktop: Clean Highgrown-style KDS Table + Integrated Action Footer */}
+                <div className="hidden md:block surface-card overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="manifest-kds-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Pelanggan</th>
+                          <th scope="col">Asrama</th>
+                          <th scope="col">Catatan &amp; Alergi</th>
+                          <th scope="col" className="text-right w-14"><span className="sr-only">Ubah status</span></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {visibleScheduled.map((row) => {
+                          const hasAllergen = (row.allergens?.length || 0) > 0;
+                          return (
+                            <tr
+                              key={row.id}
+                              data-allergen={hasAllergen ? 'true' : undefined}
+                              onClick={() => openRowSheet(row.id)}
+                              className="manifest-kds-row group"
+                            >
+                              <td>
+                                <div className="flex items-center gap-3 min-w-0">
+                                  <Avatar name={row.full_name} size="sm" />
+                                  <span className="font-medium text-[#361413] truncate">
+                                    {row.full_name}
+                                  </span>
+                                </div>
+                              </td>
+                              <td className="tabular-nums text-[#563127] whitespace-nowrap">
+                                {row.room_detail}
+                              </td>
+                              <td>
+                                {hasSpecialNote(row) ? (
+                                  <DietaryBadges
+                                    allergens={row.allergens}
+                                    dietaryNotes={row.dietary_notes}
+                                  />
+                                ) : (
+                                  <span className="text-xs text-[#b5a396]">—</span>
+                                )}
+                              </td>
+                              <td className="text-right whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  aria-label={`Ubah status ${row.full_name}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openRowSheet(row.id);
+                                  }}
+                                  className="inline-flex items-center justify-center w-8 h-8 rounded-full text-[#8c786d] group-hover:text-[#361413] group-hover:bg-[#f4eee5] transition-colors"
+                                >
+                                  <IconChevronRight className="w-4 h-4" />
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="border-t border-[#efe9e0] bg-[#faf7f2] px-4 py-3 flex items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={handleCopyManifest}
+                      className="inline-flex items-center gap-1.5 min-h-[38px] px-2.5 rounded-[10px] text-xs font-semibold text-[#6d594e] hover:text-[#361413] hover:bg-[#f0e9df] transition-colors"
+                    >
+                      <IconCopy className="w-3.5 h-3.5 shrink-0" />
+                      <span>{copied ? 'Teks tersalin' : 'Salin daftar'}</span>
+                    </button>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <a
+                        href={shareWaHref}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn-dark-pill no-underline text-xs min-h-[40px] px-4"
+                      >
+                        <IconWhatsApp className="w-4 h-4 shrink-0" />
+                        <span>Kirim ke WA</span>
+                      </a>
+                      <button
+                        type="button"
+                        disabled={finalizing || scheduledRows.length === 0}
+                        onClick={() => setConfirmOpen(true)}
+                        className="btn-primary-blue text-xs min-h-[40px] px-4"
+                      >
+                        <IconCheckCircle className="w-4 h-4 shrink-0" />
+                        <span>
+                          {finalizing
+                            ? 'Memproses...'
+                            : sessionCompleted
+                              ? 'Sesi Selesai'
+                              : 'Selesaikan Sesi'}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Mobile: Wet-hand Friendly Hairline Packing Cards */}
+                <ul className="md:hidden surface-card manifest-list-card manifest-rows">
+                  {visibleScheduled.map((row) => (
                     <li key={row.id}>
                       <button
                         type="button"
@@ -622,25 +770,24 @@ export function ManifestPage({
                           <Avatar name={row.full_name} size="md" />
                           <span className="manifest-row-text">
                             <span className="block manifest-row-name">{row.full_name}</span>
-                            <span className="block manifest-row-sub">
-                              {row.room_detail}
-                              {dietText && (
-                                <>
-                                  {', '}
-                                  <span className="manifest-row-diet">{dietText}</span>
-                                </>
-                              )}
-                            </span>
+                            <span className="block manifest-row-sub">{row.room_detail}</span>
+                            {hasSpecialNote(row) && (
+                              <DietaryBadges
+                                allergens={row.allergens}
+                                dietaryNotes={row.dietary_notes}
+                                className="mt-1.5"
+                              />
+                            )}
                           </span>
                         </span>
                         <span className="manifest-row-right">
-                          <IconChevronRight className="w-4 h-4 text-[#8392A5]" />
+                          <IconChevronRight className="w-4 h-4 text-[#755347]" />
                         </span>
                       </button>
                     </li>
-                  );
-                })}
-              </ul>
+                  ))}
+                </ul>
+              </>
             )}
           </section>
 
@@ -681,7 +828,7 @@ export function ManifestPage({
                           <span className="manifest-row-tag" data-tone="delivered">
                             Terkirim
                           </span>
-                          <IconChevronRight className="w-4 h-4 text-[#8392A5]" />
+                          <IconChevronRight className="w-4 h-4 text-[#755347]" />
                         </span>
                       </button>
                     </li>
@@ -732,7 +879,7 @@ export function ManifestPage({
                           >
                             {STATUS_LABELS[row.status]}
                           </span>
-                          <IconChevronRight className="w-4 h-4 text-[#8392A5]" />
+                          <IconChevronRight className="w-4 h-4 text-[#755347]" />
                         </span>
                       </button>
                     </li>
@@ -742,8 +889,8 @@ export function ManifestPage({
             </section>
           )}
 
-          {/* Level 4: Hand-off & Closeout Action Pair */}
-          <div className="manifest-actions">
+          {/* Level 4: Mobile thumb-friendly hand-off & closeout bar (desktop uses integrated table footer above) */}
+          <div className={visibleScheduled.length > 0 && !sessionCompleted ? 'manifest-actions manifest-actions--mobile-only' : 'manifest-actions'}>
             <div className="manifest-actions-pair">
               <a
                 href={visibleScheduled.length === 0 ? undefined : shareWaHref}
@@ -771,7 +918,7 @@ export function ManifestPage({
                     ? 'Memproses...'
                     : sessionCompleted
                       ? 'Sesi Selesai'
-                      : 'Tandai Terkirim'}
+                      : 'Selesaikan Sesi'}
                 </span>
               </button>
             </div>
@@ -786,7 +933,7 @@ export function ManifestPage({
         </div>
       </div>
 
-      {/* Row Status Override Modal */}
+      {/* Safe Status Override Sheet (W2-4) */}
       <Modal
         open={Boolean(selectedRow)}
         onClose={closeRowSheet}
@@ -797,69 +944,163 @@ export function ManifestPage({
           <div className="space-y-4">
             <div className="manifest-sheet-profile">
               <Avatar name={selectedRow.full_name} size="md" />
-              <div className="min-w-0">
-                <p className="text-[15px] font-semibold text-[#351513] truncate">
+              <div className="min-w-0 space-y-1">
+                <p className="text-[15px] font-semibold text-[#361413]">
                   {selectedRow.full_name}
                 </p>
-                <p className="text-xs text-[#73554a] truncate">{selectedRow.room_detail}</p>
+                <p className="text-xs text-[#755347] tabular-nums">{selectedRow.room_detail}</p>
                 {hasSpecialNote(selectedRow) && (
-                  <p className="text-xs font-semibold text-[#ba1c10] mt-1">
-                    {formatDietarySummary(selectedRow)}
-                  </p>
+                  <DietaryBadges
+                    allergens={selectedRow.allergens}
+                    dietaryNotes={selectedRow.dietary_notes}
+                  />
                 )}
               </div>
             </div>
 
-            <div className="manifest-sheet-options" role="group" aria-label="Pilih status pengantaran">
-              {STATUS_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  disabled={updatingStatus}
-                  aria-pressed={selectedRow.status === opt.value}
-                  onClick={() => handleSelectStatus(opt.value)}
-                  className="manifest-status-option"
-                >
-                  <strong>{opt.label}</strong>
-                  <span>{opt.hint}</span>
-                </button>
-              ))}
+            <div className="manifest-sheet-options" role="radiogroup" aria-label="Pilih status pengantaran">
+              {STATUS_OPTIONS.map((opt) => {
+                const selected = pendingStatus === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="radio"
+                    disabled={updatingStatus}
+                    aria-checked={selected}
+                    data-danger={opt.value === 'CANCELLED' ? 'true' : undefined}
+                    onClick={() => {
+                      setPendingStatus(opt.value);
+                      setStatusError('');
+                    }}
+                    className="manifest-status-option"
+                  >
+                    <strong>{opt.label}</strong>
+                    <span>{opt.hint}</span>
+                  </button>
+                );
+              })}
             </div>
 
+            {statusChanged && (selectedRow.allergens?.length || 0) > 0 && (
+              <div
+                className="rounded-xl border border-[#f5c2be] bg-[#fef2f2] p-3 text-xs text-[#b42318] flex items-start gap-2"
+                role="alert"
+              >
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={2.3} aria-hidden="true" />
+                <span>
+                  Pesanan ini punya alergi (<strong>{selectedRow.allergens.join(', ')}</strong>).
+                  Pastikan dapur sudah diinfokan sebelum menyimpan perubahan status.
+                </span>
+              </div>
+            )}
+
             {selectedRow.source && (
-              <p className="text-xs text-[#73554a] m-0">
+              <p className="text-xs text-[#755347] m-0">
                 Sumber terakhir: {SOURCE_LABELS[selectedRow.source] || selectedRow.source}
               </p>
             )}
 
             {statusError && (
-              <p className="text-xs font-semibold text-[#C42424] m-0" role="alert">
+              <p className="text-xs font-semibold text-[#b42318] m-0" role="alert">
                 {statusError}
               </p>
             )}
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={updatingStatus}
+                onClick={closeRowSheet}
+                className="btn-ghost min-h-[44px]"
+              >
+                Tutup
+              </button>
+              <button
+                type="button"
+                disabled={updatingStatus || !statusChanged}
+                onClick={handleConfirmStatus}
+                className="btn-primary-blue text-sm min-h-[44px]"
+              >
+                {updatingStatus ? 'Menyimpan...' : 'Simpan Status'}
+              </button>
+            </div>
           </div>
         )}
       </Modal>
 
-      {/* Session Finalize Confirmation Modal */}
+      {/* Tactile Kitchen-Receipt Finalize Modal (W2-12) */}
       <Modal
         open={confirmOpen}
         onClose={() => !finalizing && setConfirmOpen(false)}
-        title={`Tandai Sesi ${sessionLabel} Terkirim?`}
-        subtitle={`${formatShortDate(date)}, ${scheduledRows.length} porsi berstatus Dimasak`}
+        title={`Selesaikan Sesi ${sessionLabel}?`}
+        subtitle="Periksa tiket ringkasan sebelum mengubah status massal."
       >
         <div className="space-y-4">
-          <p className="text-sm text-[#56332a]">
-            Semua {scheduledRows.length} porsi pada sesi ini akan diubah menjadi{' '}
-            <strong>Terkirim</strong> dan langganan yang kuotanya habis otomatis ditandai selesai.
-            Aksi ini tidak bisa dibatalkan sekaligus.
-          </p>
+          {(isWrongDate || isBeforeAfternoonCutoff) && (
+            <div
+              className={`rounded-xl border p-3 text-xs flex items-start gap-2 ${
+                isWrongDate
+                  ? 'border-[#f5c2be] bg-[#fef2f2] text-[#b42318]'
+                  : 'border-[#ebd4b9] bg-[#fef6e4] text-[#8a4b08]'
+              }`}
+              role="alert"
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={2.3} aria-hidden="true" />
+              <span>
+                {isWrongDate
+                  ? `Perhatian: tanggal yang dipilih (${formatShortDate(date)}) bukan hari ini!`
+                  : 'Batas skip sesi Sore (12.00 WIB) belum lewat. Pastikan semua perubahan sudah masuk.'}
+              </span>
+            </div>
+          )}
+
+          <div className="rounded-2xl border border-[#e8ddd0] bg-[#faf6f0] overflow-hidden">
+            <div className="flex items-center justify-between gap-2 px-4 py-3">
+              <span className="text-xs font-bold uppercase tracking-[0.06em] text-[#755347]">
+                Tiket Sesi {sessionLabel}
+              </span>
+              <span className="text-xs font-semibold text-[#361413] tabular-nums">
+                {formatShortDate(date)}
+              </span>
+            </div>
+            <div className="border-t border-dashed border-[#d8c4b0]" />
+            <div className="grid grid-cols-3 divide-x divide-[#e8ddd0] bg-white">
+              <div className="p-3 text-center">
+                <span className="block text-[11px] font-semibold text-[#755347]">Dimasak</span>
+                <span className="kpi-serif block text-2xl font-bold text-[#361413] mt-0.5">
+                  {scheduledRows.length}
+                </span>
+              </div>
+              <div className="p-3 text-center">
+                <span className="block text-[11px] font-semibold text-[#755347]">Skip</span>
+                <span className="kpi-serif block text-2xl font-bold text-[#8a4b08] mt-0.5">
+                  {skippedRows.length}
+                </span>
+              </div>
+              <div className="p-3 text-center">
+                <span className="block text-[11px] font-semibold text-[#755347]">Alergi</span>
+                <span
+                  className={`kpi-serif block text-2xl font-bold mt-0.5 ${
+                    allergenOrderCount > 0 ? 'text-[#b42318]' : 'text-[#361413]'
+                  }`}
+                >
+                  {allergenOrderCount}
+                </span>
+              </div>
+            </div>
+            <div className="border-t border-dashed border-[#d8c4b0] px-4 py-2.5 text-xs text-[#563127]">
+              Semua <strong>{scheduledRows.length} porsi</strong> akan ditandai <strong>Terkirim</strong>.
+              Langganan dengan sisa 0 porsi otomatis ditutup.
+            </div>
+          </div>
+
           <div className="flex justify-end gap-2">
             <button
               type="button"
               disabled={finalizing}
               onClick={() => setConfirmOpen(false)}
-              className="btn-ghost"
+              className="btn-ghost min-h-[44px]"
             >
               Batal
             </button>
@@ -867,9 +1108,9 @@ export function ManifestPage({
               type="button"
               disabled={finalizing}
               onClick={handleFinalize}
-              className="btn-primary-blue text-sm"
+              className="btn-primary-blue text-sm min-h-[44px]"
             >
-              {finalizing ? 'Memfinalisasi...' : 'Ya, Tandai Terkirim'}
+              {finalizing ? 'Memproses...' : 'Ya, Selesaikan Sesi'}
             </button>
           </div>
         </div>

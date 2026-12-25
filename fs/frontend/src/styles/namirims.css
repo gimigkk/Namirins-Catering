@@ -24,6 +24,8 @@
   --surface-subtle: #faecdc;
   --border: #ebd4b9;
   --border-strong: #d8b58c;
+  --border-hairline: #e8ddd0;
+  --border-control: #8c6a5c;
   --ink: #361413;
   --ink-secondary: #563127;
   --ink-muted: #755347;
@@ -34,13 +36,21 @@
   --dark-hover: #63131a;
   --lime: #ffbf50;
   --lime-hover: #ffcf7d;
-  --shadow-card: 0 4px 14px #6423080a;
+  --terracotta: #c25236;
+  --terracotta-soft: #fdf1ec;
+  --sage: #2f6849;
+  --sage-soft: #eef7f1;
+  --crimson: #b42318;
+  --crimson-soft: #fef2f2;
+  --amber-soft: #fef6e4;
+  --amber-ink: #8a4b08;
+  --shadow-card: 0 1px 2px rgba(54, 20, 19, 0.04), 0 4px 12px rgba(54, 20, 19, 0.03);
   --shadow-float: 0 10px 28px #42130826;
   --maroon: linear-gradient(125deg, #7e1521f7, #370c10ec), url(/kawung.svg);
   font-family: var(--font-sans);
 }
 .app-layout.admin-ui {
-  --bg-canvas: #eae8e5;
+  --bg-canvas: #f7f3ec;
 }
 body {
   background: linear-gradient(#fff5e8ed, #fff6ebfa), url(/kawung.svg);
@@ -52,22 +62,72 @@ body {
 }
 :is(h1, h2, h3, .meal-total, .manifest-hero-total) {
   font-family: var(--display);
+  font-variation-settings: 'WONK' 0;
   letter-spacing: -0.03em;
+}
+/* Admin operational UI: Fraunces reserved strictly for page h1 + signature hero totals; everything else uses crisp tight sans like Autumn/Miron/Highgrown. */
+.admin-ui :is(h2, h3) {
+  font-family: var(--font-sans);
+  letter-spacing: -0.02em;
+}
+.kpi-serif {
+  font-family: var(--display);
+  font-variation-settings: 'WONK' 0;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+.kpi-num {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
 }
 :focus-visible,
 .admin-ui :is(button, a):focus-visible {
-  outline: 3px solid #d77b15;
-  outline-offset: 3px;
+  outline: 2px solid #821422;
+  outline-offset: 2px;
 }
 body .surface-card,
 .modal-panel {
   background-color: var(--surface);
-  border: 0;
-  box-shadow: var(--shadow-card);
+  border: 1px solid rgba(54, 20, 19, 0.07);
+  box-shadow: 0 1px 2px rgba(54, 20, 19, 0.025);
 }
 body :is(input, select, textarea):not([type='checkbox'], [type='radio']) {
-  background-color: #fffdf8;
-  border-color: var(--border-strong);
+  background-color: #ffffff;
+  border-color: #e2dbd1;
+}
+body :is(input, select, textarea):not([type='checkbox'], [type='radio']):hover:not(:disabled) {
+  border-color: #c4b6a6;
+}
+.admin-ui :is(input, select, textarea):not([type='checkbox'], [type='radio']):focus-visible {
+  border-color: #821422;
+  outline: 2px solid rgba(130, 20, 34, 0.2);
+  outline-offset: 0;
+}
+.badge-allergen {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 4px;
+  background-color: #fae9e7;
+  padding: 2px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #9e1c14;
+  white-space: nowrap;
+}
+.badge-preference {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 4px;
+  background-color: #f4efe8;
+  padding: 2px 6px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: #5c4338;
 }
 body .btn-primary-blue,
 .entry .btn-primary-blue {
@@ -916,18 +976,24 @@ body .btn-primary-blue:hover:not(:disabled) {
   line-height: 1.55;
 }
 .auth-fields [role='alert'] { background: #ffece4; color: #801729; }
-.admin-ui .manifest-sheet-profile { background: #faecdc; }
+.admin-ui .manifest-sheet-profile { background: #faf6f0; border: 1px solid #e8ddd0; }
 .admin-ui .manifest-sheet-profile .truncate { white-space: normal; }
-.admin-ui .manifest-status-option { border-color: #e0cab5; }
-.admin-ui .manifest-status-option strong { color: #351513; }
-.admin-ui .manifest-status-option span { color: #705246; line-height: 1.45; }
-.admin-ui .manifest-status-option:hover:not(:disabled) { background: #fff5e8; }
-.admin-ui .manifest-status-option[aria-pressed='true'] {
-  border-color: #861826;
-  background: #fff0dc;
-  box-shadow: inset 0 0 0 1px #861826;
+.admin-ui .manifest-status-option { border-color: #e8ddd0; }
+.admin-ui .manifest-status-option strong { color: #361413; }
+.admin-ui .manifest-status-option span { color: #755347; line-height: 1.45; }
+.admin-ui .manifest-status-option:hover:not(:disabled) { background: #faf6f0; border-color: #c9b6a4; }
+.admin-ui .manifest-status-option:is([aria-pressed='true'], [aria-checked='true']) {
+  border-color: #821422;
+  background: #fdf6ee;
+  box-shadow: inset 0 0 0 1px #821422;
 }
-.admin-ui .manifest-status-option[aria-pressed='true'] strong { color: #791424; }
+.admin-ui .manifest-status-option:is([aria-pressed='true'], [aria-checked='true']) strong { color: #791424; }
+.admin-ui .manifest-status-option[data-danger='true']:is([aria-pressed='true'], [aria-checked='true']) {
+  border-color: #b42318;
+  background: #fef2f2;
+  box-shadow: inset 0 0 0 1px #b42318;
+}
+.admin-ui .manifest-status-option[data-danger='true']:is([aria-pressed='true'], [aria-checked='true']) strong { color: #b42318; }
 @media (min-width: 640px) {
   .admin-ui .home-day-summary {
     margin: 16px -24px 0;
@@ -1028,13 +1094,15 @@ body .btn-primary-blue:hover:not(:disabled) {
   background: transparent;
 }
 
-/* Keep motion confined to drawers and the primary navigation. */
-*:not(:where(.drawer, .drawer *, .desktop-rail, .desktop-rail *, .floating-nav-wrap, .floating-nav-wrap *)),
-*:not(:where(.drawer, .drawer *, .desktop-rail, .desktop-rail *, .floating-nav-wrap, .floating-nav-wrap *))::before,
-*:not(:where(.drawer, .drawer *, .desktop-rail, .desktop-rail *, .floating-nav-wrap, .floating-nav-wrap *))::after {
-  animation: none !important;
-  transition: none !important;
-  scroll-behavior: auto !important;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Public student portal & auth micro-feedback (admin dashboard untouched) */

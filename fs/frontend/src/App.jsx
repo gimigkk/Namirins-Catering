@@ -1186,8 +1186,10 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
               clearPaymentLink={clearPaymentLink}
               paymentsUnavailable={paymentsUnavailable}
               customers={customers}
+              deliveries={manifestDeliveries}
               pendingSubs={pendingSubs}
               isPreviewMode={isPreviewMode}
+              sseStatus={sseStatus}
               uiState={uiState}
               onRetryLoad={hydrateFromBackend}
               onAddCustomer={handleAddCustomer}
@@ -1228,7 +1230,7 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
           <button
             type="button"
             onClick={() => setToast(null)}
-            className="text-xs font-extrabold text-[#FCE130] shrink-0 px-2 py-1 rounded-lg hover:bg-white/10"
+            className="text-xs font-extrabold text-[#FCE130] shrink-0 min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg hover:bg-white/10 inline-flex items-center justify-center"
           >
             Tutup
           </button>

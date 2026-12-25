@@ -99,7 +99,12 @@ function DrawerHost({ id, open, clear, onClose, children, className, onCancel, v
         { transform: 'none', borderRadius: '24px' },
       ], { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
     }
-    return () => node.close();
+    return () => {
+      node.close();
+      if (opener && typeof opener.focus === 'function' && document.contains(opener)) {
+        opener.focus({ preventScroll: true });
+      }
+    };
   }, []);
 
   useLayoutEffect(() => {

@@ -15,7 +15,7 @@ const NAV_ITEMS = [
   { id: 'queue', label: 'Antrean', icon: IconNavQueue },
   { id: 'manifest', label: 'Daftar Masak', mobileLabel: 'Masak', icon: IconNavManifest },
   { id: 'customers', label: 'Pelanggan', icon: IconNavCustomers },
-  { id: 'settings', label: 'Konfigurasi', icon: IconNavSettings },
+  { id: 'settings', label: 'Pengaturan', icon: IconNavSettings },
 ];
 
 function hasHorizontalScrollAncestor(el, boundary) {
@@ -214,7 +214,7 @@ export function AppShell({
           <Icon className="w-[22px] h-[22px]" />
           {item.id === 'queue' && pendingCount > 0 && (
             <span
-              className="absolute -top-2 -right-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#C42424] text-white text-[9px] font-extrabold inline-flex items-center justify-center"
+              className="absolute -top-2 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-[#B42318] text-white text-[11px] font-extrabold leading-none inline-flex items-center justify-center tabular-nums"
               aria-label={`${pendingCount} antrean menunggu`}
             >
               {pendingCount}

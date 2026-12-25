@@ -103,9 +103,9 @@ export function HomePage({
     const el = stampRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return undefined;
     const update = () => {
-      const rect = el.getBoundingClientRect();
-      const w = Number(rect.width.toFixed(2));
-      const h = Number(rect.height.toFixed(2));
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      if (!w || !h) return;
       setStampSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
     };
     update();
@@ -392,7 +392,7 @@ export function HomePage({
                     d={stampPath}
                     fill="none"
                     stroke="#821422"
-                    strokeWidth={2}
+                    strokeWidth={2.5}
                     strokeLinejoin="miter"
                     shapeRendering="geometricPrecision"
                   />

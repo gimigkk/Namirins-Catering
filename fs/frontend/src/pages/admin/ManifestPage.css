@@ -53,7 +53,10 @@
 }
 
 .manifest-today-link {
-  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 2px;
   border: 0;
   background: transparent;
   color: var(--blue);
@@ -280,9 +283,12 @@
 }
 
 .manifest-reset-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   border: 0;
   background: transparent;
-  padding: 0;
+  padding: 0 4px;
   color: var(--blue);
   font-size: 12px;
   font-weight: 600;
@@ -298,12 +304,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  min-height: 36px;
+  min-height: 44px;
   padding: 4px;
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: #73554a;
+  color: #755347;
   text-align: left;
   transition: color 140ms ease;
 }
@@ -312,21 +318,67 @@
   color: #351513;
 }
 
-/* Auto Search (>= 12 rows only) */
+/* Auto Search */
 .manifest-search {
   width: 100%;
   min-height: 44px;
-  padding: 0 14px;
-  border-radius: 14px;
-  border: 1px solid var(--border);
+  padding-right: 14px;
+  border-radius: 10px;
+  border: 1px solid #e3dcd3;
   background: #ffffff;
   font-size: 13.5px;
-  color: #351513;
-  box-shadow: var(--shadow-card);
+  color: #241715;
 }
 
 .manifest-search::placeholder {
-  color: #6b778c;
+  color: #755347;
+}
+
+/* Desktop Highgrown KDS Table */
+.manifest-kds-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13.5px;
+}
+
+.manifest-kds-table thead th {
+  padding: 10px 16px;
+  border-bottom: 1px solid #ece6dd;
+  background: transparent;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #826a5e;
+  white-space: nowrap;
+}
+
+.manifest-kds-row {
+  cursor: pointer;
+  border-bottom: 1px solid #f2ede5;
+  transition: background-color 120ms ease;
+}
+
+.manifest-kds-row:last-child {
+  border-bottom: 0;
+}
+
+.manifest-kds-row:hover {
+  background: #faf6f0;
+}
+
+.manifest-kds-row[data-allergen="true"] {
+  background: #fdf6f5;
+}
+
+.manifest-kds-row[data-allergen="true"]:hover {
+  background: #f9eeec;
+}
+
+.manifest-kds-row td {
+  padding: 12px 16px;
+  vertical-align: middle;
 }
 
 /* ONE Unified List Card (flat list, no location subheaders) */
@@ -342,13 +394,14 @@
 
 .manifest-row-btn {
   width: 100%;
+  min-height: 60px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 13px 18px;
+  padding: 13px 16px;
   border: 0;
-  border-bottom: 1px solid #f0f3f7;
+  border-bottom: 1px solid #f0e6da;
   background: transparent;
   text-align: left;
   transition: background-color 120ms ease;
@@ -433,7 +486,8 @@
   gap: 12px;
   padding: 12px 14px;
   border-radius: 16px;
-  background: #f5f7fa;
+  border: 1px solid #e8ddd0;
+  background: #faf6f0;
 }
 
 .manifest-sheet-options {
@@ -446,38 +500,53 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
+  gap: 3px;
+  min-height: 68px;
   padding: 12px 14px;
   border-radius: 14px;
-  border: 1.5px solid #e5e7ec;
+  border: 1.5px solid #e8ddd0;
   background: #ffffff;
   text-align: left;
   transition: background-color 140ms ease, border-color 140ms ease;
 }
 
 .manifest-status-option:hover:not(:disabled) {
-  background: #f7f9fc;
+  background: #faf6f0;
+  border-color: #c9b6a4;
 }
 
+.manifest-status-option[aria-checked="true"],
 .manifest-status-option[aria-pressed="true"] {
-  border-color: var(--blue);
-  background: #f0f6ff;
+  border-color: #821422;
+  background: #fdf6ee;
+  box-shadow: inset 0 0 0 1px #821422;
+}
+
+.manifest-status-option[data-danger="true"][aria-checked="true"] {
+  border-color: #b42318;
+  background: #fef2f2;
+  box-shadow: inset 0 0 0 1px #b42318;
 }
 
 .manifest-status-option strong {
   font-size: 14px;
-  font-weight: 600;
-  color: #351513;
+  font-weight: 700;
+  color: #361413;
 }
 
+.manifest-status-option[aria-checked="true"] strong,
 .manifest-status-option[aria-pressed="true"] strong {
   color: #791424;
 }
 
+.manifest-status-option[data-danger="true"][aria-checked="true"] strong {
+  color: #b42318;
+}
+
 .manifest-status-option span {
-  font-size: 11.5px;
-  color: #73554a;
-  line-height: 1.3;
+  font-size: 12px;
+  color: #755347;
+  line-height: 1.35;
 }
 
 /* Empty & Completed States */
@@ -509,6 +578,12 @@
   display: grid;
   gap: 4px;
   padding-top: 2px;
+}
+
+@media (min-width: 768px) {
+  .manifest-actions--mobile-only {
+    display: none;
+  }
 }
 
 .manifest-actions-pair {
@@ -595,8 +670,8 @@
   }
 
   .manifest-workspace {
-    grid-template-columns: minmax(290px, 2fr) minmax(0, 3fr);
-    gap: clamp(20px, 2.2vw, 32px);
+    grid-template-columns: minmax(260px, 1.7fr) minmax(0, 3.3fr);
+    gap: clamp(18px, 2vw, 28px);
   }
 
   .manifest-summary-col {
