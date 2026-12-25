@@ -7,9 +7,10 @@ import bcrypt from 'bcrypt';
 import { createAeClient } from '../src/services/ae-client.js';
 import { UNUSABLE_HASH } from '../src/services/passwords.js';
 import { runNextForecast, scheduleForecast } from '../src/services/analytics-forecast.js';
+import { startAnalyticsWorkers } from '../src/services/analytics-workers.js';
 import { todayWib } from '../src/services/wib.js';
 import {
-  addDays, assertErrorEnvelope, createDatabase, deliveriesOf, makeAdmin, makeDelivery, makePackage, makeSubscription, makeUser, nextPhone, startApp,
+  addDays, assertErrorEnvelope, createDatabase, deliveriesOf, makeAdmin, makeDelivery, makePackage, makeSubscription, makeUser, nextPhone, startApp, within,
 } from '../test-support/harness.js';
 
 const { db } = await createDatabase({ after });
@@ -85,6 +86,20 @@ test('warnings follow the customer the admin linked, and the link survives the n
   }
 });
 
+test('a manual link also wins over a registered chat number, and only students count as customers', async () => {
+  const [sender, { customer: buyer }] = [await makeUser(db), await student([3])];
+  const chat = newChat(sender.phone); // someone orders from a relative's phone
+  await ingest(chat, (await say(chat, 'halo')).turn_id, { action: 'CLARIFY' });
+  assert.equal((await draftOf(chat)).customer_id, sender.id);
+  assert.equal((await post(`/api/v1/admin/hitl/${(await draftOf(chat)).id}/link-customer`, { full_name: 'X', phone: buyer.phone })).status, 200);
+  await ingest(chat, (await say(chat, 'jadi ya')).turn_id, { action: 'CLARIFY' });
+  assert.equal((await draftOf(chat)).customer_id, buyer.id);
+
+  const staff = newChat((await makeAdmin(db)).phone);
+  await ingest(staff, (await say(staff, 'halo')).turn_id, { action: 'CLARIFY' });
+  assert.equal((await draftOf(staff)).customer_id, null, 'an admin account is not a customer');
+});
+
 test('linking never creates a customer whose number cannot log in', async () => {
   const chat = newChat(`${nextPhone()}@lid`);
   await ingest(chat, (await say(chat, 'halo')).turn_id, { action: 'CLARIFY' });
@@ -103,6 +118,21 @@ test('a forecast interrupted by a deploy is queued again, even after its deadlin
   assert.deepEqual(await job(), { status: 'QUEUED', error_code: null, lease_until: null, due: true }, 'no forecast for the rest of the two weeks');
   await runNextForecast(db, { worker: async () => { throw new Error('DS_UNAVAILABLE'); }, clock: () => late });
   assert.equal((await job()).status, 'FAILED', 'a real failure after the deadline still ends the job');
+});
+
+test('stopping the server hands a running forecast to the next process', async (t) => {
+  const { db: own } = await createDatabase(t);
+  let started;
+  const running = new Promise((resolve) => { started = resolve; });
+  const model = (_command, _payload, { signal }) => new Promise((_, reject) => {
+    signal.addEventListener('abort', () => reject(new Error('DS_UNAVAILABLE')));
+    started();
+  });
+  const workers = startAnalyticsWorkers(own, { error() {} }, model);
+  await within(running, 'the forecast never started');
+  await workers.stop();
+  const { rows } = await own.query('SELECT status, error_code FROM ds_forecast_jobs');
+  assert.deepEqual(rows, [{ status: 'QUEUED', error_code: null }]);
 });
 
 test('every way to create an account uses the same hash cost, so login time does not reveal who is who', async () => {

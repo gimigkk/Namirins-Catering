@@ -2,12 +2,12 @@ import { reconcileAnalytics, refreshNextSnapshot } from './analytics-snapshots.j
 import { evaluateDueForecasts, runDs, runNextForecast, scheduleForecast } from './analytics-forecast.js';
 import { todayWib } from './wib.js';
 
-export function startAnalyticsWorkers(db, logger = console) {
+export function startAnalyticsWorkers(db, logger = console, run = runDs) {
   let stopped = false;
   let observedSchedule = null;
   // A model run may take two minutes. Shutdown ends it and the job is retried after the restart.
   const shutdown = new globalThis.AbortController();
-  const worker = (command, payload) => runDs(command, payload, { signal: shutdown.signal });
+  const worker = (command, payload) => run(command, payload, { signal: shutdown.signal });
   function loop(work) {
     let timer;
     let active = Promise.resolve();

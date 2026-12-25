@@ -37,9 +37,10 @@ def rig(monkeypatch):
 
     async def queue(chat_key, jid, response, **options):
         Rig.queued.append((chat_key, jid, response["turn_id"]))
+        Rig.roles.append(options["sender_role"])
         return {"queued": True}
 
-    Rig.persisted, Rig.queued = [], []
+    Rig.persisted, Rig.queued, Rig.roles = [], [], []
     monkeypatch.setattr(M.fs_client, "persist_turn", persist)
     monkeypatch.setattr(M.living_buffer, "on_turn_persisted", queue)
     monkeypatch.setattr(M.waha_client, "dry_run", True)
@@ -196,7 +197,7 @@ def test_message_reaches_fs_api_with_role_text_and_media(rig, payload, role, bod
     assert rig.message(timestamp=stamp, **payload).json() == {"status": "ok", "chat_key": CHAT, "queued": True}
     assert rig.persisted == [{"wamid": "wamid-1", "chat_key": CHAT, "wa_chat_id": JID, "sender_role": role, "body": body,
                               "media_mime": mime, "sent_at": datetime.fromtimestamp(stamp, WIB).isoformat()}]
-    assert rig.queued == [(CHAT, JID, 7)]
+    assert rig.queued == [(CHAT, JID, 7)] and rig.roles == [role]
 
 
 @pytest.mark.parametrize("me, frm, to, chat", [
