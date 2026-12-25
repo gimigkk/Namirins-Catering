@@ -8,6 +8,13 @@ import { DietaryBadges } from '../../components/DietaryBadges.jsx';
 import { Modal } from '../../components/Modal.jsx';
 import { Panel } from '../../components/Panel.jsx';
 import { SegmentedControl } from '../../components/SegmentedControl.jsx';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../../components/Select.jsx';
 import { IconPencil, IconPlus, IconWhatsApp } from '../../components/Icons.jsx';
 import { DietaryEditor } from '../../components/DietaryEditor.jsx';
 import { DORM_BUILDINGS, formatWibDateTime } from '../../lib/wib.js';
@@ -907,21 +914,21 @@ export function CustomersAnalyticsPage({
               <label htmlFor="new-cust-cluster" className="block text-xs font-bold text-[#563127] mb-1">
                 Gedung / Klaster
               </label>
-              <select
-                id="new-cust-cluster"
-                value={dormCluster}
-                onChange={(e) => setDormCluster(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#d6d6d6] text-sm bg-white"
-              >
-                {!DORM_BUILDINGS.includes(dormCluster) && dormCluster && (
-                  <option value={dormCluster}>{dormCluster}</option>
-                )}
-                {DORM_BUILDINGS.map((b) => (
-                  <option key={b} value={b}>
-                    {b}
-                  </option>
-                ))}
-              </select>
+              <Select value={dormCluster || undefined} onValueChange={setDormCluster}>
+                <SelectTrigger id="new-cust-cluster">
+                  <SelectValue placeholder="Pilih gedung / klaster" />
+                </SelectTrigger>
+                <SelectContent>
+                  {!DORM_BUILDINGS.includes(dormCluster) && dormCluster && (
+                    <SelectItem value={dormCluster}>{dormCluster}</SelectItem>
+                  )}
+                  {DORM_BUILDINGS.map((b) => (
+                    <SelectItem key={b} value={b}>
+                      {b}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div>
               <label htmlFor="new-cust-room" className="block text-xs font-bold text-[#563127] mb-1">

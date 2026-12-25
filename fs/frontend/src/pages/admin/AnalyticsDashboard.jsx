@@ -14,6 +14,15 @@ import { api, extractApiError } from '../../lib/api.js';
 import { Modal } from '../../components/Modal.jsx';
 import { Panel } from '../../components/Panel.jsx';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../../components/Select.jsx';
+
+const LATEST_EDITION = '__latest__';
+import {
   buildForecastRows,
   CANONICAL_DORMS,
   describeAccuracy,
@@ -431,31 +440,34 @@ function ForecastPanel({ isPreviewMode = false }) {
             />
 
             <div className="pred-controls-pair">
-              <select
-                aria-label="Periode perkiraan"
-                className="pred-select truncate"
-                value={selection}
-                onChange={(e) => setSelection(e.target.value)}
+              <Select
+                value={selection || LATEST_EDITION}
+                onValueChange={(v) => setSelection(v === LATEST_EDITION ? '' : v)}
               >
-                <option value="">Perkiraan terbaru</option>
-                {history.data?.editions?.map((e) => (
-                  <option value={e.id} key={e.id}>
-                    {formatShortDate(e.cycle_start)} – {formatShortDate(e.cycle_end)} · {sourceMeta(e.source).shortLabel}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger size="sm" aria-label="Periode perkiraan">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={LATEST_EDITION}>Perkiraan terbaru</SelectItem>
+                  {history.data?.editions?.map((e) => (
+                    <SelectItem value={String(e.id)} key={e.id}>
+                      {formatShortDate(e.cycle_start)} – {formatShortDate(e.cycle_end)} · {sourceMeta(e.source).shortLabel}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-              <select
-                aria-label="Lokasi perkiraan"
-                className="pred-select"
-                value={dorm}
-                onChange={(e) => setDorm(e.target.value)}
-              >
-                <option value="all">Semua lokasi</option>
-                {CANONICAL_DORMS.map((v) => (
-                  <option value={v} key={v}>{v}</option>
-                ))}
-              </select>
+              <Select value={dorm} onValueChange={setDorm}>
+                <SelectTrigger size="sm" aria-label="Lokasi perkiraan">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Semua lokasi</SelectItem>
+                  {CANONICAL_DORMS.map((v) => (
+                    <SelectItem value={v} key={v}>{v}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
         }
@@ -873,44 +885,45 @@ function SkipPanel({ isPreviewMode = false }) {
         </div>
 
         <div className="pred-skip-filters">
-          <select
-            aria-label="Rentang waktu"
-            className="pred-select"
-            value={period}
-            onChange={(e) => setPeriod(e.target.value)}
+          <Select
+            value={data?.source === 'operational' && period === 'all' ? '7' : period}
+            onValueChange={setPeriod}
           >
-            {(period === 'all' || source === 'synthetic' || data?.source === 'synthetic') && (
-              <option value="all">
-                {data?.source === 'operational' ? '7 hari terakhir' : 'Seluruh data contoh'}
-              </option>
-            )}
-            <option value="7">7 hari terakhir</option>
-            <option value="14">14 hari terakhir</option>
-            <option value="30">30 hari terakhir</option>
-            <option value="custom">Pilih tanggal</option>
-          </select>
-          <select
-            aria-label="Lokasi"
-            className="pred-select"
-            value={dorm}
-            onChange={(e) => setDorm(e.target.value)}
-          >
-            {['all', ...CANONICAL_DORMS].map((v) => (
-              <option value={v} key={v}>
-                {v === 'all' ? 'Semua lokasi' : v}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Waktu makan"
-            className="pred-select"
-            value={session}
-            onChange={(e) => setSession(e.target.value)}
-          >
-            <option value="all">Semua waktu</option>
-            <option value="morning">Makan Pagi</option>
-            <option value="afternoon">Makan Sore</option>
-          </select>
+            <SelectTrigger size="sm" aria-label="Rentang waktu">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {(source === 'synthetic' || data?.source === 'synthetic' || (period === 'all' && data?.source !== 'operational')) && (
+                <SelectItem value="all">Seluruh data contoh</SelectItem>
+              )}
+              <SelectItem value="7">7 hari terakhir</SelectItem>
+              <SelectItem value="14">14 hari terakhir</SelectItem>
+              <SelectItem value="30">30 hari terakhir</SelectItem>
+              <SelectItem value="custom">Pilih tanggal</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={dorm} onValueChange={setDorm}>
+            <SelectTrigger size="sm" aria-label="Lokasi">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {['all', ...CANONICAL_DORMS].map((v) => (
+                <SelectItem value={v} key={v}>
+                  {v === 'all' ? 'Semua lokasi' : v}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={session} onValueChange={setSession}>
+            <SelectTrigger size="sm" aria-label="Waktu makan">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Semua waktu</SelectItem>
+              <SelectItem value="morning">Makan Pagi</SelectItem>
+              <SelectItem value="afternoon">Makan Sore</SelectItem>
+            </SelectContent>
+          </Select>
           {period === 'custom' && (
             <>
               <input type="date" aria-label="Tanggal awal" className="pred-select" value={from} onChange={(e) => setFrom(e.target.value)} />

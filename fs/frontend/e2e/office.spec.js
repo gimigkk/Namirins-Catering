@@ -115,7 +115,8 @@ test('forecast and skip charts draw the seeded data and are labelled as simulati
   await expect.poll(() => forecast.locator('.recharts-bar-rectangle path').count(), { message: 'the forecast chart has no bars' }).toBeGreaterThanOrEqual(12);
   const total = forecast.getByText(/^[\d.]+ porsi$/).first();
   const all = await total.textContent();
-  await forecast.getByLabel('Lokasi perkiraan').selectOption('Kost');
+  await forecast.getByLabel('Lokasi perkiraan').click();
+  await page.getByRole('option', { name: 'Kost', exact: true }).click();
   await expect(total).not.toHaveText(all);
   const skips = page.getByRole('region', { name: 'Kebiasaan Libur (Skip) Pelanggan' });
   await skips.getByRole('button', { name: 'Data Contoh (Simulasi)' }).click();

@@ -5,6 +5,13 @@ import { AdminHeader } from './AdminHeader.jsx';
 import { Modal } from '../../components/Modal.jsx';
 import { Panel } from '../../components/Panel.jsx';
 import { SegmentedControl } from '../../components/SegmentedControl.jsx';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../../components/Select.jsx';
 import { IconPencil, IconPlus, IconTrash } from '../../components/Icons.jsx';
 import { nowWibDayKey, nowWibMinutes } from '../../lib/wib.js';
 
@@ -1042,30 +1049,42 @@ export function AgenticSettingsPage({
                     {field.label}
                   </label>
                   <div className="flex items-center gap-1.5">
-                    <select
-                      id={`${field.id}-h`}
-                      aria-label={`${field.label} jam`}
+                    <Select
                       value={hh.padStart(2, '0')}
-                      onChange={(e) => field.setValue(`${e.target.value}:${mm.padStart(2, '0')}`)}
-                      className="flex-1 min-h-[44px] px-2.5 rounded-xl border border-[#d6d6d6] bg-white text-sm font-medium tabular-nums"
+                      onValueChange={(next) => field.setValue(`${next}:${mm.padStart(2, '0')}`)}
                     >
-                      {Array.from({ length: 24 }, (_, h) => {
-                        const v = String(h).padStart(2, '0');
-                        return <option key={v} value={v}>{v}</option>;
-                      })}
-                    </select>
+                      <SelectTrigger
+                        id={`${field.id}-h`}
+                        aria-label={`${field.label} jam`}
+                        className="flex-1 tabular-nums"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Array.from({ length: 24 }, (_, h) => {
+                          const v = String(h).padStart(2, '0');
+                          return <SelectItem key={v} value={v}>{v}</SelectItem>;
+                        })}
+                      </SelectContent>
+                    </Select>
                     <span className="text-sm font-semibold text-[#826f65]" aria-hidden="true">.</span>
-                    <select
-                      id={`${field.id}-m`}
-                      aria-label={`${field.label} menit`}
+                    <Select
                       value={mm.padStart(2, '0')}
-                      onChange={(e) => field.setValue(`${hh.padStart(2, '0')}:${e.target.value}`)}
-                      className="flex-1 min-h-[44px] px-2.5 rounded-xl border border-[#d6d6d6] bg-white text-sm font-medium tabular-nums"
+                      onValueChange={(next) => field.setValue(`${hh.padStart(2, '0')}:${next}`)}
                     >
-                      {minuteOpts.map((m) => (
-                        <option key={m} value={m}>{m}</option>
-                      ))}
-                    </select>
+                      <SelectTrigger
+                        id={`${field.id}-m`}
+                        aria-label={`${field.label} menit`}
+                        className="flex-1 tabular-nums"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {minuteOpts.map((m) => (
+                          <SelectItem key={m} value={m}>{m}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                 </div>
               );

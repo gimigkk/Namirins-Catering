@@ -1,4 +1,11 @@
 import React from 'react';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from './Select.jsx';
 
 export const PRESET_CLUSTERS = ['Asrama IPB', 'Asrama Cifor', 'Kost'];
 export const OTHER_CLUSTER_VALUE = '__OTHER__';
@@ -74,20 +81,21 @@ export function AddressFields({
           <label htmlFor={`${idPrefix}-cluster`} className="block text-xs font-bold text-[#56332a] mb-1">
             Klaster Pengantaran {required ? <span className="text-[#741422]">*</span> : null}
           </label>
-          <select
-            ref={clusterRef}
-            id={`${idPrefix}-cluster`}
+          <Select
             required={required}
-            value={clusterChoice}
-            onChange={(e) => set({ clusterChoice: e.target.value })}
-            className="w-full min-h-[44px] px-3 rounded-xl border border-[#d7b99e] text-sm bg-white"
+            value={clusterChoice || undefined}
+            onValueChange={(next) => set({ clusterChoice: next })}
           >
-            <option value="">Pilih klaster</option>
-            {PRESET_CLUSTERS.map((cluster) => (
-              <option key={cluster} value={cluster}>{cluster}</option>
-            ))}
-            <option value={OTHER_CLUSTER_VALUE}>Lainnya (isi alamat lengkap)</option>
-          </select>
+            <SelectTrigger ref={clusterRef} id={`${idPrefix}-cluster`}>
+              <SelectValue placeholder="Pilih klaster" />
+            </SelectTrigger>
+            <SelectContent>
+              {PRESET_CLUSTERS.map((cluster) => (
+                <SelectItem key={cluster} value={cluster}>{cluster}</SelectItem>
+              ))}
+              <SelectItem value={OTHER_CLUSTER_VALUE}>Lainnya (isi alamat lengkap)</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
         {isOther ? (

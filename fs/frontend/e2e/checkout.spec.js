@@ -55,7 +55,8 @@ test('a student orders a package, gives a custom address, and sends the payment 
   await expect(page.getByAltText('Pratinjau bukti pembayaran')).toBeVisible();
   await expect(send(page), 'a proof without an address cannot be delivered to').toBeDisabled();
 
-  await page.getByLabel('Klaster Pengantaran').selectOption('Lainnya (isi alamat lengkap)');
+  await page.getByLabel('Klaster Pengantaran').click();
+  await page.getByRole('option', { name: 'Lainnya (isi alamat lengkap)', exact: true }).click();
   await page.getByLabel('Nama Area / Tempat').fill('Perumahan Dramaga Asri');
   await expect(send(page)).toBeDisabled();
   await page.getByLabel('Alamat Lengkap').fill('Jl. Melati No. 7, RT 02/RW 05');

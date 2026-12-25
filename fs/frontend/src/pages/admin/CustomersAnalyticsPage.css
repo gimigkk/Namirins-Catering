@@ -427,11 +427,16 @@
   min-width: 0;
 }
 
+.pred-controls-pair .ui-select-trigger,
+.pred-skip-filters .ui-select-trigger {
+  width: 100%;
+}
+
 .pred-select {
   height: 38px;
   min-height: 38px;
   width: 100%;
-  padding: 0 22px 0 10px;
+  padding: 0 10px;
   border-radius: 11px;
   border: 1px solid #d6d6d6;
   background: #ffffff;
@@ -445,12 +450,6 @@
   min-width: 0;
   max-width: 100%;
   transition: border-color 140ms ease;
-}
-
-.pred-select:focus-visible {
-  outline: 2px solid #7b1e2b;
-  outline-offset: 0;
-  border-color: #7b1e2b;
 }
 
 .pred-skip-header {
@@ -485,9 +484,10 @@
     gap: 8px;
   }
 
+  .pred-controls-pair .ui-select-trigger,
+  .pred-skip-filters .ui-select-trigger,
   .pred-select {
     width: auto;
-    padding: 0 26px 0 11px;
   }
 
   .pred-skip-header {

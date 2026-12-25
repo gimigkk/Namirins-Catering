@@ -152,7 +152,8 @@ test.describe('profile and dietary notes', () => {
     const { user } = await customer({ dorm_cluster: 'Asrama IPB', room_detail: 'C1-101' });
     await signIn(user);
     await open(page);
-    await page.getByLabel('Klaster Pengantaran').selectOption('Lainnya (isi alamat lengkap)');
+    await page.getByLabel('Klaster Pengantaran').click();
+    await page.getByRole('option', { name: 'Lainnya (isi alamat lengkap)', exact: true }).click();
     await page.getByLabel('Alamat Lengkap').fill('Jl. Melati No. 7');
     await save(page).click();
     await expect(page.getByLabel('Nama Area / Tempat')).toBeFocused();
