@@ -1,4 +1,14 @@
 import React from 'react';
+import loadEmptyIcon from '../generated/load-empty-128.avif';
+import loadLightIcon from '../generated/load-light-128.avif';
+import loadMediumIcon from '../generated/load-medium-128.avif';
+import loadHighIcon from '../generated/load-high-128.avif';
+import loadPeakIcon from '../generated/load-peak-128.avif';
+import navHomeMask from '../assets/illustrations/nav-home.png';
+import navQueueMask from '../assets/illustrations/nav-queue.png';
+import navManifestMask from '../assets/illustrations/nav-manifest.png';
+import navCustomersMask from '../assets/illustrations/nav-customers.png';
+import navSettingsMask from '../assets/illustrations/nav-settings.png';
 
 // Bespoke inline SVG icon set matching the exact editorial wireframe iconography
 // (R-04: custom kitchen pot/bowl/mug load tiers + functional navigation glyphs)
@@ -195,45 +205,43 @@ export function IconTrash({ className = 'w-4 h-4' }) {
   );
 }
 
-// Kitchen Load Tier Icons (Exact wireframe Screen 1 "Beban dapur" vocabulary)
+// Kitchen Load Tier Icons (custom editorial cookware illustrations for "Beban dapur")
 export function KitchenLoadIcon({ portions, className = 'w-5 h-5' }) {
-  if (!portions || portions <= 0) {
-    return (
-      <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#D6BC8E]" aria-hidden="true" />
-    );
+  let src = loadEmptyIcon;
+  let extra = '';
+  if (portions > 85) src = loadPeakIcon;
+  else if (portions > 65) src = loadHighIcon;
+  else if (portions > 40) {
+    src = loadMediumIcon;
+    extra = 'translate-x-[11.7%]';
   }
-  if (portions <= 40) {
-    // 1-40: Mug / Cup
-    return (
-      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M5 6h11v9a4 4 0 01-4 4H9a4 4 0 01-4-4V6z" />
-        <path d="M16 8h2.5a2.5 2.5 0 010 5H16" />
-      </svg>
-    );
-  }
-  if (portions <= 65) {
-    // 41-65: Steaming Bowl
-    return (
-      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M4 12h16a7 7 0 01-7 7h-2a7 7 0 01-7-7z" />
-        <path d="M8.5 8.5c0-1 .8-1.5.8-2.5M12 8.5c0-1 .8-1.5.8-2.5M15.5 8.5c0-1 .8-1.5.8-2.5" />
-      </svg>
-    );
-  }
-  if (portions <= 85) {
-    // 66-85: Saucepan with long handle
-    return (
-      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M4 9h12v7a3 3 0 01-3 3H7a3 3 0 01-3-3V9z" />
-        <path d="M16 11h5" />
-      </svg>
-    );
-  }
-  // 86+: Large Stockpot with lid & dual handles
+  else if (portions > 0) src = loadLightIcon;
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M6 8h12v9a2.5 2.5 0 01-2.5 2.5h-7A2.5 2.5 0 016 17V8z" />
-      <path d="M4 8h16M9 5.5h6M4 11h2M18 11h2" />
-    </svg>
+    <img
+      src={src}
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+      width={128}
+      height={128}
+      className={`${className} ${extra} object-contain select-none`}
+    />
   );
 }
+
+// Imagen-generated monochrome silhouette icons for primary navigation (tinted via CSS mask-image)
+function NavMaskIcon({ src, className = 'w-[22px] h-[22px]' }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`nav-mask-icon ${className}`}
+      style={{ WebkitMaskImage: `url(${src})`, maskImage: `url(${src})` }}
+    />
+  );
+}
+
+export const IconNavHome = (props) => <NavMaskIcon src={navHomeMask} {...props} />;
+export const IconNavQueue = (props) => <NavMaskIcon src={navQueueMask} {...props} />;
+export const IconNavManifest = (props) => <NavMaskIcon src={navManifestMask} {...props} />;
+export const IconNavCustomers = (props) => <NavMaskIcon src={navCustomersMask} {...props} />;
+export const IconNavSettings = (props) => <NavMaskIcon src={navSettingsMask} {...props} />;

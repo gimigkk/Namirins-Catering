@@ -64,7 +64,11 @@ test('the WhatsApp alert link opens exactly that proof after signing in', async 
   await expect(dialog(page).getByRole('heading', { name: 'Bukti pembayaran' })).toBeVisible();
   await expect(dialog(page)).toContainText(user.full_name);
   await dialog(page).getByRole('button', { name: 'Tutup dialog' }).click();
-  await expect(page).toHaveURL('/admin');
+  await expect(page).toHaveURL('/admin?tab=customers&sub=subscriptions');
+  await expect(orderCard(page, sub)).toBeVisible();
+  await page.reload();
+  await expect(orderCard(page, sub)).toBeVisible();
+  await expect(dialog(page)).toHaveCount(0);
 });
 
 test('a customer is added, found by search and edited; a duplicate number is explained in the form', async ({ page, db, admin, health }) => {

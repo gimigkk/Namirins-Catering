@@ -53,7 +53,7 @@ test('admins: home, queue, review, cooking list, customers, analytics and settin
   await internal('/hitl/ingest', { chat_key: user.phone, wa_chat_id: `${user.phone}@c.us`, last_turn_id: turn.turn_id, mode: 'PASSIVE', model_name: 'e2e-stub', latency_ms: 1,
     decision: { action: 'APPLY_SKIP', target_slots: [{ date, session: 'morning' }], session: 'morning', confidence: 0.9 } });
   await page.goto('/admin');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(admin.full_name.split(' ')[0]);
+  await expect(page.getByRole('region', { name: 'Total porsi disetujui hari ini' })).toContainText('porsi');
   await check(page, 'the admin home page');
   await tab(page, 'Antrean').click();
   await check(page, 'the queue');
@@ -63,6 +63,7 @@ test('admins: home, queue, review, cooking list, customers, analytics and settin
   await page.goto('/admin');
   await tab(page, 'Daftar Masak').click();
   await page.getByLabel('Pilih tanggal daftar masak').fill(date);
+  await page.getByRole('tab', { name: 'Pagi' }).click(); // after noon the page opens on Sore
   await expect(page.getByRole('region', { name: 'Ringkasan sesi Pagi' })).toContainText('porsi');
   await check(page, 'the cooking list');
   await tab(page, 'Pelanggan').click();

@@ -119,7 +119,7 @@ test('an admin signing in on the student page lands in the kitchen portal, and a
   await dialog(page).getByLabel('Kata Sandi').fill(ADMIN.password);
   await dialog(page).getByRole('button', { name: 'Masuk', exact: true }).last().dblclick();
   await expect(page).toHaveURL('/admin');
-  await expect(page.getByRole('heading', { name: /Sri!/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Total porsi disetujui hari ini' })).toBeVisible();
   expect(logins).toBe(1);
 });
 

@@ -27,7 +27,8 @@ test('the home page counts today\'s meals exactly as the database has them', asy
   const summary = page.getByRole('region', { name: 'Total porsi disetujui hari ini' });
   await expect(summary.getByText(`${expected.pagi + expected.sore} porsi`, { exact: true })).toBeVisible();
   await expect(summary.locator('dd')).toHaveText([expected.pagi, expected.sore, expected.skip].map(String));
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(admin.full_name.split(' ')[0]);
+  await page.getByRole('button', { name: 'Menu akun admin' }).click();
+  await expect(page.getByRole('menu')).toContainText(admin.full_name);
   await noHorizontalOverflow(page);
 });
 
