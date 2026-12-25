@@ -1,12 +1,31 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { AlertTriangle, ChevronLeft, Info } from 'lucide-react';
 import { Avatar } from '../../../components/Avatar.jsx';
 import { Modal } from '../../../components/Modal.jsx';
 import { Panel } from '../../../components/Panel.jsx';
-import { IconArchive, IconWhatsApp } from '../../../components/Icons.jsx';
+import { IconWhatsApp } from '../../../components/Icons.jsx';
 import { ReviewAction } from './ReviewAction.jsx';
 import { expandedSlots, initialActions, quotaChange, reviewError } from '../../../lib/hitlActions.js';
 import { PREVIEW_TODAY_ISO, todayWibIso } from '../../../lib/wib.js';
+
+function triggerShake(el) {
+  if (!el || typeof window === 'undefined') return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  el.getAnimations().forEach((a) => {
+    if (a.id === 'hitl-shake') a.cancel();
+  });
+  el.animate(
+    [
+      { transform: 'translateX(0)' },
+      { transform: 'translateX(-6px)' },
+      { transform: 'translateX(6px)' },
+      { transform: 'translateX(-4px)' },
+      { transform: 'translateX(4px)' },
+      { transform: 'translateX(0)' },
+    ],
+    { id: 'hitl-shake', duration: 360, easing: 'cubic-bezier(0.36, 0.07, 0.19, 0.97)' },
+  );
+}
 
 export function DraftDetailPage({
   draft,
@@ -37,6 +56,7 @@ export function DraftDetailPage({
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [rejectConfirmOpen, setRejectConfirmOpen] = useState(false);
+  const submitBtnRef = useRef(null);
   const [linkPhone, setLinkPhone] = useState(
     String(draft.chat_key || '').includes('@lid') ? '' : draft.chat_key || '',
   );
@@ -48,7 +68,23 @@ export function DraftDetailPage({
   async function handleSubmit(e) {
     e.preventDefault();
     const error = validate();
-    if (busy || error) return setErrorMsg(error);
+    if (busy) return;
+    if (error) {
+      const badIdx = actions.findIndex((item) => Boolean(validate([item])));
+      triggerShake(submitBtnRef.current);
+      const target = badIdx >= 0
+        ? document.querySelector(`[data-review-index="${badIdx}"]`)
+        : !customer
+          ? document.querySelector('#quick-link-name')?.closest('.panel')
+          : document.querySelector('.hitl-review-flat');
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        triggerShake(target);
+        target.dataset.needsAction = 'true';
+        window.setTimeout(() => { delete target.dataset.needsAction; }, 900);
+      }
+      return;
+    }
     setBusy(true);
     setErrorMsg('');
     try {
@@ -285,6 +321,18 @@ export function DraftDetailPage({
           title="Tindakan"
           meta={`${actions.length} item`}
           ariaLabel="Langkah persetujuan"
+          footer={(
+            <div className="hitl-reject-footer">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setRejectConfirmOpen(true)}
+                className="hitl-reject-btn"
+              >
+                [Tolak dan arsipkan]
+              </button>
+            </div>
+          )}
         >
             {draft.validation_warnings?.length > 0 && (
               <p className="px-4 pt-3 pb-1 text-[12.5px] text-[#85540e] font-medium" role="status">
@@ -386,8 +434,11 @@ export function DraftDetailPage({
                 )}
 
                 <button
+                  ref={submitBtnRef}
                   type="submit"
-                  disabled={busy || Boolean(problem)}
+                  disabled={busy}
+                  aria-disabled={busy || Boolean(problem)}
+                  data-blocked={problem ? 'true' : undefined}
                   className="hitl-primary-btn"
                 >
                   <span className="truncate">
@@ -401,16 +452,6 @@ export function DraftDetailPage({
                   </span>
                 </button>
               </div>
-
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => setRejectConfirmOpen(true)}
-                className="hitl-reject-btn"
-              >
-                <IconArchive className="size-3.5" aria-hidden="true" />
-                Tolak dan arsipkan
-              </button>
             </div>
         </Panel>
       </form>

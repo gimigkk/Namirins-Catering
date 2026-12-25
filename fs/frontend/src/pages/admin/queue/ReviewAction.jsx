@@ -45,7 +45,7 @@ export function ReviewAction({ actions, customer, packages, draft, deliveries, n
           (item.action === 'ESCALATE_OWNER' ? 'Tentukan penanganan' : 'Pilih tindakan');
         const detail = describe(item, packages, customer);
         return (
-          <button key={item.action} type="button" disabled={busy} onClick={() => setEditing(index)}>
+          <button key={item.action} data-review-index={index} type="button" disabled={busy} onClick={() => setEditing(index)}>
             <span>{title}{detail && <small>{detail}</small>}</span>
             <IconChevronRight className="size-4 shrink-0 text-slate-400" />
           </button>
