@@ -53,3 +53,9 @@ test('nothing deploys before every verification job has passed', () => {
   assert.match(deploy, /build-and-deploy:\n\s+needs: verify\n/);
   assert.doesNotMatch(read('.github/workflows/ci.yml'), /continue-on-error/);
 });
+
+test('every shell script can be started directly, which Windows never notices but Linux and CI do', () => {
+  const scripts = execFileSync('git', ['ls-files', '-s', '*.sh'], { cwd: ROOT, encoding: 'utf8' }).trim().split('\n');
+  assert.ok(scripts.length >= 5);
+  assert.deepEqual(scripts.filter((line) => !line.startsWith('100755 ')), []);
+});
