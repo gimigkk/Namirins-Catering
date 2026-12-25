@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useId, useLayoutEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 const DrawerContext = createContext(null);
 
@@ -30,6 +30,59 @@ function DrawerHost({ id, open, clear, onClose, children, className, onCancel, v
   const ref = useRef(null);
   const drag = useRef(null);
   const previous = useRef(null);
+  const pushedToken = useRef(null);
+  const closedByPop = useRef(false);
+  const pendingBack = useRef(null);
+  const callbacks = useRef({ onClose, onCancel });
+  callbacks.current = { onClose, onCancel };
+
+  // Close drawer/modal cleanly on browser or mobile back gesture instead of leaving the page.
+  useEffect(() => {
+    if (!open || typeof window === 'undefined') return undefined;
+    if (pendingBack.current) {
+      window.clearTimeout(pendingBack.current);
+      pendingBack.current = null;
+    }
+    if (!pushedToken.current) {
+      const token = `drawer-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      window.history.pushState({ ...(window.history.state || {}), __drawerId: token }, '', window.location.href);
+      pushedToken.current = token;
+      closedByPop.current = false;
+    }
+    const handlePop = (event) => {
+      const token = pushedToken.current;
+      if (!token || event.state?.__drawerId === token) return;
+      const synthetic = { defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+      callbacks.current.onCancel?.(synthetic);
+      if (synthetic.defaultPrevented) {
+        window.history.pushState({ ...(event.state || {}), __drawerId: token }, '', window.location.href);
+        return;
+      }
+      closedByPop.current = true;
+      pushedToken.current = null;
+      callbacks.current.onClose?.();
+    };
+    window.addEventListener('popstate', handlePop);
+    return () => {
+      window.removeEventListener('popstate', handlePop);
+      const token = pushedToken.current;
+      if (!token) return;
+      if (closedByPop.current) {
+        pushedToken.current = null;
+        closedByPop.current = false;
+        return;
+      }
+      pendingBack.current = window.setTimeout(() => {
+        pendingBack.current = null;
+        if (pushedToken.current === token && window.history.state?.__drawerId === token) {
+          pushedToken.current = null;
+          window.history.back();
+        } else {
+          pushedToken.current = null;
+        }
+      }, 0);
+    };
+  }, [open]);
 
   useLayoutEffect(() => {
     const node = ref.current;

@@ -11,7 +11,7 @@ import { ManifestPage } from './pages/admin/ManifestPage.jsx';
 import { StudentPortalPage } from './pages/student/StudentPortalPage.jsx';
 import { CheckoutPage } from './pages/student/CheckoutPage.jsx';
 import { SignInPage } from './pages/auth/SignInPage.jsx';
-import { useRoute } from './lib/router.js';
+import { buildAdminUrl, useRoute } from './lib/router.js';
 import {
   PREVIEW_TODAY_ISO,
   formatWibDateTime,
@@ -84,7 +84,16 @@ function nextDeliverySlot(deliveries) {
 }
 
 export default function App() {
-  const { path, pkgCode, checkoutId, navigate } = useRoute();
+  const {
+    path,
+    pkgCode,
+    checkoutId,
+    adminTab,
+    draftId,
+    manifestDate: routeManifestDate,
+    customerSubTab,
+    navigate,
+  } = useRoute();
 
   useEffect(() => {
     if (path === '/') {
@@ -100,23 +109,51 @@ export default function App() {
 
   // Leaving the portal discards all private data and any pending sign-in requests.
   if (path === '/') return <LandingPage onNavigate={navigate} />;
-  return <Portal path={path} pkgCode={pkgCode} checkoutId={checkoutId} navigate={navigate} />;
+  return (
+    <Portal
+      path={path}
+      pkgCode={pkgCode}
+      checkoutId={checkoutId}
+      adminTab={adminTab}
+      draftId={draftId}
+      routeManifestDate={routeManifestDate}
+      customerSubTab={customerSubTab}
+      navigate={navigate}
+    />
+  );
 }
 
-function Portal({ path, pkgCode, checkoutId, navigate }) {
+function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDate, customerSubTab, navigate }) {
   const portalMode = path === '/order' ? 'student' : 'admin';
 
   const [paymentLink, setPaymentLink] = useState(() => path === '/admin'
     ? window.location.hash.match(/^#proof=([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i)?.[1]
     : null);
-  const [activeTab, setActiveTab] = useState(paymentLink ? 'customers' : 'home'); // 'home' | 'queue' | 'manifest' | 'customers' | 'settings'
-  const [selectedDraftId, setSelectedDraftId] = useState(null);
-  const [manifestDate, setManifestDate] = useState(PREVIEW_TODAY_ISO);
+  const activeTab = paymentLink && adminTab === 'home' ? 'customers' : adminTab;
+  const selectedDraftId = activeTab === 'queue' ? draftId : null;
+  const customersSubTab = activeTab === 'customers'
+    ? (paymentLink && customerSubTab === 'customers' ? 'subscriptions' : customerSubTab)
+    : 'customers';
+  const [manifestDate, setManifestDate] = useState(routeManifestDate || PREVIEW_TODAY_ISO);
+  useEffect(() => {
+    if (routeManifestDate && routeManifestDate !== manifestDate) {
+      setManifestDate(routeManifestDate);
+    }
+  }, [routeManifestDate, manifestDate]);
   const manifestDateRef = useRef(manifestDate);
   useEffect(() => {
     manifestDateRef.current = manifestDate;
   }, [manifestDate]);
-  const [customersSubTab, setCustomersSubTab] = useState(paymentLink ? 'subscriptions' : 'customers');
+
+  const setSelectedDraftId = useCallback((nextDraftId, options) => {
+    if (nextDraftId) {
+      navigate(buildAdminUrl({ tab: 'queue', draftId: nextDraftId }), options);
+    } else if (options?.replace || typeof window === 'undefined' || !window.history.state?.__fromApp) {
+      navigate(buildAdminUrl({ tab: 'queue' }), { replace: true });
+    } else {
+      window.history.back();
+    }
+  }, [navigate]);
 
   const [isPreviewMode, setIsPreviewMode] = useState(true);
   const [currentUser, setCurrentUser] = useState(null);
@@ -429,16 +466,16 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
   function clearPaymentLink() {
     if (!paymentLink) return;
     setPaymentLink(null);
-    window.history.replaceState({}, '', window.location.pathname + window.location.search);
+    window.history.replaceState(window.history.state || {}, '', window.location.pathname + window.location.search);
   }
 
   function handleSelectTab(tab) {
     clearPaymentLink();
-    setActiveTab(tab);
-    setSelectedDraftId(null);
-    if (tab === 'manifest' && !manifestDate) {
-      setManifestDate(isPreviewMode ? PREVIEW_TODAY_ISO : todayWibIso());
-    }
+    const nextDate = tab === 'manifest'
+      ? (manifestDate || (isPreviewMode ? PREVIEW_TODAY_ISO : todayWibIso()))
+      : null;
+    if (nextDate && nextDate !== manifestDate) setManifestDate(nextDate);
+    navigate(buildAdminUrl({ tab, date: nextDate }));
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
@@ -452,13 +489,13 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
       try {
         await api.approveHitlDraft(draftId, payload);
         await hydrateFromBackend();
-        setSelectedDraftId(null);
+        setSelectedDraftId(null, { replace: true });
         showToast(`Draf ${custName} disetujui dan tersimpan.`, 'success');
         return;
       } catch (err) {
         if (err?.response?.data?.error?.code === 'DIETARY_CHANGED') {
           await hydrateFromBackend();
-          setSelectedDraftId(null);
+          setSelectedDraftId(null, { replace: true });
           showToast('Pantangan berubah. Buka draf untuk meninjau profil terbaru.', 'error');
           return;
         }
@@ -494,7 +531,7 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
       `Tinjauan – ${custName}`,
       actions.map(item => [resolutions[item.urgent_resolution] || actionLabels[item.action], item.note].filter(Boolean).join(' – ')).join(', '),
     );
-    setSelectedDraftId(null);
+    setSelectedDraftId(null, { replace: true });
     showToast(`Keputusan untuk ${custName} berhasil disimpan.`, 'success');
   }
 
@@ -516,7 +553,7 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
       setDrafts((prev) => prev.filter((d) => d.id !== draftId));
       pushAudit('HITL_REJECT', `Draf Ditolak – ${custName}`, 'Chat diarsipkan tanpa perubahan daftar masak.');
     }
-    setSelectedDraftId(null);
+    setSelectedDraftId(null, { replace: true });
     showToast(`Draf ${custName} diarsipkan tanpa mengubah daftar masak.`, 'info');
   }
 
@@ -1075,8 +1112,7 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
             pendingSubs={pendingSubs}
             paymentsUnavailable={paymentsUnavailable}
             onOpenPayments={() => {
-              setCustomersSubTab('subscriptions');
-              handleSelectTab('customers');
+              navigate(buildAdminUrl({ tab: 'customers', sub: 'subscriptions' }));
             }}
             drafts={drafts}
             customers={customers}
@@ -1092,17 +1128,15 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
             onRetryLoad={hydrateFromBackend}
             onOpenQueue={() => handleSelectTab('queue')}
             onOpenDraft={(id) => {
-              setActiveTab('queue');
-              setSelectedDraftId(id);
+              navigate(buildAdminUrl({ tab: 'queue', draftId: id }));
             }}
             onOpenManifest={(date) => {
-              setManifestDate(date || (isPreviewMode ? PREVIEW_TODAY_ISO : todayWibIso()));
-              setActiveTab('manifest');
-              setSelectedDraftId(null);
+              const targetDate = date || (isPreviewMode ? PREVIEW_TODAY_ISO : todayWibIso());
+              setManifestDate(targetDate);
+              navigate(buildAdminUrl({ tab: 'manifest', date: targetDate }));
             }}
             onOpenAnalytics={() => {
-              setCustomersSubTab('analytics');
-              handleSelectTab('customers');
+              navigate(buildAdminUrl({ tab: 'customers', sub: 'analytics' }));
             }}
             onOpenLanding={() => navigate('/')}
             onOpenStudentPortal={() => navigate('/order')}
@@ -1128,7 +1162,10 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
             isPreviewMode={isPreviewMode}
             uiState={uiState}
             onRetryLoad={hydrateFromBackend}
-            onChangeDate={(nextDate) => setManifestDate(nextDate)}
+            onChangeDate={(nextDate) => {
+              setManifestDate(nextDate);
+              navigate(buildAdminUrl({ tab: 'manifest', date: nextDate }), { replace: true });
+            }}
             onChangeDeliveryStatus={handleChangeDeliveryStatus}
             onFinalizeSession={handleFinalizeSession}
           />
@@ -1144,6 +1181,7 @@ function Portal({ path, pkgCode, checkoutId, navigate }) {
               onBack={() => handleSelectTab('home')}
               key={customersSubTab}
               initialSubTab={customersSubTab}
+              onChangeSubTab={(sub) => navigate(buildAdminUrl({ tab: 'customers', sub }))}
               paymentLink={paymentLink}
               clearPaymentLink={clearPaymentLink}
               paymentsUnavailable={paymentsUnavailable}

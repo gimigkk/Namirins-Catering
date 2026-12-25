@@ -10,6 +10,7 @@ import { DORM_BUILDINGS, formatWibDateTime } from '../../lib/wib.js';
 export function CustomersAnalyticsPage({
   onBack,
   initialSubTab = 'customers',
+  onChangeSubTab,
   customers,
   pendingSubs,
   paymentsUnavailable,
@@ -199,7 +200,7 @@ export function CustomersAnalyticsPage({
               type="button"
               role="tab"
               aria-selected={subTab === tab.id}
-              onClick={() => setSubTab(tab.id)}
+              onClick={() => (onChangeSubTab ? onChangeSubTab(tab.id) : setSubTab(tab.id))}
               className="px-2"
             >
               {tab.label}
