@@ -70,7 +70,8 @@ test('the admin can correct the suggested day before approving, and add an aller
   await dialog(page).getByRole('button', { name: 'Simpan perubahan' }).click();
   await page.getByRole('button', { name: 'Tambah tindakan' }).click();
   await dialog(page).getByRole('button', { name: 'Ubah pantangan' }).click();
-  await dialog(page).getByLabel('Tambah alergi').selectOption('kacang');
+  await dialog(page).getByLabel('Tambah alergi').click();
+  await page.getByRole('option', { name: 'Kacang', exact: true }).click();
   await dialog(page).getByRole('button', { name: 'Simpan perubahan' }).click();
   await page.getByRole('button', { name: 'Setujui 2 tindakan' }).click();
   await expect(page.getByText(`Draf ${user.full_name} disetujui dan tersimpan.`)).toBeVisible();

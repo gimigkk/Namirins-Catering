@@ -1,4 +1,5 @@
 import React from 'react';
+import { Panel } from './Panel.jsx';
 import { photo } from '../lib/foodAssets';
 import { MENU_SHOWCASE_ITEMS } from '../data/landingData.js';
 
@@ -18,11 +19,10 @@ export function MenuShowcaseStrip({ options, todayMenu }) {
   const list = normalizeMenuOptions(options);
   const hasToday = Boolean(todayMenu?.morning || todayMenu?.afternoon);
   return (
-    <section className="surface-card p-5 space-y-4" aria-label="Jadwal dan contoh menu harian dapur">
+    <Panel title="Menu harian dapur" bodyPad="sm" bodyClassName="space-y-4" ariaLabel="Jadwal dan contoh menu harian dapur">
       <div>
-        <h3 className="text-lg font-extrabold text-[#351513]">Menu Harian Sesuai Jadwal Dapur</h3>
         <p className="text-xs text-[#6a483c] mt-0.5 leading-relaxed">
-          Menu mengikuti jadwal rotasi dapur Senin–Sabtu (bukan pilih menu sendiri). Catatan pantangan & alergi tetap disesuaikan oleh tim dapur.
+          Menu berganti sesuai jadwal dapur Senin–Sabtu. Tim dapur menyesuaikan pantangan dan alergimu.
         </p>
       </div>
 
@@ -38,9 +38,9 @@ export function MenuShowcaseStrip({ options, todayMenu }) {
         {list.map((item) => (
           <article
             key={item.id}
-            className="overflow-hidden rounded-xl border border-[#e7d9ca] bg-[#fffdf8] flex flex-col"
+            className="min-w-0"
           >
-            <div className="aspect-[4/3] w-full overflow-hidden bg-[#f6eadb]">
+            <div className="aspect-[4/3] w-full overflow-hidden rounded-xl">
               <img
                 loading="lazy"
                 className="w-full h-full object-cover"
@@ -48,7 +48,7 @@ export function MenuShowcaseStrip({ options, todayMenu }) {
                 alt={item.title}
               />
             </div>
-            <div className="p-3 flex-1">
+            <div className="pt-2">
               <p className="text-[11px] font-semibold text-[#741422]">{item.category}</p>
               <p className="text-xs sm:text-[13px] font-extrabold text-[#351513] leading-snug mt-0.5">
                 {item.title}
@@ -60,7 +60,7 @@ export function MenuShowcaseStrip({ options, todayMenu }) {
           </article>
         ))}
       </div>
-    </section>
+    </Panel>
   );
 }
 
@@ -68,14 +68,7 @@ export function MenuScheduleNotice({ options, todayMenu }) {
   const list = normalizeMenuOptions(options);
   const hasToday = Boolean(todayMenu?.morning || todayMenu?.afternoon);
   return (
-    <div className="space-y-3 border-t border-[#ebd4b9] pt-4">
-      <div>
-        <p className="text-xs font-bold text-[#56332a]">Menu makanan</p>
-        <p className="text-[11px] text-[#6a483c] mt-0.5 leading-relaxed">
-          Menu mengikuti jadwal harian dapur (Senin–Sabtu, tidak dipilih sendiri). Bila ada pantangan atau alergi, isi catatan di bawah agar disesuaikan tim dapur.
-        </p>
-      </div>
-
+    <div className="mt-3 border-t border-neutral-200 pt-3">
       {hasToday && (
         <div className="rounded-xl bg-[#faf5f2] border border-[#e8dfd9] px-3 py-2 text-xs text-[#351513] space-y-0.5">
           <p className="font-bold text-[#741422]">Menu hari ini</p>
@@ -84,17 +77,18 @@ export function MenuScheduleNotice({ options, todayMenu }) {
         </div>
       )}
 
-      <details className="group">
-        <summary className="text-xs font-bold text-[#741422] underline underline-offset-4 cursor-pointer list-none">
-          Lihat contoh menu harian dapur ({list.length})
+      <details open className="group">
+        <summary className="student-link">
+          Contoh menu harian ({list.length})
         </summary>
+        <p className="text-xs">Menu mengikuti jadwal dapur Senin–Sabtu. Isi pantangan dan alergi di detail pengantaran.</p>
         <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2.5">
           {list.map((item) => (
             <div
               key={item.id}
               className="overflow-hidden rounded-xl border border-[#e7d9ca] bg-[#fffdf8]"
             >
-              <div className="aspect-[4/3] w-full overflow-hidden bg-[#f6eadb]">
+              <div className="aspect-[4/3] w-full overflow-hidden rounded-xl">
                 <img
                   loading="lazy"
                   className="w-full h-full object-cover"

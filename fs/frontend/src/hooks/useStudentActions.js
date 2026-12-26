@@ -1,11 +1,12 @@
 import { api, extractApiError } from '../lib/api.js';
+import { nowWibTime, todayWibIso } from '../lib/wib.js';
 
 function nextDeliverySlot(deliveries) {
-  const scheduled = deliveries
-    .filter((d) => d.status === 'SCHEDULED')
-    .sort((a, b) => a.delivery_date.localeCompare(b.delivery_date));
-  const last = scheduled[scheduled.length - 1];
-  if (!last) return { delivery_date: '2026-12-23', session: 'morning' };
+  // A skipped slot stays occupied, even when it's the last meal in the preview.
+  const last = deliveries
+    .filter(d => d.status === 'SCHEDULED' || d.status === 'SKIPPED')
+    .sort((a, b) => a.delivery_date.localeCompare(b.delivery_date)
+      || Number(a.session === 'afternoon') - Number(b.session === 'afternoon')).at(-1);
   if (last.session === 'morning') {
     return { delivery_date: last.delivery_date, session: 'afternoon' };
   }
@@ -132,12 +133,15 @@ export function useStudentActions({
     setPendingSubs((prev) => prev.map((row) => (row.id === updated.id ? { ...row, ...updated } : row)));
   }
 
-  function handlePreviewCheckoutCancel(subId) {
+  async function handleCancelOrder(subId) {
+    if (!isPreviewMode) await api.cancelStudentSubscription(subId);
+    // Remove the confirmed cancellation even if the dashboard refresh fails.
     setStudentData((prev) => ({
       ...prev,
       pending_subscriptions: (prev.pending_subscriptions || []).filter((row) => row.id !== subId),
     }));
     setPendingSubs((prev) => prev.filter((row) => row.id !== subId));
+    if (!isPreviewMode) await hydrateStudentDashboard().catch(() => {});
   }
 
   async function handleStudentProfileUpdate(patch) {
@@ -161,7 +165,7 @@ export function useStudentActions({
     handleStudentCancelSkip,
     handleStudentStartCheckout,
     handlePreviewCheckoutUpdate,
-    handlePreviewCheckoutCancel,
+    handleCancelOrder,
     handleStudentProfileUpdate,
   };
 }

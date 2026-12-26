@@ -111,7 +111,7 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
 
   const {
     handleStudentSkip, handleStudentCancelSkip, handleStudentStartCheckout,
-    handlePreviewCheckoutUpdate, handlePreviewCheckoutCancel, handleStudentProfileUpdate,
+    handlePreviewCheckoutUpdate, handleCancelOrder, handleStudentProfileUpdate,
   } = useStudentActions({ ...state, navigate });
 
   if (uiState === 'loading' || routeMismatch) {
@@ -186,7 +186,7 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
               }}
               onSaveProfile={handleStudentProfileUpdate}
               onPreviewUpdate={handlePreviewCheckoutUpdate}
-              onPreviewCancel={handlePreviewCheckoutCancel}
+              onCancelOrder={handleCancelOrder}
               onRefreshDashboard={hydrateStudentDashboard}
             />
           ) : (
@@ -202,8 +202,7 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
               onRetryCatalog={hydrateFromBackend}
               isPreviewMode={isPreviewMode}
               onLogout={handleLogout}
-              onBackToLanding={() => navigate('/')}
-              onBackToAdmin={() => navigate('/admin')}
+              onCancelOrder={handleCancelOrder}
               onSkipDelivery={handleStudentSkip}
               onCancelSkip={handleStudentCancelSkip}
               onStartCheckout={handleStudentStartCheckout}

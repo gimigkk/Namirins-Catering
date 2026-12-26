@@ -17,7 +17,7 @@
   :root { --batik: url('../generated/batik-640.avif'); }
 }
 :root,
-.app-layout.admin-ui {
+.app-layout:is(.admin-ui, .student-ui) {
   --display: Fraunces, Georgia, serif;
   --bg-canvas: #fff5e8;
   --surface: #ffffff;
@@ -38,13 +38,13 @@
   --maroon: linear-gradient(125deg, #7e1521f7, #370c10ec), url(/kawung.svg);
   font-family: var(--font-sans);
 }
-.app-layout.admin-ui {
+.app-layout:is(.admin-ui, .student-ui) {
   --bg-canvas: #e0e0e0;
   --panel-gap: 10px;
   --page-gap: 12px;
 }
 @media (min-width: 1024px) {
-  .app-layout.admin-ui {
+  .app-layout:is(.admin-ui, .student-ui) {
     --panel-gap: 12px;
     --page-gap: 14px;
   }
@@ -62,7 +62,7 @@ body {
   letter-spacing: -0.03em;
 }
 /* Admin operational UI: Fraunces reserved strictly for page h1 + signature hero totals; everything else uses crisp tight sans like Autumn/Miron/Highgrown. */
-.admin-ui :is(h2, h3) {
+:is(.admin-ui, .student-ui) :is(h2, h3) {
   font-family: var(--font-sans);
   letter-spacing: -0.02em;
 }
@@ -146,18 +146,6 @@ body .btn-primary-blue,
 body .btn-primary-blue:hover:not(:disabled) {
   background: #ffcf7a;
 }
-/* Use deep maroon CTAs on light student surfaces (gold is reserved for dark maroon headers). */
-.student .btn-primary-blue,
-.student-confirm .btn-primary-blue {
-  background: #741422;
-  color: #fff8ed;
-  border: 1px solid #741422;
-}
-.student .btn-primary-blue:hover:not(:disabled),
-.student-confirm .btn-primary-blue:hover:not(:disabled) {
-  background: #560f19;
-  border-color: #560f19;
-}
 .entry {
   background: radial-gradient(ellipse at center, #a1332844, transparent 68%), var(--maroon);
 }
@@ -181,11 +169,6 @@ body .btn-primary-blue:hover:not(:disabled) {
   overflow: visible;
   background: linear-gradient(180deg, #410e11f9, #5c0f17eb 74%, #380a0de0), url(/kawung.svg);
   color: #ffecd1;
-}
-.student header img {
-  border-radius: 50%;
-  background: #fff7e9;
-  border: 2px solid #eabb75;
 }
 .admin-ui .rail-nav-btn:not([aria-current]),
 .admin-ui .floating-nav > button {
@@ -213,17 +196,6 @@ body .btn-primary-blue:hover:not(:disabled) {
 }
 .admin-ui .admin-home {
   gap: 18px;
-}
-.student .hero-blue-card {
-  grid-column: 1/-1;
-  position: relative;
-  color: #fff5e6;
-  overflow: hidden;
-  isolation: isolate;
-  background: var(--maroon);
-  border-radius: 24px;
-  padding: 26px 4%;
-  box-shadow: var(--shadow-card);
 }
 .meal-total {
   color: #ffc95b;
@@ -274,95 +246,23 @@ body .btn-primary-blue:hover:not(:disabled) {
   font-size: 21px;
   font-weight: 700;
 }
-.admin-ui .admin-heading {
+:is(.admin-ui, .student-ui) .admin-heading {
   padding-bottom: 0;
 }
 .admin-ui .admin-heading img {
   filter: sepia(0.85) hue-rotate(325deg) saturate(1.5);
 }
-.admin-ui .admin-heading h1 {
+:is(.admin-ui, .student-ui) .admin-heading h1 {
   color: #581217;
   font-weight: 730;
 }
-.student header h1 {
-  font-size: 26px;
-  word-break: normal;
-  overflow-wrap: anywhere;
-}
-.student .hero-blue-card {
-  padding-right: 55%;
-  padding-block: 32px;
-}
-
-.student-title {
-  text-align: center;
-  font-size: 28px;
-  font-weight: 720;
-}
-
-.student .package-photo {
-  width: calc(100% + 40px);
-  max-width: none;
-  margin: -20px -20px 18px;
-  height: 155px;
-  object-fit: cover;
-  border-radius: 21px 21px 0 0;
-}
-.student .surface-card:empty {
-  display: none;
-}
 @media (max-width: 700px) {
-  .admin-ui .app-main {
+  :is(.admin-ui, .student-ui) .app-main {
     padding: 14px 15px 110px;
-  }
-  .student .hero-blue-card {
-    padding: 20px 16px;
-    border-radius: 18px;
-  }
-  .student .hero-blue-card {
-    padding-right: 35%;
-    text-shadow: 0 1px 5px #360910;
-  }
-  .student .hero-blue-card p {
-    overflow-wrap: anywhere;
-  }
-
-  .student header .btn-ghost {
-    min-height: 38px;
   }
 }
 .app-layout:not(.admin-ui) .app-main {
   margin-inline: auto;
-}
-.student .session-icon {
-  display: grid;
-  place-items: center;
-  height: 43px;
-  width: 43px;
-  border-radius: 15px;
-  background: #ffedcd;
-  color: #8a1621;
-}
-.student li .btn-ghost {
-  border-color: #ad6956;
-  color: #761420;
-  border-radius: 40px;
-}
-@media (max-width: 540px) {
-  .student li {
-    gap: 8px;
-    padding: 13px 10px;
-  }
-  .student li p:first-child {
-    font-size: 13px;
-  }
-  .student .session-icon {
-    width: 30px;
-    height: 34px;
-  }
-  .student li button {
-    padding-inline: 10px;
-  }
 }
 /* Batik frames the navigation and cover images, away from data. */
 .admin-ui .desktop-rail {
@@ -660,109 +560,6 @@ body .btn-primary-blue:hover:not(:disabled) {
   opacity: 0.68;
   cursor: wait;
 }
-.student .hero-blue-card {
-  background:
-    linear-gradient(105deg, #500911 3%, #610c16f5 38%, #540a13b5 62%, #49091442),
-    var(--batik) right 58% / cover;
-  padding-right: 25%;
-}
-.student .hero-blue-card h2 {
-  font-size: clamp(21px, 2vw, 29px);
-  font-weight: 650;
-}
-.quota-number {
-  font: 700 42px/1.1 var(--display);
-  color: #ffcc6a;
-}
-.quota-number span {
-  font: 600 15px var(--font-sans);
-  color: #fff3db;
-}
-.student progress {
-  appearance: none;
-  display: block;
-  width: min(100%, 345px);
-  height: 8px;
-  border: 0;
-  border-radius: 20px;
-  overflow: hidden;
-  background: #ffffff30;
-  margin: 14px 0;
-  accent-color: #ffc056;
-}
-.student progress::-webkit-progress-bar {
-  background: transparent;
-}
-.student progress::-webkit-progress-value {
-  background: #ffc056;
-  border-radius: 20px;
-}
-.student progress::-moz-progress-bar {
-  background: #ffc056;
-}
-.student .student-title {
-  margin: 30px 0 8px;
-}
-.student .skip-info {
-  font-size: 13px;
-  text-align: center;
-  color: #694638;
-  margin-bottom: 20px;
-}
-.student .meal-days {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
-  gap: 16px;
-}
-.meal-day {
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 17px;
-  background: #fffdf7;
-}
-.meal-day h3 {
-  font: 650 18px var(--display);
-  color: #621321;
-  background: #f8e9d7;
-  padding: 12px 17px;
-}
-.meal-day li + li {
-  border-top: 1px solid #f1deca;
-}
-.student .meal-day li {
-  padding-block: 12px;
-}
-.student .meal-day li:has(button:disabled) .session-icon {
-  color: #775447;
-  background: #f3ece2;
-}
-.student .package-photo {
-  filter: url(#food-detail) drop-shadow(0 10px 14px rgba(20, 3, 5, 0.45));
-  object-fit: contain;
-  height: 224px;
-  padding: 8px 10px 6px;
-  background:
-    radial-gradient(ellipse 68% 68% at 50% 54%, #7a182299, transparent 78%),
-    linear-gradient(110deg, #4f0a118a, #49050ec9),
-    var(--batik) center/cover;
-}
-@media (max-width: 700px) {
-  .student .package-photo {
-    height: 196px;
-    padding: 6px 8px 4px;
-  }
-}
-.student .package-list .surface-card {
-  border: 0;
-  box-shadow: 0 4px 16px rgba(53, 21, 19, 0.05);
-  overflow: hidden;
-}
-.student .package-list .surface-card:has(.package-photo) h2 {
-  font-size: 22px;
-}
-.student .package-list .package-selected {
-  border: 2px solid #741422;
-}
 .student-feedback {
   position: fixed;
   inset: auto 0 22px;
@@ -782,24 +579,6 @@ body .btn-primary-blue:hover:not(:disabled) {
   .admin-ui #home-greeting {
     font-size: clamp(25px, 7.5vw, 29px);
     line-height: 1.1;
-  }
-  .student .hero-blue-card {
-    padding-right: 17%;
-    background-position: 70% 53%;
-  }
-  .student .quota-number span {
-    font-size: 13px;
-  }
-  .student .skip-info {
-    font-size: 12px;
-    text-wrap: balance;
-  }
-  .student .student-title {
-    font-size: 25px;
-  }
-  .student .student-title:before,
-  .student .student-title:after {
-    width: 9vw;
   }
   .entry {
     background-size:
@@ -915,8 +694,6 @@ body .btn-primary-blue:hover:not(:disabled) {
   height: 44px;
 }
 .student-feedback button:hover { background: #0001; border-radius: 50%; }
-.student .package-list > div { min-width: 0; }
-.student .package-list button:disabled { opacity: 1; color: #62392c; background: #f6e4ce; }
 .auth-fields [role='status'], .auth-fields [role='alert'] {
   padding: 10px 12px;
   border-radius: 10px;
@@ -1068,7 +845,7 @@ body .btn-primary-blue:hover:not(:disabled) {
   .student-feedback[role='status'] {
     animation: uiFeedbackIn 180ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .student :is(button, .gold, .btn-ghost),
+  .student button,
   .auth-fields button {
     transition:
       transform 120ms cubic-bezier(0.2, 0, 0, 1),
@@ -1076,7 +853,7 @@ body .btn-primary-blue:hover:not(:disabled) {
       border-color 150ms ease,
       color 150ms ease;
   }
-  .student :is(button, .gold, .btn-ghost):not(:disabled):active,
+  .student button:not(:disabled):active,
   .auth-fields button:not(:disabled):active {
     transform: scale(0.97);
   }
@@ -1095,4 +872,21 @@ body .btn-primary-blue:hover:not(:disabled) {
   ) {
     corner-shape: round;
   }
+}
+
+.home-skip-meter-cells {
+  display: grid;
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.home-skip-meter-cell {
+  display: block;
+  height: 10px;
+  border-radius: 2px;
+  background: #ece8e7;
+}
+
+.home-skip-meter-cell[data-filled="true"] {
+  background: #b42318;
 }

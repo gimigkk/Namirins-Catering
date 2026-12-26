@@ -130,9 +130,12 @@ test.describe('profile and dietary notes', () => {
     const { user } = await customer({ allergens: ['telur'], dietary_notes: 'Tidak pedas' });
     await signIn(user);
     await open(page);
-    await page.getByLabel('Tambah alergi').selectOption('udang');
-    await page.getByLabel('Edit alergi telur').selectOption('susu');
-    await page.getByLabel('Tambah alergi').selectOption('Lainnya…');
+    await page.getByLabel('Tambah alergi').click();
+    await page.getByRole('option', { name: 'Udang', exact: true }).click();
+    await page.getByLabel('Edit alergi telur').click();
+    await page.getByRole('option', { name: 'Susu', exact: true }).click();
+    await page.getByLabel('Tambah alergi').click();
+    await page.getByRole('option', { name: 'Lainnya…', exact: true }).click();
     await page.getByLabel('Alergi lainnya').fill('Jamur');
     await page.getByLabel('Alergi lainnya').press('Enter');
     await expect(page.getByText('jamur', { exact: true })).toBeVisible();

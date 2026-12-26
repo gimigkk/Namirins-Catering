@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { IconPencil } from './Icons.jsx';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './Select.jsx';
 import { CANONICAL_ALLERGENS } from '../data/previewData.js';
 
 export function DietaryEditor({ notes, allergens, onNotes, onAllergens, evidence, suggestions = [] }) {
@@ -24,22 +25,45 @@ export function DietaryEditor({ notes, allergens, onNotes, onAllergens, evidence
 
   function picker(index) {
     const editing = index !== undefined;
+    const menuItems = (
+      <>
+        {options.map((name) => (
+          <SelectItem key={name} value={name}>
+            {name[0].toUpperCase() + name.slice(1)}
+          </SelectItem>
+        ))}
+        <SelectItem value="__custom__">Lainnya…</SelectItem>
+      </>
+    );
+
+    if (editing) {
+      return (
+        <Select value="" onValueChange={(v) => select(v, index)}>
+          <SelectTrigger
+            aria-label={'Edit alergi ' + allergens[index]}
+            className="!w-11 !h-11 !min-h-11 !p-0 !border-0 !bg-transparent !shadow-none !justify-center text-[#871a26] rounded-lg hover:!bg-black/5 [&_.ui-select-value]:!flex-none [&_.ui-select-chevron]:hidden"
+          >
+            <IconPencil className="size-[18px]" />
+          </SelectTrigger>
+          <SelectContent align="end" className="min-w-[160px]">
+            {menuItems}
+          </SelectContent>
+        </Select>
+      );
+    }
+
     return (
-      <label className={editing
-        ? 'relative grid place-items-center text-[#871a26] size-11 shrink-0 rounded-lg focus-within:ring-2'
-        : 'relative mt-2 flex items-center justify-between px-3 rounded-xl border border-slate-200 min-h-12 text-[#871a26] focus-within:ring-2'}>
-        {editing ? <IconPencil className="size-[18px]" /> : '+ Tambah alergi'}
-        {!editing && <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" />
-        </svg>}
-        <select className="absolute inset-0 h-full w-full opacity-0 cursor-pointer text-base"
-          aria-label={editing ? 'Edit alergi ' + allergens[index] : 'Tambah alergi'}
-          value="" onChange={e => select(e.target.value, index)}>
-          <option disabled value="">{editing ? 'Ganti ' + allergens[index] + ' dengan…' : 'Pilih alergi'}</option>
-          {options.map(name => <option key={name} value={name}>{name[0].toUpperCase() + name.slice(1)}</option>)}
-          <option value="__custom__">Lainnya…</option>
-        </select>
-      </label>
+      <div className="mt-2">
+        <Select value="" onValueChange={(v) => select(v, undefined)}>
+          <SelectTrigger
+            aria-label="Tambah alergi"
+            className="w-full min-h-12 text-[#871a26] font-medium [&_[data-placeholder]]:text-[#871a26]"
+          >
+            <SelectValue placeholder="+ Tambah alergi" />
+          </SelectTrigger>
+          <SelectContent>{menuItems}</SelectContent>
+        </Select>
+      </div>
     );
   }
 

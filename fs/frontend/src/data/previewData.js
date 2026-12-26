@@ -1,3 +1,4 @@
+import { todayWibIso } from '../lib/wib.js';
 import { mockAdminData, mockDrafts } from './mockAdminData.js';
 
 export const MOCK_MODE = import.meta.env.DEV && import.meta.env.MODE === 'mock';
@@ -60,6 +61,13 @@ export const INITIAL_AUDIT_LOGS = [];
 const firstCustomer =
   INITIAL_CUSTOMERS.find((c) => c.remaining_quota > 0) || INITIAL_CUSTOMERS[0] || null;
 
+// Keep mock meals actionable as the fixture ages. Whole weeks preserve kitchen weekdays.
+const weekMs = 7 * 86400000;
+const mockOffset = MOCK_MODE
+  ? Math.ceil((Date.parse(todayWibIso()) - Date.parse(INITIAL_PREVIEW_DATE)) / weekMs) * weekMs
+  : 0;
+const studentDate = iso => mockOffset ? new Date(Date.parse(iso) + mockOffset).toISOString().slice(0, 10) : iso;
+
 export const INITIAL_STUDENT_DASHBOARD = {
   profile: firstCustomer
     ? {
@@ -87,12 +95,12 @@ export const INITIAL_STUDENT_DASHBOARD = {
         status: 'ACTIVE',
         total_meals: INITIAL_PACKAGES.find((p) => p.name === firstCustomer.package_name)?.meals_included
           ?? firstCustomer.remaining_quota,
-        start_date: INITIAL_PREVIEW_DATE,
+        start_date: studentDate(INITIAL_PREVIEW_DATE),
       }
     : null,
   deliveries: firstCustomer
     ? INITIAL_MANIFEST_DELIVERIES.filter(
         (d) => d.customer_id === firstCustomer.id && d.delivery_date >= INITIAL_PREVIEW_DATE,
-      )
+      ).map(d => ({ ...d, delivery_date: studentDate(d.delivery_date) }))
     : [],
 };

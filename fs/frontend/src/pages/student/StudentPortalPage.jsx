@@ -1,14 +1,15 @@
-import { Sunrise, Sunset, X, CircleAlert } from 'lucide-react';
-import { photo } from '../../lib/foodAssets';
-import { deliveryDays, packagePhoto, selectedFirst } from '../../lib/catalog.js';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import namirimsLogo from '../../generated/namirims-logo-216.avif';
+import React, { useEffect, useRef, useState } from 'react';
+import { CircleAlert, CircleCheck, LogOut, X } from 'lucide-react';
 import { isBeforeSkipCutoff } from '../../student/skip-cutoff.mjs';
-import { IconArrowLeft, IconCheckCircle } from '../../components/Icons.jsx';
-import { DietaryEditor } from '../../components/DietaryEditor.jsx';
-import { AddressFields, parseAddressState, serializeAddressState } from '../../components/AddressFields.jsx';
-import { MenuShowcaseStrip } from '../../components/MenuPreferencePicker.jsx';
+import { Avatar } from '../../components/Avatar.jsx';
+import { Panel } from '../../components/Panel.jsx';
+import { parseAddressState, serializeAddressState } from '../../components/AddressFields.jsx';
 import { SegmentedControl } from '../../components/SegmentedControl.jsx';
+import { QuotaCard, StudentSchedule } from './StudentSchedule.jsx';
+import { DeliveryFields } from './DeliveryFields.jsx';
+import { PackageCatalog } from './PackageCatalog.jsx';
+import { CancelOrder } from './CancelOrder.jsx';
+import './Student.css';
 
 export function StudentPortalPage({
   studentData,
@@ -21,8 +22,7 @@ export function StudentPortalPage({
   pendingSubscriptions = [],
   isPreviewMode,
   onLogout,
-  onBackToLanding,
-  onBackToAdmin,
+  onCancelOrder,
   onSkipDelivery,
   onCancelSkip,
   onStartCheckout,
@@ -53,29 +53,7 @@ export function StudentPortalPage({
   const [dietaryNotes, setDietaryNotes] = useState(studentData.profile.dietary_notes ?? '');
   const [allergens, setAllergens] = useState(studentData.profile.allergens || []);
 
-  // Derived remaining quota = COUNT(SCHEDULED) per Contract 1 & ADR-09
-  const remainingQuota = useMemo(
-    () => studentData.deliveries.filter((d) => d.status === 'SCHEDULED').length,
-    [studentData.deliveries],
-  );
-
-  const skipHistory = useMemo(
-    () => studentData.deliveries.filter((d) => d.status === 'SKIPPED'),
-    [studentData.deliveries],
-  );
-
-  const active = studentData.subscription;
-  const activeRemaining = studentData.deliveries.filter(
-    (item) => item.status === 'SCHEDULED' && (!item.subscription_id || item.subscription_id === active?.id),
-  ).length;
-  const days = useMemo(() => {
-    const groups = new Map();
-    for (const delivery of studentData.deliveries) {
-      if (!groups.has(delivery.delivery_date)) groups.set(delivery.delivery_date, []);
-      groups.get(delivery.delivery_date).push(delivery);
-    }
-    return Array.from(groups).sort(([a], [b]) => a.localeCompare(b));
-  }, [studentData.deliveries]);
+  useEffect(() => { window.scrollTo(0, 0); }, []);
 
   useEffect(() => {
     if (!feedback) return;
@@ -130,77 +108,38 @@ export function StudentPortalPage({
     }
   }
 
+  const choosePackage = () => setTab('packages');
+  const profile = studentData.profile;
+
+  function startCheckout(pkg) {
+    runAction('package-' + pkg.id, async () => {
+      try {
+        await onStartCheckout(pkg);
+      } catch (err) {
+        showNotice(err instanceof Error ? err.message : 'Gagal membuka halaman checkout.', true);
+      }
+    });
+  }
+
   return (
-    <div className="student space-y-5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 flex items-center gap-3">
-          <img
-            src={namirimsLogo}
-            alt="Logo Namirims Catering"
-            width={44}
-            height={44}
-            className="w-11 h-11 object-contain shrink-0 select-none"
-          />
-          <div>
-            <p className="text-xs font-semibold text-[#73554a]">
-              Portal Mahasiswa{isPreviewMode ? ' (Pratinjau)' : ''}
-            </p>
-            <h1 className="text-lg font-extrabold text-[#351513] leading-tight break-all">
-              Halo, {studentData.profile.full_name}!
-            </h1>
-          </div>
+    <div className="student">
+      <header className="student-header admin-heading">
+        <Avatar name={profile.full_name} dark className="student-avatar" />
+        <div className="student-heading">
+          <p>Portal Mahasiswa{isPreviewMode && ' (Pratinjau)'}</p>
+          <h1>Halo, {profile.full_name}!</h1>
         </div>
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={onBackToLanding} className="btn-ghost text-xs">
-            <IconArrowLeft className="w-4 h-4" />
-            Beranda
+        {!isPreviewMode && (
+          <button type="button" className="btn-ghost" onClick={onLogout} aria-label="Keluar" title="Keluar">
+            <LogOut size={18} aria-hidden="true" /><span>Keluar</span>
           </button>
-          <button
-            type="button"
-            onClick={isPreviewMode ? onBackToAdmin : onLogout}
-            className="btn-ghost text-xs"
-          >
-            {isPreviewMode ? 'Portal Dapur' : 'Keluar'}
-          </button>
-        </div>
+        )}
       </header>
 
-      {/* Active Subscription Hero Card */}
-      <section className="hero-blue-card p-5 space-y-2" aria-label="Ringkasan kuota mahasiswa">
-        {active ? (
-          <>
-            <h2>{active.package_name}</h2>
-            <p className="quota-number">
-              {activeRemaining} <span>dari {active.total_meals} porsi tersisa</span>
-            </p>
-            {active.total_meals > 0 && (
-              <progress
-                aria-label="Sisa kuota paket aktif"
-                max={active.total_meals}
-                value={activeRemaining}
-              />
-            )}
-            {remainingQuota !== activeRemaining && (
-              <p className="text-sm">{remainingQuota} porsi terjadwal di semua paket</p>
-            )}
-            <p className="text-sm">{studentData.profile.room_detail || studentData.profile.dorm_cluster}</p>
-          </>
-        ) : (
-          <>
-            <h2>Belum ada paket aktif</h2>
-            <button className="gold" onClick={() => setTab('packages')}>
-              Pilih Paket
-            </button>
-          </>
-        )}
-      </section>
-
       {feedback && (
-        <div
-          className="student-feedback flex items-center gap-3 rounded-2xl border text-sm font-bold"
-          role={feedback.error ? 'alert' : 'status'}
-        >
-          {feedback.error ? <CircleAlert size={20} /> : <IconCheckCircle className="w-5 h-5" />}
+        <div className="student-feedback flex items-center gap-3 rounded-2xl border text-sm font-bold"
+          role={feedback.error ? 'alert' : 'status'}>
+          {feedback.error ? <CircleAlert size={20} /> : <CircleCheck size={20} />}
           <span className="flex-1">{feedback.text}</span>
           <button type="button" aria-label="Tutup pesan" onClick={() => setFeedback(null)}>
             <X size={18} />
@@ -208,273 +147,59 @@ export function StudentPortalPage({
         </div>
       )}
 
-      {/* Sub Navigation */}
-      <SegmentedControl
-        mode="tabs"
-        ariaLabel="Portal pelanggan"
-        className="mx-auto"
-        value={tab}
-        onChange={setTab}
-        options={[
-          { id: 'calendar', label: 'Jadwal & Skip', domId: 'tab-calendar', ariaControls: 'student-panel' },
-          { id: 'packages', label: 'Paket Katering', domId: 'tab-packages', ariaControls: 'student-panel' },
-          { id: 'profile', label: 'Profil & Alergi', domId: 'tab-profile', ariaControls: 'student-panel' },
-        ]}
-      />
-
-      <div id="student-panel" role="tabpanel" aria-labelledby={'tab-' + tab} tabIndex={0} className="space-y-5">
-        <h2 className="student-title">
-          {{ calendar: 'Jadwal Makan', packages: 'Paket Katering', profile: 'Profil & Alergi' }[tab]}
-        </h2>
-
-        {tab !== 'profile' && pendingSubscriptions.length > 0 && (() => {
-          const latest = pendingSubscriptions[0];
-          const statusLabel = latest.payment_status === 'SUBMITTED'
-            ? 'Menunggu verifikasi admin'
-            : latest.payment_status === 'REJECTED'
-              ? 'Perlu unggah ulang bukti'
-              : 'Menunggu pembayaran';
-          return (
-            <div className="surface-card px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0 text-xs sm:text-sm text-[#351513]">
-                <p className="font-bold">
-                  {pendingSubscriptions.length} pesanan belum selesai,{' '}
-                  <span className="font-mono text-[#741422]">{latest.reference_code || latest.package_name}</span>
-                </p>
-                <p className="text-xs text-[#6a483c]">
-                  {latest.package_name}, {statusLabel}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => onOpenCheckout?.(latest.id)}
-                className="btn-ghost text-xs shrink-0"
-              >
-                Lanjutkan checkout
-              </button>
-            </div>
-          );
-        })()}
-
-        {/* TAB 1: Interactive Skip Calendar */}
-        {tab === 'calendar' && (
-          <section className="space-y-3" aria-label="Kalender makan mahasiswa">
-            {!studentData.deliveries.length && (
-              <div className="surface-card p-6 text-center">
-                <p>Belum ada jadwal makan.</p>
-                <button className="btn-ghost mt-3" onClick={() => setTab('packages')}>
-                  Lihat Paket Katering
-                </button>
-              </div>
-            )}
-            {days.length > 0 && <p className="skip-info">Batas skip (WIB), Pagi 00.00, Sore 12.00</p>}
-            <div className="meal-days">
-              {days.map(([date, items]) => (
-                <section key={date} className="meal-day">
-                  <h3>
-                    {new Date(date + 'T00:00:00').toLocaleDateString('id-ID', {
-                      weekday: 'long',
-                      day: 'numeric',
-                      month: 'long',
-                      year: 'numeric',
-                    })}
-                  </h3>
-                  <ul>
-                    {items.map((item) => {
-                      const canEdit = isBeforeSkipCutoff(item.delivery_date, item.session);
-                      const SessionIcon = item.session === 'morning' ? Sunrise : Sunset;
-                      const sessionText = item.session === 'morning' ? 'Makan Pagi' : 'Makan Sore';
-                      return (
-                        <li key={item.id} className="p-4 flex items-center justify-between gap-3">
-                          <span className="session-icon">
-                            <SessionIcon />
-                          </span>
-                          <div className="flex-1">
-                            <p className="text-sm font-extrabold text-[#351513] tabular-nums">{sessionText}</p>
-                            <p className="text-xs text-[#73554a] mt-0.5">
-                              <strong className="text-[#351513]">
-                                {{
-                                  SCHEDULED: 'Terjadwal',
-                                  DELIVERED: 'Terkirim',
-                                  SKIPPED: 'Dilewati',
-                                  CANCELLED: 'Dibatalkan',
-                                }[item.status] || item.status}
-                              </strong>
-                              {!canEdit && item.status !== 'DELIVERED' ? ', Batas skip terlewat' : ''}
-                            </p>
-                          </div>
-
-                          {item.status === 'SCHEDULED' && (
-                            <button
-                              type="button"
-                              disabled={!canEdit || Boolean(pending)}
-                              onClick={() => runAction('delivery-' + item.id, () => handleSkip(item))}
-                              className="btn-ghost text-xs shrink-0"
-                            >
-                              {pending === 'delivery-' + item.id ? 'Memproses…' : 'Skip Sesi'}
-                            </button>
-                          )}
-
-                          {item.status === 'SKIPPED' && (
-                            <button
-                              type="button"
-                              disabled={!canEdit || Boolean(pending)}
-                              onClick={() => runAction('delivery-' + item.id, () => handleCancelSkip(item))}
-                              className="btn-primary-blue text-xs shrink-0"
-                            >
-                              {pending === 'delivery-' + item.id ? 'Memproses…' : 'Batalkan Skip'}
-                            </button>
-                          )}
-
-                          {item.status === 'DELIVERED' && (
-                            <span className="px-3 py-1 rounded-full bg-[#E6F6F4] text-[#0F766E] text-xs font-bold">
-                              Selesai
-                            </span>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </section>
-              ))}
-            </div>
-
-            {skipHistory.length > 0 && (
-              <p className="text-xs text-[#73554a] px-1">
-                Total skip tercatat pada periode ini: {skipHistory.length} sesi (otomatis digeser ke akhir
-                jadwal).
-              </p>
-            )}
-          </section>
-        )}
-
-        {/* TAB 2: Package Catalog */}
-        {tab === 'packages' && (
-          <div className="space-y-5">
-            <MenuShowcaseStrip
-              options={studentData.menu_options}
-              todayMenu={studentData.today_menu}
-            />
-            <section
-              className="package-list grid grid-cols-1 sm:grid-cols-2 gap-3"
-              aria-label="Katalog paket katering"
-            >
-            {catalogError || !packages.length ? (
-              <div className="surface-card col-span-full p-5 text-center" role="status">
-                <p>{catalogError ? 'Paket gagal dimuat. Periksa koneksi internetmu.' : 'Belum ada paket yang tersedia.'}</p>
-                <button className="btn-ghost mt-3" disabled={Boolean(pending)}
-                  onClick={() => runAction('catalog', onRetryCatalog)}>
-                  {pending === 'catalog' ? 'Memuat…' : 'Coba lagi'}
-                </button>
-              </div>
-            ) : initialPackageCode && !packages.some((p) => p.code?.toUpperCase() === initialPackageCode.toUpperCase()) && (
-              <p className="col-span-full text-center" role="status">Paket pilihanmu tidak tersedia. Silakan pilih paket lain.</p>
-            )}
-            {!catalogError && selectedFirst(packages, initialPackageCode).map((pkg) => {
-              const isPreselected =
-                initialPackageCode &&
-                String(pkg.code || '').toUpperCase() === String(initialPackageCode).toUpperCase();
-              return (
-                <div
-                  key={pkg.id}
-                  className={`surface-card p-5 flex flex-col justify-between gap-4 ${
-                    isPreselected ? 'package-selected' : ''
-                  }`}
-                >
-                  <div>
-                    <img
-                      className="package-photo"
-                      loading="lazy"
-                      {...photo(packagePhoto(pkg), '(max-width: 639px) 70vw, 280px')}
-                      alt=""
-                    />
-                    {isPreselected && (
-                      <span className="inline-block mb-2 px-2.5 py-0.5 rounded-full bg-[#490c14] text-[#fff8ed] text-[11px] font-bold">
-                        Paket pilihanmu
-                      </span>
-                    )}
-                    <h2 className="text-[22px] font-extrabold text-[#351513] leading-snug">{pkg.name}</h2>
-                    <p className="mt-1 text-lg font-extrabold text-[#741422] tabular-nums">
-                      Rp{pkg.price_idr.toLocaleString('id-ID')}
-                    </p>
-                    <p className="mt-1 text-xs text-[#6a483c] leading-relaxed">
-                      {pkg.meals_included} porsi, Sesi {pkg.sessions_allowed.map((s) => (s === 'morning' ? 'Pagi' : 'Sore')).join(' & ')},{' '}
-                      {deliveryDays(pkg.delivery_days ?? (isPreviewMode ? [1, 2, 3, 4, 5, 6] : []))}
-                    </p>
-                    <p className="mt-1 text-[11px] font-medium text-[#741422]">
-                      Menu mengikuti jadwal harian dapur
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={Boolean(pending)}
-                    onClick={() => {
-                      const existingUnpaid = pendingSubscriptions.find(
-                        (item) => item.package_id === pkg.id && (!item.payment_status || item.payment_status === 'UNPAID'),
-                      );
-                      if (existingUnpaid) {
-                        onOpenCheckout?.(existingUnpaid.id);
-                        return;
-                      }
-                      runAction('package-' + pkg.id, async () => {
-                        try {
-                          await onStartCheckout(pkg);
-                        } catch (err) {
-                          showNotice(err instanceof Error ? err.message : 'Gagal membuka halaman checkout.', true);
-                        }
-                      });
-                    }}
-                    className="btn-primary-blue text-xs w-full"
-                  >
-                    <IconCheckCircle className="w-4 h-4" />
-                    {pending === 'package-' + pkg.id
-                      ? 'Membuka…'
-                      : pendingSubscriptions.some((item) => item.package_id === pkg.id && (!item.payment_status || item.payment_status === 'UNPAID'))
-                        ? 'Lanjutkan Checkout'
-                        : 'Pilih Paket'}
-                  </button>
+      <div className="student-layout">
+        <div className="student-quota-slot">
+          <QuotaCard packages={packages} studentData={studentData} onChoose={tab !== 'packages' && choosePackage} />
+        </div>
+        <SegmentedControl mode="tabs" ariaLabel="Portal pelanggan" className="student-tabs"
+          value={tab} onChange={setTab} options={[
+            { id: 'calendar', label: 'Jadwal & Skip', domId: 'tab-calendar', ariaControls: 'student-panel' },
+            { id: 'packages', label: 'Paket Katering', domId: 'tab-packages', ariaControls: 'student-panel' },
+            { id: 'profile', label: 'Profil & Alergi', domId: 'tab-profile', ariaControls: 'student-panel' },
+          ]} />
+        {pendingSubscriptions.length > 0 && (
+          <Panel className="student-pending-panel" title={pendingSubscriptions.length + ' pesanan belum selesai'} bodyPad="sm">
+            {pendingSubscriptions.map(order => (
+              <article className="pending-order" key={order.id}>
+                <strong>{order.package_name} · Rp{Number(order.amount_idr).toLocaleString('id-ID')}</strong>
+                <p>{order.payment_status === 'SUBMITTED' ? 'Menunggu verifikasi admin'
+                  : order.payment_status === 'REJECTED' ? 'Perlu unggah ulang bukti' : 'Menunggu pembayaran'}</p>
+                <code>{order.reference_code}</code>
+                <div className="student-actions">
+                  <button type="button" disabled={Boolean(pending)} onClick={() => onOpenCheckout(order.id)}
+                    className="btn-primary-blue">Lanjutkan checkout</button>
+                  <CancelOrder order={order} disabled={Boolean(pending)} onCancelOrder={onCancelOrder}
+                    onSuccess={showNotice} onError={setFeedback} />
                 </div>
-              );
-            })}
-            </section>
-          </div>
+              </article>
+            ))}
+          </Panel>
         )}
-
-        {/* TAB 3: Profile & Dietary Editor */}
-        {tab === 'profile' && (
-          <form onSubmit={(e) => { e.preventDefault(); runAction('profile', handleSaveProfile); }} className="surface-card p-5 space-y-4">
-            <div>
-              <label htmlFor="stu-name" className="block text-xs font-bold text-[#56332a] mb-1">
-                Nama Lengkap
-              </label>
-              <input
-                id="stu-name" autoComplete="name" maxLength={120}
-                type="text"
-                required
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#d7b99e] text-sm"
-              />
-            </div>
-
-            <AddressFields
-              idPrefix="stu"
-              value={address}
-              onChange={setAddress}
-            />
-
-            <DietaryEditor
-              notes={dietaryNotes}
-              allergens={allergens}
-              onNotes={setDietaryNotes}
-              onAllergens={setAllergens}
-            />
-
-            <button type="submit" disabled={Boolean(pending)} className="btn-primary-blue text-sm">
-              {pending === 'profile' ? 'Menyimpan…' : 'Simpan Perubahan Profil'}
-            </button>
-          </form>
-        )}
+        <div id="student-panel" role="tabpanel" aria-labelledby={'tab-' + tab} tabIndex={0} className="student-stack">
+            {tab === 'calendar' && (
+              <StudentSchedule deliveries={studentData.deliveries} pending={pending}
+                onChoose={studentData.subscription && choosePackage}
+                onChange={item => runAction('delivery-' + item.id, () =>
+                  item.status === 'SKIPPED' ? handleCancelSkip(item) : handleSkip(item))} />
+            )}
+            {tab === 'packages' && (
+              <PackageCatalog packages={packages} studentData={studentData} isPreviewMode={isPreviewMode}
+                pending={pending} initialPackageCode={initialPackageCode}
+                catalogError={catalogError} onRetry={() => runAction('catalog', onRetryCatalog)}
+                onStart={startCheckout} />
+            )}
+            {tab === 'profile' && (
+              <form onSubmit={e => { e.preventDefault(); runAction('profile', handleSaveProfile); }}>
+                <Panel title="Profil & Alergi" bodyPad="md" bodyClassName="student-fields"
+                  footer={<button type="submit" disabled={Boolean(pending)} className="btn-primary-blue w-full">
+                    {pending === 'profile' ? 'Menyimpan…' : 'Simpan Perubahan Profil'}
+                  </button>}>
+                  <DeliveryFields idPrefix="stu" {...{ fullName, setFullName, address, setAddress,
+                    dietaryNotes, setDietaryNotes, allergens, setAllergens }} />
+                </Panel>
+              </form>
+            )}
+        </div>
       </div>
     </div>
   );

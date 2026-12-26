@@ -214,7 +214,7 @@ export function AppShell({
   });
 
   return (
-    <div className={portalMode === 'admin' ? 'app-layout admin-ui' : 'app-layout'}>
+    <div className={portalMode === 'admin' ? 'app-layout admin-ui' : 'app-layout student-ui'}>
       {/* Desktop persistent left rail (R-24, R-39, antislop-ui Scaffold Sidebar rules) */}
       {portalMode === 'admin' && (
         <aside

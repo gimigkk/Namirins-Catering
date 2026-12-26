@@ -1,5 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import { createElement } from 'react';
+import { createElement, Suspense } from 'react';
 import { renderToString } from 'react-dom/server';
 import { LandingPage } from './node_modules/.prerender/LandingPage.js';
 
@@ -8,7 +8,8 @@ const marker = '<div id="root"></div>';
 if (!shell.includes(marker)) throw new Error('Missing React root in built HTML');
 
 // Only the public route is prerendered. Prices and availability stay live.
-const landing = renderToString(createElement(LandingPage));
+// Match the lazy route’s Suspense boundary during hydration.
+const landing = renderToString(createElement(Suspense, null, createElement(LandingPage)));
 await writeFile('dist/index.html', shell.replace(marker, () => '<div id="root">' + landing + '</div>'));
 
 for (const [route, title, description] of [

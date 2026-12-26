@@ -699,7 +699,7 @@ html:has(.drawer[open]) { overflow: hidden; }
   display: none;
 }
 .admin-ui :is(.font-extrabold, .font-bold) { font-weight: 600; }
-.admin-ui h1 { letter-spacing: -.035em; color: #202124; overflow-wrap: anywhere; }
+:is(.admin-ui, .student-ui) h1 { letter-spacing: -.035em; color: #202124; overflow-wrap: anywhere; }
 .admin-ui #home-greeting { font-size: clamp(31px, 8.2vw, 42px); font-weight: 500; line-height: 1.14; letter-spacing: -.047em; }
 .admin-heading { display: flex; align-items: end; justify-content: space-between; gap: 8px; }
 .admin-heading h1 { font-size: clamp(25px, 6.9vw, 34px); line-height: 1.16; font-weight: 600; }
@@ -722,17 +722,17 @@ html:has(.drawer[open]) { overflow: hidden; }
 .admin-ui .floating-nav-btn { flex-direction: row; min-height: 44px; border-radius: 32px; gap: 0; font-size: 13px; font-weight: 600; }
 .admin-ui :is(button, a):focus-visible { outline: 3px solid #337aff; outline-offset: 3px; }
 @media (max-width: 639px) {
-  .admin-ui .app-main { padding-inline: clamp(16px, 5.4vw, 24px); padding-top: 22px; }
+  :is(.admin-ui, .student-ui) .app-main { padding-inline: clamp(16px, 5.4vw, 24px); padding-top: 22px; }
   .admin-ui .app-main > .space-y-5 > :not(:last-child) { margin-bottom: 16px; }
   .admin-ui .surface-card { border-radius: 22px; }
   .admin-ui .urgent-red-card > div:first-child { font-size: 11px; }
 }
 
-.admin-ui .app-main { min-width: 0; }
-.admin-ui h2 { letter-spacing: -.02em; }
-.admin-ui .app-main :is(input, select, textarea) { font-variant-numeric: tabular-nums; }
+:is(.admin-ui, .student-ui) .app-main { min-width: 0; }
+:is(.admin-ui, .student-ui) h2 { letter-spacing: -.02em; }
+:is(.admin-ui, .student-ui) .app-main :is(input, select, textarea) { font-variant-numeric: tabular-nums; }
 @media (min-width: 1024px) {
-  .admin-ui .app-main {
+  :is(.admin-ui, .student-ui) .app-main {
     max-width: 1216px;
     margin-inline: auto;
     padding: clamp(30px, 3.3vw, 54px) clamp(24px, 3.5vw, 56px);

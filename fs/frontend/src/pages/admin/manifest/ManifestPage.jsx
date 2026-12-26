@@ -375,7 +375,7 @@ export function ManifestPage({
             />
           </div>
 
-          <div className="manifest-shift-foot" aria-label={`Ringkasan sesi ${sessionLabel}`}>
+          <div className="manifest-shift-foot" role="region" aria-label={`Ringkasan sesi ${sessionLabel}`}>
             <span className="manifest-shift-total inline-flex items-center gap-1.5">
               {sessionIcon}
               <span>

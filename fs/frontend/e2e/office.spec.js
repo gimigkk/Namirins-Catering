@@ -100,7 +100,8 @@ test('an allergy can be recorded for a customer with a long home address', async
   const { user } = await customer({ dorm_cluster: 'Perumahan Dramaga Asri', room_detail: address });
   await openCustomers(page);
   await page.getByRole('button', { name: `Edit ${user.full_name}` }).click();
-  await dialog(page).getByLabel('Tambah alergi').selectOption('kacang');
+  await dialog(page).getByLabel('Tambah alergi').click();
+  await page.getByRole('option', { name: 'Kacang', exact: true }).click();
   await dialog(page).getByRole('button', { name: 'Simpan Perubahan' }).click();
   await expect(dialog(page)).toHaveCount(0);
   const { rows: [saved] } = await db.query('SELECT allergens, room_detail, dorm_cluster FROM users WHERE id = $1', [user.id]);
