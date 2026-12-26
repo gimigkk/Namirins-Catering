@@ -118,7 +118,7 @@ sequenceDiagram
     rect rgb(240, 248, 255)
         Note over S,PG: Path 1 — Deterministic Student Skip / Cancel-Skip (Zero AI)
         S->>FS: POST /api/v1/student/skips (HttpOnly Cookie)
-        FS->>FS: Enforce Asia/Jakarta WIB cutoff (morning < 00:00, afternoon < 12:00)
+        FS->>FS: Enforce Asia/Jakarta WIB cutoff from app_config.skip_cutoffs (default morning < 21:00 H-1, afternoon < 12:00)
         FS->>PG: TX: flip target -> SKIPPED + append 1 SCHEDULED tail slot
         PG-->>FS: Committed
         FS-->>S: 200 OK (updated schedule + derived remaining_quota)
@@ -232,7 +232,7 @@ Every item below was verified against primary docs or local source code and MUST
 11. **`ae-api` Restart During 2.5s Debounce (Zero Duplicate Replies):** Startup hook calls `GET fs-api:4000/internal/chat/pending-episodes`, which selects only chats (`sent_at >= NOW() - INTERVAL '12 hours'`, latest turn `sender_role != 'bot'`) whose `MAX(chat_messages.id) FILTER (WHERE sender_role != 'bot') > GREATEST(COALESCE(open_draft.last_turn_id, 0), COALESCE(MAX(ai_decision_logs.last_turn_id), 0))` and age > 5s — preventing duplicate Agentic Reply Bot replies or `QUERY_ONLY` inference storms on restart.
 12. **Mobile `EventSource` Auth:** Use same-origin HttpOnly `SameSite=Lax; Secure` cookie (Caddy), never Bearer-only header for SSE.
 13. **4 Verified Patches Required in Existing `ae/palipi/` Code (`PALIPI_CONFIDENCE_THRESHOLD` already defaults to `0.55` at `ae/palipi/serve_api.py:16`):**
-    - `ae/palipi/common.py`: Convert tz-aware clocks to `ZoneInfo("Asia/Jakarta")` before comparing `00:00`/`12:00`; `ae/palipi/pipeline.py` maps GGUF raw `lunch`/`dinner` tokens to canonical `morning`/`afternoon`.
+    - `ae/palipi/common.py`: Convert tz-aware clocks to `ZoneInfo("Asia/Jakarta")` before comparing `skip_cutoffs` (default `21:00` H-1 / `12:00` Hari H); `ae/palipi/pipeline.py` maps GGUF raw `lunch`/`dinner` tokens to canonical `morning`/`afternoon`.
     - `ae/palipi/common.py:235-236`: Parse both `" "` and `"T"`/`"Z"` ISO-8601 turn timestamps and convert to WIB `[HH:MM:SS]`.
     - `ae/palipi/pipeline.py:54` & `ae/palipi/serve_api.py:35`: Accept `role in ("bot", "BOT")` -> `"assistant"`.
     - `ae/palipi/pipeline.py` & `ae/palipi/serve_api.py`: Configure `docs_url="/ai/docs"`, `openapi_url="/ai/openapi.json"`, OpenAPI `APIKeyHeader` (`X-Internal-Api-Key`), allergen extractor hook on `UPDATE_DIETARY` (`arguments.dietary_notes`, `arguments.allergens`), and map cutoff-rejected `action=None -> "CUTOFF_REJECTED"` / `session=None -> "unspecified"` before `/internal/hitl/ingest`.
@@ -285,7 +285,7 @@ CREATE TABLE packages (
   tier VARCHAR(32) NOT NULL,                 -- matches palipi.common.TIERS
   meals_included INT NOT NULL CHECK (meals_included > 0),
   sessions_allowed TEXT[] NOT NULL DEFAULT ARRAY['morning', 'afternoon'],
-  delivery_days SMALLINT[] NOT NULL DEFAULT ARRAY[1,2,3,4,5,6], -- ISO 1=Mon..7=Sun [FS DEFAULT]
+  delivery_days SMALLINT[] NOT NULL DEFAULT ARRAY[1,2,3,4,5,6,7], -- ISO 1=Mon..7=Sun [Mon-Sun]
   price_idr INT NOT NULL CHECK (price_idr >= 0),
   is_active BOOLEAN NOT NULL DEFAULT TRUE
 );
@@ -408,12 +408,46 @@ CREATE TABLE outbox_messages (
 );
 CREATE INDEX idx_outbox_pending ON outbox_messages(status, next_retry_at) WHERE status = 'PENDING';
 
--- Unified KV store: 'bot_mode_override' ('AUTO'|'PASSIVE'|'AGENTIC'), 'bot_schedule' (array of {id,label,days[],start,end,enabled} WIB rules), 'today_menu', 'sop_faq', 'wa_status', 'payment_notification_phone'
+-- Unified KV store: 'bot_mode_override' ('AUTO'|'PASSIVE'|'AGENTIC'), 'bot_schedule' (array of {id,label,days[],start,end,enabled} WIB rules), 'skip_cutoffs' ({morning_time,morning_day_offset,afternoon_time,afternoon_day_offset}), 'wa_status', 'payment_notification_phone'
 CREATE TABLE app_config (
   key VARCHAR(64) PRIMARY KEY,
   value JSONB NOT NULL,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Reusable dish catalog (photos attached here, never on schedule rows)
+CREATE TABLE menu_items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  code VARCHAR(64) UNIQUE,                    -- stable slug matching subscription_payments.menu_preferences
+  name VARCHAR(120) NOT NULL,
+  category VARCHAR(60) NOT NULL DEFAULT 'Bento',
+  description VARCHAR(280) NOT NULL DEFAULT '',
+  allergens TEXT[] NOT NULL DEFAULT '{}',
+  default_photo_slot VARCHAR(32),             -- fallback bundled asset key until custom photo uploaded
+  photo_mime VARCHAR(32) CHECK (photo_mime IN ('image/jpeg', 'image/png', 'image/webp')),
+  photo_bytes BYTEA,
+  photo_size INT CHECK (photo_size > 0 AND photo_size <= 3145728),
+  photo_updated_at TIMESTAMPTZ,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT menu_items_photo_triplet CHECK (
+    (photo_mime IS NULL AND photo_bytes IS NULL AND photo_size IS NULL AND photo_updated_at IS NULL)
+    OR (photo_mime IS NOT NULL AND photo_bytes IS NOT NULL AND photo_size IS NOT NULL AND photo_updated_at IS NOT NULL)
+  )
+);
+CREATE INDEX idx_menu_items_active ON menu_items(is_active, name);
+
+-- Non-looping weekly menu schedule (14 slots/week: Mon-Sun x morning/afternoon)
+CREATE TABLE menu_schedule (
+  menu_date DATE NOT NULL,
+  session VARCHAR(16) NOT NULL CHECK (session IN ('morning', 'afternoon')),
+  menu_item_id UUID NOT NULL REFERENCES menu_items(id),
+  updated_by UUID REFERENCES users(id),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (menu_date, session)
+);
+CREATE INDEX idx_menu_schedule_item ON menu_schedule(menu_item_id);
 
 -- 4. DS ANALYTICS TABLES (Populated by DS batch SQL seed / refresh)
 CREATE TABLE ds_demand_forecasts (
@@ -617,7 +651,16 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
        },
        "context_doc": {
          "today_menu": { "morning": "Ayam Bakar + Sayur Asem", "afternoon": "Telur Balado + Capcay" },
-         "sop_faq": "Paket Harian Rp12.000-16.000/porsi. Cutoff skip: Pagi 00:00 WIB (H-1), Sore 12:00 WIB..."
+         "upcoming_menus": [
+           { "date": "2026-11-29", "morning": "Ayam Bakar + Sayur Asem", "afternoon": "Telur Balado + Capcay" }
+         ],
+         "skip_cutoffs": { "morning_time": "21:00", "morning_day_offset": -1, "afternoon_time": "12:00", "afternoon_day_offset": 0 },
+         "packages": [
+           { "code": "HARIAN_HEMAT_10", "name": "Paket Hemat 10 Porsi", "tier": "hemat", "meals_included": 10, "sessions_allowed": ["morning", "afternoon"], "delivery_days": [1,2,3,4,5,6,7], "price_idr": 150000 }
+         ],
+         "menu_catalog": [
+           { "name": "Chicken Katsu Saus Mentai", "category": "Bento", "description": "1 Porsi Bento, Selada & Timun Segar, Saus Sachet", "allergens": ["telur"] }
+         ]
        }
      }
      ```
@@ -717,7 +760,7 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
   - OpenAI-compatible client (`httpx` / `openai`) calling `LLM_BASE_URL/chat/completions` routed to a **genuine proprietary model** (`LLM_MODEL`, e.g. `ag/gemini-4-hydrogen-low`), `timeout=30.0s`, 1 retry.
   - The gateway interprets the current conversational intents and third-party claims without receiving the dossier. AE computes cutoff eligibility and selects only requested, authorized account fields. The gateway writes the complete response using these facts and the SOP. A third-party account request goes to owner review. A semantic classifier cannot authenticate a speaker. General replies use a restricted context within the same eight-second budget.
   - **Flexible Schedule + Override:** Runs whenever Admin sets `bot_mode_override = 'AGENTIC'`, OR when `bot_mode_override = 'AUTO'` and current WIB day/time matches **any** enabled rule in `app_config['bot_schedule']` (`[{ id, label, days: ["MON".."SUN"], start: "HH:MM", end: "HH:MM", enabled: true }]`; supports daytime spans like `08:00–21:00`, midday breaks like `12:00–13:00`, and overnight wraps like `21:00–08:00`). Never talks over an active Admin (`turns[-1].role == 'admin'` skips reply).
-  - Interprets the current message and recent conversation with the episode WIB clock and delivered clarification flag. AE supplies only relevant facts from authorized `customer_dossier` and `context_doc` (`today_menu` and `sop_faq`). The reply agent does not consume the intent router's decision.
+  - Interprets the current message and recent conversation with the episode WIB clock and delivered clarification flag. AE supplies only relevant facts from authorized `customer_dossier` and `context_doc` (`today_menu`, `upcoming_menus`, `menu_catalog`, `skip_cutoffs`, and `packages`). The reply agent does not consume the intent router's decision.
   - Hard prompt rules: polite, time-neutral Indonesian (works morning, afternoon, or night — NEVER hardcodes *"asisten malam"* or *"besok pagi"*); NEVER claim approval (*"sudah kami catat untuk segera dikonfirmasi Admin"*); decline out-of-context topics by withholding automated text.
   - AE resolves session windows, requested account facts and handoff priority before free-form generation. Check the proposed answer against the same facts and state within the shared 30s budget. On generation or validation failure send ESCALATE_OWNER with null agent_reply_text. PaLiPi degradation keeps DEGRADED_MANUAL without canned text.
   - **Rubric Verification:** Automated test suite (`ae/tests/test_ooc_refusal.py`) with **>=10 out-of-context prompts** documented with real outputs in `README.md`.
@@ -732,14 +775,14 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
 - Backend: Node.js 20 + Express (JS or TS) + Joi validation + `pg` (or Prisma matching Contract 1 DDL 1:1).
 - Auth: **HttpOnly `SameSite=Lax; Secure` JWT Cookie** + `bcrypt` password hash (required so mobile `EventSource` SSE authenticates without Bearer header failure).
 - Frontend: React + Vite + Tailwind + Shadcn/Radix + Recharts + Axios (`withCredentials: true`), mobile-first (`375px` primary).
-- Default `packages.delivery_days`: `[1,2,3,4,5,6]` (Mon–Sat).
+- Default `packages.delivery_days`: `[1,2,3,4,5,6,7]` (Mon–Sun).
 
 **Standard Error Envelope (All 4xx/5xx Responses):**
 ```json
 {
   "error": {
     "code": "MORNING_CUTOFF_EXCEEDED",
-    "message": "Batas waktu skip makan pagi (00:00 WIB) sudah terlewat.",
+    "message": "Batas waktu skip makan pagi (21:00 WIB, H-1) sudah terlewat.",
     "details": {}
   }
 }
@@ -757,14 +800,15 @@ Every internal request MUST include `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
 
 | Group | Endpoints | Hard Behavioral Contract |
 | :--- | :--- | :--- |
-| **Public / Health** | `GET /health`, `GET /packages` | `GET /health` verifies PG connectivity (`200 OK`). `GET /packages` returns active catering packages for catalog & subscription forms. |
+| **Public / Health** | `GET /health`, `GET /packages`, `GET /menus`, `GET /menus/:id/photo` | `GET /health` verifies PG connectivity (`200 OK`). `GET /packages` returns active catering packages. `GET /menus` lists active catalog dishes (no `photo_bytes`). `GET /menus/:id/photo` serves uploaded dish image bytes with immutable caching when `?v=` is present. |
 | **Student Google** | `GET /auth/google/config` → `{client_id, nonce}` (null when disabled), `POST /auth/google` JSON `{credential}` → `{user}` or `{full_name, wa_url}` | Verify Google signature, issuer, audience, expiry and browser nonce. Use only `sub` for lookup. No linking by email. For first use, set a separate 15-minute HttpOnly signed cookie bound to the pairing hash and Google identity. Never issue a session until OTP verification. |
 | **WhatsApp linking** | `GET /auth/google/status` → `{phone_hint, otp_sent}`, `POST /auth/google/otp` JSON `{phone?}` → `{phone_hint, otp_sent}`, `POST /auth/google/verify` JSON `{otp_code}` → `{user}` | Poll for masked sender, request OTP from original browser after detection or manual phone entry, share phone/IP limits and 5 min/5 attempts. Transactionally consume the matching GOOGLE_LINK OTP and create or link only an active student. Refuse conflicting subjects. Use normal session cookie after success. |
 | **Auth** | `POST /auth/otp/request`, `POST /auth/register`, `POST /auth/reset-password`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` | Normalize phone (`strip non-digits; leading 0 -> 62`), coerce empty `email=""` -> `NULL`. `otp/request` enforces `1 OTP / 60s / phone` + `10 req / 15m / IP`, and calls `ae-api /internal/wa/send` **synchronously** (5s timeout). `RESET_PASSWORD` sends only to existing phones and answers a generic `200` without waiting for that send, so neither content nor timing reveals an account. `register` & `reset-password` verify `phone_otps` (`attempts <= 5`, TTL 5m). `DEV_OTP_BYPASS` blocked when `NODE_ENV=production`. |
-| **Student** | `GET /student/dashboard`, `POST /student/subscriptions`, `POST /student/skips`, `DELETE /student/skips/:deliveryId`, `PATCH /student/profile` | `GET /dashboard` returns active sub, derived `remaining_quota`, upcoming `deliveries[]`, `skip_history[]`, and profile/dietary fields. Acquire `pg_advisory_xact_lock(hashtext('cust:' || customer_id::text))` on skip mutations; enforce WIB cutoff (`morning < 00:00`, `afternoon < 12:00`). `POST /skips` requires `status='SCHEDULED'`, flips -> `SKIPPED` + appends next free `delivery_days x sessions_allowed` tail row. `DELETE /skips/:id` requires `status='SKIPPED'`, before cutoff, and `tail.id != target.id`, flips -> `SCHEDULED` + deletes latest tail row. `PATCH /profile` accepts partial `{ full_name, dorm_cluster, room_detail, dietary_notes, allergens[] }`. |
+| **Student** | `GET /student/dashboard`, `POST /student/subscriptions`, `POST /student/skips`, `DELETE /student/skips/:deliveryId`, `PATCH /student/profile` | `GET /dashboard` returns active sub, derived `remaining_quota`, upcoming `deliveries[]` (with optional `menu_item`), `skip_history[]`, `skip_cutoffs`, live `menu_options`, derived `today_menu`, and profile/dietary fields. Acquire `pg_advisory_xact_lock(hashtext('cust:' || customer_id::text))` on skip mutations; enforce WIB cutoff from `app_config['skip_cutoffs']` (default `morning < 21:00 H-1`, `afternoon < 12:00`). `POST /skips` requires `status='SCHEDULED'`, flips -> `SKIPPED` + appends next free `delivery_days x sessions_allowed` tail row. `DELETE /skips/:id` requires `status='SKIPPED'`, before cutoff, and `tail.id != target.id`, flips -> `SCHEDULED` + deletes latest tail row. `PATCH /profile` accepts partial `{ full_name, dorm_cluster, room_detail, dietary_notes, allergens[] }`. |
 | **Admin HITL** | `GET /admin/hitl`, `POST /admin/hitl/:id/approve`, `POST /admin/hitl/:id/reject`, `POST /admin/hitl/:id/link-customer` | Approve runs in PG TX under `pg_advisory_xact_lock(hashtext(chat_key))` (+ customer delivery lock if mutating slots), checks `expected_version` & `last_turn_id` watermark (else **`409 Conflict`** + `latest_draft`), applies the complete reviewed action list atomically (below), archives once and queues at most one permitted receipt. `link-customer` attaches/creates `users` row (requiring canonical `628...` phone if `chat_key` is unresolved `@lid`). |
 | **Admin Subs, Manifest & Log** | `GET /admin/manifest?date=YYYY-MM-DD`, `PATCH /admin/deliveries/:id`, `POST /admin/deliveries/finalize-session`, `GET /admin/subscriptions`, `POST /admin/subscriptions/:id/approve`, `POST /admin/subscriptions/:id/reject`, `GET/POST/PATCH /admin/customers`, `GET /admin/audit-logs?limit=50` | 100% functional manually with `ae-api` stopped. `subscriptions/:id/approve` locks customer, sets `ACTIVE`, and walks `delivery_days x sessions_allowed` after `COALESCE(MAX(existing SCHEDULED slot), today_wib)` skipping active occupied slots. `finalize-session` (`{ date, session }`) and midnight WIB cron BOTH flip `SCHEDULED -> DELIVERED` and mark subscriptions `EXHAUSTED` when 0 `SCHEDULED` rows remain. `GET /admin/audit-logs?limit=50` is computed via a **read-only SQL `UNION ALL`** over `hitl_drafts` (`resolved_at IS NOT NULL`), `subscriptions` (`approved_at IS NOT NULL`), and `catering_deliveries` (`source = 'ADMIN_MANUAL'`) ordered by timestamp DESC — zero extra 13th table required. |
-| **Admin WA & Config** | `GET /admin/config`, `PUT /admin/config`, `POST /admin/wa/pair-code`, `GET /admin/wa/qr`, `GET /admin/wa/status`, `POST /admin/wa/logout` | Reads/updates `app_config` (`bot_mode_override`, `bot_schedule` multi-rule weekly WIB schedule, `today_menu`, `sop_faq`, admin-only `payment_notification_phone` for payment proof alerts). GET returns the override in canonical Indonesian format (628…) or an empty string. PUT accepts 08…, 628… or +628… and an empty string to restore the business contact or paired session. Pending alerts use the current setting at dispatch. This does not change the bot session or customer-facing contact. The API proxies WA pairing/status via `ae-api` (displays `WORKING`, `SCAN_QR_CODE`, `STOPPED`, `FAILED`, or `PASSKEY_*` statuses clearly). |
+| **Admin Menu & Schedule** | `GET/POST /admin/menus`, `PATCH /admin/menus/:id`, `PUT/DELETE /admin/menus/:id/photo`, `GET/PUT /admin/menu-schedule`, `POST /admin/menu-schedule/copy-week` | Manages reusable `menu_items` catalog (soft-archive via `is_active`, optional magic-byte validated `BYTEA` photo `<= 3 MB`) and non-looping 14-slot weekly `menu_schedule` (Mon–Sun × morning/afternoon). `copy-week` fills blank slots from previous week unless `overwrite=true`. Schedule updates publish SSE `manifest.updated`. |
+| **Admin WA & Config** | `GET /admin/config`, `PUT /admin/config`, `POST /admin/wa/pair-code`, `GET /admin/wa/qr`, `GET /admin/wa/status`, `POST /admin/wa/logout` | Reads/updates `app_config` (`bot_mode_override`, `bot_schedule` multi-rule weekly WIB schedule, `skip_cutoffs`, admin-only `payment_notification_phone` for payment proof alerts). `today_menu` is derived from `menu_schedule` (not stored in `app_config`); FAQ package facts are derived from `packages` (`is_active = TRUE`). GET returns the override in canonical Indonesian format (628…) or an empty string. PUT accepts 08…, 628… or +628… and an empty string to restore the business contact or paired session. Pending alerts use the current setting at dispatch. This does not change the bot session or customer-facing contact. The API proxies WA pairing/status via `ae-api` (displays `WORKING`, `SCAN_QR_CODE`, `STOPPED`, `FAILED`, or `PASSKEY_*` statuses clearly). |
 | **Admin DS** | `GET /admin/analytics/forecast?edition_id=&week=all`, `GET /admin/analytics/forecast/editions`, `GET /admin/analytics/forecast/editions/:editionId/evaluation`, `POST /admin/analytics/forecast/jobs`, `GET /admin/analytics/forecast/jobs/latest`, `POST /admin/analytics/forecast/editions/:editionId/evaluation/revisions`, `GET /admin/analytics/skips?source=&days=7`, `POST /admin/analytics/skips/snapshots/:date/:session/revisions` | Admin-only. Forecast uses one immutable edition, default latest; week filter `all/1/2`. Returns edition, predictions, state; history six editions; evaluate with freeze/revision; job status includes next automatic time and count of complete operational history days ending yesterday. Trigger manual with `request_key` and confirmation, 202 job or 409 active. Skip source `synthetic/operational`, filter `days=7/14/30` or `from/to`, `dorm_cluster`, `session=all/morning/afternoon`. Return source, state, coverage, requested/effective period, totals, trend, breakdown, last refresh, recommendation eligibility and refresh status; rates 0–1 or null. Snapshot revision requires reason and expected version. Return 401/403 for unauthorized, 400 invalid, 404 missing edition, 409 conflict. No mock fallback. |
 | **Realtime SSE** | `GET /admin/stream` (Admin Cookie Auth) | `Content-Type: text/event-stream`, 25s `: keepalive`, Caddy `flush_interval -1`. Events: `hitl.updated`, `manifest.updated`, `wa.status` (`data: {"id":"...","ts":"..."}` -> FE refetches affected view; 5s polling fallback). |
 

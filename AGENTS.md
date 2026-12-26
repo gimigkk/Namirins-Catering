@@ -33,7 +33,7 @@ Do not edit files outside your track folder unless fixing an approved cross-trac
    - `DELETE /student/skips/:deliveryId`: requires `SKIPPED`, before cutoff, and `tail.id != target.id` -> flips to `SCHEDULED` + deletes latest tail row.
    - Both `POST /admin/deliveries/finalize-session` and midnight WIB cron flip past `SCHEDULED -> DELIVERED` and mark 0-meal subscriptions `EXHAUSTED`.
 4. **Timezone & Cutoffs (`Asia/Jakarta`):**
-   - Morning (Pagi) cutoff `< 00:00 WIB` (H-1 midnight), Afternoon (Sore) cutoff `< 12:00 WIB` in both FS and AE.
+   - Morning (Pagi) cutoff default `< 21:00 WIB` (H-1 evening), Afternoon (Sore) cutoff default `< 12:00 WIB` (Hari H), configurable via `app_config['skip_cutoffs']` and synced between both FS and AE.
    - Always convert tz-aware timestamps (`Z`/offsets) to `Asia/Jakarta` before comparing cutoffs; never strip `tzinfo` blindly.
 5. **WhatsApp, Living Buffer & Outbox Safety (`ae/` + `fs/`):**
    - Verify WAHA `HMAC-SHA512`; ignore groups/status/broadcast/channels; drop bot echoes (`fromMe && source == "api"`).

@@ -26,7 +26,7 @@ Back up an existing database before migration. Prepare `$HOME/namirims-seed.json
   "packages": [{
     "code": "REGULER", "name": "Reguler", "tier": "reguler",
     "meals_included": 10, "price_idr": 250000,
-    "sessions_allowed": ["morning", "afternoon"], "delivery_days": [1, 2, 3, 4, 5, 6]
+    "sessions_allowed": ["morning", "afternoon"], "delivery_days": [1, 2, 3, 4, 5, 6, 7]
   }]
 }
 ```
