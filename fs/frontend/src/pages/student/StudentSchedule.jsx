@@ -118,10 +118,6 @@ export function StudentSchedule({ deliveries, pending, onChange, onChoose }) {
 
   return (
     <section className="student-stack" aria-label="Kalender makan mahasiswa">
-      <div className="skip-info">
-        <h2>Jadwal makan</h2>
-        <p>Skip satu sesi untuk memindahkan porsinya ke akhir jadwal.</p>
-      </div>
       {upcoming.map(renderDay)}
       {!upcoming.length && <p className="p-4">Belum ada pengantaran berikutnya.</p>}
       {previous.length > 0 && (

@@ -42,7 +42,7 @@ body:has(.student-ui) .modal-close-btn { width: 44px; height: 44px; }
   gap: 8px;
 }
 .student-heading { flex: 1; min-width: 0; }
-.student-heading p, .student :is(.skip-info, .panel-meta, .panel-title) { color: #65524b; }
+.student-heading p, .student :is(.panel-meta, .panel-title) { color: #65524b; }
 .student-heading p { font-size: 12px; font-weight: 600; }
 .student .student-header .btn-ghost { min-width: 44px; }
 .student .student-tabs { display: flex; width: 100%; }
@@ -108,8 +108,6 @@ body:has(.student-ui) .modal-close-btn { width: 44px; height: 44px; }
 .pending-order + .pending-order { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; }
 .pending-order code { font-size: 12px; }
 .student .pending-order button { flex: 1 1 auto; padding-inline: 8px; font-size: 12px; }
-.skip-info { padding: 4px; font-size: 13px; }
-.skip-info h2 { font-size: 18px; font-weight: 700; }
 .meal-date, .meal-day li {
   display: flex;
   align-items: center;
@@ -362,7 +360,6 @@ body .order-proof-footer .order-proof-primary[data-blocked="true"]:hover:not(:di
 .saved-proof strong { color: #1f4f36; }
 
 @media (max-width: 639px) {
-  .student-header > .student-avatar { display: none; }
   .student-header .btn-ghost > span { display: none; }
   .student .student-header .btn-ghost { padding: 0; }
   .student .student-tabs {
