@@ -159,7 +159,7 @@ test.describe('bot settings', () => {
     await button('Ubah FAQ Pengambilan').click();
     await page.getByLabel('Jawaban atau kebijakan').fill('Ambil di meja depan.');
     await button('Simpan FAQ').click();
-    const toggle = page.getByRole('switch', { name: 'Aktifkan FAQ Pengambilan' });
+    const toggle = page.getByRole('switch', { name: 'Aktifkan FAQ Pengambilan', exact: true });
     await toggle.click();
     await expect(toggle).not.toBeChecked();
     await page.reload();
