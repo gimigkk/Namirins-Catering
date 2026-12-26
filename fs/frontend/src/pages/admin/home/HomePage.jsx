@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './HomePage.css';
-import namirimsLogo from '../../../assets/namirims-marun.png';
+import namirimsLogo from '../../../generated/namirims-marun-372.avif';
 import { LogOut, Menu, X } from 'lucide-react';
 import { Avatar } from '../../../components/Avatar.jsx';
 import { Panel } from '../../../components/Panel.jsx';
@@ -40,7 +40,10 @@ export function HomePage({
     isPreviewMode ? PREVIEW_TODAY_ISO : todayWibIso(),
   );
   const proofCount = pendingSubs.filter((s) => s.payment_status === 'SUBMITTED' && s.has_proof).length;
-  const [nowTick, setNowTick] = useState(() => new Date());
+  const [timeKey, setTimeKey] = useState(() => {
+    const now = new Date();
+    return `${getWibGreeting(now)}|${todayWibIso(now)}`;
+  });
   const [accountOpen, setAccountOpen] = useState(false);
   const accountRef = useRef(null);
   const stampRef = useRef(null);
@@ -62,7 +65,11 @@ export function HomePage({
   }, [accountOpen]);
 
   useEffect(() => {
-    const id = window.setInterval(() => setNowTick(new Date()), 30000);
+    const id = window.setInterval(() => {
+      const now = new Date();
+      const nextKey = `${getWibGreeting(now)}|${todayWibIso(now)}`;
+      setTimeKey((prev) => (prev === nextKey ? prev : nextKey));
+    }, 30000);
     return () => window.clearInterval(id);
   }, []);
 
@@ -70,7 +77,7 @@ export function HomePage({
     setSelectedDate(isPreviewMode ? PREVIEW_TODAY_ISO : todayWibIso());
   }, [isPreviewMode]);
 
-  const greetingWord = getWibGreeting(nowTick);
+  const [greetingWord, currentTodayIso] = timeKey.split('|');
   const operatorName = (currentUser?.full_name || 'Admin').split(' ')[0];
 
   const urgentDrafts = useMemo(
@@ -163,10 +170,10 @@ export function HomePage({
           forecast: analyticsOverview?.forecast ?? null,
           job: analyticsOverview?.job ?? null,
           skips: analyticsOverview?.skips ?? null,
-          todayIso: isPreviewMode ? PREVIEW_TODAY_ISO : todayWibIso(nowTick),
+          todayIso: isPreviewMode ? PREVIEW_TODAY_ISO : currentTodayIso,
         })
       : null),
-    [isPreviewMode, analyticsOverview, nowTick],
+    [isPreviewMode, analyticsOverview, currentTodayIso],
   );
   const showBuildings = totalToday > 0 &&
     buildings.reduce((sum, row) => sum + row.morning, 0) === todayStats.morning &&
@@ -184,8 +191,9 @@ export function HomePage({
           <img
             src={namirimsLogo}
             alt="Namirims Catering"
-            width={1120}
-            height={312}
+            width={186}
+            height={52}
+            decoding="async"
             fetchPriority="high"
             className="h-[52px] w-auto max-w-none -ml-[11px] object-contain select-none"
           />

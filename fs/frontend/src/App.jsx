@@ -1,13 +1,6 @@
 import React, { Suspense, lazy, useEffect } from 'react';
 import { AppShell } from './components/AppShell.jsx';
-import { LandingPage } from './pages/landing/LandingPage.jsx';
 import { HomePage } from './pages/admin/home/HomePage.jsx';
-import { QueuePage } from './pages/admin/queue/QueuePage.jsx';
-import { AgenticSettingsPage } from './pages/admin/settings/AgenticSettingsPage.jsx';
-import { ManifestPage } from './pages/admin/manifest/ManifestPage.jsx';
-import { StudentPortalPage } from './pages/student/StudentPortalPage.jsx';
-import { CheckoutPage } from './pages/student/CheckoutPage.jsx';
-import { SignInPage } from './pages/auth/SignInPage.jsx';
 import { buildAdminUrl, useRoute } from './lib/router.js';
 import { INITIAL_ANALYTICS_OVERVIEW } from './data/previewData.js';
 import { PREVIEW_TODAY_ISO, todayWibIso } from './lib/wib.js';
@@ -15,6 +8,29 @@ import { usePortalState } from './hooks/usePortalState.js';
 import { useAdminActions } from './hooks/useAdminActions.js';
 import { useStudentActions } from './hooks/useStudentActions.js';
 
+const LandingPage = lazy(() =>
+  import('./pages/landing/LandingPage.jsx').then((m) => ({ default: m.LandingPage })),
+);
+const StudentPortalPage = lazy(() =>
+  import('./pages/student/StudentPortalPage.jsx').then((m) => ({ default: m.StudentPortalPage })),
+);
+const CheckoutPage = lazy(() =>
+  import('./pages/student/CheckoutPage.jsx').then((m) => ({ default: m.CheckoutPage })),
+);
+const SignInPage = lazy(() =>
+  import('./pages/auth/SignInPage.jsx').then((m) => ({ default: m.SignInPage })),
+);
+const QueuePage = lazy(() =>
+  import('./pages/admin/queue/QueuePage.jsx').then((m) => ({ default: m.QueuePage })),
+);
+const ManifestPage = lazy(() =>
+  import('./pages/admin/manifest/ManifestPage.jsx').then((m) => ({ default: m.ManifestPage })),
+);
+const AgenticSettingsPage = lazy(() =>
+  import('./pages/admin/settings/AgenticSettingsPage.jsx').then((m) => ({
+    default: m.AgenticSettingsPage,
+  })),
+);
 const CustomersAnalyticsPage = lazy(() =>
   import('./pages/admin/customers/CustomersAnalyticsPage.jsx').then((m) => ({
     default: m.CustomersAnalyticsPage,
@@ -47,7 +63,13 @@ export default function App() {
   }, [path, checkoutId]);
 
   // Leaving the portal discards all private data and any pending sign-in requests.
-  if (path === '/') return <LandingPage onNavigate={navigate} />;
+  if (path === '/') {
+    return (
+      <Suspense fallback={<main className="min-h-dvh" aria-busy="true" />}>
+        <LandingPage onNavigate={navigate} />
+      </Suspense>
+    );
+  }
   return (
     <Portal
       path={path}
@@ -112,8 +134,12 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
     );
   }
   if (!isPreviewMode && !currentUser) {
-    return <SignInPage adminLogin={Boolean(paymentLink)} onAuthenticated={handleAuthenticated} onBack={() => navigate('/')} packageCode={pkgCode} packages={packages}
-      notice={sessionExpired ? 'Sesimu berakhir. Silakan masuk lagi.' : ''} />;
+    return (
+      <Suspense fallback={<main className="entry min-h-dvh" aria-busy="true" />}>
+        <SignInPage adminLogin={Boolean(paymentLink)} onAuthenticated={handleAuthenticated} onBack={() => navigate('/')} packageCode={pkgCode} packages={packages}
+          notice={sessionExpired ? 'Sesimu berakhir. Silakan masuk lagi.' : ''} />
+      </Suspense>
+    );
   }
 
   const banner = toast || (outdated && {
@@ -128,6 +154,13 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
         pendingCount={drafts.length}
         portalMode={portalMode}
       >
+        <Suspense
+          fallback={
+            <div className="p-6 text-sm text-[#5c473e]" role="status">
+              Memuat...
+            </div>
+          }
+        >
         {portalMode === 'student' ? (
           checkoutId ? (
             <CheckoutPage
@@ -295,6 +328,7 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
             onLogoutWa={handleLogoutWa}
           />
         )}
+        </Suspense>
       </AppShell>
 
       {/* Global Toast Notification */}

@@ -144,6 +144,7 @@ export function KitchenLoadIcon({ portions, className = 'w-5 h-5' }) {
     <img
       src={src}
       alt=""
+      decoding="async"
       aria-hidden="true"
       draggable={false}
       width={128}

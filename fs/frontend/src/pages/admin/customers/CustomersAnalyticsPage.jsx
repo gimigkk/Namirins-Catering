@@ -1,7 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import './CustomersAnalyticsPage.css';
 import { AdminHeader } from '../AdminHeader.jsx';
-import { AnalyticsDashboard } from './analytics/AnalyticsDashboard.jsx';
 import { CustomerDirectoryPanel } from './CustomerDirectoryPanel.jsx';
 import { SubscriptionQueuePanel } from './SubscriptionQueuePanel.jsx';
 import { CustomerModals } from './CustomerModals.jsx';
@@ -9,6 +8,12 @@ import { Panel } from '../../../components/Panel.jsx';
 import { SegmentedControl } from '../../../components/SegmentedControl.jsx';
 import { IconPlus } from '../../../components/Icons.jsx';
 import { DORM_BUILDINGS } from '../../../lib/wib.js';
+
+const AnalyticsDashboard = lazy(() =>
+  import('./analytics/AnalyticsDashboard.jsx').then((m) => ({
+    default: m.AnalyticsDashboard,
+  })),
+);
 
 export function CustomersAnalyticsPage({
   onBack,
@@ -392,7 +397,15 @@ export function CustomersAnalyticsPage({
 
       {subTab === 'analytics' && (
         <div className="cust-analytics-scope cust-enter">
-          <AnalyticsDashboard isPreviewMode={isPreviewMode} />
+          <Suspense
+            fallback={
+              <div className="p-6 text-sm text-[#5c473e]" role="status">
+                Memuat grafik prediksi...
+              </div>
+            }
+          >
+            <AnalyticsDashboard isPreviewMode={isPreviewMode} />
+          </Suspense>
         </div>
       )}
 

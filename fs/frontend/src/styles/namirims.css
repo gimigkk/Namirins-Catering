@@ -475,45 +475,10 @@ body .btn-primary-blue:hover:not(:disabled) {
     rgba(44, 2, 8, 0.56) 100%
   );
 }
-.admin-ui .meal-stamp-blur {
-  position: absolute;
-  inset: 88px 0 0 0;
-  pointer-events: none;
+.admin-ui .meal-stamp-art-blur {
   z-index: 1;
-}
-.admin-ui .meal-stamp-blur > span {
-  position: absolute;
-  inset: 0;
-}
-.admin-ui .meal-stamp-blur > span:nth-child(1) {
-  backdrop-filter: blur(0.6px);
-  -webkit-backdrop-filter: blur(0.6px);
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 34%, transparent 50%);
-  mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 34%, transparent 50%);
-}
-.admin-ui .meal-stamp-blur > span:nth-child(2) {
-  backdrop-filter: blur(1.5px);
-  -webkit-backdrop-filter: blur(1.5px);
-  -webkit-mask-image: linear-gradient(180deg, transparent 14%, #000 32%, #000 50%, transparent 66%);
-  mask-image: linear-gradient(180deg, transparent 14%, #000 32%, #000 50%, transparent 66%);
-}
-.admin-ui .meal-stamp-blur > span:nth-child(3) {
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
-  -webkit-mask-image: linear-gradient(180deg, transparent 28%, #000 48%, #000 66%, transparent 82%);
-  mask-image: linear-gradient(180deg, transparent 28%, #000 48%, #000 66%, transparent 82%);
-}
-.admin-ui .meal-stamp-blur > span:nth-child(4) {
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  -webkit-mask-image: linear-gradient(180deg, transparent 44%, #000 64%, #000 84%, transparent 100%);
-  mask-image: linear-gradient(180deg, transparent 44%, #000 64%, #000 84%, transparent 100%);
-}
-.admin-ui .meal-stamp-blur > span:nth-child(5) {
-  backdrop-filter: blur(11px);
-  -webkit-backdrop-filter: blur(11px);
-  -webkit-mask-image: linear-gradient(180deg, transparent 62%, #000 86%, #000 100%);
-  mask-image: linear-gradient(180deg, transparent 62%, #000 86%, #000 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 88px, rgba(0, 0, 0, 0.35) 140px, #000 230px, #000 100%);
+  mask-image: linear-gradient(180deg, transparent 88px, rgba(0, 0, 0, 0.35) 140px, #000 230px, #000 100%);
 }
 .admin-ui .meal-stamp-art {
   position: absolute;
@@ -582,9 +547,12 @@ body .btn-primary-blue:hover:not(:disabled) {
   .admin-ui .meal-stamp-body {
     padding-top: 72px;
   }
-  .admin-ui .meal-stamp-body::before,
-  .admin-ui .meal-stamp-blur {
+  .admin-ui .meal-stamp-body::before {
     inset: 60px 0 0 0;
+  }
+  .admin-ui .meal-stamp-art-blur {
+    -webkit-mask-image: linear-gradient(180deg, transparent 60px, rgba(0, 0, 0, 0.35) 110px, #000 190px, #000 100%);
+    mask-image: linear-gradient(180deg, transparent 60px, rgba(0, 0, 0, 0.35) 110px, #000 190px, #000 100%);
   }
   .admin-ui .meal-stamp .meal-footer {
     margin-top: 0;

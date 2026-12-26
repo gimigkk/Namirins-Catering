@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import namirimsLogo from '../../../assets/namirims-marun.png';
+import namirimsLogo from '../../../generated/namirims-marun-372.avif';
 import stampBatikCrest from '../../../generated/stamp-batik-crest-720.avif';
+import stampBatikCrestBlur from '../../../generated/stamp-batik-crest-blur-720.avif';
 import { Avatar } from '../../../components/Avatar.jsx';
 import { IconChevronRight } from '../../../components/Icons.jsx';
 import { PREVIEW_TODAY_ISO, todayWibIso } from '../../../lib/wib.js';
@@ -83,13 +84,20 @@ export function MealStampCard({
                   src={stampBatikCrest}
                   alt=""
                   aria-hidden="true"
-                  width={864}
-                  height={874}
+                  width={720}
+                  height={728}
+                  decoding="async"
                   className="meal-stamp-art"
                 />
-                <div className="meal-stamp-blur" aria-hidden="true">
-                  <span /><span /><span /><span /><span />
-                </div>
+                <img
+                  src={stampBatikCrestBlur}
+                  alt=""
+                  aria-hidden="true"
+                  width={720}
+                  height={728}
+                  decoding="async"
+                  className="meal-stamp-art meal-stamp-art-blur"
+                />
                 {showBuildings && (
                   <div className="meal-buildings">
                     <table aria-label="Porsi terjadwal per gedung hari ini">

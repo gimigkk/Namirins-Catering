@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import namirimsLogo from '../assets/namirims-emas.png';
+import namirimsLogo from '../generated/namirims-emas-372.avif';
 import {
   IconNavHome,
   IconNavQueue,
@@ -226,8 +226,9 @@ export function AppShell({
             <img
               src={namirimsLogo}
               alt="Namirims Catering"
-              width={1120}
-              height={312}
+              width={186}
+              height={52}
+              decoding="async"
               className="w-[186px] max-w-full h-auto select-none"
             />
           </div>

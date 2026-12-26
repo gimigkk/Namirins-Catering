@@ -48,8 +48,9 @@ import { RequestState, technicalStateLabel, useAnalytics } from './useAnalytics.
 const LATEST_EDITION = '__latest__';
 
 // Faithful Autumn square dot-matrix column (dense uniform rounded squares, quiet #f2f2f2 background grid)
+// Faithful Autumn square dot-matrix column rendered via SVG <pattern> tiles (~98% fewer SVG DOM nodes than per-dot <rect>s)
 function AutumnDotShape(props) {
-  const { x, y, width, height, fill, background, payload, dataKey } = props;
+  const { x, y, width, height, fill, background, payload, dataKey, index = 0 } = props;
   if (width <= 0) return null;
   const dot = width >= 36 ? 6 : 5;
   const gap = 2;
@@ -58,56 +59,52 @@ function AutumnDotShape(props) {
   const groupW = cols * dot + (cols - 1) * gap;
   const startX = x + (width - groupW) / 2;
 
-  const bgDots = [];
-  if (dataKey === 'morning' && background && background.height > 0) {
-    const bgRows = Math.floor(background.height / step);
-    const bgBottom = background.y + background.height;
-    for (let r = 0; r < bgRows; r += 1) {
-      const cy = bgBottom - dot - r * step;
-      for (let c = 0; c < cols; c += 1) {
-        bgDots.push(
-          <rect
-            key={`bg-${r}-${c}`}
-            x={startX + c * step}
-            y={cy}
-            width={dot}
-            height={dot}
-            rx={1.5}
-            fill="#f3f3f3"
-          />,
-        );
-      }
-    }
-  }
+  const hasBg = dataKey === 'morning' && background && background.height > 0;
+  const bgRows = hasBg ? Math.floor(background.height / step) : 0;
+  const bgH = bgRows > 0 ? bgRows * step - gap : 0;
+  const bgTop = hasBg && bgRows > 0 ? background.y + background.height - bgH : 0;
+  const bgPatId = `wdot-bg-${index}-${dot}`;
 
   const val = Number(payload?.[dataKey] ?? 0);
-  if (!val || height <= 0) return bgDots.length ? <g>{bgDots}</g> : null;
+  const rows = val && height > 0 ? Math.max(1, Math.round(height / step)) : 0;
+  const fgH = rows > 0 ? rows * step - gap : 0;
+  const fgTop = rows > 0 ? y + height - fgH : 0;
+  const fgPatId = `wdot-${dataKey}-${index}-${dot}`;
 
-  const rows = Math.max(1, Math.round(height / step));
-  const bottom = y + height;
-  const fgDots = [];
-  for (let r = 0; r < rows; r += 1) {
-    const cy = bottom - dot - r * step;
-    if (cy < y - 2) break;
-    for (let c = 0; c < cols; c += 1) {
-      fgDots.push(
-        <rect
-          key={`fg-${r}-${c}`}
-          x={startX + c * step}
-          y={cy}
-          width={dot}
-          height={dot}
-          rx={1.5}
-          fill={fill}
-        />,
-      );
-    }
-  }
+  if (bgRows === 0 && rows === 0) return null;
 
   return (
     <g>
-      {bgDots}
-      {fgDots}
+      <defs>
+        {bgRows > 0 && (
+          <pattern
+            id={bgPatId}
+            width={step}
+            height={step}
+            patternUnits="userSpaceOnUse"
+            patternTransform={`translate(${startX}, ${bgTop})`}
+          >
+            <rect width={dot} height={dot} rx={1.5} fill="#f3f3f3" />
+          </pattern>
+        )}
+        {rows > 0 && (
+          <pattern
+            id={fgPatId}
+            width={step}
+            height={step}
+            patternUnits="userSpaceOnUse"
+            patternTransform={`translate(${startX}, ${fgTop})`}
+          >
+            <rect width={dot} height={dot} rx={1.5} fill={fill} />
+          </pattern>
+        )}
+      </defs>
+      {bgRows > 0 && (
+        <rect x={startX} y={bgTop} width={groupW} height={bgH} fill={`url(#${bgPatId})`} />
+      )}
+      {rows > 0 && (
+        <rect x={startX} y={fgTop} width={groupW} height={fgH} fill={`url(#${fgPatId})`} />
+      )}
     </g>
   );
 }
