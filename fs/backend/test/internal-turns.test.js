@@ -205,7 +205,7 @@ test('no backend source file contains a statement that deletes chat messages', a
 });
 
 test('only a delivered bot turn authorizes one fixed notice on takeover', async () => {
-  const notice = '[_Saya teruskan ke admin. Mohon ditunggu, ya._]';
+  const notice = '[_chat ini dialihkan ke admin, mohon ditunggu_]';
   for (const [prior, text, expected] of [
     [false, notice, 0], [true, 'free text', 0], [true, notice, 1],
   ]) {

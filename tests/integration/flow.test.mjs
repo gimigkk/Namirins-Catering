@@ -240,8 +240,8 @@ test('WhatsApp to kitchen', async (t) => {
 
     llmPlan({ handling: 'owner', topics: ['change'] });
     await stack.webhook(stack.message(phone, 'tolong ganti lokasi antar besok ya'));
-    const notice = await waitFor('handoff notice at WAHA', () => stack.sentTexts().find((message) => message.chatId === `${phone}@c.us` && message.text.includes('Saya teruskan ke admin')));
-    assert.equal(notice.text, '[_Saya teruskan ke admin. Mohon ditunggu, ya._]');
+    const notice = await waitFor('handoff notice at WAHA', () => stack.sentTexts().find((message) => message.chatId === `${phone}@c.us` && message.text.includes('chat ini dialihkan ke admin')));
+    assert.equal(notice.text, '[_chat ini dialihkan ke admin, mohon ditunggu_]');
     const held = await draftOf(phone);
     assert.equal(held.owner_takeover, true);
     assert.equal((await stack.db.query("SELECT count(*)::int AS n FROM outbox_messages WHERE chat_key = $1 AND kind = 'HANDOFF_NOTICE'", [phone])).rows[0].n, 1);

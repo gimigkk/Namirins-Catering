@@ -531,7 +531,7 @@ export function createInternalRouter({ db, config, sse } = {}) {
       );
 
       if (takeOver && mode === 'AGENTIC' && !degraded &&
-          agentReplyText === '[_Saya teruskan ke admin. Mohon ditunggu, ya._]') {
+          agentReplyText === '[_chat ini dialihkan ke admin, mohon ditunggu_]') {
         const turns = await loadTurns(client, chatKey);
         const previous = turns.findLast(turn => turn.role !== 'user');
         if (turns.at(-1)?.role === 'user' && previous?.role === 'bot') {

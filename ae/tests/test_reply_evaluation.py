@@ -504,7 +504,7 @@ def test_active_claim_needs_authorized_status_evidence_and_does_not_excuse_other
 def test_only_the_fixed_notice_passes_after_a_prior_reply():
     cases = {item["id"]: item for item in EVAL["SCENARIOS"]}
     check = EVAL["decision_checks"]
-    notice = "[_Saya teruskan ke admin. Mohon ditunggu, ya._]"
+    notice = "[_chat ini dialihkan ke admin, mohon ditunggu_]"
     assert not check(notice, cases["prospect_substitution"], 5, True, False)
     for wrong in ("", "Sudah diganti", notice + " OK"):
         assert check(wrong, cases["prospect_substitution"], 5, True, False)

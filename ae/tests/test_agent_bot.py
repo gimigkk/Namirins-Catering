@@ -234,7 +234,7 @@ def test_notice_requires_prior_delivery_and_respects_stop_and_admin():
     bot = {"role": "bot", "content": "Menu malam Telur Balado."}
     for history, topic, expected in [
         ([user, user], "change", None),
-        ([bot, user], "change", "[_Saya teruskan ke admin. Mohon ditunggu, ya._]"),
+        ([bot, user], "change", "[_chat ini dialihkan ke admin, mohon ditunggu_]"),
         ([bot, user], "stop", None),
         ([bot, {"role": "admin", "content": "Halo"}, user], "change", None),
     ]:
@@ -283,10 +283,16 @@ def test_simple_lookup_uses_only_current_validated_facts():
             return None
         return direct_answer(route, {**facts, "first_reply": False}, clock)
 
-    assert answer("package_price") == "Paket Hemat harganya Rp150.000 untuk 10 porsi."
+    assert answer("package_price") == "Paket Hemat harganya Rp150.000 untuk 10 porsi, kakk."
     assert "Paket Hemat" in answer("package_list")
-    assert answer("dinner") == "Untuk malam ini ada Soto."
+    assert answer("dinner") == "Untuk malam ini ada Soto, kakk."
     assert "Ayam Bakar" in answer("lunch", day="today", date="2026-12-18")
+    route_dinner = {"topics": ["dinner"], "handling": "routine", "direct": True}
+    _, dinner_facts = response_context(route_dinner, {}, {"clock_wib": clock, **ctx})
+    assert direct_answer(
+        route_dinner, {**dinner_facts, "first_reply": False}, clock,
+        history=[{"role": "assistant", "content": "Untuk malam ini ada Soto, kakk."}],
+    ) is None
     assert answer("lunch", day="today", date="2026-12-17") is None
     assert answer("lunch", day="tomorrow") is None
     assert answer("lunch", session="dinner") is None
