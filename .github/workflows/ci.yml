@@ -98,7 +98,7 @@ jobs:
   e2e-playwright:
     needs: fs-frontend
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 45
+    timeout-minutes: 30
     services: *postgres
     steps:
       - uses: actions/checkout@v4
