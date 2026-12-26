@@ -69,6 +69,7 @@ Every route also returns `400` for malformed JSON, `413` above 32 KiB (3 MiB for
 | `POST /api/v1/admin/wa/pair-code` | 200 | 400 | 503 AE down |
 | `GET /api/v1/admin/wa/qr` | 200 | | 503 AE down |
 | `GET /api/v1/admin/wa/status` | 200 | | 503 AE down |
+| `POST /api/v1/admin/wa/logout` | 200 | | 503 AE down |
 | `GET /api/v1/admin/stream` | 200 SSE | | |
 | `GET /api/v1/admin/analytics/forecast` | 200 | 400 | 404 edition |
 | `GET /api/v1/admin/analytics/forecast/editions` | 200 | | |

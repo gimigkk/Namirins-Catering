@@ -23,7 +23,7 @@ async function tampered(t, target, tamper) {
     const upstream = await fetch(target + req.url, { method: req.method, redirect: 'manual' });
     const response = { status: upstream.status, headers: Object.fromEntries(upstream.headers), body: Buffer.from(await upstream.arrayBuffer()) };
     for (const name of ['content-encoding', 'content-length', 'transfer-encoding', 'connection']) delete response.headers[name];
-    tamper(req.url, response);
+    await tamper(req.url, response);
     res.writeHead(response.status, response.headers);
     res.end(response.body);
   });
@@ -66,7 +66,9 @@ test('acceptance script', async (t) => {
   }
 
   await t.test('fails when a response exceeds the latency budget, and rejects bad arguments', async () => {
-    const slow = await acceptance('--max-ms', '1', stack.base);
+    // A deliberate delay makes the budget failure deterministic; a healthy local stack can answer in under 1 ms.
+    const slowOrigin = await tampered(t, stack.base, async () => { await new Promise((resolve) => setTimeout(resolve, 25)); });
+    const slow = await acceptance('--max-ms', '1', slowOrigin);
     assert.equal(slow.code, 1);
     assert.match(slow.stderr, /budget 1 ms/);
     for (const args of [[], ['not-a-url'], ['--expect-release', 'short', stack.base], ['--bogus', stack.base], [stack.base, stack.base]]) {
