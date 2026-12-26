@@ -45,6 +45,7 @@ export default function App() {
     adminTab,
     draftId,
     manifestDate: routeManifestDate,
+    manifestView,
     customerSubTab,
     hash,
     navigate,
@@ -78,6 +79,7 @@ export default function App() {
       adminTab={adminTab}
       draftId={draftId}
       routeManifestDate={routeManifestDate}
+      manifestView={manifestView}
       customerSubTab={customerSubTab}
       hash={hash}
       navigate={navigate}
@@ -86,7 +88,7 @@ export default function App() {
 }
 
 
-function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDate, customerSubTab, hash, navigate }) {
+function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDate, manifestView, customerSubTab, hash, navigate }) {
   const state = usePortalState({ path, adminTab, draftId, routeManifestDate, customerSubTab, hash, navigate });
   const {
     portalMode, activeTab, selectedDraftId, setSelectedDraftId, customersSubTab,
@@ -273,14 +275,17 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
           <ManifestPage
             onBack={() => handleSelectTab('home')}
             date={manifestDate || (isPreviewMode ? PREVIEW_TODAY_ISO : todayWibIso())}
+            initialView={manifestView}
+            skipCutoffs={config.skip_cutoffs}
             deliveries={manifestDeliveries}
             isPreviewMode={isPreviewMode}
             uiState={uiState}
             dayState={isPreviewMode ? 'ready' : manifestLoad.failed ? 'error' : manifestLoad.date === manifestDate ? 'ready' : 'loading'}
             onRetryLoad={() => setManifestLoad((prev) => ({ ...prev, attempt: prev.attempt + 1 }))}
+            onChangeView={(nextView) => navigate(buildAdminUrl({ tab: 'manifest', date: manifestDate, view: nextView }), { replace: true })}
             onChangeDate={(nextDate) => {
               setManifestDate(nextDate);
-              navigate(buildAdminUrl({ tab: 'manifest', date: nextDate }), { replace: true });
+              navigate(buildAdminUrl({ tab: 'manifest', date: nextDate, view: manifestView }), { replace: true });
             }}
             onChangeDeliveryStatus={handleChangeDeliveryStatus}
             onFinalizeSession={handleFinalizeSession}

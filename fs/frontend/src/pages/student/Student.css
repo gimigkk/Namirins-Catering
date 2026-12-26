@@ -164,7 +164,8 @@ body:has(.student-ui) .modal-close-btn { width: 44px; height: 44px; }
   font-weight: 700;
 }
 .meal-date span { color: var(--blue); font-size: 12px; }
-.meal-day li > div { flex: 1; min-width: 0; }
+.meal-day li > .meal-row-copy { flex: 1; min-width: 0; }
+.meal-day li > .meal-row-thumb { flex: 0 0 44px; width: 44px; height: 44px; }
 .meal-day li > svg { color: var(--ink-muted); flex-shrink: 0; }
 .meal-day li + li, .meal-history, .order-line + .order-line,
 .package-overview + .order-line, .package-list article + article { border-top: 1px solid var(--line); }

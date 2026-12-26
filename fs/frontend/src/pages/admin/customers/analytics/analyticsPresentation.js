@@ -361,9 +361,9 @@ export function describeSkipSummary(data) {
     const dailySavedText = avgSkippedPerActiveDay != null
       ? ` sekitar ${formatDecimal(avgSkippedPerActiveDay, 1)} porsi/hari`
       : '';
-    let cutoffTip = `Tunggu batas skip lewat (Pagi 00.00 WIB H-1, Sore 12.00 WIB) sebelum memasak porsi akhir agar tidak kelebihan${dailySavedText}.`;
+    let cutoffTip = `Tunggu batas skip lewat (Pagi 21.00 WIB H-1, Sore 12.00 WIB) sebelum memasak porsi akhir agar tidak kelebihan${dailySavedText}.`;
     if (sessions.size === 1 && sessions.has('morning')) {
-      cutoffTip = `Tunggu batas skip Makan Pagi pukul 00.00 WIB (H-1) sebelum menentukan porsi akhir agar tidak kelebihan${dailySavedText}.`;
+      cutoffTip = `Tunggu batas skip Makan Pagi pukul 21.00 WIB (H-1) sebelum menentukan porsi akhir agar tidak kelebihan${dailySavedText}.`;
     } else if (sessions.size === 1 && sessions.has('afternoon')) {
       cutoffTip = `Tunggu batas skip Makan Sore pukul 12.00 WIB sebelum memasak porsi akhir agar tidak kelebihan${dailySavedText}.`;
     }
@@ -496,7 +496,7 @@ export function buildHomeAnalyticsSummary({ forecast = null, job = null, skips =
           rate: Math.max(0, Math.min(1, Number(r.skip_rate))),
           rateText: formatPercent(r.skip_rate),
           detail: `${formatInt(r.skipped_count)}/${formatInt(r.scheduled_count)} porsi`,
-          cutoff: r.session === 'morning' ? '00.00 WIB (H-1)' : '12.00 WIB',
+          cutoff: r.session === 'morning' ? '21.00 WIB (H-1)' : '12.00 WIB',
         }))
     : [];
 

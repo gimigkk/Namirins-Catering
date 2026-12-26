@@ -1,0 +1,186 @@
+.date-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 13px;
+  border: 1px solid rgb(0 0 0 / 10%);
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+  height: 42px;
+  width: fit-content;
+  max-width: 100%;
+}
+.date-stepper-nav {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #351513;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 120ms ease, color 120ms ease;
+}
+.date-stepper-nav:hover {
+  background: rgb(0 0 0 / 5%);
+  color: #240905;
+}
+.date-stepper-nav:focus-visible,
+.date-stepper-trigger:focus-visible,
+.date-stepper-today-pill:focus-visible {
+  outline: 2px solid #7b1e2b;
+  outline-offset: 2px;
+}
+.date-stepper-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  color: #351513;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+.date-stepper-trigger:hover {
+  background: rgb(0 0 0 / 5%);
+}
+.date-stepper-pop {
+  z-index: 60;
+  width: 280px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid rgb(54 20 19 / 12%);
+  background: #fff;
+  box-shadow: 0 10px 30px -8px rgb(40 12 12 / 24%), 0 2px 6px rgb(40 12 12 / 6%);
+  color: #2c1714;
+}
+.date-cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.date-cal-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #2c1714;
+}
+.date-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+.date-cal-dow {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #826a61;
+  padding: 4px 0;
+}
+.date-cal-day {
+  height: 34px;
+  border-radius: 9px;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 600;
+  color: #2c1714;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 100ms ease, color 100ms ease;
+}
+.date-cal-day[data-outside='true'] {
+  color: #b4a39c;
+}
+.date-cal-day:hover {
+  background: rgb(0 0 0 / 5%);
+}
+.date-cal-day[data-today='true'] {
+  box-shadow: inset 0 0 0 1.5px #7b1e2b;
+  color: #7b1e2b;
+  font-weight: 700;
+}
+.date-cal-day[data-in-week='true'] {
+  background: #f6e7e5;
+  color: #420e13;
+  border-radius: 0;
+}
+.date-cal-day[data-week-start='true'] {
+  border-top-left-radius: 9px;
+  border-bottom-left-radius: 9px;
+}
+.date-cal-day[data-week-end='true'] {
+  border-top-right-radius: 9px;
+  border-bottom-right-radius: 9px;
+}
+.date-cal-day[data-selected='true'] {
+  background: #3a1214;
+  color: #fff;
+  font-weight: 700;
+  box-shadow: none;
+}
+.date-cal-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #eee8e4;
+}
+.date-cal-jump {
+  font-size: 12px;
+  font-weight: 700;
+  color: #7b1e2b;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+.date-cal-jump:hover {
+  background: #fdf2f0;
+}
+.date-stepper-today-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 13px;
+  border: 1px solid rgb(0 0 0 / 10%);
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+  color: #351513;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+.date-stepper-today-pill:hover {
+  background: #f2f2f2;
+  border-color: rgb(0 0 0 / 16%);
+}
+@media (max-width: 639px) {
+  .date-stepper-nav {
+    width: 30px;
+  }
+  .date-stepper-trigger {
+    gap: 5px;
+    padding: 0 7px;
+    font-size: 12.5px;
+  }
+}

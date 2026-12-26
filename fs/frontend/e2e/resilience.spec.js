@@ -75,18 +75,18 @@ test('an API restart does not throw away what the admin is typing, and new draft
   await page.goto('/admin');
   await stream;
   await nav(page, 'Pengaturan').click();
-  await page.getByLabel('Menu Makan Sore').fill('Soto ayam, belum disimpan');
+  await page.getByLabel('Jam Batas Makan Sore (WIB)').fill('11:30');
 
   const failedRefresh = page.waitForResponse((r) => r.url().endsWith('/api/v1/health') && r.status() === 502);
   await control('api', { up: false });
   await failedRefresh; // the polling fallback has now met a dead server
-  await expect(page.getByLabel('Menu Makan Sore')).toHaveValue('Soto ayam, belum disimpan');
+  await expect(page.getByLabel('Jam Batas Makan Sore (WIB)')).toHaveValue('11:30');
   await expect(page.getByText('Koneksi terputus. Menampilkan data terakhir.')).toBeVisible();
 
   const reconnected = page.waitForResponse((r) => r.url().endsWith('/api/v1/admin/stream') && r.status() === 200, { timeout: 30_000 });
   await control('api', { up: true });
   await reconnected;
-  await expect(page.getByLabel('Menu Makan Sore')).toHaveValue('Soto ayam, belum disimpan');
+  await expect(page.getByLabel('Jam Batas Makan Sore (WIB)')).toHaveValue('11:30');
   const turn = await internal('/chat/turns', {
     wamid: `e2e-${randomUUID()}`, chat_key: user.phone, wa_chat_id: `${user.phone}@c.us`, sender_role: 'user', body: 'Skip', sent_at: new Date().toISOString(),
   });

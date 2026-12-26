@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import './AgenticSettingsPage.css';
 import { AdminHeader } from '../AdminHeader.jsx';
-import { Panel } from '../../../components/Panel.jsx';
 import { SegmentedControl } from '../../../components/SegmentedControl.jsx';
 import { nowWibDayKey, nowWibMinutes } from '../../../lib/wib.js';
 import { BOT_MODES, buildWeeklySegments, formatHour } from './scheduleUtils.js';
 import { WeeklySchedulePanel } from './WeeklySchedulePanel.jsx';
+import { CutoffPanel } from './CutoffPanel.jsx';
 import { WhatsAppPanel } from './WhatsAppPanel.jsx';
 import { PaymentRecipientPanel } from './PaymentRecipientPanel.jsx';
 import { ScheduleModals } from './ScheduleModals.jsx';
@@ -42,32 +42,6 @@ export function AgenticSettingsPage({
   const [newDays, setNewDays] = useState(['MON', 'TUE', 'WED', 'THU', 'FRI']);
   const [ruleError, setRuleError] = useState('');
   const [ruleSaving, setRuleSaving] = useState(false);
-
-  // Menu & Aturan inline editor state
-  const [menuMorning, setMenuMorning] = useState(config.today_menu?.morning || '');
-  const [menuAfternoon, setMenuAfternoon] = useState(config.today_menu?.afternoon || '');
-  const [sopFaq, setSopFaq] = useState(config.sop_faq || '');
-  const [menuDirty, setMenuDirty] = useState(false);
-  const [menuSaving, setMenuSaving] = useState(false);
-  const [menuSaved, setMenuSaved] = useState(false);
-  const [menuError, setMenuError] = useState('');
-
-  useEffect(() => {
-    if (menuDirty) return;
-    setMenuMorning(config.today_menu?.morning || '');
-    setMenuAfternoon(config.today_menu?.afternoon || '');
-    setSopFaq(config.sop_faq || '');
-  }, [config.today_menu?.morning, config.today_menu?.afternoon, config.sop_faq, menuDirty]);
-
-  useEffect(() => {
-    if (!menuDirty || typeof window === 'undefined') return undefined;
-    const warn = (e) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [menuDirty]);
 
   const rules = config.bot_schedule || [];
   const enabledRules = useMemo(() => rules.filter((r) => r.enabled), [rules]);
@@ -184,26 +158,6 @@ export function AgenticSettingsPage({
     );
   }
 
-  async function handleSaveMenuSop(e) {
-    e.preventDefault();
-    setMenuSaving(true);
-    setMenuSaved(false);
-    setMenuError('');
-    try {
-      await onUpdateConfig({
-        today_menu: { morning: menuMorning, afternoon: menuAfternoon },
-        sop_faq: sopFaq,
-      });
-      setMenuDirty(false);
-      setMenuSaved(true);
-      window.setTimeout(() => setMenuSaved(false), 2500);
-    } catch {
-      setMenuError('Menu belum tersimpan. Periksa koneksi lalu coba lagi.');
-    } finally {
-      setMenuSaving(false);
-    }
-  }
-
   async function handlePairSubmit(e) {
     e.preventDefault();
     if (!pairPhone.trim()) return;
@@ -296,7 +250,7 @@ export function AgenticSettingsPage({
 
       {/* Main 2-pane split matching Daftar Masak */}
       <div className="settings-layout">
-        {/* LEFT COLUMN: Unified Schedule Graph + Rule Rows, then Menu Hari Ini */}
+        {/* LEFT COLUMN: Unified Schedule Graph + Rule Rows, then Batas Waktu Skip */}
         <div className="settings-main settings-enter">
           <div className="settings-slot-schedule">
             <WeeklySchedulePanel
@@ -317,92 +271,9 @@ export function AgenticSettingsPage({
             />
           </div>
 
-          {/* Promoted daily operational form: Menu Hari Ini & Aturan Dapur */}
-          <div className="settings-slot-menu">
-            <Panel
-              headingId="menu-aturan-heading"
-              title="Menu Hari Ini & Aturan Dapur"
-              meta={menuDirty ? 'Belum disimpan' : menuSaved ? 'Tersimpan' : 'Rujukan bot'}
-              metaTone={menuDirty ? 'warn' : menuSaved ? 'ok' : undefined}
-            >
-            <form onSubmit={handleSaveMenuSop} className="settings-tray-card-body">
-              <div className="settings-menu-row">
-                <div>
-                  <label htmlFor="menu-morning" className="settings-field-label">
-                    Menu Makan Pagi
-                  </label>
-                  <input
-                    id="menu-morning"
-                    type="text"
-                    value={menuMorning}
-                    placeholder="Ayam katsu, sayur bening"
-                    onChange={(e) => {
-                      setMenuMorning(e.target.value);
-                      setMenuDirty(true);
-                      setMenuError('');
-                    }}
-                    className="settings-input"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="menu-afternoon" className="settings-field-label">
-                    Menu Makan Sore
-                  </label>
-                  <input
-                    id="menu-afternoon"
-                    type="text"
-                    value={menuAfternoon}
-                    placeholder="Rendang telur, capcay"
-                    onChange={(e) => {
-                      setMenuAfternoon(e.target.value);
-                      setMenuDirty(true);
-                      setMenuError('');
-                    }}
-                    className="settings-input"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="sop-faq" className="settings-field-label">
-                  Aturan Dapur &amp; Harga Paket
-                </label>
-                <textarea
-                  id="sop-faq"
-                  rows={3}
-                  value={sopFaq}
-                  onChange={(e) => {
-                    setSopFaq(e.target.value);
-                    setMenuDirty(true);
-                    setMenuError('');
-                  }}
-                  className="settings-textarea"
-                />
-              </div>
-
-              {menuError && (
-                <p role="alert" className="text-xs font-bold text-[#b42318]">
-                  {menuError}
-                </p>
-              )}
-
-              <div className="flex items-center justify-end gap-3">
-                {menuSaved && !menuDirty && (
-                  <span className="text-xs font-bold text-[#2f6849]" role="status">
-                    Tersimpan
-                  </span>
-                )}
-                <button
-                  type="submit"
-                  disabled={menuSaving || !menuDirty}
-                  className="btn-primary-blue text-sm min-h-[44px] px-5"
-                >
-                  {menuSaving ? 'Menyimpan…' : 'Simpan Menu'}
-                </button>
-              </div>
-            </form>
-            </Panel>
+          {/* Skip Cutoff Panel (single source of truth for /order, HITL, and AE bot) */}
+          <div className="settings-slot-cutoff">
+            <CutoffPanel config={config} onUpdateConfig={onUpdateConfig} />
           </div>
         </div>
 

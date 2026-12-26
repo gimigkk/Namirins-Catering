@@ -5,7 +5,24 @@ const names = ['Alya Putri', 'Raka Pratama', 'Nadia Sari', 'Dimas Saputra', 'Int
 const clusters = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const dateAt = (offset) => new Date(Date.UTC(2026, 11, 19 + offset)).toISOString().slice(0, 10);
 
-const packages = [{ id: 'pkg-1', sessions_allowed: ['morning', 'afternoon'], name: 'Paket Reguler', meals_included: 20, price_idr: 300000 }];
+const packages = [{ id: 'pkg-1', sessions_allowed: ['morning', 'afternoon'], delivery_days: [1, 2, 3, 4, 5, 6, 7], name: 'Paket Reguler', meals_included: 20, price_idr: 300000 }];
+
+const mockMenuItems = [
+  { id: 'mi-1', code: 'menu-katsu-mentai', name: 'Chicken Katsu Saus Mentai', category: 'Bento', description: '1 Porsi Bento, Selada & Timun Segar, Saus Sachet', allergens: [], default_photo_slot: 'hero-1', has_photo: false, photo_url: null, is_active: true },
+  { id: 'mi-2', code: 'menu-ayam-kecap-mie', name: 'Rice Bowl Ayam Kecap & Mie Pokcoy', category: 'Rice Bowl', description: '1 Porsi Bowl Hangat, Ayam Glaze, Mie & Sayur Pokcoy', allergens: [], default_photo_slot: 'hero-2', has_photo: false, photo_url: null, is_active: true },
+  { id: 'mi-3', code: 'menu-teriyaki-bowl', name: 'Rice Bowl Ayam Teriyaki Mix Sayur', category: 'Rice Bowl', description: 'Jagung, Wortel & Bakso, Taburan Bawang Goreng Renyah', allergens: [], default_photo_slot: 'hero-3', has_photo: false, photo_url: null, is_active: true },
+  { id: 'mi-4', code: 'menu-bento-asam-manis', name: 'Bento Ayam Saus Asam Manis & Buncis', category: 'Bento', description: 'Nasi Bawang Goreng, Ayam Crispy, Saus Terpisah', allergens: [], default_photo_slot: 'hero-4', has_photo: false, photo_url: null, is_active: true },
+  { id: 'mi-5', code: 'menu-ceker-mayo', name: 'Bento Ceker Kecap & Salad Mayo', category: 'Bento', description: 'Ceker Empuk Bumbu Kecap, Selada & Salad Wortel Mayo', allergens: ['telur'], default_photo_slot: 'menu-5', has_photo: false, photo_url: null, is_active: true },
+  { id: 'mi-6', code: 'menu-kuah-tahu', name: 'Nasi Kuah Kari & Tahu Goreng Tepung', category: 'Bento & Bowl', description: 'Kuah Dikemas Terpisah Anti Tumpah, Tahu Goreng Crispy', allergens: ['kedelai'], default_photo_slot: 'menu-6', has_photo: false, photo_url: null, is_active: true },
+];
+
+const mockMenuSchedule = Array.from({ length: 21 }, (_, idx) => {
+  const menuDate = dateAt(idx - 7);
+  return [
+    { menu_date: menuDate, session: 'morning', menu_item_id: mockMenuItems[idx % mockMenuItems.length].id, menu_item: mockMenuItems[idx % mockMenuItems.length] },
+    { menu_date: menuDate, session: 'afternoon', menu_item_id: mockMenuItems[(idx + 2) % mockMenuItems.length].id, menu_item: mockMenuItems[(idx + 2) % mockMenuItems.length] },
+  ];
+}).flat();
 const customers = names.map((name, i) => ({
   id: 'cust-' + i, full_name: name, phone: '62000000000' + i,
   dorm_cluster: clusters[i], room_detail: clusters[i] + ' / ' + (101 + i),
@@ -58,6 +75,8 @@ const drafts = [0, 2, 3].map((i, index) => ({
 }));
 export const mockAdminData = {
   today_iso: mockDate, packages, customers, deliveries,
+  menu_items: mockMenuItems,
+  menu_schedule: mockMenuSchedule,
   today_stats: { morning: 5, afternoon: 6, skipsApproved: 1 },
   schedule: [
     { id: 'night', label: 'Shift malam', start: '21:00', end: '08:00', enabled: true,
@@ -133,7 +152,6 @@ export function applyMockReview(actions, customer, deliveries, packages) {
       const date = new Date(last?.delivery_date ?? mockDate);
       const sameDay = last?.session === 'morning';
       if (!sameDay) date.setUTCDate(date.getUTCDate() + 1);
-      while (date.getUTCDay() === 0) date.setUTCDate(date.getUTCDate() + 1);
       rows.push({ ...profile, id: crypto.randomUUID(), customer_id: profile.id,
         delivery_date: date.toISOString().slice(0, 10), session: sameDay ? 'afternoon' : 'morning', status: 'SCHEDULED' });
     }

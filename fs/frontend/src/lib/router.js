@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 const KNOWN_PATHS = new Set(['/', '/order', '/admin']);
 const VALID_ADMIN_TABS = new Set(['home', 'queue', 'manifest', 'customers', 'settings']);
 const VALID_CUSTOMER_SUBTABS = new Set(['customers', 'subscriptions', 'analytics']);
+const VALID_MANIFEST_VIEWS = new Set(['today', 'schedule', 'catalog']);
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function isKnownPathname(rawPath) {
@@ -15,12 +16,15 @@ export function normalizePathname(rawPath) {
   return KNOWN_PATHS.has(cleaned) ? cleaned : '/';
 }
 
-export function buildAdminUrl({ tab = 'home', draftId = null, date = null, sub = null, hash = '' } = {}) {
+export function buildAdminUrl({ tab = 'home', draftId = null, date = null, view = null, sub = null, hash = '' } = {}) {
   const safeTab = VALID_ADMIN_TABS.has(tab) ? tab : 'home';
   const params = new URLSearchParams();
   if (safeTab !== 'home') params.set('tab', safeTab);
   if (safeTab === 'queue' && draftId) params.set('draft', draftId);
   if (safeTab === 'manifest' && date && ISO_DATE_RE.test(date)) params.set('date', date);
+  if (safeTab === 'manifest' && view && VALID_MANIFEST_VIEWS.has(view) && view !== 'today') {
+    params.set('view', view);
+  }
   if (safeTab === 'customers' && sub && VALID_CUSTOMER_SUBTABS.has(sub) && sub !== 'customers') {
     params.set('sub', sub);
   }
@@ -38,6 +42,7 @@ export function readRouteState() {
       adminTab: 'home',
       draftId: null,
       manifestDate: null,
+      manifestView: 'today',
       customerSubTab: 'customers',
     };
   }
@@ -49,6 +54,8 @@ export function readRouteState() {
   const customerSubTab = VALID_CUSTOMER_SUBTABS.has(rawSub) ? rawSub : 'customers';
   const rawDate = params.get('date');
   const manifestDate = rawDate && ISO_DATE_RE.test(rawDate) ? rawDate : null;
+  const rawView = params.get('view');
+  const manifestView = VALID_MANIFEST_VIEWS.has(rawView) ? rawView : 'today';
   const draftId = adminTab === 'queue' ? (params.get('draft') || null) : null;
   return {
     path,
@@ -58,6 +65,7 @@ export function readRouteState() {
     adminTab,
     draftId,
     manifestDate,
+    manifestView,
     customerSubTab,
   };
 }

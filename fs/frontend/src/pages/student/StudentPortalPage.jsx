@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CircleAlert, CircleCheck, LogOut, X } from 'lucide-react';
-import { isBeforeSkipCutoff } from '../../student/skip-cutoff.mjs';
+import { DEFAULT_SKIP_CUTOFFS, formatSkipCutoffLabel, isBeforeSkipCutoff } from '../../student/skip-cutoff.mjs';
 import { Avatar } from '../../components/Avatar.jsx';
 import { Panel } from '../../components/Panel.jsx';
 import { parseAddressState, serializeAddressState } from '../../components/AddressFields.jsx';
@@ -64,10 +64,12 @@ export function StudentPortalPage({
     setFeedback({ text, error });
   }
 
+  const skipCutoffs = studentData.skip_cutoffs || DEFAULT_SKIP_CUTOFFS;
+
   async function handleSkip(delivery) {
-    if (!isBeforeSkipCutoff(delivery.delivery_date, delivery.session)) {
+    if (!isBeforeSkipCutoff(delivery.delivery_date, delivery.session, new Date(), skipCutoffs)) {
       showNotice(
-        `Batas waktu skip ${delivery.session === 'morning' ? 'makan pagi (00:00 WIB, H-1)' : 'makan sore (12:00 WIB)'} sudah terlewat.`, true,
+        `Batas waktu skip makan ${delivery.session === 'morning' ? 'pagi' : 'sore'} (${formatSkipCutoffLabel(skipCutoffs, delivery.session)}) sudah terlewat.`, true,
       );
       return;
     }
@@ -80,7 +82,7 @@ export function StudentPortalPage({
   }
 
   async function handleCancelSkip(delivery) {
-    if (!isBeforeSkipCutoff(delivery.delivery_date, delivery.session)) {
+    if (!isBeforeSkipCutoff(delivery.delivery_date, delivery.session, new Date(), skipCutoffs)) {
       showNotice('Batas waktu pembatalan skip untuk sesi ini sudah terlewat.', true);
       return;
     }
@@ -177,7 +179,7 @@ export function StudentPortalPage({
         )}
         <div id="student-panel" role="tabpanel" aria-labelledby={'tab-' + tab} tabIndex={0} className="student-stack">
             {tab === 'calendar' && (
-              <StudentSchedule deliveries={studentData.deliveries} pending={pending}
+              <StudentSchedule deliveries={studentData.deliveries} pending={pending} skipCutoffs={skipCutoffs}
                 onChoose={studentData.subscription && choosePackage}
                 onChange={item => runAction('delivery-' + item.id, () =>
                   item.status === 'SKIPPED' ? handleCancelSkip(item) : handleSkip(item))} />

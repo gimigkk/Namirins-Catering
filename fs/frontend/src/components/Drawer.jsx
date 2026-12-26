@@ -126,7 +126,10 @@ function DrawerHost({ id, open, clear, onClose, children, className, onCancel, v
     }
     const height = node.offsetHeight;
     previous.current = { id, view, height };
-    if (changed && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const isDesktopModal =
+      /(modal-panel|review-sheet)/.test(className || '') &&
+      window.matchMedia('(min-width: 1024px)').matches;
+    if (changed && !isDesktopModal && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       node.animate([{ height: last.height + 'px' }, { height: height + 'px' }],
         { id: 'resize', duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
       for (const child of node.children) {

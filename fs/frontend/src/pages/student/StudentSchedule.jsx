@@ -2,9 +2,10 @@ import React from 'react';
 import { MapPin, Sunrise, Sunset } from 'lucide-react';
 import { photo } from '../../lib/foodAssets';
 import { packagePhoto } from '../../lib/catalog.js';
+import { MenuThumb } from '../../components/MenuThumb.jsx';
 import { Panel } from '../../components/Panel.jsx';
 import { todayWibIso } from '../../lib/wib.js';
-import { isBeforeSkipCutoff } from '../../student/skip-cutoff.mjs';
+import { DEFAULT_SKIP_CUTOFFS, formatSkipCutoffLabel, isBeforeSkipCutoff } from '../../student/skip-cutoff.mjs';
 
 export function QuotaCard({ studentData, packages, onChoose }) {
   const { subscription, profile, deliveries } = studentData;
@@ -72,19 +73,30 @@ const statuses = {
   CANCELLED: 'Dibatalkan',
 };
 
-function MealRow({ item, pending, onChange }) {
+function MealRow({ item, pending, skipCutoffs, onChange }) {
   const morning = item.session === 'morning';
   const Icon = morning ? Sunrise : Sunset;
   const skipped = item.status === 'SKIPPED';
   const editable = skipped || item.status === 'SCHEDULED';
-  const expired = editable && !isBeforeSkipCutoff(item.delivery_date, item.session);
+  const expired = editable && !isBeforeSkipCutoff(item.delivery_date, item.session, new Date(), skipCutoffs);
+  const cutoffText = formatSkipCutoffLabel(skipCutoffs, item.session, { dot: true });
   return (
     <li>
-      <Icon size={21} aria-hidden="true" />
-      <div>
-        <strong>{morning ? 'Makan Pagi' : 'Makan Sore'}</strong>
+      {item.menu_item ? (
+        <MenuThumb item={item.menu_item} size="sm" sizes="88px" className="meal-row-thumb" />
+      ) : (
+        <Icon size={21} aria-hidden="true" />
+      )}
+      <div className="meal-row-copy min-w-0">
+        <strong className="flex items-center gap-1.5">
+          {item.menu_item && <Icon size={14} aria-hidden="true" className="shrink-0 text-[#65524b]" />}
+          <span>{morning ? 'Makan Pagi' : 'Makan Sore'}</span>
+        </strong>
+        {item.menu_item?.name && (
+          <p className="text-[13px] font-semibold text-[#2c1714] truncate">{item.menu_item.name}</p>
+        )}
         <p>{statuses[item.status] || item.status}{editable && (expired ? ' · Batas skip terlewat'
-          : morning ? ' · Sebelum 00.00 WIB' : ' · Sebelum 12.00 WIB')}</p>
+          : ` · Sebelum ${cutoffText}`)}</p>
       </div>
       {editable && (
         <button type="button" className={skipped ? 'btn-primary-blue' : 'btn-ghost'}
@@ -100,7 +112,7 @@ const dateFormat = new Intl.DateTimeFormat('id-ID', {
   weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta',
 });
 
-export function StudentSchedule({ deliveries, pending, onChange, onChoose }) {
+export function StudentSchedule({ deliveries, pending, skipCutoffs = DEFAULT_SKIP_CUTOFFS, onChange, onChoose }) {
   if (!deliveries.length) {
     return (
       <Panel title="Jadwal Makan" bodyPad="md">
@@ -131,7 +143,7 @@ export function StudentSchedule({ deliveries, pending, onChange, onChoose }) {
       )}>
         <ul>
           {items.sort((a, b) => Number(b.session === 'morning') - Number(a.session === 'morning')).map(item =>
-            <MealRow key={item.id} item={item} pending={pending} onChange={onChange} />)}
+            <MealRow key={item.id} item={item} pending={pending} skipCutoffs={skipCutoffs} onChange={onChange} />)}
         </ul>
       </Panel>
     );

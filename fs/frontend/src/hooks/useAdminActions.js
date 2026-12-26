@@ -20,13 +20,14 @@ function cleanConfigPayload(cfg) {
       enabled: Boolean(enabled),
     }));
   }
-  if (cfg.today_menu) {
-    payload.today_menu = {
-      morning: cfg.today_menu.morning ?? '',
-      afternoon: cfg.today_menu.afternoon ?? '',
+  if (cfg.skip_cutoffs) {
+    payload.skip_cutoffs = {
+      morning_time: cfg.skip_cutoffs.morning_time,
+      morning_day_offset: Number(cfg.skip_cutoffs.morning_day_offset),
+      afternoon_time: cfg.skip_cutoffs.afternoon_time,
+      afternoon_day_offset: Number(cfg.skip_cutoffs.afternoon_day_offset),
     };
   }
-  if (typeof cfg.sop_faq === 'string') payload.sop_faq = cfg.sop_faq;
   return payload;
 }
 

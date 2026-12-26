@@ -100,6 +100,23 @@ export const api = {
   updateCustomer: (id, payload) => apiClient.patch(`/admin/customers/${id}`, payload),
   getAuditLogs: (limit = 50) => apiClient.get('/admin/audit-logs', { params: { limit } }),
 
+  // Admin Menu Catalog & Weekly Schedule
+  getAdminMenus: (includeInactive = false) =>
+    apiClient.get('/admin/menus', { params: includeInactive ? { include_inactive: 'true' } : {} }),
+  createAdminMenu: (payload) => apiClient.post('/admin/menus', payload),
+  updateAdminMenu: (id, payload) => apiClient.patch(`/admin/menus/${id}`, payload),
+  uploadMenuPhoto: (id, blob, contentType, signal) =>
+    apiClient.put(`/admin/menus/${id}/photo`, blob, {
+      timeout: 25000,
+      signal,
+      headers: { 'Content-Type': contentType },
+      transformRequest: [(data) => data],
+    }),
+  deleteMenuPhoto: (id) => apiClient.delete(`/admin/menus/${id}/photo`),
+  getMenuSchedule: (from, to) => apiClient.get('/admin/menu-schedule', { params: { from, to } }),
+  putMenuSchedule: (payload) => apiClient.put('/admin/menu-schedule', payload),
+  copyMenuWeek: (payload) => apiClient.post('/admin/menu-schedule/copy-week', payload),
+
   // Admin WA & Config
   getConfig: () => apiClient.get('/admin/config'),
   updateConfig: (payload) => apiClient.put('/admin/config', payload),

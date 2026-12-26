@@ -56,18 +56,22 @@ for (const zone of ['America/New_York', 'UTC', 'Asia/Jakarta', 'Pacific/Kiritima
 }
 
 test('the exact cutoff moment is already too late', () => {
-  assert.equal(isBeforeSkipCutoff('2027-01-05', 'morning', wib('2027-01-04', '23:59:59.999')), true);
-  assert.equal(isBeforeSkipCutoff('2027-01-05', 'morning', wib('2027-01-05', '00:00:00')), false);
+  assert.equal(isBeforeSkipCutoff('2027-01-05', 'morning', wib('2027-01-04', '20:59:59.999')), true);
+  assert.equal(isBeforeSkipCutoff('2027-01-05', 'morning', wib('2027-01-04', '21:00:00')), false);
   assert.equal(isBeforeSkipCutoff('2027-01-05', 'afternoon', wib('2027-01-05', '11:59:59.999')), true);
   assert.equal(isBeforeSkipCutoff('2027-01-05', 'afternoon', wib('2027-01-05', '12:00:00')), false);
   assert.equal(isBeforeSkipCutoff('2027-01-05', 'dinner', wib('2027-01-01', '00:00:00')), false, 'an unknown session is never skippable');
   assert.equal(isSlotPastCutoff('', 'morning'), false, 'a slot without a date is handled by the form, not as expired');
+  // Custom skip_cutoffs override default cleanly
+  const custom = { morning_time: '23:00', morning_day_offset: -1, afternoon_time: '14:00', afternoon_day_offset: 0 };
+  assert.equal(isBeforeSkipCutoff('2027-01-05', 'morning', wib('2027-01-04', '22:30:00'), custom), true);
+  assert.equal(isBeforeSkipCutoff('2027-01-05', 'morning', wib('2027-01-04', '23:00:00'), custom), false);
 });
 
 test('the dashboard says how long the afternoon session stays open', () => {
   for (const [time, closed, label] of [
     ['09:30:00', false, 'Sore tutup 2j 30m lagi'], ['10:00:00', false, 'Sore tutup 2 jam lagi'],
-    ['11:59:30', false, 'Sore tutup 1 menit lagi'], ['12:00:00', true, 'Cut-off Sore (12:00) lewat'],
+    ['11:59:30', false, 'Sore tutup 1 menit lagi'], ['12:00:00', true, 'Cut-off Sore (12:00 WIB) lewat'],
   ]) {
     const status = getCutoffStatus(wib('2027-01-04', time));
     assert.deepEqual([status.afternoonClosed, status.afternoonRemainingLabel, status.morningClosed], [closed, label, true], time);

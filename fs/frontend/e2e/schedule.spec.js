@@ -43,7 +43,7 @@ test('meals of a day are listed morning first', async ({ page, customer, signIn 
 test('a meal past its cutoff is locked, and the server still refuses when the phone clock is wrong', async ({ page, customer, signIn, health }) => {
   health.allow(/^409 POST \/api\/v1\/student\/skips$/);
   const today = todayWib();
-  // Today's morning closed at 00:00 WIB, so it is certainly locked at any hour.
+  // Today's morning closed at 21:00 WIB the previous evening (H-1), so it is locked at any hour today.
   const { user, current } = await customer({ meals: [[today, 'morning'], [serviceDay(4), 'morning']] });
   const before = statuses(await current());
   await signIn(user);
@@ -56,7 +56,7 @@ test('a meal past its cutoff is locked, and the server still refuses when the ph
   await page.reload();
   await expect(breakfast.getByRole('button', { name: 'Skip Sesi' }), 'the browser believes it is yesterday').toBeEnabled();
   await breakfast.getByRole('button', { name: 'Skip Sesi' }).click();
-  await expect(page.getByRole('alert')).toHaveText('Batas waktu skip makan pagi (00:00 WIB) sudah terlewat.');
+  await expect(page.getByRole('alert')).toHaveText('Batas waktu skip makan pagi (21:00 WIB (H-1)) sudah terlewat.');
   expect(statuses(await current())).toEqual(before);
 });
 

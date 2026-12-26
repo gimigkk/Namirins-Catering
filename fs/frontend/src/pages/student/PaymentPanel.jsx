@@ -39,7 +39,7 @@ export function OrderSummary({ checkout, packages, startDate, todayIso, maxStart
           <h3>{checkout.package_name}</h3>
           <p>{checkout.total_meals} porsi · {sessions}</p>
           <strong>{formatRupiah(checkout.amount_idr)} total</strong>
-          <p>{deliveryDays(checkout.delivery_days ?? [1, 2, 3, 4, 5, 6])}</p>
+          <p>{deliveryDays(checkout.delivery_days ?? [1, 2, 3, 4, 5, 6, 7])}</p>
         </div>
       </div>
       <p className="mt-3">Satu porsi per sesi. Menu berganti sesuai jadwal dapur.

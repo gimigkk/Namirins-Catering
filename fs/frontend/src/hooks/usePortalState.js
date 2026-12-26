@@ -4,6 +4,7 @@ import { buildAdminUrl } from '../lib/router.js';
 import { computeStatsFromDeliveries } from '../lib/manifestStats.js';
 import { createRefresher } from '../lib/refresh.js';
 import { PREVIEW_TODAY_ISO, formatWibDateTime, nowWibTime, todayWibIso } from '../lib/wib.js';
+import { DEFAULT_SKIP_CUTOFFS } from '../student/skip-cutoff.mjs';
 import {
   MOCK_MODE,
   INITIAL_ANALYTICS_OVERVIEW,
@@ -98,8 +99,9 @@ export function usePortalState({ path, adminTab, draftId, routeManifestDate, cus
     ...INITIAL_STUDENT_DASHBOARD,
     pending_subscriptions: [],
     payment_info: null,
-    menu_options: [],
+    menu_options: INITIAL_STUDENT_DASHBOARD.menu_options ?? [],
     today_menu: { morning: '', afternoon: '' },
+    skip_cutoffs: INITIAL_STUDENT_DASHBOARD.skip_cutoffs ?? { ...DEFAULT_SKIP_CUTOFFS },
   });
   const [studentInitialTab, setStudentInitialTab] = useState(null);
   const [studentNotice, setStudentNotice] = useState(null);
@@ -125,6 +127,7 @@ export function usePortalState({ path, adminTab, draftId, routeManifestDate, cus
         payment_info: res.data.payment_info ?? null,
         menu_options: Array.isArray(res.data.menu_options) ? res.data.menu_options : [],
         today_menu: res.data.today_menu ?? { morning: '', afternoon: '' },
+        skip_cutoffs: res.data.skip_cutoffs ?? { ...DEFAULT_SKIP_CUTOFFS },
       });
     }
   }, []);

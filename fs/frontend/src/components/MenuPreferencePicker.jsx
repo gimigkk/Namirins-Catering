@@ -1,6 +1,6 @@
 import React from 'react';
 import { Panel } from './Panel.jsx';
-import { photo } from '../lib/foodAssets';
+import { MenuThumb } from './MenuThumb.jsx';
 import { MENU_SHOWCASE_ITEMS } from '../data/landingData.js';
 
 export const DEFAULT_MENU_OPTIONS = MENU_SHOWCASE_ITEMS.map((item) => ({
@@ -22,7 +22,7 @@ export function MenuShowcaseStrip({ options, todayMenu }) {
     <Panel title="Menu harian dapur" bodyPad="sm" bodyClassName="space-y-4" ariaLabel="Jadwal dan contoh menu harian dapur">
       <div>
         <p className="text-xs text-[#6a483c] mt-0.5 leading-relaxed">
-          Menu berganti sesuai jadwal dapur Senin–Sabtu. Tim dapur menyesuaikan pantangan dan alergimu.
+          Menu berganti sesuai jadwal dapur Senin–Minggu. Tim dapur menyesuaikan pantangan dan alergimu.
         </p>
       </div>
 
@@ -40,14 +40,7 @@ export function MenuShowcaseStrip({ options, todayMenu }) {
             key={item.id}
             className="min-w-0"
           >
-            <div className="aspect-[4/3] w-full overflow-hidden rounded-xl">
-              <img
-                loading="lazy"
-                className="w-full h-full object-cover"
-                {...photo(item.slotId, '(max-width: 767px) 46vw, 320px')}
-                alt={item.title}
-              />
-            </div>
+            <MenuThumb item={item} size="lg" sizes="(max-width: 767px) 46vw, 320px" />
             <div className="pt-2">
               <p className="text-[11px] font-semibold text-[#741422]">{item.category}</p>
               <p className="text-xs sm:text-[13px] font-extrabold text-[#351513] leading-snug mt-0.5">
@@ -81,21 +74,14 @@ export function MenuScheduleNotice({ options, todayMenu }) {
         <summary className="student-link">
           Contoh menu harian ({list.length})
         </summary>
-        <p className="text-xs">Menu mengikuti jadwal dapur Senin–Sabtu. Isi pantangan dan alergi di detail pengantaran.</p>
+        <p className="text-xs">Menu mengikuti jadwal dapur Senin–Minggu. Isi pantangan dan alergi di detail pengantaran.</p>
         <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2.5">
           {list.map((item) => (
             <div
               key={item.id}
               className="overflow-hidden rounded-xl border border-[#e7d9ca] bg-[#fffdf8]"
             >
-              <div className="aspect-[4/3] w-full overflow-hidden rounded-xl">
-                <img
-                  loading="lazy"
-                  className="w-full h-full object-cover"
-                  {...photo(item.slotId, '(max-width: 639px) 44vw, 220px')}
-                  alt={item.title}
-                />
-              </div>
+              <MenuThumb item={item} size="lg" sizes="(max-width: 639px) 44vw, 220px" />
               <div className="p-2">
                 <p className="text-[10px] font-semibold text-[#741422]">{item.category}</p>
                 <p className="text-[11px] font-extrabold text-[#351513] leading-snug mt-0.5">

@@ -13,8 +13,6 @@ export const DORM_BUILDINGS = [
 ];
 
 const WIB_TZ = 'Asia/Jakarta';
-const MORNING_CUTOFF_MIN = 0; // 00:00 WIB (H-1)
-const AFTERNOON_CUTOFF_MIN = 12 * 60; // 12:00 WIB
 
 function getWibParts(now = new Date()) {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -120,28 +118,47 @@ function formatRemainingMinutes(diffMin) {
   return `${m} menit lagi`;
 }
 
-export function getCutoffStatus(now = new Date()) {
+import {
+  DEFAULT_SKIP_CUTOFFS,
+  formatSkipCutoffLabel,
+  isBeforeSkipCutoff,
+  normalizeSkipCutoffs,
+} from '../student/skip-cutoff.mjs';
+
+function cutoffOffsetMin(cutoffs, session) {
+  const cfg = normalizeSkipCutoffs(cutoffs);
+  const raw = session === 'morning' ? cfg.morning_time : cfg.afternoon_time;
+  const offset = session === 'morning' ? cfg.morning_day_offset : cfg.afternoon_day_offset;
+  const [hh, mm] = raw.split(':').map(Number);
+  return offset * 1440 + hh * 60 + mm;
+}
+
+export function getCutoffStatus(now = new Date(), cutoffs = DEFAULT_SKIP_CUTOFFS) {
   const mins = nowWibMinutes(now);
-  const morningClosed = mins >= MORNING_CUTOFF_MIN;
-  const afternoonClosed = mins >= AFTERNOON_CUTOFF_MIN;
+  const morningMin = cutoffOffsetMin(cutoffs, 'morning');
+  const afternoonMin = cutoffOffsetMin(cutoffs, 'afternoon');
+  const morningClosed = mins >= morningMin;
+  const afternoonClosed = mins >= afternoonMin;
+  const morningLabel = formatSkipCutoffLabel(cutoffs, 'morning');
+  const afternoonLabel = formatSkipCutoffLabel(cutoffs, 'afternoon');
   return {
     morningClosed,
     afternoonClosed,
     morningRemainingLabel: morningClosed
-      ? 'Cut-off Pagi (00:00) lewat'
-      : `Pagi tutup ${formatRemainingMinutes(MORNING_CUTOFF_MIN - mins)}`,
+      ? `Cut-off Pagi (${morningLabel}) lewat`
+      : `Pagi tutup ${formatRemainingMinutes(morningMin - mins)}`,
     afternoonRemainingLabel: afternoonClosed
-      ? 'Cut-off Sore (12:00) lewat'
-      : `Sore tutup ${formatRemainingMinutes(AFTERNOON_CUTOFF_MIN - mins)}`,
+      ? `Cut-off Sore (${afternoonLabel}) lewat`
+      : `Sore tutup ${formatRemainingMinutes(afternoonMin - mins)}`,
   };
 }
 
-export function isSlotPastCutoff(dateIso, session, now = new Date(), referenceTodayIso = null) {
+export function isSlotPastCutoff(dateIso, session, now = new Date(), referenceTodayIso = null, cutoffs = DEFAULT_SKIP_CUTOFFS) {
   if (!dateIso) return false;
-  const refToday = referenceTodayIso || todayWibIso(now);
-  if (dateIso < refToday) return true;
-  if (dateIso > refToday) return false;
-  const mins = nowWibMinutes(now);
-  if (session === 'afternoon') return mins >= AFTERNOON_CUTOFF_MIN;
-  return mins >= MORNING_CUTOFF_MIN;
+  if (referenceTodayIso) {
+    const mins = nowWibMinutes(now);
+    const fakeNowMs = Date.parse(`${referenceTodayIso}T00:00:00+07:00`) + mins * 60 * 1000;
+    return !isBeforeSkipCutoff(dateIso, session === 'afternoon' ? 'afternoon' : 'morning', new Date(fakeNowMs), cutoffs);
+  }
+  return !isBeforeSkipCutoff(dateIso, session === 'afternoon' ? 'afternoon' : 'morning', now, cutoffs);
 }

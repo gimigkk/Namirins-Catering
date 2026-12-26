@@ -1,13 +1,20 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronDown, ClipboardList, FileText, MapPin, Search, Sun, Sunset } from 'lucide-react';
+import { ClipboardList, FileText, MapPin, Search } from 'lucide-react';
 import './ManifestPage.css';
 import { AdminHeader } from '../AdminHeader.jsx';
 import { Avatar } from '../../../components/Avatar.jsx';
 import { DietaryBadges } from '../../../components/DietaryBadges.jsx';
+import { DateStepper } from '../../../components/DateStepper.jsx';
+import { MenuThumb } from '../../../components/MenuThumb.jsx';
 import { Panel } from '../../../components/Panel.jsx';
 import { SegmentedControl } from '../../../components/SegmentedControl.jsx';
 import { IconChevronRight, IconCopy, IconWhatsApp } from '../../../components/Icons.jsx';
 import { PREVIEW_TODAY_ISO, nowWibMinutes, todayWibIso } from '../../../lib/wib.js';
+import { shiftIsoDays, startOfIsoWeek } from '../../../lib/menuWeek.js';
+import { formatSkipCutoffLabel } from '../../../student/skip-cutoff.mjs';
+import { useMenuManagement } from '../../../hooks/useMenuManagement.js';
+import { MenuScheduleTab } from './MenuScheduleTab.jsx';
+import { MenuCatalogTab } from './MenuCatalogTab.jsx';
 import {
   STATUS_LABELS,
   buildShareText,
@@ -22,16 +29,10 @@ import { UrgentAllergenCard } from './UrgentAllergenCard.jsx';
 import { ManifestRail } from './ManifestRail.jsx';
 import { ManifestModals } from './ManifestModals.jsx';
 
-function IconChevronLeft({ className = 'w-4 h-4' }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M15 6l-6 6 6 6" />
-    </svg>
-  );
-}
-
 export function ManifestPage({
   date,
+  initialView = 'today',
+  skipCutoffs,
   deliveries,
   isPreviewMode,
   uiState = 'ready',
@@ -39,10 +40,13 @@ export function ManifestPage({
   onBack,
   onRetryLoad,
   onChangeDate,
+  onChangeView,
   onChangeDeliveryStatus,
   onFinalizeSession,
 }) {
+  const [view, setView] = useState(initialView || 'today');
   const [session, setSession] = useState(defaultSessionForNow);
+  const [weekStart, setWeekStart] = useState(() => startOfIsoWeek(date || (isPreviewMode ? PREVIEW_TODAY_ISO : todayWibIso())));
   const [clusterFilter, setClusterFilter] = useState('ALL');
   const [query, setQuery] = useState('');
   const [selectedRowId, setSelectedRowId] = useState(null);
@@ -58,6 +62,30 @@ export function ManifestPage({
 
   const todayRef = isPreviewMode ? PREVIEW_TODAY_ISO : todayWibIso();
   const sessionLabel = session === 'morning' ? 'Pagi' : 'Sore';
+  const menuState = useMenuManagement({ isPreviewMode, weekStart });
+  const activeDayMenu = useMemo(() => {
+    const match = menuState.scheduleSlots.find((s) => s.menu_date === date && s.session === session);
+    return match?.menu_item || null;
+  }, [menuState.scheduleSlots, date, session]);
+  const filledWeekSlots = useMemo(() => {
+    const weekEnd = shiftIsoDays(weekStart, 6);
+    const seen = new Set();
+    for (const s of menuState.scheduleSlots) {
+      if (s.menu_date >= weekStart && s.menu_date <= weekEnd && s.menu_item) {
+        seen.add(`${s.menu_date}|${s.session}`);
+      }
+    }
+    return seen.size;
+  }, [menuState.scheduleSlots, weekStart]);
+
+  React.useEffect(() => {
+    if (initialView && initialView !== view) setView(initialView);
+  }, [initialView]);
+
+  function handleViewChange(nextView) {
+    setView(nextView);
+    onChangeView?.(nextView);
+  }
 
   const sessionDeliveries = useMemo(
     () =>
@@ -296,9 +324,6 @@ export function ManifestPage({
 
   const statusChanged = selectedRow && pendingStatus && pendingStatus !== selectedRow.status;
   const noteOnlyCount = activeSafetyRows.length - allergenOrderCount;
-  const sessionIcon = session === 'morning'
-    ? <Sun className="w-4 h-4 shrink-0" aria-hidden="true" />
-    : <Sunset className="w-4 h-4 shrink-0" aria-hidden="true" />;
 
   return (
     <div className="manifest-page">
@@ -307,99 +332,140 @@ export function ManifestPage({
           onBack={onBack}
           preview={isPreviewMode}
           subtitle={
-            <span className="inline-flex flex-wrap items-center gap-x-1.5">
-              <span>
-                {session === 'morning'
-                  ? 'Batas skip sesi Pagi, 00.00 WIB (H-1)'
-                  : 'Batas skip sesi Sore, 12.00 WIB'}
-              </span>
-              {date !== todayRef && (
-                <button
-                  type="button"
-                  onClick={() => handleDateChange(todayRef)}
-                  className="manifest-today-link"
-                >
-                  Kembali ke hari ini
-                </button>
-              )}
-            </span>
+            view === 'today'
+              ? `Batas skip sesi ${sessionLabel}, ${formatSkipCutoffLabel(skipCutoffs, session, { dot: true })}`
+              : view === 'schedule'
+                ? menuState.scheduleLoading
+                  ? 'Memuat jadwal minggu ini…'
+                  : `${filledWeekSlots}/14 slot terisi · Senin–Minggu`
+                : 'Kelola foto & daftar menu yang dipakai ulang'
           }
         >
           Daftar Masak
         </AdminHeader>
 
-        {/* Group 1: Unified Shift & Count Card (mobile) / clean top-right bar (desktop) */}
-        <div className="manifest-shift-box">
-          <div className="manifest-controls" role="region" aria-label="Tanggal dan sesi masak">
-            <div className="manifest-date-bar">
-              <button
-                type="button"
-                onClick={() => handleDateChange(shiftIsoDate(date, -1))}
-                aria-label="Tanggal sebelumnya"
-                className="manifest-date-step"
-              >
-                <IconChevronLeft />
-              </button>
-              <label className="hitl-date manifest-date-trigger">
-                <span className="sm:hidden">{formatCompactDate(date)}</span>
-                <span className="hidden sm:inline">{formatShortDate(date)}</span>
-                <ChevronDown className="w-3.5 h-3.5 text-[#755347] shrink-0" aria-hidden="true" />
-                <input
-                  id="manifest-date-picker"
-                  type="date"
-                  aria-label="Pilih tanggal daftar masak"
-                  value={date}
-                  onChange={(e) => handleDateChange(e.target.value)}
-                />
-              </label>
-              <button
-                type="button"
-                onClick={() => handleDateChange(shiftIsoDate(date, 1))}
-                aria-label="Tanggal berikutnya"
-                className="manifest-date-step"
-              >
-                <IconChevronRight />
-              </button>
-            </div>
-
-            <SegmentedControl
-              mode="tabs"
-              ariaLabel="Pilih sesi makan"
-              value={session}
-              onChange={handleSwitchSession}
-              onKeyDown={handleSessionKeyDown}
-              options={[
-                { id: 'morning', label: 'Pagi' },
-                { id: 'afternoon', label: 'Sore' },
-              ]}
-            />
-          </div>
-
-          <div className="manifest-shift-foot" role="region" aria-label={`Ringkasan sesi ${sessionLabel}`}>
-            <span className="manifest-shift-total inline-flex items-center gap-1.5">
-              {sessionIcon}
-              <span>
-                {sessionCompleted
-                  ? `${deliveredRows.length} porsi selesai`
-                  : `${scheduledRows.length} porsi dimasak`}
-              </span>
-            </span>
-            <span className="manifest-shift-meta">
-              {skippedRows.length} skip · {deliveredRows.length} kirim
-              {cancelledRows.length > 0 ? ` · ${cancelledRows.length} batal` : ''}
-            </span>
-          </div>
+        {/* Sub-page tabs: Harian | Jadwal Menu | Katalog Menu */}
+        <div className="manifest-top-tabs w-full sm:w-auto">
+          <SegmentedControl
+            mode="tabs"
+            ariaLabel="Bagian daftar masak"
+            className="manifest-view-tabs"
+            value={view}
+            onChange={handleViewChange}
+            options={[
+              { id: 'today', label: 'Harian' },
+              { id: 'schedule', label: 'Jadwal Menu' },
+              { id: 'catalog', label: 'Katalog Menu' },
+            ]}
+          />
         </div>
       </div>
 
-      {/* Never present an unknown day as a day without cooking. */}
-      {dayState === 'error' ? loadError : dayState === 'loading' ? (
+      {view === 'schedule' ? (
+        <MenuScheduleTab
+          weekStart={weekStart}
+          todayIso={todayRef}
+          slots={menuState.scheduleSlots}
+          catalogItems={menuState.catalogItems}
+          loading={menuState.scheduleLoading}
+          error={menuState.scheduleError}
+          onRetry={() => menuState.loadSchedule(weekStart)}
+          onChangeWeek={setWeekStart}
+          onAssignSlot={menuState.assignSlot}
+          onCopyWeek={menuState.copyWeek}
+          onSaveCatalogItem={menuState.saveCatalogItem}
+          onUploadPhoto={menuState.uploadPhoto}
+          onDeletePhoto={menuState.deletePhoto}
+        />
+      ) : view === 'catalog' ? (
+        <MenuCatalogTab
+          items={menuState.catalogItems}
+          loading={menuState.catalogLoading}
+          error={menuState.catalogError}
+          onRetry={menuState.loadCatalog}
+          onSaveItem={menuState.saveCatalogItem}
+          onUploadPhoto={menuState.uploadPhoto}
+          onDeletePhoto={menuState.deletePhoto}
+          onToggleArchive={menuState.toggleArchive}
+        />
+      ) : dayState === 'error' ? loadError : dayState === 'loading' ? (
         <Panel nested={false} role="status">
           <p className="text-sm text-[#755347] m-0">Memuat daftar masak...</p>
         </Panel>
-      ) : <div className="manifest-workspace">
-        {/* LEFT COLUMN (Primary workspace): Group 2 Safety Strip (mobile) + Group 3 Visitly Packing List */}
+      ) : (
+        <div className="flex flex-col gap-[var(--panel-gap)]">
+          <div className="flex items-center justify-between gap-2" role="region" aria-label="Tanggal dan sesi masak">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <DateStepper
+                mode="day"
+                value={date}
+                todayIso={todayRef}
+                label={formatShortDate(date)}
+                mobileLabel={formatCompactDate(date)}
+                onPrev={() => handleDateChange(shiftIsoDate(date, -1))}
+                onNext={() => handleDateChange(shiftIsoDate(date, 1))}
+                onSelect={handleDateChange}
+              />
+              {date !== todayRef && (
+                <button
+                  type="button"
+                  className="date-stepper-today-pill shrink-0"
+                  onClick={() => handleDateChange(todayRef)}
+                >
+                  Hari ini
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="text-xs font-bold text-[#65524b] hidden sm:inline tabular-nums">
+                {sessionCompleted
+                  ? `${deliveredRows.length} selesai`
+                  : `${scheduledRows.length} dimasak`}
+                {' · '}
+                {skippedRows.length} skip
+              </span>
+              <SegmentedControl
+                mode="tabs"
+                size="sm"
+                ariaLabel="Pilih sesi makan"
+                value={session}
+                onChange={handleSwitchSession}
+                onKeyDown={handleSessionKeyDown}
+                options={[
+                  { id: 'morning', label: 'Pagi' },
+                  { id: 'afternoon', label: 'Sore' },
+                ]}
+              />
+            </div>
+          </div>
+          <div className="manifest-workspace">
+        {/* LEFT COLUMN (Primary workspace): Today Menu Strip + Group 2 Safety Strip (mobile) + Group 3 Visitly Packing List */}
         <div className="manifest-main-col manifest-enter">
+          <Panel nested={false} bodyPad="sm">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <MenuThumb item={activeDayMenu} size="sm" sizes="80px" />
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold text-[#65524b]">Menu {sessionLabel}</p>
+                  <p className="text-sm font-bold text-[#202124] truncate">
+                    {activeDayMenu ? activeDayMenu.name : 'Belum dijadwalkan'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="manifest-menu-edit-btn shrink-0"
+                onClick={() => {
+                  setWeekStart(startOfIsoWeek(date));
+                  handleViewChange('schedule');
+                }}
+              >
+                {activeDayMenu ? 'Ubah' : 'Atur Menu'}
+              </button>
+            </div>
+          </Panel>
+
           {/* Group 2 (Mobile): Expanded 2-layer glassy red-tinted allergen card (matches desktop rail) */}
           {activeSafetyRows.length > 0 && (
             <div className="manifest-urgent-mobile">
@@ -675,7 +741,9 @@ export function ManifestPage({
           onCopyManifest={handleCopyManifest}
           onRequestFinalize={() => setConfirmOpen(true)}
         />
-      </div>}
+      </div>
+        </div>
+        )}
 
       <ManifestModals
         date={date}

@@ -1,4 +1,5 @@
 import { todayWibIso } from '../lib/wib.js';
+import { DEFAULT_SKIP_CUTOFFS } from '../student/skip-cutoff.mjs';
 import { mockAdminData, mockDrafts } from './mockAdminData.js';
 
 export const MOCK_MODE = import.meta.env.DEV && import.meta.env.MODE === 'mock';
@@ -41,15 +42,14 @@ export const INITIAL_MANIFEST_DELIVERIES = excel?.deliveries || [];
 
 export const INITIAL_PENDING_SUBS = [];
 
+export const INITIAL_MENU_ITEMS = MOCK_MODE ? mockAdminData.menu_items : [];
+
+export const INITIAL_MENU_SCHEDULE = MOCK_MODE ? mockAdminData.menu_schedule : [];
+
 export const INITIAL_CONFIG = {
   bot_mode_override: 'PASSIVE',
   bot_schedule: MOCK_MODE ? mockAdminData.schedule : [],
-  today_menu: {
-    morning: '',
-    afternoon: '',
-  },
-  sop_faq:
-    'Batas waktu skip: Makan Pagi sebelum 00:00 WIB (H-1), Makan Sore sebelum 12:00 WIB.',
+  skip_cutoffs: { ...DEFAULT_SKIP_CUTOFFS },
   wa_status: {
     status: 'STOPPED',
     me_phone: null,
@@ -101,6 +101,24 @@ export const INITIAL_STUDENT_DASHBOARD = {
   deliveries: firstCustomer
     ? INITIAL_MANIFEST_DELIVERIES.filter(
         (d) => d.customer_id === firstCustomer.id && d.delivery_date >= INITIAL_PREVIEW_DATE,
-      ).map(d => ({ ...d, delivery_date: studentDate(d.delivery_date) }))
+      ).map((d, idx) => {
+        const mappedDate = studentDate(d.delivery_date);
+        const menuItem = INITIAL_MENU_ITEMS.length
+          ? INITIAL_MENU_ITEMS[(idx + (d.session === 'afternoon' ? 2 : 0)) % INITIAL_MENU_ITEMS.length]
+          : null;
+        return { ...d, delivery_date: mappedDate, menu_item: menuItem };
+      })
     : [],
+  menu_options: INITIAL_MENU_ITEMS.map((item) => ({
+    id: item.code || item.id,
+    menu_id: item.id,
+    title: item.name,
+    category: item.category,
+    meta: item.description,
+    slotId: item.default_photo_slot,
+    photo_url: item.photo_url,
+    has_photo: item.has_photo,
+    allergens: item.allergens,
+  })),
+  skip_cutoffs: { ...DEFAULT_SKIP_CUTOFFS },
 };

@@ -175,11 +175,11 @@ test.describe('bot settings', () => {
     await expect(page.getByText('21.00 – 07.00 WIB')).toHaveCount(0);
   });
 
-  test('menu and mode are saved, and a refused save is rolled back on screen', async ({ page, admin, health }) => {
+  test('skip cutoff and mode are saved, and a refused save is rolled back on screen', async ({ page, admin, health }) => {
     health.allow(/^500 PUT \/api\/v1\/admin\/config$/);
     await open(page);
-    await page.getByLabel('Menu Makan Pagi').fill('Nasi uduk');
-    await page.getByRole('button', { name: 'Simpan Menu' }).click();
+    await page.getByLabel('Jam Batas Makan Pagi (WIB)').fill('20:30');
+    await page.getByRole('button', { name: 'Simpan Batas Waktu' }).click();
     await expect(page.getByText('Tersimpan', { exact: true }).last()).toBeVisible();
     await expect(page.getByRole('radio', { name: 'Manual' })).toBeChecked();
     await page.route('**/api/v1/admin/config', (route) => (route.request().method() === 'PUT'
@@ -189,7 +189,7 @@ test.describe('bot settings', () => {
     await expect(dialog(page)).toHaveCount(0);
     await expect(page.getByRole('radio', { name: 'Manual' }), 'the bot is still manual, so the screen must say so').toBeChecked();
     await open(page);
-    await expect(page.getByLabel('Menu Makan Pagi')).toHaveValue('Nasi uduk');
+    await expect(page.getByLabel('Jam Batas Makan Pagi (WIB)')).toHaveValue('20:30');
   });
 
   test('a connected WhatsApp shows its number, and a real QR code only when the server sent one', async ({ page, admin, control }) => {

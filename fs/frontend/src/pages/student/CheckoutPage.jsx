@@ -26,7 +26,7 @@ function previewOrder(checkoutId, studentData, packages) {
       ...found,
       package_code: pkg?.code || found.package_code,
       sessions_allowed: pkg?.sessions_allowed || found.sessions_allowed || ['morning', 'afternoon'],
-      delivery_days: pkg?.delivery_days || found.delivery_days || [1, 2, 3, 4, 5, 6],
+      delivery_days: pkg?.delivery_days || found.delivery_days || [1, 2, 3, 4, 5, 6, 7],
       customer_name: profile.full_name,
       dorm_cluster: profile.dorm_cluster,
       room_detail: profile.room_detail,

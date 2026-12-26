@@ -786,7 +786,6 @@ body .btn-primary-blue:hover:not(:disabled) {
 
 /* Unboxed actions must be identifiable without hover on touch screens. */
 .admin-ui :is(
-  .manifest-today-link,
   .manifest-reset-link,
   .manifest-copy-link span
 ):not(:disabled),

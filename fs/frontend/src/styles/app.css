@@ -672,6 +672,46 @@ html:has(.drawer[open]) { overflow: hidden; }
   border-color: #94a3b8;
 }
 
+.warm-switch {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  border-radius: 9999px;
+  corner-shape: round;
+  border: 1px solid #cfcfcf;
+  background: #e5e5e5;
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.warm-switch[aria-checked="true"] {
+  background: #361413;
+  border-color: #361413;
+}
+
+.warm-switch-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  corner-shape: round;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(54, 20, 19, 0.22);
+  transform: translateX(0);
+  transition: transform 150ms ease;
+}
+
+.warm-switch[aria-checked="true"] .warm-switch-thumb {
+  transform: translateX(20px);
+}
+
+.warm-switch:focus-visible {
+  outline: 2px solid #7b1e2b;
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

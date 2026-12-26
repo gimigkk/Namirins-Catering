@@ -34,7 +34,7 @@ export function PackageCatalog({
               <h3>{pkg.name}</h3>
               <p>{pkg.meals_included} porsi · {pkg.sessions_allowed.map(s => s === 'morning' ? 'Pagi' : 'Sore').join(' & ')}</p>
               {pkg.meals_included > 0 && <p>Rp{Math.round(pkg.price_idr / pkg.meals_included).toLocaleString('id-ID')} per porsi</p>}
-              <p>{deliveryDays(pkg.delivery_days ?? (isPreviewMode ? [1, 2, 3, 4, 5, 6] : []))}</p>
+              <p>{deliveryDays(pkg.delivery_days ?? (isPreviewMode ? [1, 2, 3, 4, 5, 6, 7] : []))}</p>
             </div>
             <div className="package-action">
               <strong>Rp{pkg.price_idr.toLocaleString('id-ID')}</strong>
