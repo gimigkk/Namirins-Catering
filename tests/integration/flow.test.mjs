@@ -23,7 +23,18 @@ const episode = {
     remaining_quota: Joi.number().integer().min(0).required(),
     upcoming_deliveries: Joi.array().items(slot.keys({ status: Joi.valid('SCHEDULED', 'SKIPPED').required() })).required(),
   }).required(),
-  context_doc: Joi.object({ today_menu: Joi.object({ morning: text, afternoon: text }).required(), sop_faq: text }).required(),
+  context_doc: Joi.object({
+    today_menu: Joi.object({ morning: text, afternoon: text }).required(),
+    upcoming_menus: Joi.array().required(),
+    menu_catalog: Joi.array().required(),
+    skip_cutoffs: Joi.object({
+      morning_time: Joi.string().required(),
+      morning_day_offset: Joi.number().integer().required(),
+      afternoon_time: Joi.string().required(),
+      afternoon_day_offset: Joi.number().integer().required(),
+    }).required(),
+    packages: Joi.array().required(),
+  }).required(),
 };
 const CONTRACT = {
   'POST /internal/chat/turns': [
@@ -80,7 +91,7 @@ test('WhatsApp to kitchen', async (t) => {
   const stack = await startStack({ record: true });
   t.after(() => stack.close());
   const admin = await stack.admin();
-  await stack.config({ bot_mode_override: 'PASSIVE', bot_schedule: [], today_menu: { morning: 'Ayam Bakar', afternoon: 'Telur Balado' }, sop_faq: 'Paket Harian Rp12.000' });
+  await stack.config({ bot_mode_override: 'PASSIVE', bot_schedule: [] });
   const events = await openStream(t, stack, admin);
   const draftOf = (phone) => waitFor(`draft for ${phone}`, async () => (await stack.api('GET', '/api/v1/admin/hitl', { as: admin })).json.drafts
     .find((draft) => draft.chat_key === phone && draft.status !== 'APPROVED'));
