@@ -4,4 +4,4 @@ useDefault = true
 [[allowlists]]
 description = "Hugging Face class names in old notebooks, and constants that only ever configure disposable test services"
 regexTarget = "line"
-regexes = ['''Qwen3_[0-9]*(ForConditionalGeneration|ForCausalLM|Moe)?''', '''Pre-tokenizes [0-9,]+-scenario training corpus''', '''(integration|compose-test|ci-test|dr-drill|test-only)-[a-z0-9-]*(key|secret|password)''']
+regexes = ['''Qwen3_[0-9]*(ForConditionalGeneration|ForCausalLM|Moe)?''', '''Pre-tokenizes [0-9,]+-scenario training corpus''', '''(integration|compose-test|ci-test|dr-drill|test-only)-[a-z0-9-]*(key|secret|password)''', '''ae-api:[0-9]+''']

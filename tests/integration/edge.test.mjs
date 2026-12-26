@@ -1,6 +1,6 @@
 // The production Caddyfile in front of the real services: what the public internet can and cannot reach.
 import assert from 'node:assert/strict';
-import { readdir } from 'node:fs/promises';
+import { readdir, stat } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import test from 'node:test';
@@ -65,7 +65,9 @@ test('Caddy edge', async (t) => {
 
   await t.test('pages, redirects, 404 and cache rules', async () => {
     const assets = await readdir(path.join(ROOT, 'fs/frontend/dist/assets'));
-    const script = assets.find((name) => name.endsWith('.js'));
+    // Caddy skips compression under 512 bytes; pick a large script so the gzip check is meaningful.
+    const scripts = await Promise.all(assets.filter((name) => name.endsWith('.js')).map(async (name) => [name, (await stat(path.join(ROOT, 'fs/frontend/dist/assets', name))).size]));
+    const script = scripts.sort((a, b) => b[1] - a[1])[0][0];
     for (const [target, status, cache, location] of [
       ['/', 200, 'no-cache'], ['/order', 200, 'no-cache'], ['/order/', 200, 'no-cache'], ['/admin', 200, 'no-cache'], ['/admin/', 200, 'no-cache'],
       ['/order.html', 301, undefined, '/order'], ['/admin.html', 301, undefined, '/admin'],
