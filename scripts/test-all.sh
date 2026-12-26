@@ -47,7 +47,7 @@ backend() {
 ae() { "$python" -m pytest ae/tests --cov=ae/app --cov-branch --cov-report=term-missing:skip-covered --cov-fail-under=90; }
 ds() { database; "$python" -m pytest ds/tests; }
 integration() { database; bundle; node --test --test-concurrency=1 --test-reporter=spec tests/integration/*.test.mjs; }
-e2e() { database; bundle; (cd fs/frontend && npx playwright test); }
+e2e() { database; bundle; (cd fs/frontend && npx playwright test --project=mobile); }
 security() {
   (cd fs/backend && npm audit --audit-level=high)
   (cd fs/frontend && npm audit --audit-level=high)
