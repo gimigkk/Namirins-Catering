@@ -40,9 +40,9 @@ test('the cooking list shows allergies, and finishing the session marks exactly 
   await expect(page.getByRole('region', { name: 'Ringkasan sesi Pagi' })).toContainText('2 porsi');
   await expect(page.getByRole('region', { name: 'Perhatian alergi dan pantangan' })).toContainText('Alergi: udang, Tanpa bawang');
   await noHorizontalOverflow(page);
-  await page.getByRole('button', { name: 'Tandai Terkirim' }).click();
-  await expect(dialog(page).getByRole('heading')).toHaveText('Tandai Sesi Pagi Terkirim?');
-  await dialog(page).getByRole('button', { name: 'Ya, Tandai Terkirim' }).click();
+  await page.getByRole('button', { name: 'Selesaikan' }).click();
+  await expect(dialog(page).getByRole('heading')).toHaveText('Selesaikan 2 porsi?');
+  await dialog(page).getByRole('button', { name: 'Ya, Selesaikan' }).click();
   await expect(page.getByRole('heading', { name: 'Sesi Pagi selesai' })).toBeVisible();
   await expect(dialog(page)).toHaveCount(0);
   expect((await allergic.current()).map((d) => d.status)).toEqual(['DELIVERED', 'SCHEDULED']);
@@ -57,10 +57,10 @@ test('when finishing a session fails, the dialog says why and stays open', async
   await customer({ meals: [[date, 'morning']] });
   await openManifest(page, date);
   await page.route('**/finalize-session', (route) => route.fulfill({ status: 500, json: { error: { code: 'INTERNAL_ERROR', message: 'Terjadi kesalahan pada server.', details: {} } } }));
-  await page.getByRole('button', { name: 'Tandai Terkirim' }).click();
-  await dialog(page).getByRole('button', { name: 'Ya, Tandai Terkirim' }).click();
-  await expect(dialog(page).getByRole('alert')).toHaveText('Terjadi kesalahan pada server.');
-  await expect(dialog(page).getByRole('button', { name: 'Ya, Tandai Terkirim' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Selesaikan' }).click();
+  await dialog(page).getByRole('button', { name: 'Ya, Selesaikan' }).click();
+  await expect(dialog(page).getByText('Terjadi kesalahan pada server.')).toBeVisible();
+  await expect(dialog(page).getByRole('button', { name: 'Ya, Selesaikan' })).toBeEnabled();
 });
 
 test('one portion can be corrected by hand and shows where the last change came from', async ({ page, admin, customer }) => {
@@ -69,9 +69,10 @@ test('one portion can be corrected by hand and shows where the last change came 
   await openManifest(page, date);
   await page.getByRole('button', { name: user.full_name }).click();
   await expect(dialog(page).getByText('Sumber terakhir: Sistem')).toBeVisible();
-  await dialog(page).getByRole('button', { name: /^Batal/ }).click();
+  await dialog(page).getByRole('radio', { name: /^Batal/ }).click();
+  await dialog(page).getByRole('button', { name: 'Simpan Status' }).click();
   await expect(dialog(page)).toHaveCount(0);
-  await expect(page.getByText('1 batal')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Tidak Dimasak 1 batal/ })).toBeVisible();
   expect((await current())[0].status).toBe('CANCELLED');
   await page.getByRole('button', { name: /TIDAK DIMASAK/i }).click();
   await page.getByRole('button', { name: user.full_name }).click();
@@ -81,7 +82,7 @@ test('one portion can be corrected by hand and shows where the last change came 
 test('a day that cannot be loaded is reported, not shown as a day without cooking', async ({ page, admin, customer, health }) => {
   health.allow(/ERR_|^500 GET \/api\/v1\/admin\/manifest/);
   const date = ownDate();
-  await customer({ meals: [[date, 'morning']] });
+  const { user } = await customer({ meals: [[date, 'morning']] });
   await page.goto('/admin');
   await tab(page, 'Daftar Masak').click();
   await page.getByRole('tab', { name: 'Pagi' }).click();
@@ -93,7 +94,7 @@ test('a day that cannot be loaded is reported, not shown as a day without cookin
   await expect(page.getByText('Belum ada porsi sesi Pagi')).toHaveCount(0);
   await page.unroute(broken);
   await page.getByRole('button', { name: 'Muat Ulang' }).click();
-  await expect(page.getByRole('region', { name: 'Ringkasan sesi Pagi' })).toContainText('1 porsi');
+  await expect(page.getByRole('button', { name: user.full_name })).toBeVisible();
 });
 
 test('browsing days quickly ends on the last chosen day even when an earlier answer arrives late', async ({ page, admin, customer }) => {

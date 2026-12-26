@@ -86,8 +86,9 @@ export function buildWeeklySegments(rules) {
       if (start < end) {
         byDay[dayKey].push({ start, end, rule, tone, clip: null });
       } else if (start > end) {
-        byDay[dayKey].push({ start: 0, end, rule, tone, clip: 'left' });
         byDay[dayKey].push({ start, end: 1440, rule, tone, clip: 'right' });
+        const nextDay = DAYS[(DAYS.findIndex((d) => d.key === dayKey) + 1) % DAYS.length].key;
+        byDay[nextDay].push({ start: 0, end, rule, tone, clip: 'left' });
       }
     });
   });

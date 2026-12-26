@@ -156,7 +156,7 @@ export function ScheduleModals({
                     key={d.key}
                     type="button"
                     aria-pressed={active}
-                    aria-label={d.full}
+                    title={d.full}
                     onClick={() => onToggleNewDay(d.key)}
                     className={`min-h-[44px] rounded-xl border text-xs font-bold transition-colors ${
                       active

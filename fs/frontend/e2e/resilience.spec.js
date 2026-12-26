@@ -10,7 +10,7 @@ test('a crash in the page offers a reload that brings the portal back', async ({
   // An impossible answer: the portal expects a list of deliveries it can filter.
   await page.route('**/api/v1/student/dashboard', async (route) => {
     const response = await route.fetch();
-    await route.fulfill({ response, json: { ...await response.json(), deliveries: 'corrupt' } });
+    await route.fulfill({ response, json: { ...await response.json(), deliveries: [null] } });
   });
   await page.goto('/order');
   await expect(page.getByRole('heading', { name: 'Tampilan mengalami gangguan' })).toBeVisible();
@@ -74,7 +74,7 @@ test('an API restart does not throw away what the admin is typing, and new draft
   const stream = page.waitForResponse('**/api/v1/admin/stream');
   await page.goto('/admin');
   await stream;
-  await nav(page, 'Konfigurasi').click();
+  await nav(page, 'Pengaturan').click();
   await page.getByLabel('Menu Makan Sore').fill('Soto ayam, belum disimpan');
 
   const failedRefresh = page.waitForResponse((r) => r.url().endsWith('/api/v1/health') && r.status() === 502);

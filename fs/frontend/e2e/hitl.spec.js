@@ -86,7 +86,7 @@ test('rejecting archives the request without touching the schedule', async ({ pa
   const { draft_id: id } = await whatsapp(internal, user.phone).ask('Skip', skipOf(date));
   await openDraft(page, user.full_name);
   await page.getByRole('button', { name: 'Tolak dan arsipkan' }).click();
-  await dialog(page).getByRole('button', { name: 'Tolak dan arsipkan' }).click();
+  await dialog(page).getByRole('button', { name: 'Ya, Tolak & Arsipkan' }).click();
   await expect(page.getByText(`Draf ${user.full_name} diarsipkan tanpa mengubah daftar masak.`)).toBeVisible();
   expect((await draftRow(db, id)).status).toBe('REJECTED');
   expect((await current()).map((d) => d.status)).toEqual(['SCHEDULED', 'SCHEDULED']);
@@ -120,7 +120,7 @@ test('a draft that a colleague already closed disappears after the failed reject
   await openDraft(page, user.full_name);
   await db.query("UPDATE hitl_drafts SET status = 'REJECTED', resolved_at = NOW() WHERE id = $1", [id]);
   await page.getByRole('button', { name: 'Tolak dan arsipkan' }).click();
-  await dialog(page).getByRole('button', { name: 'Tolak dan arsipkan' }).click();
+  await dialog(page).getByRole('button', { name: 'Ya, Tolak & Arsipkan' }).click();
   await expect(page.getByText('Draf sudah diselesaikan.').first()).toBeVisible();
   await expect(page.getByRole('button', { name: user.full_name })).toHaveCount(0);
   await expect(dialog(page)).toHaveCount(0);
@@ -134,7 +134,7 @@ test('an unknown number must be linked before data can change', async ({ page, d
   await expect(page.getByRole('button', { name: 'Setujui & Simpan' })).toBeDisabled();
   await page.getByLabel('Nama Pelanggan').fill('Pelanggan Baru');
   await page.getByRole('button', { name: 'Tautkan Pelanggan' }).click();
-  await expect(page.getByRole('region', { name: 'Profil pelanggan' })).toContainText('Pelanggan Baru');
+  await expect(page.getByRole('heading', { name: 'Pelanggan Baru' })).toBeVisible();
   await page.getByRole('button', { name: 'Setujui & Simpan' }).click();
   await expect(page.getByText('Draf Pelanggan Baru disetujui dan tersimpan.')).toBeVisible();
   const { rows: [saved] } = await db.query('SELECT allergens FROM users WHERE phone = $1', [phone]);
@@ -146,7 +146,7 @@ test('an emergency is on top, sends nothing automatically, and compensation adds
   const { user, current } = await customer({ allergens: ['udang'], meals: [[date, 'morning'], [serviceDay(5), 'morning']] });
   await whatsapp(internal, user.phone).ask('Ada udang di makanan saya!', { action: 'ESCALATE_OWNER', risk_flag: 'MEDICAL' });
   await openQueue(page);
-  await page.locator('.urgent-red-card').filter({ hasText: user.full_name.split(' ')[0] }).click();
+  await page.locator('button[data-danger="true"]').filter({ hasText: user.full_name.split(' ')[0] }).click();
   await expect(page.getByText('Bot tetap dijeda. Tidak ada konfirmasi otomatis.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Tandai Selesai' })).toBeDisabled();
   await page.getByRole('button', { name: 'Tentukan penanganan' }).click();

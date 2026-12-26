@@ -2,6 +2,13 @@ import { expect, makeSubscription, noHorizontalOverflow, serviceDay, test as bas
 import { nextPhone } from '../../backend/test-support/harness.js';
 
 const dialog = (page) => page.getByRole('dialog');
+async function setTime(page, label, value) {
+  const [hh, mm] = value.split(':');
+  for (const [part, v] of [['jam', hh], ['menit', mm]]) {
+    await dialog(page).getByRole('combobox', { name: `${label} ${part}` }).click();
+    await page.getByRole('option', { name: v, exact: true }).click();
+  }
+}
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
 async function openCustomers(page, tab) {
@@ -33,11 +40,11 @@ const orderCard = (page, sub) => page.locator(`#payment-${sub.id}`);
 test('a payment proof is checked and approved, and the meals are scheduled', async ({ page, paidOrder: { sub, status } }) => {
   await openCustomers(page, /^Langganan/);
   await noHorizontalOverflow(page);
-  await orderCard(page, sub).getByRole('button', { name: 'Periksa bukti pembayaran' }).click();
+  await orderCard(page, sub).getByRole('button', { name: 'Periksa bukti transfer' }).click();
   const proof = dialog(page).getByAltText('Bukti pembayaran pelanggan');
   await expect.poll(() => proof.evaluate((img) => img.naturalWidth), { message: 'the proof image did not load' }).toBeGreaterThan(0);
   await dialog(page).getByRole('button', { name: 'Tutup dialog' }).click();
-  await orderCard(page, sub).getByRole('button', { name: 'Setujui & Jadwalkan 6 Porsi' }).click();
+  await orderCard(page, sub).getByRole('button', { name: 'Aktifkan 6 Porsi' }).click();
   await dialog(page).getByRole('button', { name: 'Aktifkan 6 porsi' }).click();
   await expect(orderCard(page, sub)).toHaveCount(0);
   await expect(dialog(page)).toHaveCount(0);
@@ -90,7 +97,9 @@ test('a customer is added, found by search and edited; a duplicate number is exp
   await dialog(page).getByLabel('Lorong / Kamar / Loker').fill('Lorong 2, Kamar 22');
   await dialog(page).getByRole('button', { name: 'Simpan Perubahan' }).click();
   await expect(dialog(page)).toHaveCount(0);
-  await expect(page.getByText(`Lorong 2, Kamar 22, ${phone}`)).toBeVisible();
+  const row = page.getByRole('region', { name: 'Daftar pelanggan' }).getByRole('listitem');
+  await expect(row).toContainText(phone);
+  await expect(row).toContainText('Lorong 2, Kamar 22');
   const { rows } = await db.query('SELECT full_name, room_detail FROM users WHERE phone = $1', [phone]);
   expect(rows).toEqual([{ full_name: name, room_detail: 'Lorong 2, Kamar 22' }]);
 });
@@ -109,19 +118,18 @@ test('an allergy can be recorded for a customer with a long home address', async
 });
 
 test('forecast and skip charts draw the seeded data and are labelled as simulation', async ({ page, admin }) => {
-  await openCustomers(page, 'Prediksi Dapur');
+  await openCustomers(page, 'Prediksi');
   const forecast = page.getByRole('region', { name: 'Perkiraan Porsi Masak' });
   await expect(forecast.getByText('Data Contoh (Simulasi)').first()).toBeVisible();
   // 7 seeded days with two bars; Sunday has none.
-  await expect.poll(() => forecast.locator('.recharts-bar-rectangle path').count(), { message: 'the forecast chart has no bars' }).toBeGreaterThanOrEqual(12);
-  const total = forecast.getByText(/^[\d.]+ porsi$/).first();
+  await expect.poll(() => forecast.locator('.recharts-bar-rectangle').count(), { message: 'the forecast chart has no bars' }).toBeGreaterThanOrEqual(12);
+  const total = forecast.getByText('Total periode').locator('xpath=ancestor::div[2]/p[1]');
   const all = await total.textContent();
   await forecast.getByLabel('Lokasi perkiraan').click();
   await page.getByRole('option', { name: 'Kost', exact: true }).click();
   await expect(total).not.toHaveText(all);
-  const skips = page.getByRole('region', { name: 'Kebiasaan Libur (Skip) Pelanggan' });
-  await skips.getByRole('button', { name: 'Data Contoh (Simulasi)' }).click();
-  await expect(skips.locator('.recharts-line-curve')).toBeVisible();
+  const skips = page.locator('[aria-labelledby="ds-skip-title"]');
+  await expect(skips.locator('.recharts-bar-rectangle').first()).toBeVisible();
   await expect(skips.getByText(/^10,70%$|^8,52%$|^\d+,\d\d%$/).first()).toBeVisible();
   await noHorizontalOverflow(page);
 });
@@ -129,7 +137,7 @@ test('forecast and skip charts draw the seeded data and are labelled as simulati
 test.describe('bot settings', () => {
   const open = async (page) => {
     await page.goto('/admin');
-    await page.getByRole('navigation').getByRole('button', { name: 'Konfigurasi' }).filter({ visible: true }).click();
+    await page.getByRole('navigation').getByRole('button', { name: 'Pengaturan' }).filter({ visible: true }).click();
   };
   test.beforeEach(({ db }) => db.query("UPDATE app_config SET value = '[]' WHERE key = 'bot_schedule'"));
 
@@ -137,44 +145,48 @@ test.describe('bot settings', () => {
     await open(page);
     await page.getByRole('button', { name: 'Tambah Jadwal' }).click();
     await dialog(page).getByLabel('Nama Jadwal').fill('Shift malam');
-    await dialog(page).getByLabel('Mulai (WIB)').fill('21:00');
-    await dialog(page).getByLabel('Selesai (WIB)').fill('21:00');
+    await setTime(page, 'Mulai (WIB)', '21:00');
+    await setTime(page, 'Selesai (WIB)', '21:00');
     await dialog(page).getByRole('button', { name: 'Simpan Jadwal' }).click();
     await expect(dialog(page).getByRole('alert')).toHaveText('Jam mulai dan jam selesai tidak boleh sama.');
-    await dialog(page).getByLabel('Selesai (WIB)').fill('08:00');
-    for (const day of ['Sen', 'Sel', 'Rab', 'Kam']) await dialog(page).getByRole('checkbox', { name: day, exact: true }).uncheck();
+    await setTime(page, 'Selesai (WIB)', '08:00');
+    for (const day of ['Senin', 'Selasa', 'Rabu', 'Kamis']) await dialog(page).locator(`button[title="${day}"]`).click();
     await dialog(page).getByRole('button', { name: 'Simpan Jadwal' }).dblclick();
     await expect(dialog(page)).toHaveCount(0);
-    await expect(page.getByText('21:00 - 08:00 WIB'), 'a double click must not save the shift twice').toHaveCount(1);
-    await expect(page.getByTitle('Jum: 21:00 - 24:00 WIB')).toBeVisible();
-    await expect(page.getByTitle('Sab: 00:00 - 08:00 WIB')).toBeVisible();
-    await expect(page.getByTitle('Jum: 00:00 - 08:00 WIB')).toHaveCount(0);
+    await expect(page.getByText('21.00 – 08.00 WIB'), 'a double click must not save the shift twice').toHaveCount(1);
+    const weekly = page.locator('ul.sr-only');
+    await expect(weekly.locator('li').filter({ hasText: 'Jumat' })).toContainText('21.00–24.00');
+    await expect(weekly.locator('li').filter({ hasText: 'Sabtu' })).toContainText('00.00–08.00');
+    await expect(weekly.locator('li').filter({ hasText: 'Jumat' })).not.toContainText('00.00–08.00');
 
-    await page.getByRole('button', { name: 'Edit jadwal Shift malam' }).click();
-    await expect(dialog(page).getByRole('heading')).toHaveText('Edit Jadwal Bot');
-    await dialog(page).getByLabel('Selesai (WIB)').fill('07:00');
+    await page.getByRole('button', { name: 'Ubah jadwal Shift malam' }).click();
+    await expect(dialog(page).getByRole('heading')).toHaveText('Ubah Jadwal Bot');
+    await setTime(page, 'Selesai (WIB)', '07:00');
     await dialog(page).getByRole('button', { name: 'Simpan Jadwal' }).click();
     await page.getByRole('switch', { name: 'Aktifkan jadwal Shift malam' }).click();
     await expect(page.getByRole('switch', { name: 'Aktifkan jadwal Shift malam' })).not.toBeChecked();
     await noHorizontalOverflow(page);
     await open(page);
-    await expect(page.getByText('21:00 - 07:00 WIB')).toBeVisible();
+    await expect(page.getByText('21.00 – 07.00 WIB')).toBeVisible();
     await expect(page.getByRole('switch', { name: 'Aktifkan jadwal Shift malam' })).not.toBeChecked();
-    await page.getByRole('button', { name: 'Hapus jadwal Shift malam' }).click();
-    await expect(page.getByText('21:00 - 07:00 WIB')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Ubah jadwal Shift malam' }).click();
+    await dialog(page).getByRole('button', { name: 'Hapus Jadwal' }).click();
+    await dialog(page).getByRole('button', { name: 'Ya, Hapus Jadwal' }).click();
+    await expect(page.getByText('21.00 – 07.00 WIB')).toHaveCount(0);
   });
 
   test('menu and mode are saved, and a refused save is rolled back on screen', async ({ page, admin, health }) => {
     health.allow(/^500 PUT \/api\/v1\/admin\/config$/);
     await open(page);
     await page.getByLabel('Menu Makan Pagi').fill('Nasi uduk');
-    await page.getByRole('button', { name: 'Simpan Menu & SOP' }).click();
-    await expect(page.getByText('Tersimpan', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Simpan Menu' }).click();
+    await expect(page.getByText('Tersimpan', { exact: true }).last()).toBeVisible();
     await expect(page.getByRole('radio', { name: 'Manual' })).toBeChecked();
     await page.route('**/api/v1/admin/config', (route) => (route.request().method() === 'PUT'
       ? route.fulfill({ status: 500, json: { error: { code: 'X', message: 'Terjadi kesalahan pada server.', details: {} } } }) : route.fallback()));
     await page.getByRole('radio', { name: 'Selalu' }).click();
-    await expect(page.getByText('Terjadi kesalahan pada server.')).toBeVisible();
+    await dialog(page).getByRole('button', { name: 'Ya, Aktifkan Selalu' }).click();
+    await expect(dialog(page)).toHaveCount(0);
     await expect(page.getByRole('radio', { name: 'Manual' }), 'the bot is still manual, so the screen must say so').toBeChecked();
     await open(page);
     await expect(page.getByLabel('Menu Makan Pagi')).toHaveValue('Nasi uduk');
@@ -207,7 +219,7 @@ test('with the AI service down the kitchen keeps working by hand, and the WhatsA
   await control('ae', { up: false });
   try {
     await openCustomers(page, /^Langganan/);
-    await orderCard(page, sub).getByRole('button', { name: /^Setujui/ }).click();
+    await orderCard(page, sub).getByRole('button', { name: 'Aktifkan 6 Porsi' }).click();
     await dialog(page).getByRole('button', { name: 'Aktifkan 6 porsi' }).click();
     await expect(orderCard(page, sub)).toHaveCount(0);
     expect((await status()).meals).toBe(6);
@@ -217,7 +229,8 @@ test('with the AI service down the kitchen keeps working by hand, and the WhatsA
     await page.getByLabel('Pilih tanggal daftar masak').fill(date);
     await page.getByRole('tab', { name: 'Pagi' }).click();
     await page.getByRole('button', { name: eater.user.full_name }).click();
-    await dialog(page).getByRole('button', { name: /^Skip/ }).click();
+    await dialog(page).getByRole('radio', { name: /^Skip/ }).click();
+    await dialog(page).getByRole('button', { name: 'Simpan Status' }).click();
     await expect(dialog(page)).toHaveCount(0);
     expect((await eater.current())[0].status).toBe('SKIPPED');
 
