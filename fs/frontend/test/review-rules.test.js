@@ -58,7 +58,7 @@ test('choosing both sessions means two separate portions', () => {
 });
 
 test('an expired or degraded suggestion never arrives preselected', () => {
-  for (const ai_action of ['CUTOFF_REJECTED', 'DEGRADED_MANUAL', 'CLARIFY']) {
+  for (const ai_action of ['CUTOFF_REJECTED', 'DEGRADED_MANUAL', 'NEEDS_REVIEW_CLARIFY']) {
     assert.deepEqual(initialActions({ ai_action, target_slots: [{ date: day, session: 'morning' }] }, customer), [{ action: '' }], ai_action);
   }
 });

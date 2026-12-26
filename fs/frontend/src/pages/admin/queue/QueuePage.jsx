@@ -18,6 +18,7 @@ function getIntentShortLabel(draft) {
 
 export function QueuePage({
   drafts,
+  heldDrafts = [],
   customers,
   auditLogs = [],
   isPreviewMode,
@@ -32,16 +33,60 @@ export function QueuePage({
   packages = [],
   onApproveDraft,
   onRejectDraft,
+  onResumeBot,
   onLinkCustomer,
 }) {
   const [viewMode, setViewMode] = useState('pending');
   const [retryingId, setRetryingId] = useState(null);
+  const [resumingId, setResumingId] = useState(null);
+
+  async function handleResume(draft) {
+    if (!onResumeBot || resumingId) return;
+    setResumingId(draft.id);
+    try {
+      await onResumeBot(draft);
+    } finally {
+      setResumingId(null);
+    }
+  }
 
   const customerMap = useMemo(() => {
     const map = new Map();
     customers.forEach((c) => map.set(c.id, c));
     return map;
   }, [customers]);
+
+  const heldPanel = heldDrafts.length > 0 && (
+    <Panel
+      headingId="queue-held-heading"
+      title="Bot dijeda"
+      meta={`${heldDrafts.length} chat`}
+      metaTone="warn"
+    >
+      <ul className="queue-rail-list">
+        {heldDrafts.map((draft) => {
+          const customer = customerMap.get(draft.customer_id);
+          const displayName = customer?.full_name || draft.customer_name || draft.chat_key;
+          return (
+            <li key={draft.id} className="flex items-center justify-between gap-3 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="queue-row-name">{displayName}</p>
+                <p className="queue-row-sub">Dijeda{draft.received_time ? ` sejak ${draft.received_time}` : ''}.</p>
+              </div>
+              <button
+                type="button"
+                disabled={resumingId === draft.id}
+                onClick={() => handleResume(draft)}
+                className="shrink-0 min-h-[36px] px-3 rounded-xl border border-[#d6d6d6] bg-white hover:bg-[#f5f5f5] text-[12px] font-bold text-[#361413] transition-colors disabled:opacity-50"
+              >
+                {resumingId === draft.id ? 'Mengaktifkan…' : 'Aktifkan bot'}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </Panel>
+  );
 
   const urgentDrafts = useMemo(
     () => drafts.filter((d) => d.ai_action === 'ESCALATE_OWNER'),
@@ -58,7 +103,8 @@ export function QueuePage({
 
   // Auto-select top urgent/pending draft on desktop so all 3 columns populate immediately
   const firstDraftId = urgentDrafts[0]?.id || decisionDrafts[0]?.id || followupDrafts[0]?.id || null;
-  const effectiveDraftId = selectedDraftId || firstDraftId;
+  const selectedExists = Boolean(selectedDraftId && drafts.some((d) => d.id === selectedDraftId));
+  const effectiveDraftId = selectedExists ? selectedDraftId : firstDraftId;
   const activeDraft = useMemo(
     () => drafts.find((d) => d.id === effectiveDraftId) || null,
     [drafts, effectiveDraftId],
@@ -171,17 +217,20 @@ export function QueuePage({
       )}
 
       {uiState === 'ready' && viewMode === 'pending' && drafts.length === 0 && (
-        <Panel className="queue-tray-enter" bodyPad="lg" bodyClassName="p-10 text-center space-y-1.5">
-          <h2 className="text-base font-extrabold text-[#361413]">Semua antrean sudah beres</h2>
-          <p className="text-sm text-[#5c473e] max-w-[46ch] mx-auto">
-            Belum ada pesan WhatsApp baru yang menunggu tinjauan Admin. Riwayat keputusan tersedia di tab Riwayat.
-          </p>
-        </Panel>
+        <div className="space-y-3 queue-tray-enter">
+          <Panel bodyPad="lg" bodyClassName="p-10 text-center space-y-1.5">
+            <h2 className="text-base font-extrabold text-[#361413]">Semua antrean sudah beres</h2>
+            <p className="text-sm text-[#5c473e] max-w-[46ch] mx-auto">
+              Belum ada pesan WhatsApp baru yang menunggu tinjauan Admin. Riwayat keputusan tersedia di tab Riwayat.
+            </p>
+          </Panel>
+          {heldPanel}
+        </div>
       )}
 
       {uiState === 'ready' && viewMode === 'pending' && drafts.length > 0 && (
         <div className="queue-grid-3col queue-tray-enter" data-split={showSplit ? 'true' : 'false'}>
-          {/* Column 1: Separated Antrean Trays (Darurat | Menunggu keputusan | Perlu tindak lanjut) */}
+          {/* Column 1: Separated Antrean Trays (Darurat | Menunggu keputusan | Tinjau manual) */}
           <aside className="queue-col-list" aria-label="Daftar pesan antrean">
             {urgentDrafts.length > 0 && (
               <Panel
@@ -276,7 +325,7 @@ export function QueuePage({
             {followupDrafts.length > 0 && (
               <Panel
                 headingId="queue-followup-heading"
-                title="Perlu tindak lanjut"
+                title="Tinjau manual"
                 meta={`${followupDrafts.length} kasus`}
               >
                 <ul className="queue-rail-list">
@@ -326,6 +375,7 @@ export function QueuePage({
                 </ul>
               </Panel>
             )}
+            {heldPanel}
           </aside>
 
           {/* Columns 2 & 3: Percakapan Tray + Tindakan Tray (rendered as direct siblings in 3-col grid!) */}
@@ -342,6 +392,7 @@ export function QueuePage({
                 onBack={onClearSelection}
                 onApprove={onApproveDraft}
                 onReject={onRejectDraft}
+                onResumeBot={onResumeBot}
                 onLinkCustomer={onLinkCustomer}
               />
             </div>

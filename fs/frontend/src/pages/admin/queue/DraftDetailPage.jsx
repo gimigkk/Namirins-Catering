@@ -38,11 +38,13 @@ export function DraftDetailPage({
   onBack,
   onApprove,
   onReject,
+  onResumeBot,
   onLinkCustomer,
 }) {
   const isUrgent = draft.ai_action === 'ESCALATE_OWNER';
   const isDegraded = draft.status === 'PROCESSING_DEGRADED';
-  const held = isUrgent || draft.owner_takeover || draft.chat_held;
+  const botPaused = Boolean(draft.owner_takeover || draft.chat_held);
+  const held = isUrgent || botPaused;
   const [actions, setActions] = useState(() => initialActions(draft, customer));
   const [sendReceipt, setSendReceipt] = useState(!held);
   const clock = () => (isPreviewMode ? new Date(`${PREVIEW_TODAY_ISO}T09:16:00+07:00`) : new Date());
@@ -64,6 +66,19 @@ export function DraftDetailPage({
 
   const displayName = customer?.full_name || draft.chat_key;
   const firstName = displayName.split(' ')[0];
+
+  async function handleResume() {
+    if (busy || !onResumeBot || !draft.owner_takeover) return;
+    setBusy(true);
+    setErrorMsg('');
+    try {
+      await onResumeBot(draft);
+    } catch (err) {
+      setErrorMsg(err?.message || 'Gagal mengaktifkan kembali bot.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -225,14 +240,11 @@ export function DraftDetailPage({
       >
         {hasContextTray && (
           <Panel
-            nested={!customer}
             tone={isUrgent || isDegraded || draft.rejected_slots?.length > 0 ? 'danger' : 'default'}
             title={isUrgent ? 'Peringatan darurat' : !customer ? 'Tautkan pelanggan' : 'Catatan'}
             ariaLabel="Peringatan dan catatan pelanggan"
-            className={customer ? 'hitl-flat-panel' : ''}
           >
-            <div className={customer ? 'hitl-flat-body' : ''}>
-              <div className="hitl-alert-list">
+            <div className="hitl-alert-list">
                 {isUrgent && draft.subtitle && (
                   <div className="hitl-alert-item" role="status">
                     <Info className="size-4 shrink-0 mt-0.5 text-[#9e1c14]" aria-hidden="true" />
@@ -312,7 +324,6 @@ export function DraftDetailPage({
                   </button>
                 </div>
               )}
-            </div>
           </Panel>
         )}
 
@@ -385,9 +396,23 @@ export function DraftDetailPage({
 
               <div className="mt-3 pt-3 border-t border-[#e6e6e6]">
                 {held ? (
-                  <p className="text-[13px] text-[#5c473e] m-0">
-                    Bot tetap dijeda. Tidak ada konfirmasi otomatis.
-                  </p>
+                  <div className="flex items-center justify-between gap-2.5">
+                    <p className="text-[13px] text-[#5c473e] m-0">
+                      {botPaused
+                        ? 'Bot sedang dijeda.'
+                        : 'Bot aktif kembali. Tidak ada konfirmasi otomatis.'}
+                    </p>
+                    {draft.owner_takeover && onResumeBot && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={handleResume}
+                        className="shrink-0 min-h-[36px] px-3 rounded-xl border border-[#d6d6d6] bg-white hover:bg-[#f5f5f5] text-[12.5px] font-bold text-[#361413] transition-colors disabled:opacity-50"
+                      >
+                        Aktifkan bot
+                      </button>
+                    )}
+                  </div>
                 ) : (
                   <label className="flex items-center justify-between gap-3 cursor-pointer text-[13.5px] font-medium text-[#361413]">
                     Kirim konfirmasi WhatsApp

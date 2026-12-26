@@ -42,7 +42,7 @@ test('after an AE restart exactly the unanswered recent chats are recovered', as
     'a message already analysed without a draft': [false, async (chat) => ingest(chat, (await say(chat)).turn_id)],
     'a message already in an open draft': [false, async (chat) => {
       const { turn_id: turnId } = await say(chat);
-      await db.query("INSERT INTO hitl_drafts (chat_key, wa_chat_id, status, last_turn_id, ai_action) VALUES ($1, $2, 'DRAFT_PENDING', $3, 'CLARIFY')", [chat.chat_key, chat.wa_chat_id, turnId]);
+      await db.query("INSERT INTO hitl_drafts (chat_key, wa_chat_id, status, last_turn_id, ai_action) VALUES ($1, $2, 'DRAFT_PENDING', $3, 'NEEDS_REVIEW_CLARIFY')", [chat.chat_key, chat.wa_chat_id, turnId]);
     }],
     'an answered chat where the bot spoke last': [false, async (chat) => {
       await ingest(chat, (await say(chat)).turn_id);

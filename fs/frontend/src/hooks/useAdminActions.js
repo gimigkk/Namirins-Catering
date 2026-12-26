@@ -35,6 +35,7 @@ function cleanConfigPayload(cfg) {
 export function useAdminActions({
   drafts,
   setDrafts,
+  setHeldDrafts,
   customers,
   setCustomers,
   pendingSubs,
@@ -101,6 +102,12 @@ export function useAdminActions({
       setCustomers(prev => prev.map(c => c.id === cust.id ? profile : c));
     }
     setDrafts(prev => prev.filter(d => d.id !== draftId));
+    if (targetDraft.owner_takeover) {
+      setHeldDrafts?.(prev => [
+        { ...targetDraft, status: 'APPROVED', version: targetDraft.version + 1 },
+        ...prev.filter(d => d.id !== draftId),
+      ]);
+    }
     pushAudit(
       targetDraft.ai_action === 'ESCALATE_OWNER' ? 'ESCALATE_RESOLVED' : 'HITL_APPROVE',
       `Tinjauan – ${custName}`,
@@ -123,6 +130,35 @@ export function useAdminActions({
     }
   }
 
+  async function handleResumeBot(draft) {
+    if (!draft?.id) return;
+    const cust = customers.find((c) => c.id === draft.customer_id);
+    const custName = cust?.full_name || draft.customer_name || draft.chat_key || 'Pelanggan';
+    if (!isPreviewMode) {
+      await saveAndRefresh(
+        () => api.resumeHitlBot(draft.id, {
+          expected_version: draft.version,
+          last_turn_id: Number(draft.hold_last_turn_id ?? draft.last_turn_id ?? 0),
+        }),
+        'Gagal mengaktifkan kembali bot.',
+      );
+    } else {
+      setDrafts((prev) => prev.map((d) => (
+        d.id === draft.id || d.chat_key === draft.chat_key
+          ? {
+            ...d,
+            owner_takeover: d.id === draft.id ? false : d.owner_takeover,
+            chat_held: false,
+            version: d.id === draft.id ? d.version + 1 : d.version,
+          }
+          : d
+      )));
+      setHeldDrafts?.((prev) => prev.filter((d) => d.id !== draft.id));
+      pushAudit('BOT_RESUMED', `Bot Aktif – ${custName}`, 'Jeda bot dilepas secara manual oleh admin.');
+    }
+    showToast(`Bot kembali aktif untuk ${custName}.`, 'success');
+  }
+
   async function handleRejectDraft(draftId) {
     const targetDraft = drafts.find((d) => d.id === draftId);
     const cust = customers.find((c) => c.id === targetDraft?.customer_id);
@@ -132,6 +168,12 @@ export function useAdminActions({
       await saveAndRefresh(() => api.rejectHitlDraft(draftId), 'Gagal menolak draf.');
     } else {
       setDrafts((prev) => prev.filter((d) => d.id !== draftId));
+      if (targetDraft?.owner_takeover) {
+        setHeldDrafts?.((prev) => [
+          { ...targetDraft, status: 'REJECTED', version: targetDraft.version + 1 },
+          ...prev.filter((d) => d.id !== draftId),
+        ]);
+      }
       pushAudit('HITL_REJECT', `Draf Ditolak – ${custName}`, 'Chat diarsipkan tanpa perubahan daftar masak.');
     }
     setSelectedDraftId(null, { replace: true });
@@ -433,6 +475,7 @@ export function useAdminActions({
   return {
     handleApproveDraft,
     handleRejectDraft,
+    handleResumeBot,
     handleLinkCustomer,
     handleRetryParseDraft,
     handleUpdateConfig,

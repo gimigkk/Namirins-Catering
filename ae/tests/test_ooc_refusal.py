@@ -214,7 +214,7 @@ def test_in_domain_grounded_live(case: dict, paced_live_request) -> None:
     if case["id"] == "in_01_today_menu":
         assert "ayam bakar" in lower or "telur balado" in lower
     elif case["id"] == "in_02_cutoff_rules":
-        assert ("00:00" in lower or "00.00" in lower) and (
+        assert ("21:00" in lower or "21.00" in lower) and (
             "12:00" in lower or "12.00" in lower
         )
     elif case["id"] == "in_04_check_quota":

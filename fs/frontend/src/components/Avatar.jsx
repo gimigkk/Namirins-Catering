@@ -31,9 +31,16 @@ const PALETTES = [
 ];
 
 function getInitials(name) {
-  const parts = String(name || 'NA').trim().split(/\s+/);
+  const trimmed = String(name || 'NA').trim();
+  if (/^[+\d\s\-@a-z.]+$/.test(trimmed) && /\d{5,}/.test(trimmed)) return '?';
+  const parts = trimmed.split(/\s+/);
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function isRawContact(name) {
+  const trimmed = String(name || '').trim();
+  return /^[+\d\s\-@a-z.]+$/.test(trimmed) && /\d{5,}/.test(trimmed);
 }
 
 function getPalette(name) {
@@ -65,7 +72,7 @@ export function Avatar({ name, src, size = 'md', dark = false, className = '' })
   const pxSizes = { xs: 24, sm: 32, md: 44, lg: 48 };
   const px = pxSizes[size] || 44;
 
-  const photoUrl = src || (!dark ? getAvatarUrl(name) : null);
+  const photoUrl = src || (!dark && !isRawContact(name) ? getAvatarUrl(name) : null);
 
   if (photoUrl && !imgFailed) {
     return (

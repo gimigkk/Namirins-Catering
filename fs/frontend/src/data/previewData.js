@@ -1,6 +1,6 @@
 import { todayWibIso } from '../lib/wib.js';
 import { DEFAULT_SKIP_CUTOFFS } from '../student/skip-cutoff.mjs';
-import { mockAdminData, mockDrafts } from './mockAdminData.js';
+import { mockAdminData, mockDrafts, mockHeldDrafts } from './mockAdminData.js';
 
 export const MOCK_MODE = import.meta.env.DEV && import.meta.env.MODE === 'mock';
 
@@ -37,6 +37,8 @@ export const INITIAL_WEEKLY_LOAD = excel?.weekly_load || [];
 export const INITIAL_ANALYTICS_OVERVIEW = MOCK_MODE ? mockAdminData.analytics_overview : null;
 
 export const INITIAL_HITL_DRAFTS = MOCK_MODE ? mockDrafts : [];
+
+export const INITIAL_HELD_DRAFTS = MOCK_MODE ? mockHeldDrafts : [];
 
 export const INITIAL_MANIFEST_DELIVERIES = excel?.deliveries || [];
 

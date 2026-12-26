@@ -168,7 +168,7 @@
 @media (min-width: 1024px) and (max-width: 1199px) {
   .queue-grid-3col[data-split="true"] {
     grid-template-columns: 272px minmax(0, 1fr);
-    grid-template-rows: auto auto auto;
+    grid-template-rows: auto auto 1fr;
     column-gap: 28px;
     align-items: start;
   }
@@ -196,7 +196,7 @@
 @media (min-width: 1200px) {
   .queue-grid-3col[data-split="true"] {
     grid-template-columns: 256px minmax(0, 1.15fr) 316px;
-    grid-template-rows: auto auto;
+    grid-template-rows: auto 1fr;
     row-gap: var(--panel-gap);
     column-gap: 14px;
     align-items: start;
@@ -519,30 +519,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Column 3 — Flat alert/notes panel resets */
-.hitl-flat-body {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.hitl-flat-panel .hitl-alert-item {
-  padding: 0;
-}
-
-.hitl-flat-panel .hitl-alert-item + .hitl-alert-item {
-  padding-top: 8px;
-  border-top: 1px solid rgba(158, 28, 20, 0.14);
-}
-
-.hitl-flat-panel .hitl-alert-list:not(:empty) + .hitl-section {
-  border-top: 1px solid rgba(158, 28, 20, 0.14);
-  padding-top: 8px;
-}
-
-.hitl-flat-panel .hitl-section {
-  padding: 0;
-}
+/* Column 3 — Alert & notes panel */
 
 .hitl-alert-list {
   display: flex;

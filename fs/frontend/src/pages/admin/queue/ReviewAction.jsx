@@ -24,7 +24,7 @@ function describe(item, packages, customer) {
     const prior = customer?.allergens || [];
     const notes = customer?.dietary_notes || '';
     return [
-      notes !== item.dietary_notes && (notes ? notes + ' → ' : '') + (item.dietary_notes || 'Catatan dihapus'),
+      notes !== item.dietary_notes && (notes ? notes + ' → ' : '') + ((item.dietary_notes || '').replace(/[.,;\s]+$/, '') || 'Catatan dihapus'),
       ...item.allergens.filter(a => !prior.includes(a)).map(a => 'Alergi: ' + a),
       ...prior.filter(a => !item.allergens.includes(a)).map(a => 'Hapus alergi ' + a),
     ].filter(Boolean).join(', ') || 'Tinjau pesan pelanggan';

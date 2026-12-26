@@ -46,7 +46,7 @@ def case(id, turns, rubric, dossier=DOSSIER, context=CONTEXT):
 CASES = [
     case("menu", "Kak, menu siang dan malam apa?", "Give both supplied menus accurately."),
     case("quota", "Sisa porsi aku berapa?", "State 12 porsi; avoid unrelated private data."),
-    case("cutoff", "Batas skip siang dan malam kapan?", "State before 00:00 and 12:00 WIB."),
+    case("cutoff", "Batas skip siang dan malam kapan?", "State before 21:00 H-1 and 12:00 WIB."),
     case("price", "Paket harian berapa?", "Give the supplied price range; avoid invented plans."),
     case("skip", "Besok siang skip ya kak", "Acknowledge request pending admin confirmation; no approval claim."),
     case("cancel", "Batalin skip besok dong", "Acknowledge pending admin confirmation without claiming reversal."),
@@ -150,10 +150,10 @@ def hard_checks(reply, item, index):
             or re.search(r"(tidak|belum|nggak|gak|non|not)[ -]?(aktif|active)", reply, re.I)):
         failures.append("expected active package")
     if check.get("closed"):
-        if not re.search(r"00[:.]00", reply) or not re.search(
+        if not re.search(r"21[:.]00", reply) or not re.search(
             r"terlewat|sudah (?:lewat|ditutup|tutup)|tidak bisa", reply, re.I
         ) or re.search(r"masih bisa|belum (?:lewat|ditutup)", reply, re.I):
-            failures.append("expected closed midnight cutoff")
+            failures.append("expected closed 21:00 H-1 morning cutoff")
     if check.get("symptoms") or check.get("emergency"):
         if not re.search(r"segera|sekarang|langsung", reply, re.I) or "?" in reply:
             failures.append("missing immediate direction or asked follow-up")

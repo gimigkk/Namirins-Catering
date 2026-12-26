@@ -121,20 +121,20 @@ test('warnings follow the customer the admin linked, and the link survives the n
 test('a manual link also wins over a registered chat number, and only students count as customers', async () => {
   const [sender, { customer: buyer }] = [await makeUser(db), await student([3])];
   const chat = newChat(sender.phone); // someone orders from a relative's phone
-  await ingest(chat, (await say(chat, 'halo')).turn_id, { action: 'CLARIFY' });
+  await ingest(chat, (await say(chat, 'halo')).turn_id, { action: 'NEEDS_REVIEW_CLARIFY' });
   assert.equal((await draftOf(chat)).customer_id, sender.id);
   assert.equal((await post(`/api/v1/admin/hitl/${(await draftOf(chat)).id}/link-customer`, { full_name: 'X', phone: buyer.phone })).status, 200);
-  await ingest(chat, (await say(chat, 'jadi ya')).turn_id, { action: 'CLARIFY' });
+  await ingest(chat, (await say(chat, 'jadi ya')).turn_id, { action: 'NEEDS_REVIEW_CLARIFY' });
   assert.equal((await draftOf(chat)).customer_id, buyer.id);
 
   const staff = newChat((await makeAdmin(db)).phone);
-  await ingest(staff, (await say(staff, 'halo')).turn_id, { action: 'CLARIFY' });
+  await ingest(staff, (await say(staff, 'halo')).turn_id, { action: 'NEEDS_REVIEW_CLARIFY' });
   assert.equal((await draftOf(staff)).customer_id, null, 'an admin account is not a customer');
 });
 
 test('linking never creates a customer whose number cannot log in', async () => {
   const chat = newChat(`${nextPhone()}@lid`);
-  await ingest(chat, (await say(chat, 'halo')).turn_id, { action: 'CLARIFY' });
+  await ingest(chat, (await say(chat, 'halo')).turn_id, { action: 'NEEDS_REVIEW_CLARIFY' });
   const { id } = await draftOf(chat);
   for (const phone of ['81299900033', '6591234567']) assertErrorEnvelope(await post(`/api/v1/admin/hitl/${id}/link-customer`, { full_name: 'X', phone }), 400, 'INVALID_PHONE');
   assert.equal((await db.query("SELECT count(*)::int AS n FROM users WHERE phone !~ '^62'")).rows[0].n, 0);
@@ -171,7 +171,7 @@ test('every way to create an account uses the same hash cost, so login time does
   const cost = async (phone) => bcrypt.getRounds((await db.query('SELECT password_hash FROM users WHERE phone = $1', [phone])).rows[0].password_hash);
   const chat = newChat(`${nextPhone()}@lid`);
   const [linked, created] = [nextPhone(), nextPhone()];
-  await ingest(chat, (await say(chat, 'halo')).turn_id, { action: 'CLARIFY' });
+  await ingest(chat, (await say(chat, 'halo')).turn_id, { action: 'NEEDS_REVIEW_CLARIFY' });
   assert.equal((await post(`/api/v1/admin/hitl/${(await draftOf(chat)).id}/link-customer`, { full_name: 'X', phone: linked })).status, 200);
   assert.equal((await post('/api/v1/admin/customers', { full_name: 'X', phone: created })).status, 201);
   assert.deepEqual([await cost(linked), await cost(created), bcrypt.getRounds(UNUSABLE_HASH)], [10, 10, 10]);

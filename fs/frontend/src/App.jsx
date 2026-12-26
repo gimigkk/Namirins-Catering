@@ -96,7 +96,7 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
     paymentLink, clearPaymentLink, manifestDate, setManifestDate,
     isPreviewMode, currentUser, sseStatus, uiState, showSlowLoader,
     toast, setToast, sessionExpired, connectionLost, outdated,
-    missing, catalogError, packages, customers, drafts, weeklyLoad, todayStats,
+    missing, catalogError, packages, customers, drafts, heldDrafts, weeklyLoad, todayStats,
     manifestDeliveries, manifestLoad, setManifestLoad, previewStats,
     paymentsUnavailable, pendingSubs, config, waQrData, waUnavailable,
     auditLogs, analyticsOverview, studentData, studentInitialTab,
@@ -106,7 +106,7 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
   } = state;
 
   const {
-    handleApproveDraft, handleRejectDraft, handleLinkCustomer, handleRetryParseDraft,
+    handleApproveDraft, handleRejectDraft, handleResumeBot, handleLinkCustomer, handleRetryParseDraft,
     handleUpdateConfig, handleRequestPairCode, handleRefreshWaStatus, handleRefreshWaQr, handleLogoutWa,
     handleChangeDeliveryStatus, handleFinalizeSession, handleAddCustomer,
     handleEditCustomer, handleApproveSub, handleRejectSub,
@@ -222,6 +222,7 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
               navigate(buildAdminUrl({ tab: 'customers', sub: 'subscriptions' }));
             }}
             drafts={drafts}
+            heldDrafts={heldDrafts}
             customers={customers}
             weeklyLoad={weeklyLoad}
             buildings={(previewStats ?? todayStats).buildings}
@@ -252,6 +253,7 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
         ) : activeTab === 'queue' ? (
           <QueuePage
             drafts={drafts}
+            heldDrafts={heldDrafts}
             customers={customers}
             auditLogs={auditLogs}
             isPreviewMode={isPreviewMode}
@@ -266,6 +268,7 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
             packages={packages}
             onApproveDraft={handleApproveDraft}
             onRejectDraft={handleRejectDraft}
+            onResumeBot={handleResumeBot}
             onLinkCustomer={handleLinkCustomer}
           />
         ) : activeTab === 'manifest' ? (

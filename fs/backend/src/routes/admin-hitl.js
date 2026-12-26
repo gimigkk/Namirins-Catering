@@ -18,7 +18,6 @@ const executionOrder = ['ESCALATE_OWNER', 'CANCEL_SKIP', 'APPLY_SKIP', 'UPDATE_D
 const FOLLOWUP_ACTIONS = new Set([
   'CUTOFF_REJECTED',
   'DEGRADED_MANUAL',
-  'CLARIFY',
   'NEEDS_REVIEW_CLARIFY',
   'QUERY_ONLY',
 ]);
@@ -31,7 +30,6 @@ const ACTION_LABELS = {
   ESCALATE_OWNER: 'Kasus Darurat',
   CUTOFF_REJECTED: 'Pengajuan Lewat Batas Waktu',
   DEGRADED_MANUAL: 'Tinjau Manual',
-  CLARIFY: 'Klarifikasi Tanggal & Sesi',
   NEEDS_REVIEW_CLARIFY: 'Klarifikasi Tanggal & Sesi',
 };
 
@@ -44,6 +42,11 @@ const DATE_LABEL_FORMATTER = new Intl.DateTimeFormat('id-ID', {
 
 const idParamsSchema = Joi.object({
   id: Joi.string().trim().min(1).max(64).required(),
+});
+
+const resumeBotSchema = Joi.object({
+  expected_version: Joi.number().integer().min(1).required(),
+  last_turn_id: Joi.number().integer().min(0).required(),
 });
 
 const slotSchema = Joi.object({
@@ -540,6 +543,7 @@ export function createAdminHitlRouter({ db, guards, sse } = {}) {
     try {
       const { rows } = await db.query(
         `SELECT d.*, EXISTS (SELECT 1 FROM hitl_drafts h WHERE h.chat_key = d.chat_key AND h.owner_takeover) AS chat_held,
+                GREATEST(d.last_turn_id, COALESCE((SELECT MAX(cm.id) FROM chat_messages cm WHERE cm.chat_key = d.chat_key), 0))::bigint AS hold_last_turn_id,
                 u.full_name AS customer_name, u.phone AS customer_phone,
                 COALESCE((
                   SELECT jsonb_agg(jsonb_build_object('date', meal.delivery_date, 'session', meal.session,
@@ -551,7 +555,7 @@ export function createAdminHitlRouter({ db, guards, sse } = {}) {
            FROM hitl_drafts d
            LEFT JOIN users u ON u.id = d.customer_id
           WHERE d.status IN ('DRAFT_PENDING', 'PROCESSING_DEGRADED', 'APPROVED', 'REJECTED')
-          ORDER BY CASE WHEN d.status IN ('DRAFT_PENDING', 'PROCESSING_DEGRADED') THEN 0 ELSE 1 END ASC,
+          ORDER BY CASE WHEN d.status IN ('DRAFT_PENDING', 'PROCESSING_DEGRADED') THEN 0 WHEN d.owner_takeover THEN 1 ELSE 2 END ASC,
                    CASE WHEN d.status IN ('DRAFT_PENDING', 'PROCESSING_DEGRADED')
                         THEN d.created_at ELSE COALESCE(d.resolved_at, d.created_at) END DESC
           LIMIT 100`,
@@ -757,6 +761,60 @@ export function createAdminHitlRouter({ db, guards, sse } = {}) {
         );
         return row;
       });
+      res.json({ draft: updated });
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  router.post('/:id/resume-bot', async (req, res) => {
+    try {
+      const { id } = parse(idParamsSchema, req.params);
+      const { expected_version: expectedVersion, last_turn_id: lastTurnId } = parse(resumeBotSchema, req.body ?? {});
+      const updated = await withTransaction(db, async (client) => {
+        const draft = await lockDraft(client, id);
+        if (!draft.owner_takeover) {
+          throw httpError(409, 'HOLD_NOT_ACTIVE', 'Bot tidak sedang dijeda untuk percakapan ini.', { latest_draft: draft });
+        }
+        if (Number(draft.version) !== expectedVersion) {
+          throw httpError(409, 'VERSION_CONFLICT', 'Draf berubah. Muat ulang sebelum mengaktifkan bot.', { latest_draft: draft });
+        }
+        const { rows: [latest] } = await client.query(
+          'SELECT COALESCE(MAX(id), 0)::bigint AS latest_turn_id FROM chat_messages WHERE chat_key = $1',
+          [draft.chat_key],
+        );
+        const currentWatermark = Math.max(Number(draft.last_turn_id), Number(latest?.latest_turn_id || 0));
+        if (currentWatermark !== lastTurnId) {
+          throw httpError(409, 'WATERMARK_CHANGED', 'Ada pesan baru selama bot dijeda. Tinjau ulang sebelum mengaktifkan bot.', {
+            latest_draft: { ...draft, hold_last_turn_id: currentWatermark },
+          });
+        }
+        const { rows: [row] } = await client.query(
+          `UPDATE hitl_drafts
+              SET owner_takeover = FALSE,
+                  version = version + 1,
+                  updated_at = NOW()
+            WHERE id = $1
+            RETURNING *`,
+          [draft.id],
+        );
+        await client.query(
+          `UPDATE outbox_messages
+              SET status = 'FAILED', last_error = 'BOT_RESUMED'
+            WHERE chat_key = $1
+              AND status = 'PENDING'
+              AND kind IN ('AGENT_BOT_REPLY', 'HANDOFF_NOTICE')`,
+          [draft.chat_key],
+        );
+        await client.query(
+          `INSERT INTO ai_decision_logs
+             (draft_id, chat_key, mode, model_name, input_turn_count, last_turn_id, raw_output, action, latency_ms, degraded)
+           VALUES ($1, $2, 'AGENTIC', 'owner_resume', 0, $3, '{"event":"BOT_RESUMED"}'::jsonb, 'BOT_RESUMED', 0, FALSE)`,
+          [draft.id, draft.chat_key, currentWatermark],
+        );
+        return row;
+      });
+      publish(sse, 'hitl.updated', { id: updated.id, ts: new Date().toISOString() });
       res.json({ draft: updated });
     } catch (error) {
       sendError(res, error);

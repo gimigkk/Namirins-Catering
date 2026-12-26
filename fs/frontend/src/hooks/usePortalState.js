@@ -12,6 +12,7 @@ import {
   INITIAL_CONFIG,
   INITIAL_CUSTOMERS,
   INITIAL_HITL_DRAFTS,
+  INITIAL_HELD_DRAFTS,
   INITIAL_MANIFEST_DELIVERIES,
   INITIAL_PACKAGES,
   INITIAL_PENDING_SUBS,
@@ -81,6 +82,7 @@ export function usePortalState({ path, adminTab, draftId, routeManifestDate, cus
   const [packages, setPackages] = useState(INITIAL_PACKAGES);
   const [customers, setCustomers] = useState(INITIAL_CUSTOMERS);
   const [drafts, setDrafts] = useState(INITIAL_HITL_DRAFTS);
+  const [heldDrafts, setHeldDrafts] = useState(INITIAL_HELD_DRAFTS);
   const [weeklyLoad, setWeeklyLoad] = useState(INITIAL_WEEKLY_LOAD);
   const [todayStats, setTodayStats] = useState(INITIAL_TODAY_STATS);
   const [manifestDeliveries, setManifestDeliveries] = useState(INITIAL_MANIFEST_DELIVERIES);
@@ -177,6 +179,7 @@ export function usePortalState({ path, adminTab, draftId, routeManifestDate, cus
         if (err?.response?.status === 401) {
           endSession();
           setDrafts([]);
+          setHeldDrafts([]);
           setCustomers([]);
           setManifestDeliveries([]);
           setPendingSubs([]);
@@ -249,10 +252,15 @@ export function usePortalState({ path, adminTab, draftId, routeManifestDate, cus
       };
 
       if (hitlRes.status === 'fulfilled' && Array.isArray(hitlRes.value.data?.drafts)) {
-        const openDrafts = hitlRes.value.data.drafts.filter(
+        const allDrafts = hitlRes.value.data.drafts;
+        const openDrafts = allDrafts.filter(
           (d) => d.status === 'DRAFT_PENDING' || d.status === 'PROCESSING_DEGRADED',
         );
+        const resolvedHeld = allDrafts.filter(
+          (d) => d.owner_takeover && d.status !== 'DRAFT_PENDING' && d.status !== 'PROCESSING_DEGRADED',
+        );
         setDrafts(openDrafts);
+        setHeldDrafts(resolvedHeld);
       }
       if (
         todayManifestRes.status === 'fulfilled' &&
@@ -478,7 +486,7 @@ export function usePortalState({ path, adminTab, draftId, routeManifestDate, cus
     isPreviewMode, currentUser, sseStatus, uiState, showSlowLoader,
     toast, setToast, showToast, sessionExpired, connectionLost, outdated,
     missing, catalogError, packages, customers, setCustomers,
-    drafts, setDrafts, weeklyLoad, setWeeklyLoad, todayStats, setTodayStats,
+    drafts, setDrafts, heldDrafts, setHeldDrafts, weeklyLoad, setWeeklyLoad, todayStats, setTodayStats,
     manifestDeliveries, setManifestDeliveries, manifestLoad, setManifestLoad,
     previewStats, paymentsUnavailable, pendingSubs, setPendingSubs,
     config, setConfig, waQrData, setWaQrData, waUnavailable, setWaUnavailable,

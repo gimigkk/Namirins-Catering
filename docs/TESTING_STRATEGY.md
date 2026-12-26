@@ -55,6 +55,7 @@ Every route also returns `400` for malformed JSON, `413` above 32 KiB (3 MiB for
 | `POST /api/v1/admin/hitl/:id/approve` | 200 | 400 | 404, 409 `STALE_DRAFT` with `latest_draft`, 409 slot, cutoff, dietary |
 | `POST /api/v1/admin/hitl/:id/reject` | 200 | 400 | 404, 409 |
 | `POST /api/v1/admin/hitl/:id/link-customer` | 200 | 400 | 404, 409 |
+| `POST /api/v1/admin/hitl/:id/resume-bot` | 200 | 400 | 403, 404, 409 |
 | `GET /api/v1/admin/manifest` | 200 | 400 | |
 | `PATCH /api/v1/admin/deliveries/:id` | 200 | 400 | 404, 409 `DELIVERY_SLOT_CONFLICT` or `NO_SCHEDULED_TAIL` |
 | `POST /api/v1/admin/deliveries/finalize-session` | 200 | 400 | |

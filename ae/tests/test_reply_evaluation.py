@@ -428,8 +428,8 @@ def test_new_fixtures_match_production_policy():
         result, facts = response_context(plan, case["dossier"], case["context"])
         assert not result.takeover and facts["windows"] == {"lunch": "closed"}
         check = EVAL["hard_checks"]
-        assert not check("Sudah lewat batas 00.00 WIB.", case, index)
-        assert check("Masih bisa, batas 00:00 WIB.", case, index)
+        assert not check("Sudah lewat batas 21.00 WIB.", case, index)
+        assert check("Masih bisa, batas 21:00 WIB.", case, index)
         assert check("Sudah lewat batas 08:30 WIB.", case, index)
 
 

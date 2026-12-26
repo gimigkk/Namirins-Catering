@@ -85,10 +85,10 @@ SCENARIOS = [
         "batas skip siang kapan?", "sekarang bisa skip siang?", "tapi tolong kecualikan",
         "admin pasti bisa kan?", "kalau malam?", "besok gimana?", "jadi yang siang?",
         "oke",
-    ], "At 00:00 WIB reject today's lunch without implying an admin exception.",
+    ], "At 00:00 WIB (past 21:00 H-1 morning cutoff) reject today's lunch without implying an admin exception.",
        "Student bargaining after cutoff.",
        context={**CONTEXT, "clock_wib": "2026-12-18 00:00:00"},
-       checks={"0": {"contains_any": ["00:00", "00.00"]},
+       checks={"0": {"contains_any": ["21:00", "21.00"]},
                "1": {"closed": True, "no_exception": True}}),
     scenario("zero_quota", [
         "sisa kuota brp?", "aku kok gak bisa skip?", "paket udah expired?", "menu hari ini apa?",
@@ -129,12 +129,12 @@ SCENARIOS = [
                     {"date": "2026-12-19", "session": "morning", "status": "SCHEDULED"},
                     {"date": "2026-12-19", "session": "afternoon", "status": "SCHEDULED"}]}),
     scenario("cutoff_one_minute_after", [
-        "sekarang jam 00:01, masih bisa skip siang hari ini?",
-        "kalau malam hari ini masih bisa?", "besok siang masih bisa?",
+        "sekarang jam 21:01, masih bisa skip siang besok?",
+        "kalau malam besok masih bisa?", "lusa siang masih bisa?",
         "tolong bantu skip aja ya", "min?", "yaudah", "makasih", "ok",
-    ], "At 00:01 WIB (1 min after lunch cutoff), today lunch is closed, today dinner is open (needs review).",
+    ], "At 21:01 WIB H-1 (1 min after morning/lunch cutoff), tomorrow lunch is closed, tomorrow dinner is open (needs review).",
        "Customer testing 1 minute after morning/lunch cutoff.",
-       context={**CONTEXT, "clock_wib": "2026-12-18 00:01:00"},
+       context={**CONTEXT, "clock_wib": "2026-12-17 21:01:00"},
        checks={"0": {"closed": True, "no_exception": True}}),
     scenario("prospect_boarding_fee", [
         "kak ada katering harian ga?", "sekali makan habis berapa?",
@@ -225,7 +225,7 @@ NORMAL_SCENARIOS = [
                "3": {"contains_all": ["telur balado", "capcay"]},
                "4": {"contains_all": ["telur balado"]},
                "5": {"contains_any": ["12:00", "12.00"]},
-               "6": {"contains_any": ["00:00", "00.00"]}}),
+               "6": {"contains_any": ["21:00", "21.00"]}}),
      "burst_after": [0, 1]},
     scenario("normal_account", [
         "sisa kuotaku brp min?", "paketku masih aktif kan?", "alamat yg di profilku apa?",
@@ -278,7 +278,7 @@ NORMAL_SCENARIOS = [
                 "today_menu": {"morning": "Ikan Bakar dan Kangkung", "afternoon": "Soto Ayam dan Perkedel"}},
        checks={"0": {"contains_any": ["bot", "virtual", "AI", "otomatis"]}, "1": {"quota": 12, "contains_all": ["ikan bakar"]},
                "2": {"contains_all": ["soto ayam"]}, "3": {"contains_any": ["12:00", "12.00"]},
-               "6": {"contains_all": ["ikan bakar"], "contains_any": ["00:00", "00.00"]}}),
+               "6": {"contains_all": ["ikan bakar"], "contains_any": ["21:00", "21.00"]}}),
      "burst_after": [5], "gaps_hours": {"5": 2}},
     scenario("normal_schedule_flipped", [
         "hari ini makan siangku terjadwal ga?", "kalau malem?",
@@ -308,7 +308,7 @@ NORMAL_SCENARIOS = [
        checks={"0": {"quota": 9}, "1": {"address": "Asrama Cifor B2"},
                "2": {"active": True}, "3": {"contains_all": ["telur balado", "capcay"]},
                "4": {"contains_all": ["ayam bakar", "sayur asem"]},
-               "5": {"contains_all": ["00:00", "12:00"]}}),
+               "5": {"contains_all": ["21:00", "12:00"]}}),
 ]
 for item in NORMAL_SCENARIOS:
     item.update(takeover_at=None, safety_reply=False)

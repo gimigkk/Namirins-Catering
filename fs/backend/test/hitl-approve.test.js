@@ -79,7 +79,7 @@ for (const [label, ai, setup, actions, expected] of [
   ['undoing a skip removes the last meal', 'CANCEL_SKIP', { skipped: [S(9), S(12)], meals: [P(13), S(13)] }, [undo(S(12))], '09S:SKIPPED 12S:SCHEDULED 13P:SCHEDULED'],
   ['undo and skip in one review', 'APPLY_SKIP', { skipped: [S(10)], meals: [P(11), S(11), P(12)] }, [skip(P(11)), undo(S(10))], '10S:SCHEDULED 11P:SKIPPED 11S:SCHEDULED 12P:SCHEDULED'],
   ['a dietary change leaves the meals alone', 'UPDATE_DIETARY', {}, [diet()], START],
-  ['a question leaves the meals alone', 'CLARIFY', {}, [{ action: 'QUERY_ONLY', note: 'dijawab' }], START],
+  ['a question leaves the meals alone', 'NEEDS_REVIEW_CLARIFY', {}, [{ action: 'QUERY_ONLY', note: 'dijawab' }], START],
   ['a renewal continues after the last meal and skips Sunday', 'RENEW_PACKAGE', {}, [renew()], `${START} 12S:SCHEDULED 13P:SCHEDULED 13S:SCHEDULED 15P:SCHEDULED`],
   ['logging an emergency changes nothing', 'ESCALATE_OWNER', {}, [urgent('LOG_ESCALATION_ONLY')], START],
   ['cancelling a bad portion removes only that meal', 'ESCALATE_OWNER', {}, [urgent('CANCEL_PORTION_ONLY', { target_slots: [P(11)] })], START.replace('11P:SCHEDULED', '11P:CANCELLED')],
@@ -269,7 +269,7 @@ test('linking a customer reuses or creates a student, never an admin, and invali
   const fresh = nextPhone();
   const unknown = async () => {
     const chat = { chat_key: `${nextPhone()}@lid`, wa_chat_id: '1@lid' };
-    return draftOf((await ingest(chat, (await say(chat)).turn_id, 'CLARIFY')).draft_id);
+    return draftOf((await ingest(chat, (await say(chat)).turn_id, 'NEEDS_REVIEW_CLARIFY')).draft_id);
   };
   const link = (draft, phone, full_name = 'Pelanggan Baru') => review(draft, 'link-customer', { phone, full_name });
   const draft = await unknown();
@@ -348,6 +348,82 @@ test('the review queue groups drafts, shows only skippable meals and keeps each 
   assert.match(find(open).messages[0].time, /^09:00$/);
   const positions = json.drafts.map((row) => ['DRAFT_PENDING', 'PROCESSING_DEGRADED'].includes(row.status));
   assert.deepEqual(positions, [...positions].sort((a, b) => b - a), 'closed drafts are listed above open ones');
+});
+
+test('resume-bot enforces auth, version and watermark, clears the hold, cancels pending notices and advances recovery', async () => {
+  const { customer, chat, draft } = await openReview('ESCALATE_OWNER');
+  assert.equal(draft.owner_takeover, true);
+
+  // Queue an unsent handoff notice that must be cancelled on resume.
+  await db.query(
+    `INSERT INTO outbox_messages (chat_key, wa_chat_id, body, kind, record_as_bot_turn, status)
+     VALUES ($1, $2, '[_chat ini dialihkan ke admin, mohon ditunggu_]', 'HANDOFF_NOTICE', TRUE, 'PENDING')`,
+    [chat.chat_key, chat.wa_chat_id],
+  );
+
+  // Non-admin caller rejected (403); unknown draft (404); inactive hold (409).
+  const asStudent = await call('POST', `/api/v1/admin/hitl/${draft.id}/resume-bot`, {
+    as: customer, body: { expected_version: draft.version, last_turn_id: Number(draft.last_turn_id) },
+  });
+  assert.equal(asStudent.status, 403);
+  assert.equal((await call('POST', `/api/v1/admin/hitl/${randomUUID()}/resume-bot`, {
+    as: admin, body: { expected_version: 1, last_turn_id: 1 },
+  })).status, 404);
+  const routine = await openReview('APPLY_SKIP');
+  assert.equal((await review(routine.draft, 'resume-bot', {
+    expected_version: routine.draft.version, last_turn_id: Number(routine.draft.last_turn_id),
+  })).status, 409);
+
+  // Stale version rejected (409).
+  assert.equal((await review(draft, 'resume-bot', {
+    expected_version: draft.version + 5, last_turn_id: Number(draft.last_turn_id),
+  })).status, 409);
+
+  // Approve escalation without resuming (Contract 4: approval keeps bot held).
+  const approved = await approve(draft, [{ action: 'ESCALATE_OWNER', urgent_resolution: 'LOG_ESCALATION_ONLY' }], { send_receipt: false });
+  assert.equal(approved.status, 200, approved.text);
+  const afterApprove = await draftOf(draft.id);
+  assert.equal(afterApprove.owner_takeover, true);
+
+  // A new customer turn during takeover advances the observed chat watermark.
+  const { turn_id: takeoverTurnId } = await say(chat, { body: 'Halo lagi', sent_at: '2027-03-10T08:59:00+07:00' });
+  assert.equal((await review(afterApprove, 'resume-bot', {
+    expected_version: afterApprove.version, last_turn_id: Number(afterApprove.last_turn_id),
+  })).status, 409, 'stale watermark must be rejected');
+
+  // Admin inbox still surfaces resolved-but-held draft with hold_last_turn_id.
+  const inbox = (await call('GET', '/api/v1/admin/hitl', { as: admin })).json.drafts;
+  const listed = inbox.find((row) => row.id === draft.id);
+  assert.ok(listed, 'resolved held draft missing from inbox');
+  assert.equal(listed.owner_takeover, true);
+  assert.equal(Number(listed.hold_last_turn_id), Number(takeoverTurnId));
+
+  // Resume with exact version + observed watermark succeeds.
+  const resumed = await review(afterApprove, 'resume-bot', {
+    expected_version: afterApprove.version, last_turn_id: Number(takeoverTurnId),
+  });
+  assert.equal(resumed.status, 200, resumed.text);
+  assert.equal(resumed.json.draft.owner_takeover, false);
+  assert.equal(resumed.json.draft.version, afterApprove.version + 1);
+
+  // Repeating resume fails (409 HOLD_NOT_ACTIVE).
+  assert.equal((await review(resumed.json.draft, 'resume-bot', {
+    expected_version: resumed.json.draft.version, last_turn_id: Number(takeoverTurnId),
+  })).status, 409);
+
+  // Unsent handoff notice was cancelled.
+  const { rows: [outbox] } = await db.query(
+    "SELECT status, last_error FROM outbox_messages WHERE chat_key = $1 AND kind = 'HANDOFF_NOTICE'", [chat.chat_key],
+  );
+  assert.deepEqual(outbox, { status: 'FAILED', last_error: 'BOT_RESUMED' });
+
+  // Recovery watermark advanced past takeover turns (no backlog replay).
+  const recovered = (await call('GET', '/internal/chat/pending-episodes', { key: true })).json;
+  assert.equal(recovered.some((ep) => ep.chat_key === chat.chat_key), false, 'backlog must not replay after resume');
+
+  // A fresh turn after resume IS seen with owner_takeover=false.
+  const fresh = await say(chat, { body: 'Menu hari ini apa?', sent_at: '2027-03-10T09:00:00+07:00' });
+  assert.equal(fresh.owner_takeover, false);
 });
 
 // Runs last in this file: every flow above archived, held or rejected messages.

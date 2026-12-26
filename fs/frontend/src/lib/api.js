@@ -81,6 +81,7 @@ export const api = {
   getHitlQueue: () => apiClient.get('/admin/hitl'),
   approveHitlDraft: (id, payload) => apiClient.post(`/admin/hitl/${id}/approve`, payload),
   rejectHitlDraft: (id) => apiClient.post(`/admin/hitl/${id}/reject`),
+  resumeHitlBot: (id, payload) => apiClient.post(`/admin/hitl/${id}/resume-bot`, payload),
   linkHitlCustomer: (id, payload) =>
     apiClient.post(`/admin/hitl/${id}/link-customer`, {
       ...payload,
