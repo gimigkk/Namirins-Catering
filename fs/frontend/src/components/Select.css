@@ -61,9 +61,9 @@
 .admin-ui button.ui-select-trigger:focus-visible,
 .ui-select-trigger[data-state='open'],
 .ui-select-trigger:focus-visible {
-  outline: none;
-  border-color: #361413;
-  box-shadow: 0 0 0 3px rgba(54, 20, 19, 0.12);
+  outline: 2px solid #7b1e2b;
+  outline-offset: 1px;
+  border-color: #7b1e2b;
 }
 
 .ui-select-trigger[data-disabled] {
@@ -105,7 +105,6 @@
   border: 1px solid rgba(0, 0, 0, 0.1);
   background-color: #ffffff;
   color: #241715;
-  outline: none;
   box-shadow:
     0 12px 32px -6px rgba(20, 12, 16, 0.16),
     0 2px 6px rgba(20, 12, 16, 0.06);
@@ -142,8 +141,12 @@
   color: #241715;
   cursor: pointer;
   user-select: none;
-  outline: none;
   transition: background-color 100ms ease, color 100ms ease;
+}
+
+.ui-select-item:focus-visible {
+  outline: 2px solid #7b1e2b;
+  outline-offset: -2px;
 }
 
 .ui-select-item[data-highlighted] {

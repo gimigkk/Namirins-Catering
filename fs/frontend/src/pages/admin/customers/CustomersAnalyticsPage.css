@@ -39,7 +39,7 @@
   display: none;
 }
 
-.cust-subtabs {
+.seg-control.cust-subtabs {
   width: 100%;
   display: flex;
 }
@@ -115,8 +115,10 @@
 .cust-pending-jump {
   border: 0;
   background: transparent;
-  padding: 2px 0;
+  padding: 6px 4px;
   margin-left: auto;
+  margin-right: -4px;
+  min-height: 28px;
   border-radius: 8px;
   font-size: 12px;
   font-weight: 600;
@@ -169,7 +171,7 @@
   max-width: 100%;
 }
 
-.cust-filter-tabs {
+.seg-control.cust-filter-tabs {
   width: 100%;
   display: flex;
 }
@@ -408,8 +410,8 @@
 }
 
 .cust-edit-btn {
-  width: 34px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border: 0;
   border-radius: 10px;
   background: transparent;
@@ -615,7 +617,7 @@
     display: none;
   }
 
-  .cust-subtabs {
+  .seg-control.cust-subtabs {
     width: auto;
     display: inline-flex;
   }
@@ -678,7 +680,7 @@
     gap: 6px;
   }
 
-  .cust-filter-tabs {
+  .seg-control.cust-filter-tabs {
     width: auto;
     display: inline-flex;
   }

@@ -77,7 +77,7 @@ export function MenuScheduleNotice({ options, todayMenu }) {
       </div>
 
       {hasToday && (
-        <div className="border-l-2 border-[#741422] pl-3 py-0.5 text-xs text-[#351513] space-y-0.5">
+        <div className="rounded-xl bg-[#faf5f2] border border-[#e8dfd9] px-3 py-2 text-xs text-[#351513] space-y-0.5">
           <p className="font-bold text-[#741422]">Menu hari ini</p>
           {todayMenu.morning && <p><strong>Pagi:</strong> {todayMenu.morning}</p>}
           {todayMenu.afternoon && <p><strong>Sore:</strong> {todayMenu.afternoon}</p>}

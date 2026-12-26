@@ -205,7 +205,7 @@ export function HomePage({
             aria-label="Menu akun admin"
             aria-haspopup="menu"
             aria-expanded={accountOpen}
-            className="relative w-8 h-8 -translate-y-px rounded-[10px] lg:w-9 lg:h-9 lg:translate-y-0 lg:rounded-[var(--radius-control)] bg-white text-[#361413] hover:bg-[#efefef] shadow-[0_2px_10px_rgba(54,20,19,0.08)] flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#821422] focus-visible:ring-offset-2 after:content-[''] after:absolute after:-inset-1.5 lg:after:hidden"
+            className="relative w-8 h-8 -translate-y-px rounded-[10px] lg:w-10 lg:h-10 lg:translate-y-0 lg:rounded-[var(--radius-control)] bg-white text-[#361413] hover:bg-[#efefef] shadow-[0_2px_10px_rgba(54,20,19,0.08)] flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#821422] focus-visible:ring-offset-2 after:content-[''] after:absolute after:-inset-1.5 lg:after:hidden"
           >
             {accountOpen
               ? <X className="w-4 h-4 lg:w-[18px] lg:h-[18px]" aria-hidden="true" />
@@ -257,7 +257,7 @@ export function HomePage({
         </div>
       </header>
 
-      <section className="kitchen-intro hidden sm:block" aria-labelledby="home-greeting">
+      <section className="kitchen-intro sr-only sm:not-sr-only" aria-labelledby="home-greeting">
         <h1
           id="home-greeting"
           className="text-[26px] sm:text-[34px] font-extrabold text-[#361413] leading-[1.12] tracking-[-0.025em]"

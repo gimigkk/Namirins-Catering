@@ -1,7 +1,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .admin-home {
     --home-out: cubic-bezier(0.22, 1, 0.36, 1);
-    --home-spring: cubic-bezier(0.2, 1.55, 0.4, 1);
+    --home-spring: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .admin-home .home-card {
@@ -559,7 +559,7 @@
   position: absolute;
   top: 4px;
   right: 6px;
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 1;
   color: #8f7f75;
@@ -830,7 +830,7 @@
     gap: 4px 1px;
     padding: 12px 8px 10px;
   }
-  .load-grid > span { font-size: 10px; color: #7c6a60; }
+  .load-grid > span { font-size: 10.5px; color: #7c6a60; }
   .load-grid > span:not(.load-week) { padding-bottom: 4px; }
   .load-grid .load-week-extra { display: none; }
   .load-grid button { min-height: 52px; gap: 3px; padding: 5px 1px; border-radius: 10px; }
