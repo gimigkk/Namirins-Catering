@@ -7,7 +7,7 @@ import test from 'node:test';
 import { INTERNAL_KEY, ROOT, startStack } from '../integration/stack.mjs';
 
 const MOUNTS = { public: '/api/v1', auth: '/api/v1/auth', google: '/api/v1/auth/google', student: '/api/v1/student', internal: '/internal', 'admin-hitl': '/api/v1/admin/hitl' };
-const PUBLIC = new Set(['GET /api/v1/health', 'GET /api/v1/packages', 'POST /api/v1/auth/otp/request', 'POST /api/v1/auth/register', 'POST /api/v1/auth/reset-password',
+const PUBLIC = new Set(['GET /api/v1/health', 'GET /api/v1/packages', 'GET /api/v1/menus', 'GET /api/v1/menus/:id/photo', 'POST /api/v1/auth/otp/request', 'POST /api/v1/auth/register', 'POST /api/v1/auth/reset-password',
   'POST /api/v1/auth/login', 'POST /api/v1/auth/logout', 'GET /api/v1/auth/google/config', 'POST /api/v1/auth/google', 'GET /api/v1/auth/google/status', 'POST /api/v1/auth/google/otp', 'POST /api/v1/auth/google/verify']);
 
 async function sourceRoutes() {

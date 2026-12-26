@@ -28,6 +28,8 @@ Every route also returns `400` for malformed JSON, `413` above 32 KiB (3 MiB for
 | :--- | :--- | :--- | :--- |
 | `GET /api/v1/health` | 200 | | 503 database down |
 | `GET /api/v1/packages` | 200 | | |
+| `GET /api/v1/menus` | 200 | | |
+| `GET /api/v1/menus/:id/photo` | 200 | | 404 `PHOTO_NOT_FOUND` |
 | `POST /api/v1/auth/otp/request` | 200 | 400 | 429 phone or IP, 503 WhatsApp down (never for a reset) |
 | `POST /api/v1/auth/register` | 201 | 400, 400 `INVALID_OTP` | 409 `USER_EXISTS`, 429 |
 | `POST /api/v1/auth/reset-password` | 200 | 400, 400 `INVALID_OTP` | 429 |
@@ -66,6 +68,14 @@ Every route also returns `400` for malformed JSON, `413` above 32 KiB (3 MiB for
 | `GET /api/v1/admin/audit-logs` | 200 | | |
 | `GET /api/v1/admin/config` | 200 | | |
 | `PUT /api/v1/admin/config` | 200 | 400 | |
+| `GET /api/v1/admin/menus` | 200 | | |
+| `POST /api/v1/admin/menus` | 201 | 400 | |
+| `PATCH /api/v1/admin/menus/:id` | 200 | 400 | 400 `INVALID_ID`, 404 `MENU_NOT_FOUND` |
+| `PUT /api/v1/admin/menus/:id/photo` | 200 | 400 | 404 `MENU_NOT_FOUND`, 413 `PHOTO_TOO_LARGE`, 415 `UNSUPPORTED_MEDIA_TYPE`, 429 |
+| `DELETE /api/v1/admin/menus/:id/photo` | 200 | | 400 `INVALID_ID`, 404 `MENU_NOT_FOUND` |
+| `GET /api/v1/admin/menu-schedule` | 200 | 400 `INVALID_DATE_RANGE` | |
+| `PUT /api/v1/admin/menu-schedule` | 200 | 400 | 404 `MENU_NOT_FOUND` |
+| `POST /api/v1/admin/menu-schedule/copy-week` | 200 | 400 | |
 | `POST /api/v1/admin/wa/pair-code` | 200 | 400 | 503 AE down |
 | `GET /api/v1/admin/wa/qr` | 200 | | 503 AE down |
 | `GET /api/v1/admin/wa/status` | 200 | | 503 AE down |

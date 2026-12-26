@@ -83,16 +83,18 @@ MORNING, AFTERNOON = {"date": TODAY, "session": "morning"}, {"date": TODAY, "ses
 
 
 @pytest.mark.parametrize("clock, session, accepted, rejected", [
-    ("2026-11-27T23:59:59+07:00", "lunch", True, False), ("2026-11-27T16:59:59Z", "lunch", True, False),
-    ("2026-11-28T00:00:00+07:00", "lunch", False, True), ("2026-11-27T17:00:00Z", "lunch", False, True),
-    ("2026-11-28 00:00:00", "lunch", False, True), ("2026-11-28T02:00:00+09:00", "lunch", False, True),
+    # Morning (Pagi) default: 21:00 WIB on H-1, exclusive.
+    ("2026-11-27T20:59:59+07:00", "lunch", True, False), ("2026-11-27T13:59:59Z", "lunch", True, False),
+    ("2026-11-27T21:00:00+07:00", "lunch", False, True), ("2026-11-27T14:00:00Z", "lunch", False, True),
+    ("2026-11-27 21:00", "lunch", False, True), ("2026-11-28T00:00:00+07:00", "lunch", False, True),
+    # Afternoon (Sore) default: 12:00 WIB on Hari H, exclusive.
     ("2026-11-28T11:59:59+07:00", "dinner", True, False), ("2026-11-28T04:59:59Z", "dinner", True, False),
     ("2026-11-28T12:00:00+07:00", "dinner", False, True), ("2026-11-28T05:00:00Z", "dinner", False, True),
     ("2026-11-28 11:59:59", "dinner", True, False), ("2026-11-28 12:00", "dinner", False, True),
 ])
-def test_cutoff_is_exclusive_at_midnight_and_noon_wib_for_any_clock_format(clock, session, accepted, rejected):
+def test_cutoffs_are_exclusive_at_21h_wib_on_h_minus_1_and_noon_wib_on_h_for_any_clock_format(clock, session, accepted, rejected):
     slot = MORNING if session == "lunch" else AFTERNOON
-    offset = 1 if clock.startswith("2026-11-27T23") or clock == "2026-11-27T16:59:59Z" else 0
+    offset = 1 if clock.startswith("2026-11-27") else 0  # `d` counts days after the clock's own date; TODAY is 2026-11-28
     got = decide(clock=clock, d=[offset], s=session)
     assert (got["arguments"]["slots"], got["rejected_slots"]) == ([slot] if accepted else [], [slot] if rejected else [])
     assert got["action"] == ("APPLY_SKIP" if accepted else None) and got["cutoff_rejected"] is rejected

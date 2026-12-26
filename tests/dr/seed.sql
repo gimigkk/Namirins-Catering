@@ -30,7 +30,13 @@ INSERT INTO ai_decision_logs (draft_id, chat_key, mode, model_name, input_turn_c
 VALUES ('00000000-0000-4000-9003-000000000001', '6281100000002', 'PASSIVE', 'stub', 2, 2, '{"a":"APPLY_SKIP"}', 'APPLY_SKIP', 12);
 INSERT INTO outbox_messages (chat_key, wa_chat_id, body, kind, status, attempts)
 VALUES ('6281100000002', '6281100000002@c.us', 'pending', 'APPROVE_RECEIPT', 'PENDING', 3), ('6281100000002', '6281100000002@c.us', 'failed', 'ADMIN_MANUAL', 'FAILED', 8);
-INSERT INTO app_config (key, value) VALUES ('bot_mode_override', '"AUTO"'), ('today_menu', '{"morning":"Soto","afternoon":"Lele"}');
+INSERT INTO app_config (key, value) VALUES ('bot_mode_override', '"AUTO"');
+-- menu_items is seeded by migration 008; schedule slots reference those canonical dishes by code.
+INSERT INTO menu_schedule (menu_date, session, menu_item_id)
+SELECT v.menu_date, v.session, mi.id
+FROM (VALUES ('2026-12-01'::date, 'morning', 'menu-katsu-mentai'), ('2026-12-01'::date, 'afternoon', 'menu-kuah-tahu'),
+             ('2026-12-02'::date, 'morning', 'menu-ceker-mayo'), ('2026-12-02'::date, 'afternoon', 'menu-teriyaki-bowl')) AS v(menu_date, session, code)
+JOIN menu_items mi ON mi.code = v.code;
 INSERT INTO ds_actual_snapshots (service_date, session, dorm_cluster, snapshot_version, delivered_count, skipped_count, scheduled_count, finalized_at)
 VALUES ('2026-12-01', 'morning', 'Kost', 1, 5, 1, 6, NOW());
 INSERT INTO ds_analytics_refresh_jobs (request_key, service_date, session, snapshot_version, finalized_at) VALUES ('admin:2026-12-02:morning:1', '2026-12-02', 'morning', 1, NOW());

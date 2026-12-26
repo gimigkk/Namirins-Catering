@@ -66,6 +66,16 @@ const CONTRACT = {
   'POST /internal/wa/pair-code': [Joi.object({ phone_number: Joi.string().pattern(/^\d{10,15}$/).required() }), Joi.object({ code: Joi.string().required() })],
 };
 
+/** The admin's menu for today: morning Ayam Bakar, afternoon Telur Balado, as the bot's context reads it from menu_schedule. */
+async function seedTodayMenu(stack) {
+  const [ayam, telur] = await Promise.all([
+    stack.insert('menu_items', { code: 'uji-ayam-bakar', name: 'Ayam Bakar', category: 'Bento', description: 'Ayam bakar bumbu kecap' }),
+    stack.insert('menu_items', { code: 'uji-telur-balado', name: 'Telur Balado', category: 'Bento', description: 'Telur balado pedas manis' }),
+  ]);
+  await stack.insert('menu_schedule', { menu_date: stack.day(0), session: 'morning', menu_item_id: ayam.id });
+  await stack.insert('menu_schedule', { menu_date: stack.day(0), session: 'afternoon', menu_item_id: telur.id });
+}
+
 /** Reads one admin SSE stream through Caddy and records when each event arrived. */
 async function openStream(t, stack, admin) {
   const abort = new AbortController();
@@ -150,6 +160,7 @@ test('WhatsApp to kitchen', async (t) => {
   await t.test('agentic mode answers a menu question with the real menu', async () => {
     const phone = '6281300000003';
     await stack.config({ bot_mode_override: 'AGENTIC' });
+    await seedTodayMenu(stack);
     stack.llama.reply = () => completion({});
     llmPlan({ handling: 'routine', topics: ['menu'] }, 'Halo kakk, menu hari ini Ayam Bakar dan Telur Balado.', { valid: true });
     await stack.webhook(stack.message(phone, 'menu hari ini apa?'));
