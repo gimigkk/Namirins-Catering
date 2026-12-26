@@ -19,7 +19,7 @@
 :root,
 .app-layout:is(.admin-ui, .student-ui) {
   --display: Fraunces, Georgia, serif;
-  --bg-canvas: #fff5e8;
+  --bg-canvas: #e0e0e0;
   --surface: #ffffff;
   --surface-subtle: #faecdc;
   --border: #ebd4b9;
@@ -79,7 +79,7 @@
   }
 }
 body {
-  background: linear-gradient(#fff5e8ed, #fff6ebfa), url(/kawung.svg);
+  background: var(--bg-canvas);
 }
 .hero-blue-card:after,
 .app-layout .hero-blue-card:before {
@@ -589,15 +589,6 @@ body .btn-primary-blue:hover:not(:disabled) {
   opacity: 0.68;
   cursor: wait;
 }
-.student-feedback {
-  position: fixed;
-  inset: auto 0 22px;
-  margin-inline: auto;
-  z-index: 10;
-  max-width: min(90vw, 440px);
-  box-shadow: var(--shadow-float);
-  text-align: center;
-}
 @media (max-width: 700px) {
   .admin-ui .kitchen-bar {
     padding-bottom: 12px;
@@ -613,17 +604,6 @@ body .btn-primary-blue:hover:not(:disabled) {
     background-size:
       auto,
       auto 100%;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .student-feedback {
-    animation: confirm-in 0.22s ease-out;
-  }
-  @keyframes confirm-in {
-    from {
-      opacity: 0;
-      transform: translateY(8px);
-    }
   }
 }
 .admin-home [class*='text-[#125CE0]'] {
@@ -703,26 +683,6 @@ body .btn-primary-blue:hover:not(:disabled) {
     font-size: 16px;
   }
 }
-.student-feedback {
-  background: #eff9ef;
-  color: #174e39;
-  border-color: #8cb69d;
-  padding: 8px 8px 8px 16px;
-  bottom: calc(16px + env(safe-area-inset-bottom));
-  text-align: left;
-}
-.student-feedback[role='alert'] {
-  background: #fff1ea;
-  color: #801729;
-  border-color: #c8796e;
-}
-.student-feedback button {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-}
-.student-feedback button:hover { background: #0001; border-radius: 50%; }
 .auth-fields [role='status'], .auth-fields [role='alert'] {
   padding: 10px 12px;
   border-radius: 10px;
@@ -862,16 +822,8 @@ body .btn-primary-blue:hover:not(:disabled) {
     70% { transform: translateX(-2.5px); }
     88% { transform: translateX(2px); }
   }
-  @keyframes uiFeedbackIn {
-    from { opacity: 0; transform: translateY(-4px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-  .student-feedback[role='alert'],
   .auth-fields [role='alert'] {
     animation: uiErrorShake 280ms cubic-bezier(0.2, 0, 0, 1);
-  }
-  .student-feedback[role='status'] {
-    animation: uiFeedbackIn 180ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .student button,
   .auth-fields button {

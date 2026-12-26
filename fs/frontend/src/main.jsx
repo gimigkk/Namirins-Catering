@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import './styles/app.css';
+import './styles/namirims.css';
 import { DrawerProvider } from './components/Drawer.jsx';
 import App from './App.jsx';
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';
@@ -20,4 +21,3 @@ if (root.hasChildNodes() && window.location.pathname === '/') {
 } else {
   createRoot(root).render(app);
 }
-import './styles/namirims.css';

@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useEffect } from 'react';
 import { AppShell } from './components/AppShell.jsx';
+import { Toast } from './components/Toast.jsx';
 import { HomePage } from './pages/admin/home/HomePage.jsx';
 import { buildAdminUrl, useRoute } from './lib/router.js';
 import { INITIAL_ANALYTICS_OVERVIEW } from './data/previewData.js';
@@ -118,10 +119,10 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
 
   if (uiState === 'loading' || routeMismatch) {
     if (!showSlowLoader || routeMismatch) {
-      return <main className="entry min-h-dvh" aria-busy="true" />;
+      return <main className="min-h-dvh" aria-busy="true" />;
     }
     return (
-      <main className="entry min-h-dvh grid place-items-center p-5 text-sm font-semibold text-[#73554a]" role="status">
+      <main className="min-h-dvh grid place-items-center p-5 text-sm font-semibold text-[#5c473e]" role="status">
         Memeriksa sesi…
       </main>
     );
@@ -157,11 +158,7 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
         portalMode={portalMode}
       >
         <Suspense
-          fallback={
-            <div className="p-6 text-sm text-[#5c473e]" role="status">
-              Memuat...
-            </div>
-          }
+          fallback={<div className="min-h-[40vh]" aria-busy="true" />}
         >
         {portalMode === 'student' ? (
           checkoutId ? (
@@ -335,38 +332,15 @@ function Portal({ path, pkgCode, checkoutId, adminTab, draftId, routeManifestDat
         </Suspense>
       </AppShell>
 
-      {/* Global Toast Notification */}
-      {banner && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,420px)] px-4 py-3 rounded-2xl shadow-lg text-sm font-bold text-white flex items-center justify-between gap-3"
-          style={{
-            backgroundColor:
-              banner.tone === 'error'
-                ? '#991B1B'
-                : banner.tone === 'success'
-                  ? '#2B0602'
-                  : '#851827',
-          }}
-        >
-          <span>{banner.message}</span>
-          {toast && <button
-            type="button"
-            onClick={() => setToast(null)}
-            className="text-xs font-extrabold text-[#FCE130] shrink-0 min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg hover:bg-white/10 inline-flex items-center justify-center"
-          >
-            Tutup
-          </button>}
-          {!toast && <button
-            type="button"
-            onClick={hydrateFromBackend}
-            className="text-xs font-extrabold text-[#FCE130] shrink-0 px-2 py-1 rounded-lg hover:bg-white/10"
-          >
-            Coba lagi
-          </button>}
-        </div>
-      )}
+      <Toast
+        message={banner?.message}
+        tone={banner?.tone || 'info'}
+        role={toast ? undefined : 'status'}
+        noticeKey={toast || banner?.message}
+        aboveNav={portalMode === 'admin'}
+        action={!toast && banner ? { label: 'Coba lagi', onClick: hydrateFromBackend } : undefined}
+        onClose={toast ? () => setToast(null) : undefined}
+      />
     </>
   );
 }

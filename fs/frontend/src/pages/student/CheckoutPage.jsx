@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, CircleAlert, CircleCheck, X } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { api, extractApiError } from '../../lib/api.js';
 import { todayWibIso } from '../../lib/wib.js';
 import { CancelOrder } from './CancelOrder.jsx';
 import { Panel } from '../../components/Panel.jsx';
+import { Toast } from '../../components/Toast.jsx';
 import { serializeAddressState } from '../../components/AddressFields.jsx';
 import { DeliveryPanel, useDeliveryDetails } from './DeliveryPanel.jsx';
 import { OrderSummary, PaymentPanel, formatRupiah } from './PaymentPanel.jsx';
@@ -290,14 +291,12 @@ function Checkout({
           <ArrowLeft size={18} /><span>Kembali ke Paket</span>
         </button>
       </header>
-      {feedback && (
-        <div className="student-feedback flex items-center gap-3 rounded-2xl border text-sm font-bold"
-          role={feedback.error ? 'alert' : 'status'}>
-          {feedback.error ? <CircleAlert size={20} /> : <CircleCheck size={20} />}
-          <span className="flex-1">{feedback.text}</span>
-          <button type="button" aria-label="Tutup pesan" onClick={() => setFeedback(null)}><X size={18} /></button>
-        </div>
-      )}
+      <Toast
+        message={feedback?.text}
+        tone={feedback?.error ? 'error' : 'success'}
+        noticeKey={feedback}
+        onClose={() => setFeedback(null)}
+      />
       {active || cancelled ? (
         <Panel tone={active ? 'ok' : 'default'} bodyPad="md" bodyClassName="student-fields">
           <p>{active

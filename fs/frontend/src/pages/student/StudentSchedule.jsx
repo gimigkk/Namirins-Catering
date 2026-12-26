@@ -5,7 +5,7 @@ import { packagePhoto } from '../../lib/catalog.js';
 import { MenuThumb } from '../../components/MenuThumb.jsx';
 import { Panel } from '../../components/Panel.jsx';
 import { todayWibIso } from '../../lib/wib.js';
-import { DEFAULT_SKIP_CUTOFFS, formatSkipCutoffLabel, isBeforeSkipCutoff } from '../../student/skip-cutoff.mjs';
+import { DEFAULT_SKIP_CUTOFFS, isBeforeSkipCutoff } from '../../student/skip-cutoff.mjs';
 
 export function QuotaCard({ studentData, packages, onChoose }) {
   const { subscription, profile, deliveries } = studentData;
@@ -79,9 +79,8 @@ function MealRow({ item, pending, skipCutoffs, onChange }) {
   const skipped = item.status === 'SKIPPED';
   const editable = skipped || item.status === 'SCHEDULED';
   const expired = editable && !isBeforeSkipCutoff(item.delivery_date, item.session, new Date(), skipCutoffs);
-  const cutoffText = formatSkipCutoffLabel(skipCutoffs, item.session, { dot: true });
   return (
-    <li>
+    <li id={`meal-${item.id}`}>
       {item.menu_item ? (
         <MenuThumb item={item.menu_item} size="sm" sizes="88px" className="meal-row-thumb" />
       ) : (
@@ -95,8 +94,7 @@ function MealRow({ item, pending, skipCutoffs, onChange }) {
         {item.menu_item?.name && (
           <p className="text-[13px] font-semibold text-[#2c1714] truncate">{item.menu_item.name}</p>
         )}
-        <p>{statuses[item.status] || item.status}{editable && (expired ? ' · Batas skip terlewat'
-          : ` · Sebelum ${cutoffText}`)}</p>
+        <p>{statuses[item.status] || item.status}{expired ? ' · Batas skip terlewat' : ''}</p>
       </div>
       {editable && (
         <button type="button" className={skipped ? 'btn-primary-blue' : 'btn-ghost'}
