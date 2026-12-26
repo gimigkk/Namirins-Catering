@@ -47,7 +47,7 @@ def _sample_turn_resp(turn_id: int, mode: str = "PASSIVE", duplicate: bool = Fal
         "clock_wib": "2026-11-28 07:45:00",
         "turns": turns or [{"role": "user", "content": f"pesan #{turn_id}", "timestamp": "2026-11-28 07:45:00"}],
         "customer_dossier": {"registered": True, "full_name": "Budi", "dorm_cluster": "Asrama IPB", "remaining_quota": 10},
-        "context_doc": {"today_menu": {"morning": "Ayam Bakar", "afternoon": "Telur Balado"}, "sop_faq": "Cutoff 00:00/12:00 WIB"},
+        "context_doc": {"today_menu": {"morning": "Ayam Bakar", "afternoon": "Telur Balado"}, "packages": []},
     }
 
 
@@ -240,7 +240,7 @@ def test_agent_bot_schedule_takeover_and_fallback() -> None:
 
     msgs = build_agent_messages(
         [{"role": "user", "content": "menu besok apa?"}],
-        {"state":"answer", "first_reply":True, "account":{}, "today_menu": {"lunch": "Soto Ayam", "dinner": "Lele"}, "sop_faq": "Cutoff 08:30 WIB"},
+        {"state":"answer", "first_reply":True, "account":{}, "today_menu": {"lunch": "Soto Ayam", "dinner": "Lele"}, "packages": []},
     )
     assert msgs[0]["role"] == "system"
     assert "Soto Ayam" in msgs[0]["content"] and "Siti" not in msgs[0]["content"]

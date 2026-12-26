@@ -233,25 +233,24 @@ def parse_compact_json(text: str, row: Dict[str, Any]) -> Tuple[Dict[str, Any], 
 
 
 def partition_cutoff_slots(
-    clock: datetime, target_dates: List[str], session: str
+    clock: datetime,
+    target_dates: List[str],
+    session: str,
+    skip_cutoffs: Optional[Dict[str, Any]] = None,
 ) -> Tuple[List[Dict[str, str]], List[Dict[str, str]]]:
-    """Split requested (date, meal) slots into valid vs expired under 00:00/12:00 WIB cutoffs."""
+    """Split requested (date, meal) slots into valid vs expired under WIB cutoffs."""
     if not target_dates or session not in {"morning", "afternoon", "both"}:
         return [], []
     meals = ("morning", "afternoon") if session == "both" else (session,)
     valid: List[Dict[str, str]] = []
     rejected: List[Dict[str, str]] = []
-    clock = C.to_wib_naive(clock)
-    today = clock.date()
-    now = clock.time()
     for d_str in sorted(set(target_dates)):
-        t_date = date.fromisoformat(d_str)
         for m in meals:
-            cutoff = C.MORNING_CUTOFF if m == "morning" else C.AFTERNOON_CUTOFF
-            if t_date < today or (t_date == today and now >= cutoff):
-                rejected.append({"date": d_str, "session": m})
-            else:
+            ok, _ = C.cutoff_ok(clock, [d_str], m, skip_cutoffs=skip_cutoffs)
+            if ok:
                 valid.append({"date": d_str, "session": m})
+            else:
+                rejected.append({"date": d_str, "session": m})
     return valid, rejected
 
 

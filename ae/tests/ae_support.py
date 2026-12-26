@@ -56,7 +56,17 @@ def fs_turn(turn_id=412, turns=None, **changes):
         },
         "context_doc": {
             "today_menu": {"morning": "Ayam Bakar + Sayur Asem", "afternoon": "Telur Balado + Capcay"},
-            "sop_faq": "Paket Harian Rp12.000-16.000/porsi.",
+            "packages": [
+                {
+                    "code": "HARIAN_HEMAT_10",
+                    "name": "Paket Hemat 10 Porsi",
+                    "tier": "hemat",
+                    "meals_included": 10,
+                    "sessions_allowed": ["morning", "afternoon"],
+                    "delivery_days": [1, 2, 3, 4, 5, 6, 7],
+                    "price_idr": 150000,
+                }
+            ],
         },
         **changes,
     }

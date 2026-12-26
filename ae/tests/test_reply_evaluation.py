@@ -19,16 +19,19 @@ EVAL = runpy.run_path(str(Path(__file__).with_name("evaluate_agent_replies.py"))
 def test_cutoff_clock_boundaries():
     from app.clock import WIB
     from app.reply_policy import response_context
-    for meal, hour, minute in (("lunch", 0, 0), ("dinner", 12, 0)):
+    for meal, deadline_day, hour, minute, expected_label in (
+        ("lunch", 17, 21, 0, "21:00 (H-1)"),
+        ("dinner", 18, 12, 0, "12:00"),
+    ):
         from datetime import timedelta
         for offset in (-1, 0, 1):
-            now = datetime(2026, 12, 18, hour, minute, tzinfo=WIB).astimezone(timezone.utc) + timedelta(minutes=offset)
+            now = datetime(2026, 12, deadline_day, hour, minute, tzinfo=WIB).astimezone(timezone.utc) + timedelta(minutes=offset)
             _, facts = response_context({"handling":"routine","topics": ["skip"], "session":meal, "date":"2026-12-18"}, {}, {"clock_wib": now.isoformat()})
             if offset < 0:
                 assert facts["state"] == "silent"  # Open hours without eligibility evidence.
                 continue
             assert facts["windows"][meal] == "closed"
-            assert facts["cutoff_exclusive_wib"][meal] == f"{hour:02}:{minute:02}"
+            assert facts["cutoff_exclusive_wib"][meal] == expected_label
 
 
 def test_hard_checks_and_fixture_limits():
@@ -254,9 +257,9 @@ def test_generated_text_is_returned_verbatim_and_stop_is_silent():
         try:
             result = await client.respond([{"role":"user","content":"menu siang?"}],
                 {"registered":True,"account_access":True,"full_name":"Private Name"},
-                {"today_menu":{"morning":"Soto"},"sop_faq":"SOP fixture"})
+                {"today_menu":{"morning":"Soto"},"packages":[{"name":"Paket Hemat","meals_included":10,"price_idr":150000,"sessions_allowed":["morning"],"delivery_days":[1,2,3,4,5,6,7]}]})
             assert result.text == text and "Private Name" not in json.dumps(calls)
-            assert "SOP fixture" not in str(calls[1]) and "Soto" in str(calls[1])
+            assert "Paket Hemat" not in str(calls[1]) and "Soto" in str(calls[1])
             stop = await client.respond([{"role":"user","content":"stop"}])
             assert stop.takeover and stop.text is None and len(calls) == 4
         finally:
@@ -293,7 +296,7 @@ def test_terminal_states_exclude_normal_objectives():
     for topics, state in [(["third_party", "complaint"], "silent"),
                           (["emergency", "third_party"], "emergency"),
                           (["complaint"], "silent")]:
-        outcome, facts = response_context({"handling":"routine","topics": topics}, {}, {"sop_faq": "irrelevant"}, True)
+        outcome, facts = response_context({"handling":"routine","topics": topics}, {}, {"packages": []}, True)
         assert outcome.takeover and facts == {"state": state, "account": {}}
 
 
@@ -455,3 +458,26 @@ def test_schedule_prompt_omits_skip_windows_without_changing_policy_facts():
     assert facts["windows"] == {"dinner": "open"}
     answer = build_agent_messages([], dict(facts, state="answer"))
     assert json.loads(answer[0]["content"].splitlines()[-1])["windows"] == facts["windows"]
+
+
+def test_faq_and_menu_ground_on_live_packages_and_catalog():
+    from app.reply_policy import response_context
+    ctx = {
+        "clock_wib": "2026-12-19 08:00:00",
+        "today_menu": {"morning": "Chicken Katsu Saus Mentai", "afternoon": "Soto Ayam"},
+        "skip_cutoffs": {"morning_time": "21:00", "morning_day_offset": -1, "afternoon_time": "12:00", "afternoon_day_offset": 0},
+        "packages": [{"name": "Paket Hemat 10", "meals_included": 10, "price_idr": 150000, "sessions_allowed": ["morning", "afternoon"], "delivery_days": [1, 2, 3, 4, 5, 6, 7]}],
+        "menu_catalog": [
+            {"name": "Chicken Katsu Saus Mentai", "category": "Bento", "description": "Selada & saus sachet", "allergens": ["telur"]},
+        ],
+    }
+    outcome, faq_facts = response_context({"handling": "routine", "topics": ["faq"]}, {}, ctx)
+    assert outcome.gate_reason == "supported"
+    assert faq_facts["packages"][0]["price_idr"] == 150000
+    assert faq_facts["cutoff_exclusive_wib"]["lunch"] == "21:00 (H-1)"
+    assert faq_facts["menu_catalog"][0]["allergens"] == ["telur"]
+
+    menu_outcome, menu_facts = response_context({"handling": "routine", "topics": ["lunch"]}, {}, ctx)
+    assert menu_outcome.gate_reason == "supported"
+    assert menu_facts["today_menu"]["lunch"] == "Chicken Katsu Saus Mentai"
+    assert menu_facts["menu_details"]["lunch"] == {"description": "Selada & saus sachet", "allergens": ["telur"]}

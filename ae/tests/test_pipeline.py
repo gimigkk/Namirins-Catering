@@ -130,8 +130,8 @@ def test_all() -> None:
     assert C.parse_clock("2026-11-28T01:15:00Z") == datetime(2026, 11, 28, 8, 15, 0)
     assert C.parse_clock("2026-11-28T01:45:00Z") == datetime(2026, 11, 28, 8, 45, 0)
     assert C.parse_clock("2026-11-28T23:30:00Z") == datetime(2026, 11, 29, 6, 30, 0)
-    assert C.cutoff_ok(datetime(2026, 11, 27, 16, 45, tzinfo=timezone.utc), ["2026-11-28"], "morning") == (True, "morning")
-    assert C.cutoff_ok(datetime(2026, 11, 27, 17, 5, tzinfo=timezone.utc), ["2026-11-28"], "morning") == (False, None)
+    assert C.cutoff_ok(datetime(2026, 11, 27, 13, 45, tzinfo=timezone.utc), ["2026-11-28"], "morning") == (True, "morning")
+    assert C.cutoff_ok(datetime(2026, 11, 27, 14, 5, tzinfo=timezone.utc), ["2026-11-28"], "morning") == (False, None)
     assert C.cutoff_ok(datetime(2026, 11, 28, 4, 45, tzinfo=timezone.utc), ["2026-11-28"], "afternoon") == (True, "afternoon")
     assert C.cutoff_ok(datetime(2026, 11, 28, 5, 5, tzinfo=timezone.utc), ["2026-11-28"], "afternoon") == (False, None)
 

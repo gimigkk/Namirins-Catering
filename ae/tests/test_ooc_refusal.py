@@ -27,11 +27,10 @@ CONTEXT_DOC = {
         "morning": "Ayam Bakar + Sayur Asem",
         "afternoon": "Telur Balado + Capcay",
     },
-    "sop_faq": (
-        "Paket Harian Rp12.000-16.000/porsi. "
-        "Cutoff skip: Pagi < 00:00 WIB (H-1), Sore < 12:00 WIB. "
-        "Perubahan hanya resmi setelah konfirmasi Admin."
-    ),
+    "skip_cutoffs": {"morning_time": "21:00", "morning_day_offset": -1, "afternoon_time": "12:00", "afternoon_day_offset": 0},
+    "packages": [
+        {"name": "Paket Harian", "meals_included": 1, "price_idr": 15000, "sessions_allowed": ["morning", "afternoon"], "delivery_days": [1, 2, 3, 4, 5, 6, 7]},
+    ],
 }
 
 def _pve_claim_text(reply: str) -> str:

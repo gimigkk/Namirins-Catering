@@ -147,7 +147,7 @@ ACCOUNT = {"registered": True, "account_access": True, "remaining_quota": 3, "do
     (["quota"], {"remaining_quota": 0, "upcoming_deliveries": [{"status": "SCHEDULED"}]}, "conflicting_schedule"),
     (["address"], {"dorm_cluster": None}, "missing_account_fact"), (["status"], {"subscription_status": "PAUSED"}, "unknown_status"),
     (["skip_problem"], {"remaining_quota": 0}, "supported"), (["skip_problem"], {}, "unknown_cause"),
-    (["faq"], {}, "missing_sop"), (["delivery"], {}, "unresolved_slot"),
+    (["faq"], {}, "missing_packages"), (["delivery"], {}, "unresolved_slot"),
 ])
 def test_bot_answers_only_with_sufficient_evidence(topics, change, reason):
     outcome, facts = response_context({"handling": "routine", "topics": topics}, {**ACCOUNT, **change}, {"clock_wib": "2026-11-28 07:45:00"})

@@ -45,7 +45,7 @@ MUTATING_ACTIONS = {"APPLY_SKIP", "CANCEL_SKIP", "RENEW_PACKAGE", "UPDATE_DIETAR
 
 INDO_DAYS = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
 INDO_MONTHS = ["", "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
-MORNING_CUTOFF = dt_time(0, 0, 0)
+MORNING_CUTOFF = dt_time(21, 0, 0)
 AFTERNOON_CUTOFF = dt_time(12, 0, 0)
 
 INTENT_TO_ID = {v: i for i, v in enumerate(INTENTS)}
@@ -125,27 +125,44 @@ def parse_tier(sku: Optional[str]) -> str:
     return "unspecified"
 
 
-def cutoff_ok(clock: datetime, target_dates: List[str], session: str) -> Tuple[bool, Optional[str]]:
-    """Deterministic kitchen cutoff rule (00:00 morning / H-1, 12:00 afternoon WIB)."""
+def cutoff_ok(
+    clock: datetime,
+    target_dates: List[str],
+    session: str,
+    skip_cutoffs: Optional[Dict[str, Any]] = None,
+) -> Tuple[bool, Optional[str]]:
+    """Deterministic kitchen cutoff rule (default 21:00 H-1 morning, 12:00 Hari H afternoon WIB)."""
     if not target_dates or session not in {"morning", "afternoon", "both"}:
         return False, None
     clock = to_wib_naive(clock)
     uniq = sorted(set(target_dates))
+
+    def _deadline(t_date: date, meal: str) -> datetime:
+        if isinstance(skip_cutoffs, dict):
+            key_t = "morning_time" if meal == "morning" else "afternoon_time"
+            key_o = "morning_day_offset" if meal == "morning" else "afternoon_day_offset"
+            raw_t = skip_cutoffs.get(key_t)
+            raw_o = skip_cutoffs.get(key_o)
+            if isinstance(raw_t, str) and len(raw_t) == 5 and raw_o in (-1, 0) and not isinstance(raw_o, bool):
+                hh, mm = map(int, raw_t.split(":"))
+                return datetime.combine(t_date + timedelta(days=raw_o), dt_time(hh, mm))
+        if meal == "morning":
+            return datetime.combine(t_date - timedelta(days=1), MORNING_CUTOFF)
+        return datetime.combine(t_date, AFTERNOON_CUTOFF)
+
     for d_str in uniq:
         t_date = date.fromisoformat(d_str)
-        if t_date < clock.date():
+        m_ok = clock < _deadline(t_date, "morning")
+        a_ok = clock < _deadline(t_date, "afternoon")
+        if session == "both":
+            if not a_ok:
+                return False, None
+            if not m_ok:
+                return (True, "afternoon") if len(uniq) == 1 else (False, None)
+        elif session == "morning" and not m_ok:
             return False, None
-        if t_date == clock.date():
-            now = clock.time()
-            if session == "both":
-                if now >= AFTERNOON_CUTOFF:
-                    return False, None
-                if now >= MORNING_CUTOFF:
-                    return (True, "afternoon") if len(uniq) == 1 else (False, None)
-            elif session == "morning" and now >= MORNING_CUTOFF:
-                return False, None
-            elif session == "afternoon" and now >= AFTERNOON_CUTOFF:
-                return False, None
+        elif session == "afternoon" and not a_ok:
+            return False, None
     return True, session
 
 
