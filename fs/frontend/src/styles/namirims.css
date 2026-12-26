@@ -42,11 +42,40 @@
   --bg-canvas: #e0e0e0;
   --panel-gap: 10px;
   --page-gap: 12px;
+  position: relative;
+  isolation: isolate;
+}
+.app-layout:is(.admin-ui, .student-ui)::before {
+  content: '';
+  position: fixed;
+  inset: auto 0 0 0;
+  height: clamp(260px, 48vh, 460px);
+  background-color: #4a4a4a;
+  opacity: 0.06;
+  pointer-events: none;
+  z-index: 0;
+  -webkit-mask-image: url('/ipb-batik.svg'), linear-gradient(to top, #000 0%, rgb(0 0 0 / 55%) 42%, transparent 100%);
+  -webkit-mask-size: 176px auto, 100% 100%;
+  -webkit-mask-position: center bottom, center;
+  -webkit-mask-repeat: repeat, no-repeat;
+  -webkit-mask-composite: source-in;
+  mask-image: url('/ipb-batik.svg'), linear-gradient(to top, #000 0%, rgb(0 0 0 / 55%) 42%, transparent 100%);
+  mask-size: 176px auto, 100% 100%;
+  mask-position: center bottom, center;
+  mask-repeat: repeat, no-repeat;
+  mask-composite: intersect;
+}
+:is(.admin-ui, .student-ui) .app-main {
+  position: relative;
+  z-index: 1;
 }
 @media (min-width: 1024px) {
   .app-layout:is(.admin-ui, .student-ui) {
     --panel-gap: 12px;
     --page-gap: 14px;
+  }
+  .app-layout.admin-ui::before {
+    left: 240px;
   }
 }
 body {

@@ -695,9 +695,6 @@ html:has(.drawer[open]) { overflow: hidden; }
   background-color: var(--bg-canvas);
   isolation: isolate;
 }
-.admin-ui::before {
-  display: none;
-}
 .admin-ui :is(.font-extrabold, .font-bold) { font-weight: 600; }
 :is(.admin-ui, .student-ui) h1 { letter-spacing: -.035em; color: #202124; overflow-wrap: anywhere; }
 .admin-ui #home-greeting { font-size: clamp(31px, 8.2vw, 42px); font-weight: 500; line-height: 1.14; letter-spacing: -.047em; }

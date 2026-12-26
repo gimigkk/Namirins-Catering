@@ -19,27 +19,48 @@ export function QuotaCard({ studentData, packages, onChoose }) {
   // Quota is derived from scheduled meals. Other subscriptions keep their own totals.
   const scheduled = deliveries.filter(d => d.status === 'SCHEDULED');
   const remaining = scheduled.filter(d => !d.subscription_id || d.subscription_id === subscription.id).length;
+  const total = Math.max(0, subscription.total_meals || 0);
+  const cellCount = total > 40 ? 20 : total;
+  const filledCells = total > 40 ? Math.round(20 * remaining / total) : remaining;
+  const matrixCols = cellCount <= 12 ? 4 : cellCount <= 25 ? 5 : cellCount <= 36 ? 6 : 8;
   const plan = packages.find(pkg => pkg.id === subscription.package_id);
   const location = profile.room_detail || (profile.dorm_cluster !== 'UNASSIGNED' && profile.dorm_cluster);
 
   return (
     <Panel nested={false} ariaLabel="Ringkasan kuota mahasiswa" className="student-quota">
+      <img
+        className="quota-flare-img"
+        {...photo(plan?.sessions_allowed?.length ? packagePhoto(plan) : 'hero-cutout-3', '190px')}
+        alt=""
+        aria-hidden="true"
+      />
       <div className="quota-data">
-        <img {...photo(plan?.sessions_allowed?.length ? packagePhoto(plan) : 'hero-cutout-3', '160px')} alt="" />
-        <h2>{subscription.package_name}</h2>
-        <p><strong>{remaining}</strong> <span>dari {subscription.total_meals}<br /> porsi tersisa</span></p>
-        {scheduled.length !== remaining && <small>{scheduled.length} porsi terjadwal di semua paket</small>}
-        {subscription.total_meals > 0 && (
-          <div className="home-skip-meter-cells" role="meter" aria-label="Sisa kuota paket aktif"
-            aria-valuemin={0} aria-valuemax={subscription.total_meals} aria-valuenow={remaining}>
-            {Array.from({ length: 20 }, (_, i) => (
-              <span key={i} className="home-skip-meter-cell"
-                data-filled={i < Math.round(20 * remaining / subscription.total_meals)} />
-            ))}
+        <div className="quota-copy">
+          <h2>{subscription.package_name}</h2>
+          <p><strong>{remaining}</strong> <span>dari {total}<br /> porsi tersisa</span></p>
+          {scheduled.length !== remaining && <small>{scheduled.length} porsi terjadwal di semua paket</small>}
+        </div>
+        {(cellCount > 0 || location) && (
+          <div className="quota-side">
+            {cellCount > 0 && (
+              <div
+                className="quota-matrix"
+                style={{ '--quota-cols': matrixCols }}
+                role="meter"
+                aria-label="Sisa kuota paket aktif"
+                aria-valuemin={0}
+                aria-valuemax={total}
+                aria-valuenow={remaining}
+              >
+                {Array.from({ length: cellCount }, (_, i) => (
+                  <span key={i} className="quota-matrix-cell" data-filled={i < filledCells} />
+                ))}
+              </div>
+            )}
+            {location && <div className="quota-address"><MapPin size={14} aria-hidden="true" />{location}</div>}
           </div>
         )}
       </div>
-      {location && <div className="quota-address"><MapPin size={16} aria-hidden="true" />{location}</div>}
     </Panel>
   );
 }
