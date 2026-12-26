@@ -284,8 +284,9 @@ class LivingBuffer:
             clarified = result.clarified
             agent_reply_text = result.text
             if result.takeover:
+                preserved_tier = decision.get("package_tier") or "unspecified"
                 decision.update(action="ESCALATE_OWNER", risk_flag="ESCALATE_TO_HUMAN",
-                                target_slots=[], session="unspecified", package_tier="unspecified",
+                                target_slots=[], session="unspecified", package_tier=preserved_tier,
                                 dietary_notes=None, allergens=[])
         if self._epochs.get(chat_key) != epoch:
             return None

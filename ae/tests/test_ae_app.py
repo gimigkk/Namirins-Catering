@@ -502,3 +502,26 @@ def test_faq_preview_is_internal_and_isolated(monkeypatch):
         respond.assert_awaited_once_with([{"role": "user", "content": body["question"]}], context_doc={"faqs": [item]})
         respond.return_value = Outcome(None, takeover=True, fallback=True)
         assert client.post(path, json=body, headers=headers).status_code == 503
+
+
+def test_takeover_preserves_package_tier():
+    from app.reply_policy import Outcome
+
+    async def run():
+        model, fs, agent = AsyncMock(), AsyncMock(), AsyncMock()
+        model.decide.return_value = {
+            "action": "RENEW_PACKAGE",
+            "arguments": {"slots": [], "tier": "weekly", "session": "both"},
+        }
+        agent.respond.return_value = Outcome(None, takeover=True, gate_reason="outside_authority")
+        buf = LivingBuffer(model, fs, agent, debounce_seconds=0.001)
+        turns = [{"role": "user", "content": "Mau daftar paket mingguan, bayarnya kemana?"}]
+        await buf.on_turn_persisted("628999", "628999@c.us", _sample_turn_resp(1, mode="AGENTIC", turns=turns))
+        await buf.drain()
+        decision = fs.ingest_hitl.call_args[0][0]["decision"]
+        assert decision["action"] == "ESCALATE_OWNER"
+        assert decision["risk_flag"] == "ESCALATE_TO_HUMAN"
+        assert decision["package_tier"] == "weekly"
+        assert decision["target_slots"] == []
+        assert decision["session"] == "unspecified"
+    asyncio.run(run())

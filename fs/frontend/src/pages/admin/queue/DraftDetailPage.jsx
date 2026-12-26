@@ -367,6 +367,11 @@ export function DraftDetailPage({
             </div>
 
             <div className="hitl-section border-t border-[#e6e6e6]">
+              {!problem && customer && !customer.dorm_cluster && actions.some((a) => a.action === 'RENEW_PACKAGE') && (
+                <p role="status" className="text-[12.5px] font-medium text-[#85540e] mb-2 m-0">
+                  Alamat asrama belum diisi. Lengkapi di tab Pelanggan agar kurir tahu tujuan antar.
+                </p>
+              )}
               {problem ? (
                 <p role="status" className="text-[13px] font-semibold text-[#9e1c14] m-0">
                   {problem}

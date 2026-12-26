@@ -426,6 +426,38 @@ test('resume-bot enforces auth, version and watermark, clears the hold, cancels 
   assert.equal(fresh.owner_takeover, false);
 });
 
+test('unregistered WhatsApp buyer can be linked and approved for a new package', async () => {
+  const phone = nextPhone();
+  const buyer = { chat_key: phone, wa_chat_id: `${phone}@c.us` };
+  const turn = await say(buyer, { body: 'Mau beli paket mingguan, bayarnya kemana?' });
+  const ingested = await ingest(buyer, turn.turn_id, 'RENEW_PACKAGE');
+  let draft = await draftOf(ingested.draft_id);
+  assert.equal(draft.customer_id, null);
+  assert.deepEqual(draft.validation_warnings, ['UNREGISTERED_PHONE']);
+
+  // Admin links the unregistered WhatsApp buyer (creates passwordless STUDENT row).
+  const linked = await review(draft, 'link-customer', { full_name: 'Rina Baru', phone });
+  assert.equal(linked.status, 200, linked.text);
+  draft = await draftOf(ingested.draft_id);
+  assert.ok(draft.customer_id);
+  assert.deepEqual(draft.validation_warnings, ['NO_ACTIVE_SUBSCRIPTION']);
+
+  // Admin approves RENEW_PACKAGE -> ACTIVE subscription + materialized delivery slots.
+  const approved = await approve(draft, [{ action: 'RENEW_PACKAGE', package_id: pack.id }], { send_receipt: false });
+  assert.equal(approved.status, 200, approved.text);
+
+  const { rows: [sub] } = await db.query(
+    'SELECT status, total_meals FROM subscriptions WHERE customer_id = $1', [draft.customer_id],
+  );
+  assert.equal(sub.status, 'ACTIVE');
+  assert.equal(Number(sub.total_meals), Number(pack.meals_included));
+  const { rows: [{ n }] } = await db.query(
+    "SELECT COUNT(*)::int AS n FROM catering_deliveries WHERE customer_id = $1 AND status = 'SCHEDULED'",
+    [draft.customer_id],
+  );
+  assert.equal(n, Number(pack.meals_included));
+});
+
 // Runs last in this file: every flow above archived, held or rejected messages.
 test('no review flow ever deletes a customer message', async () => {
   const { rows: [{ n }] } = await db.query('SELECT COUNT(*)::int AS n FROM chat_messages');

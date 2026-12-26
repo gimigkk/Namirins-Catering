@@ -82,6 +82,7 @@ out_of_scope: topik di luar katering.
 Untuk katalog paket standar, pilih semua atribut yang ditanya:
 package_list: pilihan nama paket. package_price: harga dasar paket. package_size: jumlah porsi.
 package_sessions: pilihan sesi. package_days: hari layanan mingguan.
+Pertanyaan perbandingan antar paket standar (mis. bedanya paket A dan B atau mana yang lebih hemat) tetap handling "routine" dengan atribut paket terkait.
 service_terms: ketentuan di luar fakta paket dan FAQ aktif, termasuk permintaan hitung biaya, ongkir khusus,
 pelacakan, kemasan khusus atau penawaran khusus. WAJIB owner walau dicampur dengan harga paket atau ditanya
 sebagai lanjutan. Harga paket tidak membuktikan biaya pengiriman. Gunakan cutoff untuk batas skip.
