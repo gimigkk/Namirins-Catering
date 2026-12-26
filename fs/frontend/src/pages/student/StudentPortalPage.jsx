@@ -1,15 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { LogOut } from 'lucide-react';
+import namirimsLogo from '../../generated/namirims-marun-372.avif';
 import { DEFAULT_SKIP_CUTOFFS, formatSkipCutoffLabel, isBeforeSkipCutoff } from '../../student/skip-cutoff.mjs';
 import { Avatar } from '../../components/Avatar.jsx';
 import { IconInstagram, IconWhatsApp } from '../../components/Icons.jsx';
 import { Panel } from '../../components/Panel.jsx';
 import { Toast } from '../../components/Toast.jsx';
 import { todayWibIso } from '../../lib/wib.js';
-import { parseAddressState, serializeAddressState } from '../../components/AddressFields.jsx';
+import { AddressFields, OTHER_CLUSTER_VALUE, parseAddressState, serializeAddressState } from '../../components/AddressFields.jsx';
+import { DietaryEditor } from '../../components/DietaryEditor.jsx';
 import { SegmentedControl } from '../../components/SegmentedControl.jsx';
 import { QuotaCard, StudentSchedule } from './StudentSchedule.jsx';
-import { DeliveryFields } from './DeliveryFields.jsx';
 import { PackageCatalog } from './PackageCatalog.jsx';
 import { CancelOrder } from './CancelOrder.jsx';
 import './Student.css';
@@ -56,11 +57,28 @@ export function StudentPortalPage({
     }
   }
 
-  // Profile editor state
+  // Profile editor state + debounced autosave
   const [fullName, setFullName] = useState(studentData.profile.full_name ?? '');
   const [address, setAddress] = useState(() => parseAddressState(studentData.profile));
   const [dietaryNotes, setDietaryNotes] = useState(studentData.profile.dietary_notes ?? '');
   const [allergens, setAllergens] = useState(studentData.profile.allergens || []);
+  const [saveStatus, setSaveStatus] = useState({ state: 'idle', target: null, label: '' });
+
+  const initialAddr = serializeAddressState(parseAddressState(studentData.profile));
+  const lastSavedJsonRef = useRef(JSON.stringify({
+    full_name: String(studentData.profile.full_name ?? '').trim(),
+    dorm_cluster: initialAddr.dorm_cluster || studentData.profile.dorm_cluster || 'UNASSIGNED',
+    room_detail: initialAddr.room_detail,
+    dietary_notes: studentData.profile.dietary_notes ?? '',
+    allergens: studentData.profile.allergens || [],
+  }));
+  const latestDraftRef = useRef(null);
+  const saveTimerRef = useRef(null);
+  const savedClearTimerRef = useRef(null);
+  const saveInFlightRef = useRef(false);
+  const saveQueuedRef = useRef(false);
+  const fallbackClusterRef = useRef(studentData.profile.dorm_cluster || 'UNASSIGNED');
+  fallbackClusterRef.current = studentData.profile.dorm_cluster || 'UNASSIGNED';
 
   useEffect(() => { window.scrollTo(0, 0); }, []);
 
@@ -103,21 +121,101 @@ export function StudentPortalPage({
     }
   }
 
-  async function handleSaveProfile() {
+  function buildProfileDraft() {
+    const cleanName = fullName.trim();
     const serialized = serializeAddressState(address);
-    try {
-      await onUpdateProfile({
-        full_name: fullName,
-        dorm_cluster: serialized.dorm_cluster || studentData.profile.dorm_cluster || 'UNASSIGNED',
+    if (!cleanName) {
+      return { valid: false, target: 'data', label: 'Nama wajib diisi' };
+    }
+    if (address.clusterChoice === OTHER_CLUSTER_VALUE && !serialized.dorm_cluster) {
+      return { valid: false, target: 'data', label: 'Isi nama area' };
+    }
+    return {
+      valid: true,
+      payload: {
+        full_name: cleanName,
+        dorm_cluster: serialized.dorm_cluster || fallbackClusterRef.current,
         room_detail: serialized.room_detail,
         dietary_notes: dietaryNotes,
         allergens,
-      });
-      showNotice('Profil dan catatan pantangan berhasil diperbarui.');
+      },
+    };
+  }
+
+  async function flushProfileSave() {
+    window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = null;
+    const draft = latestDraftRef.current;
+    if (!draft?.valid) return;
+    const nextJson = JSON.stringify(draft.payload);
+    if (nextJson === lastSavedJsonRef.current) return;
+    if (saveInFlightRef.current) {
+      saveQueuedRef.current = true;
+      return;
+    }
+    saveInFlightRef.current = true;
+    saveQueuedRef.current = false;
+    window.clearTimeout(savedClearTimerRef.current);
+    setSaveStatus({ state: 'saving', target: 'all', label: 'Menyimpan…' });
+    try {
+      await onUpdateProfile(draft.payload);
+      lastSavedJsonRef.current = nextJson;
+      if (!saveQueuedRef.current) {
+        setSaveStatus({ state: 'saved', target: 'all', label: 'Tersimpan' });
+        savedClearTimerRef.current = window.setTimeout(() => {
+          setSaveStatus((prev) => (prev.state === 'saved' ? { state: 'idle', target: null, label: '' } : prev));
+        }, 2500);
+      }
     } catch (err) {
-      showNotice(err instanceof Error ? err.message : 'Gagal memperbarui profil.', true);
+      const msg = err instanceof Error ? err.message : 'Gagal memperbarui profil.';
+      setSaveStatus({ state: 'error', target: 'all', label: 'Gagal disimpan' });
+      showNotice(msg, true);
+    } finally {
+      saveInFlightRef.current = false;
+      if (saveQueuedRef.current) {
+        saveQueuedRef.current = false;
+        flushProfileSave();
+      }
     }
   }
+
+  const flushRef = useRef(flushProfileSave);
+  flushRef.current = flushProfileSave;
+
+  useEffect(() => {
+    const draft = buildProfileDraft();
+    latestDraftRef.current = draft;
+    window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = null;
+
+    if (!draft.valid) {
+      setSaveStatus({ state: 'incomplete', target: draft.target, label: draft.label });
+      return undefined;
+    }
+
+    const nextJson = JSON.stringify(draft.payload);
+    if (nextJson === lastSavedJsonRef.current) {
+      setSaveStatus((prev) => (prev.state === 'incomplete' || prev.state === 'error'
+        ? { state: 'idle', target: null, label: '' }
+        : prev));
+      return undefined;
+    }
+
+    saveTimerRef.current = window.setTimeout(() => {
+      flushRef.current();
+    }, 650);
+
+    return () => {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fullName, address, dietaryNotes, allergens]);
+
+  useEffect(() => () => {
+    window.clearTimeout(savedClearTimerRef.current);
+    flushRef.current();
+  }, []);
 
   const choosePackage = () => setTab('packages');
   const profile = studentData.profile;
@@ -156,7 +254,7 @@ export function StudentPortalPage({
     <div className="student">
       <Toast
         message={feedback?.text}
-        tone={feedback?.error ? 'error' : 'success'}
+        tone={feedback?.tone || (feedback?.error ? 'error' : 'success')}
         noticeKey={feedback}
         onClose={() => setFeedback(null)}
       />
@@ -236,6 +334,21 @@ export function StudentPortalPage({
               </div>
             )}
           </Panel>
+
+          <footer className="student-brand-footer">
+            <Panel as="div" nested={false} className="student-brand-panel">
+              <a href="/" className="student-brand-link" aria-label="Namirims Catering — Beranda">
+                <img
+                  src={namirimsLogo}
+                  alt="Namirims Catering"
+                  width={186}
+                  height={52}
+                  decoding="async"
+                />
+              </a>
+            </Panel>
+            <p className="student-copyright">© {new Date().getFullYear()} Namirims Catering</p>
+          </footer>
         </aside>
         <div className="student-header-actions student-portal-actions">
           <a
@@ -261,11 +374,6 @@ export function StudentPortalPage({
               <span>Bantuan?</span>
             </a>
           )}
-          {!isPreviewMode && (
-            <button type="button" className="btn-ghost" onClick={onLogout} aria-label="Keluar" title="Keluar">
-              <LogOut size={18} aria-hidden="true" /><span>Keluar</span>
-            </button>
-          )}
         </div>
         <div id="student-panel" role="tabpanel" aria-labelledby={'tab-' + tab} tabIndex={0} className="student-stack">
             {tab === 'calendar' && (
@@ -281,15 +389,60 @@ export function StudentPortalPage({
                 onStart={startCheckout} />
             )}
             {tab === 'profile' && (
-              <form onSubmit={e => { e.preventDefault(); runAction('profile', handleSaveProfile); }}>
-                <Panel title="Profil & Alergi" bodyPad="md" bodyClassName="student-fields"
-                  footer={<button type="submit" disabled={Boolean(pending)} className="btn-primary-blue w-full">
-                    {pending === 'profile' ? 'Menyimpan…' : 'Simpan Perubahan Profil'}
-                  </button>}>
-                  <DeliveryFields idPrefix="stu" {...{ fullName, setFullName, address, setAddress,
-                    dietaryNotes, setDietaryNotes, allergens, setAllergens }} />
+              <>
+                <div className="student-stack">
+                  <Panel
+                    title="Data & Pengantaran"
+                    bodyPad="md"
+                    bodyClassName="student-fields"
+                    meta={saveStatus.target === 'data' || saveStatus.target === 'all' ? saveStatus.label || undefined : undefined}
+                    metaTone={saveStatus.state === 'saved' ? 'ok' : saveStatus.state === 'error' ? 'danger' : saveStatus.state === 'incomplete' ? 'warn' : 'default'}
+                  >
+                    <div>
+                      <label className="field-label" htmlFor="stu-name">Nama Lengkap *</label>
+                      <input id="stu-name" required autoComplete="name" type="text"
+                        maxLength={120} pattern=".*\S.*" value={fullName} onChange={e => setFullName(e.target.value)} />
+                    </div>
+                    <AddressFields idPrefix="stu" value={address} onChange={setAddress} />
+                  </Panel>
+
+                  <Panel
+                    title="Alergi & Catatan Dapur"
+                    bodyPad="md"
+                    bodyClassName="student-fields"
+                    meta={saveStatus.target === 'all' ? saveStatus.label || undefined : undefined}
+                    metaTone={saveStatus.state === 'saved' ? 'ok' : saveStatus.state === 'error' ? 'danger' : 'default'}
+                  >
+                    <DietaryEditor notes={dietaryNotes} allergens={allergens}
+                      onNotes={setDietaryNotes} onAllergens={setAllergens} />
+                  </Panel>
+                </div>
+
+                <Panel title="Akun" bodyPad="md" className="student-account-panel">
+                  <div className="student-account-row">
+                    <div className="student-info-copy">
+                      <span className="student-info-label">
+                        Masuk sebagai{isPreviewMode ? ' (pratinjau)' : ''}
+                      </span>
+                      <p className="student-info-value">{profile.phone || profile.email || profile.full_name}</p>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn-ghost student-logout-btn"
+                      onClick={() => (
+                        isPreviewMode
+                          ? setFeedback({ text: 'Mode pratinjau. Masuk dengan akun untuk keluar.', tone: 'info' })
+                          : onLogout?.()
+                      )}
+                      aria-label="Keluar"
+                      title="Keluar"
+                    >
+                      <LogOut size={16} aria-hidden="true" />
+                      <span>Keluar</span>
+                    </button>
+                  </div>
                 </Panel>
-              </form>
+              </>
             )}
         </div>
       </div>

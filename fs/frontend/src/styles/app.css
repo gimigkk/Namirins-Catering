@@ -766,7 +766,7 @@ html:has(.drawer[open]) { overflow: hidden; }
 }
 
 :is(.admin-ui, .student-ui) .app-main { min-width: 0; }
-:is(.admin-ui, .student-ui) h2 { letter-spacing: -.02em; }
+:is(.admin-ui, .student-ui) h2:not(.panel-title) { letter-spacing: -.02em; }
 :is(.admin-ui, .student-ui) .app-main :is(input, select, textarea) { font-variant-numeric: tabular-nums; }
 @media (min-width: 1024px) {
   :is(.admin-ui, .student-ui) .app-main {

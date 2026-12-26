@@ -124,7 +124,6 @@ test.describe('a student travelling in New York', () => {
 
 test.describe('profile and dietary notes', () => {
   const open = async (page) => { await page.goto('/order'); await page.getByRole('tab', { name: 'Profil & Alergi' }).click(); };
-  const save = (page) => page.getByRole('button', { name: 'Simpan Perubahan Profil' });
 
   test('allergies can be added, renamed, typed by hand and removed, and survive a reload', async ({ page, db, customer, signIn }) => {
     const { user } = await customer({ allergens: ['telur'], dietary_notes: 'Tidak pedas' });
@@ -142,8 +141,7 @@ test.describe('profile and dietary notes', () => {
     await page.getByRole('button', { name: 'Hapus udang' }).click();
     await page.getByRole('button', { name: 'Ya, hapus' }).click();
     await page.getByLabel('Catatan untuk dapur').fill('Nasi setengah porsi');
-    await save(page).click();
-    await expect(page.getByRole('status')).toHaveText('Profil dan catatan pantangan berhasil diperbarui.');
+    await expect(page.getByText('Tersimpan', { exact: true }).first()).toBeVisible();
     const { rows: [saved] } = await db.query('SELECT allergens, dietary_notes FROM users WHERE id = $1', [user.id]);
     expect(saved).toEqual({ allergens: ['susu', 'jamur'], dietary_notes: 'Nasi setengah porsi' });
     await open(page);
@@ -158,9 +156,9 @@ test.describe('profile and dietary notes', () => {
     await page.getByLabel('Klaster Pengantaran').click();
     await page.getByRole('option', { name: 'Lainnya (isi alamat lengkap)', exact: true }).click();
     await page.getByLabel('Alamat Lengkap').fill('Jl. Melati No. 7');
-    await save(page).click();
-    await expect(page.getByLabel('Nama Area / Tempat')).toBeFocused();
-    await expect(page.getByText('berhasil diperbarui')).toHaveCount(0);
+    await expect(page.getByText('Isi nama area', { exact: true })).toBeVisible();
+    await page.waitForTimeout(900);
+    await expect(page.getByText('Tersimpan', { exact: true })).toHaveCount(0);
     const { rows: [saved] } = await db.query('SELECT dorm_cluster, room_detail FROM users WHERE id = $1', [user.id]);
     expect(saved, 'meals would go to the old building with the new street').toEqual({ dorm_cluster: 'Asrama IPB', room_detail: 'C1-101' });
   });

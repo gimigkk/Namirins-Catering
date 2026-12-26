@@ -91,7 +91,7 @@ body {
   letter-spacing: -0.03em;
 }
 /* Admin operational UI: Fraunces reserved strictly for page h1 + signature hero totals; everything else uses crisp tight sans like Autumn/Miron/Highgrown. */
-:is(.admin-ui, .student-ui) :is(h2, h3) {
+:is(.admin-ui, .student-ui) :is(h2, h3):not(.panel-title) {
   font-family: var(--font-sans);
   letter-spacing: -0.02em;
 }

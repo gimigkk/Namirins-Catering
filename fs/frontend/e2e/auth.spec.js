@@ -42,6 +42,7 @@ test('a new student signs up with the WhatsApp code, stays signed in after reloa
 
   await page.reload();
   await expect(page.getByRole('heading', { name: `Halo, ${name}!` })).toBeVisible();
+  await page.getByRole('tab', { name: 'Profil & Alergi' }).click();
   await page.getByRole('button', { name: 'Keluar' }).click();
   await expect(page).toHaveURL('/');
   await page.goto('/order');

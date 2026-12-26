@@ -133,12 +133,14 @@ export function StudentSchedule({ deliveries, pending, skipCutoffs = DEFAULT_SKI
   function renderDay(date) {
     const items = days.get(date);
     return (
-      <Panel key={date} className="meal-day" header={(
-        <div className="meal-date">
-          <h3>{dateFormat.format(new Date(date + 'T00:00:00+07:00'))}</h3>
-          {date === today && <span>Hari ini</span>}
-        </div>
-      )}>
+      <Panel
+        key={date}
+        className="meal-day"
+        headingAs="h3"
+        title={dateFormat.format(new Date(date + 'T00:00:00+07:00'))}
+        meta={date === today ? 'Hari ini' : undefined}
+        metaTone={date === today ? 'ok' : 'default'}
+      >
         <ul>
           {items.sort((a, b) => Number(b.session === 'morning') - Number(a.session === 'morning')).map(item =>
             <MealRow key={item.id} item={item} pending={pending} skipCutoffs={skipCutoffs} onChange={onChange} />)}
