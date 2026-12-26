@@ -52,6 +52,10 @@ function createAeStub(key) {
       state.status = { status: 'STOPPED', me_phone: null };
       return state.status;
     },
+    'POST /internal/faq-preview': ({ faqs, question }) => {
+      const match = faqs.find(item => item.question === question);
+      return { reply: match?.answer ?? null, faq_title: match?.title ?? null, takeover: !match };
+    },
     'POST /internal/wa/send': (body) => {
       state.sent.push(body);
       return { wamid: `e2e-out-${state.sent.length}`, dry_run: false };

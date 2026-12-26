@@ -1,3 +1,4 @@
+import { activeFaqs } from '../services/faqs.js';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import express from 'express';
 import Joi from 'joi';
@@ -159,7 +160,7 @@ async function ownerHold(client, chatKey) {
 
 async function loadRuntime(client, at) {
   const { rows } = await client.query(
-    "SELECT key, value FROM app_config WHERE key IN ('bot_mode_override', 'bot_schedule', 'skip_cutoffs')",
+    "SELECT key, value FROM app_config WHERE key IN ('bot_mode_override', 'bot_schedule', 'skip_cutoffs', 'bot_faqs')",
   );
   const config = Object.fromEntries(rows.map((row) => [row.key, row.value]));
   const schedule = parseJson(config.bot_schedule, []);
@@ -182,6 +183,7 @@ async function loadRuntime(client, at) {
     bot_schedule: botSchedule,
     active_mode: resolveActiveMode(config.bot_mode_override, botSchedule, at),
     context_doc: {
+      faqs: activeFaqs(config.bot_faqs),
       today_menu,
       upcoming_menus,
       menu_catalog,
@@ -528,7 +530,18 @@ export function createInternalRouter({ db, config, sse } = {}) {
         ],
       );
 
-      if (!takeOver && typeof agentReplyText === 'string' && agentReplyText.length > 0) {
+      if (takeOver && mode === 'AGENTIC' && !degraded &&
+          agentReplyText === '[_Saya teruskan ke admin. Mohon ditunggu, ya._]') {
+        const turns = await loadTurns(client, chatKey);
+        const previous = turns.findLast(turn => turn.role !== 'user');
+        if (turns.at(-1)?.role === 'user' && previous?.role === 'bot') {
+          await client.query(
+            `INSERT INTO outbox_messages (chat_key, wa_chat_id, body, kind, record_as_bot_turn)
+             VALUES ($1, $2, $3, 'HANDOFF_NOTICE', TRUE)`,
+            [chatKey, waChatId, agentReplyText],
+          );
+        }
+      } else if (!takeOver && typeof agentReplyText === 'string' && agentReplyText.length > 0) {
         await client.query(
           `INSERT INTO outbox_messages (chat_key, wa_chat_id, body, kind, record_as_bot_turn)
            VALUES ($1, $2, $3, 'AGENT_BOT_REPLY', TRUE)`,

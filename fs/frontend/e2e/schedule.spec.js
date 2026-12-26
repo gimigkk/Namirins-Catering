@@ -112,11 +112,11 @@ test.describe('a student travelling in New York', () => {
     const date = serviceDay(3);
     const { user } = await customer({ meals: [[date, 'morning'], [serviceDay(5), 'morning']] });
     await signIn(user);
-    // 23:30 WIB is still 11:30 the same day in New York; half an hour later the kitchen closes.
-    await page.clock.setFixedTime(new Date(`${addDays(date, -1)}T23:30:00+07:00`));
+    // Morning cutoff is 21:00 WIB (H-1); still morning in New York (EST/EDT) when the kitchen closes.
+    await page.clock.setFixedTime(new Date(`${addDays(date, -1)}T20:30:00+07:00`));
     await page.goto('/order');
     await expect(meal(page, date, 'Makan Pagi').getByRole('button', { name: 'Skip Sesi' })).toBeEnabled();
-    await page.clock.setFixedTime(new Date(`${date}T00:00:00+07:00`));
+    await page.clock.setFixedTime(new Date(`${addDays(date, -1)}T21:00:00+07:00`));
     await page.reload();
     await expect(meal(page, date, 'Makan Pagi').getByRole('button', { name: 'Skip Sesi' })).toBeDisabled();
   });

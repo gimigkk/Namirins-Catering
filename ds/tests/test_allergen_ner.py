@@ -98,6 +98,8 @@ def test_allergy_told_in_everyday_words_reaches_the_admin(text, notes, labels):
 
 
 @pytest.mark.parametrize("text", [
+    "Kalau saya alergi telur bisa ganti lauk?", "Kalau alergi telur bisa ganti, aku alergi susu?",
+    "Kalau alergi berat bisa ganti?", "Aku alergi telur, bisa diganti?",
     "Saya alergi udang, apa lagi kepiting", "Saya alergi kacang, bisa sampai sesak napas", "Saya alergi udang, menu seafood jangan",
     "saya alergi, bisa mati kalau makan udang", "jangan kasih udang, boleh kepiting", "Saya alergi kacang, bisa sampai sesak napas, aman gak?",
     "Saya alergi udang, saya pernah masuk rumah sakit", "Alergi telur, aman gak?", "sy alergi udang, aman kak?", "alergi udang kak, menu besok apa?",
@@ -130,6 +132,8 @@ def test_not_only_and_not_x_but_y_are_understood(text, allergens):
 
 
 @pytest.mark.parametrize("text", [
+    "Kalau alergi telur bisa diganti lauk lain ga?", "kak, kalo alergi ikan boleh tukar lauk",
+    "Ada lauk pengganti? Misal alergi atau tidak doyan gitu?",
     "Ada menu tanpa udang?", "Apakah saya alergi telur, udang?", "Ada alergi telur?", "Ada alergi apa aja di menu ini?", "Menu hari ini ada kacang",
     "Boleh skip besok?", "Besok skip ya", "Saya makan siang dulu", "🙏", "", "   ", "???", "...",
 ])

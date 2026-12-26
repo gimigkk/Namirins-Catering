@@ -67,7 +67,8 @@ Every route also returns `400` for malformed JSON, `413` above 32 KiB (3 MiB for
 | `PATCH /api/v1/admin/customers/:id` | 200 | 400 | 404, 409 |
 | `GET /api/v1/admin/audit-logs` | 200 | | |
 | `GET /api/v1/admin/config` | 200 | | |
-| `PUT /api/v1/admin/config` | 200 | 400 | |
+| `PUT /api/v1/admin/config` | 200 | 400 | 409 `CONFLICT` stale `bot_faqs` revision |
+| `POST /api/v1/admin/config/faq-preview` | 200 | 400 | 503 AE unavailable |
 | `GET /api/v1/admin/menus` | 200 | | |
 | `POST /api/v1/admin/menus` | 201 | 400 | |
 | `PATCH /api/v1/admin/menus/:id` | 200 | 400 | 400 `INVALID_ID`, 404 `MENU_NOT_FOUND` |

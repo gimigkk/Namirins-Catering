@@ -203,3 +203,37 @@ test('no backend source file contains a statement that deletes chat messages', a
     assert.doesNotMatch(source, /(DELETE\s+FROM|TRUNCATE(\s+TABLE)?)\s+(ONLY\s+)?(public\.)?"?chat_messages/i, `${file} deletes conversation history`);
   }
 });
+
+test('only a delivered bot turn authorizes one fixed notice on takeover', async () => {
+  const notice = '[_Saya teruskan ke admin. Mohon ditunggu, ya._]';
+  for (const [prior, text, expected] of [
+    [false, notice, 0], [true, 'free text', 0], [true, notice, 1],
+  ]) {
+    const chat = newChat();
+    if (prior) {
+      await db.query(
+        `INSERT INTO chat_messages (chat_key, wa_chat_id, wamid, sender_role, body, sent_at)
+         VALUES ($1, $2, $3, 'bot', 'Menu hari ini', NOW() - INTERVAL '2 minutes')`,
+        [chat.chat_key, chat.wa_chat_id, randomUUID()],
+      );
+    }
+    const turn = (await say(chat)).turn_id;
+    const payload = { mode: 'AGENTIC', model_name: 'test', latency_ms: 1,
+      decision: { action: 'ESCALATE_OWNER' }, agent_reply_text: text };
+    await ingest(chat, turn, payload);
+    const replay = await internal('POST', '/hitl/ingest', { ...chat, last_turn_id: turn, ...payload });
+    assert.equal(replay.json.ignored_stale, true);
+    const { rows } = await db.query('SELECT kind, body FROM outbox_messages WHERE chat_key = $1', [chat.chat_key]);
+    assert.deepEqual(rows, expected ? [{ kind: 'HANDOFF_NOTICE', body: notice }] : []);
+  }
+});
+
+test('live chat and recovery use only current enabled FAQs', async (t) => {
+  t.after(() => db.query("DELETE FROM app_config WHERE key = 'bot_faqs'"));
+  const chat = newChat();
+  const entry = { title: 'Info', question: 'Kapan?', answer: 'Besok', enabled: true };
+  await setConfig('bot_faqs', { revision: 1, items: [entry, { title: 'Off', question: 'Apa?', answer: 'X', enabled: false }] });
+  assert.deepEqual((await say(chat)).context_doc.faqs, [entry]);
+  await setConfig('bot_faqs', { revision: 2, items: [] });
+  assert.deepEqual((await pending(chat))[0].context_doc.faqs, []);
+});

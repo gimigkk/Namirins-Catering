@@ -1,7 +1,7 @@
 // Every main screen on phone, tablet and desktop: readable, reachable by keyboard, and usable with a screen reader.
 import AxeBuilder from '@axe-core/playwright';
 import { randomUUID } from 'node:crypto';
-import { expect, makeSubscription, noHorizontalOverflow, serviceDay, test } from './fixtures.js';
+import { expect, makeSubscription, noHorizontalOverflow, selectManifestDate, serviceDay, test } from './fixtures.js';
 
 const tab = (page, name) => page.getByRole('navigation').getByRole('button', { name }).filter({ visible: true });
 const dialog = (page) => page.getByRole('dialog');
@@ -65,9 +65,9 @@ test('admins: home, queue, review, cooking list, customers, analytics and settin
   await check(page, 'the review page');
   await page.goto('/admin');
   await tab(page, 'Daftar Masak').click();
-  await page.getByLabel('Pilih tanggal daftar masak').fill(date);
+  await selectManifestDate(page, date);
   await page.getByRole('tab', { name: 'Pagi' }).click(); // after noon the page opens on Sore
-  await expect(page.getByRole('region', { name: 'Ringkasan sesi Pagi' })).toContainText('porsi');
+  await expect(page.getByRole('region', { name: 'Daftar pengantaran' })).toContainText('porsi');
   await check(page, 'the cooking list');
   await tab(page, 'Pelanggan').click();
   await expect(page.getByText(user.full_name).first()).toBeVisible();

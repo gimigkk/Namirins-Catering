@@ -119,6 +119,7 @@ export const api = {
 
   // Admin WA & Config
   getConfig: () => apiClient.get('/admin/config'),
+  previewFaq: (payload) => apiClient.post('/admin/config/faq-preview', payload, { timeout: 40000 }),
   updateConfig: (payload) => apiClient.put('/admin/config', payload),
   requestWaPairCode: (phoneNumber) =>
     apiClient.post('/admin/wa/pair-code', { phone_number: normalizePhone(phoneNumber) }),

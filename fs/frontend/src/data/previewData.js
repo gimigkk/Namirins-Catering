@@ -47,6 +47,33 @@ export const INITIAL_MENU_ITEMS = MOCK_MODE ? mockAdminData.menu_items : [];
 export const INITIAL_MENU_SCHEDULE = MOCK_MODE ? mockAdminData.menu_schedule : [];
 
 export const INITIAL_CONFIG = {
+  bot_faqs: MOCK_MODE ? { revision: 0, items: [
+    {
+      title: 'Penggantian lauk', enabled: true,
+      question: 'Apakah ada lauk pengganti untuk alergi atau kalau kurang suka? Kapan konfirmasinya?',
+      answer: 'Untuk katering harian, pilihan lauk pengganti mengikuti menu hari itu, baik karena alergi maupun kurang suka. Bisa konfirmasi H-1 (sehari sebelumnya).',
+    },
+    {
+      title: 'Jam pengiriman', enabled: true,
+      question: 'Jam berapa pengiriman makan pagi dan sore?',
+      answer: 'Pengiriman makan pagi pukul 06.00-07.00 WIB, dan makan sore pukul 17.00-18.00 WIB.',
+    },
+    {
+      title: 'Pengambilan di asrama', enabled: true,
+      question: 'Apakah bisa antar ke asrama IPB dan di mana ambilnya?',
+      answer: 'Bisa, kami sudah memiliki loker pengantaran di asrama IPB.',
+    },
+    {
+      title: 'Ongkir luar asrama', enabled: true,
+      question: 'Apakah pengantaran ke kos atau luar IPB dikenakan ongkir?',
+      answer: 'Ya, lokasi di luar asrama IPB dikenakan ongkir sesuai jarak dan jumlah pesanan. Hubungi admin untuk cek tarif.',
+    },
+    {
+      title: 'Perubahan menu mingguan', enabled: true,
+      question: 'Apakah menu makanan berubah setiap hari?',
+      answer: 'Menu berbeda setiap hari dan diinformasikan setiap minggu.',
+    },
+  ] } : null,
   bot_mode_override: 'PASSIVE',
   bot_schedule: MOCK_MODE ? mockAdminData.schedule : [],
   skip_cutoffs: { ...DEFAULT_SKIP_CUTOFFS },

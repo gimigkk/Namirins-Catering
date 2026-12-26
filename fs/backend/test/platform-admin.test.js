@@ -161,3 +161,43 @@ test('visitors see only packages on sale, cheapest first', async (t) => {
   const { packages } = (await call('GET', '/api/v1/packages')).json;
   assert.deepEqual(packages.map(({ name }) => name), ['Cheap', 'Dear']);
 });
+
+test('FAQ edits are admin-only, atomic across tabs and stay empty after deleting the last item', async (t) => {
+  const { act, actAsStudent } = await setup(t);
+  const read = async () => (await act('GET', '/config')).json.bot_faqs;
+  const initial = await read();
+  assert.equal(initial.revision, 0);
+  const [entry] = initial.items;
+  const save = (revision, items) => act('PUT', '/config', { bot_faqs: { revision, items } });
+  assert.equal((await actAsStudent('PUT', '/config', { bot_faqs: initial })).status, 403);
+  for (const items of [[entry, entry], [{ ...entry, answer: '   ' }], [{ ...entry, enabled: 'true' }],
+    [{ ...entry, question: '<script>' }], [{ ...entry, answer: 'x'.repeat(401) }], [null], Array(11).fill(entry)]) {
+    assert.equal((await save(0, items)).status, 400);
+  }
+  assert.equal((await act('PUT', '/config', { bot_faqs: initial, bot_schedule: [] })).status, 400);
+  for (const revision of [0, 1]) {
+    const results = await Promise.all([save(revision, [entry]), save(revision, [{ ...entry, enabled: false }])]);
+    assert.deepEqual(results.map(r => r.status).sort(), [200, 409]);
+    assert.equal((await read()).revision, revision + 1);
+  }
+  assert.equal((await save(2, [])).status, 200);
+  assert.deepEqual(await read(), { revision: 3, items: [] });
+});
+
+test('FAQ preview sends only active drafts to AE without saving or delivering a message', async (t) => {
+  let down = false;
+  const result = { reply: 'Tiap Senin.', faq_title: 'Menu', takeover: false };
+  const { act, actAsStudent, db, ae, config } = await setup(t, { reply: () => down ? { httpStatus: 503 } : result });
+  const path = '/config/faq-preview';
+  const draft = { title: 'Menu', question: 'Kapan menu dibagikan?', answer: 'Tiap Senin.', enabled: true };
+  const body = { question: 'Jadwal menu?', faqs: [draft, { ...draft, title: 'Lain', question: 'Lain?', enabled: false }] };
+  assert.equal((await actAsStudent('POST', path, body)).status, 403);
+  assert.equal((await act('POST', path, { ...body, question: '' })).status, 400);
+  assert.deepEqual((await act('POST', path, body)).json, result);
+  assert.deepEqual(ae.requests, [{ method: 'POST', path: '/internal/faq-preview', key: config.internalApiKey,
+    body: { question: body.question, faqs: [draft] } }]);
+  down = true;
+  assert.equal((await act('POST', path, body)).status, 503);
+  assert.equal((await act('GET', '/config')).json.bot_faqs.revision, 0);
+  assert.equal((await db.query('SELECT id FROM outbox_messages')).rowCount, 0);
+});

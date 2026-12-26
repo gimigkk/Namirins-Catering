@@ -5,6 +5,7 @@ import { SegmentedControl } from '../../../components/SegmentedControl.jsx';
 import { nowWibDayKey, nowWibMinutes } from '../../../lib/wib.js';
 import { BOT_MODES, buildWeeklySegments, formatHour } from './scheduleUtils.js';
 import { WeeklySchedulePanel } from './WeeklySchedulePanel.jsx';
+import { FaqPanel } from './FaqPanel.jsx';
 import { CutoffPanel } from './CutoffPanel.jsx';
 import { WhatsAppPanel } from './WhatsAppPanel.jsx';
 import { PaymentRecipientPanel } from './PaymentRecipientPanel.jsx';
@@ -277,7 +278,7 @@ export function AgenticSettingsPage({
           </div>
         </div>
 
-        {/* RIGHT STICKY RAIL: Connection (WhatsApp Dapur) then Alerts (Notifikasi Bayar) */}
+        {/* RIGHT RAIL: Connection (WhatsApp Dapur), Alerts (Notifikasi Bayar), FAQ & Kebijakan Bot */}
         <aside className="settings-rail settings-enter">
           <div className="settings-slot-wa">
             <WhatsAppPanel
@@ -322,6 +323,10 @@ export function AgenticSettingsPage({
               onSave={onUpdateConfig}
               botPhone={config.wa_status?.me_phone}
             />
+          </div>
+
+          <div className="settings-slot-faq">
+            <FaqPanel config={config.bot_faqs} onSave={onUpdateConfig} demo={isPreviewMode} />
           </div>
         </aside>
       </div>

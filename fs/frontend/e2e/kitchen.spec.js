@@ -1,4 +1,4 @@
-import { addDays, expect, noHorizontalOverflow, serviceDay, test } from './fixtures.js';
+import { addDays, expect, noHorizontalOverflow, selectManifestDate, serviceDay, test } from './fixtures.js';
 import { todayWib } from '../../backend/src/services/wib.js';
 
 // Finalizing touches every customer of a session, so each run of a test gets a far-away date of its own.
@@ -13,7 +13,7 @@ async function openManifest(page, date, session = 'Pagi') {
   await page.goto('/admin');
   await tab(page, 'Daftar Masak').click();
   await page.getByRole('tab', { name: session }).click();
-  await page.getByLabel('Pilih tanggal daftar masak').fill(date);
+  await selectManifestDate(page, date);
 }
 
 test('the home page counts today\'s meals exactly as the database has them', async ({ page, db, customer, admin }) => {
@@ -37,7 +37,7 @@ test('the cooking list shows allergies, and finishing the session marks exactly 
   const allergic = await customer({ allergens: ['udang'], dietary_notes: 'Tanpa bawang', meals: [[date, 'morning'], [date, 'afternoon']] });
   const only = await customer({ dorm_cluster: 'Kost', meals: [[date, 'morning']] });
   await openManifest(page, date);
-  await expect(page.getByRole('region', { name: 'Ringkasan sesi Pagi' })).toContainText('2 porsi');
+  await expect(page.getByRole('region', { name: 'Daftar pengantaran' })).toContainText('2 porsi');
   await expect(page.getByRole('region', { name: 'Perhatian alergi dan pantangan' })).toContainText('Alergi: udang, Tanpa bawang');
   await noHorizontalOverflow(page);
   await page.getByRole('button', { name: 'Selesaikan' }).click();
@@ -48,7 +48,7 @@ test('the cooking list shows allergies, and finishing the session marks exactly 
   expect((await allergic.current()).map((d) => d.status)).toEqual(['DELIVERED', 'SCHEDULED']);
   expect((await only.current()).map((d) => d.status)).toEqual(['DELIVERED']);
   await page.getByRole('tab', { name: 'Sore' }).click();
-  await expect(page.getByRole('region', { name: 'Ringkasan sesi Sore' })).toContainText('1 porsi');
+  await expect(page.getByRole('region', { name: 'Daftar pengantaran' })).toContainText('1 porsi');
 });
 
 test('when finishing a session fails, the dialog says why and stays open', async ({ page, admin, customer, health }) => {
@@ -86,10 +86,10 @@ test('a day that cannot be loaded is reported, not shown as a day without cookin
   await page.goto('/admin');
   await tab(page, 'Daftar Masak').click();
   await page.getByRole('tab', { name: 'Pagi' }).click();
-  await expect(page.getByLabel('Pilih tanggal daftar masak')).toHaveValue(todayWib());
+  await expect(page.getByRole('button', { name: /^Pilih tanggal, / })).toHaveAttribute('data-value', todayWib());
   const broken = `**/api/v1/admin/manifest?date=${date}`;
   await page.route(broken, (route) => route.fulfill({ status: 500, json: { error: { code: 'INTERNAL_ERROR', message: 'x', details: {} } } }));
-  await page.getByLabel('Pilih tanggal daftar masak').fill(date);
+  await selectManifestDate(page, date);
   await expect(page.getByRole('alert')).toContainText('Daftar masak gagal dimuat');
   await expect(page.getByText('Belum ada porsi sesi Pagi')).toHaveCount(0);
   await page.unroute(broken);
@@ -105,8 +105,8 @@ test('browsing days quickly ends on the last chosen day even when an earlier ans
   let release;
   const held = new Promise((done) => { release = done; });
   await page.route(`**/api/v1/admin/manifest?date=${slow}`, async (route) => { await held; await route.continue(); });
-  await page.getByLabel('Pilih tanggal daftar masak').fill(slow);
-  await page.getByLabel('Pilih tanggal daftar masak').fill(wanted);
+  await selectManifestDate(page, slow);
+  await selectManifestDate(page, wanted);
   await expect(page.getByRole('button', { name: late.user.full_name })).toBeVisible();
   const lateAnswer = page.waitForResponse(`**/api/v1/admin/manifest?date=${slow}`);
   release();

@@ -1,3 +1,4 @@
+import { DEFAULT_FAQS } from '../src/services/faqs.js';
 import assert from 'node:assert/strict';
 import express from 'express';
 import test from 'node:test';
@@ -88,7 +89,7 @@ function createFakeDb() {
       return empty;
     }
     if (text.startsWith('SELECT key, value FROM app_config WHERE key IN')) {
-      const rows = ['bot_mode_override', 'bot_schedule', 'skip_cutoffs']
+      const rows = ['bot_mode_override', 'bot_schedule', 'skip_cutoffs', 'bot_faqs']
         .filter((key) => state.config.has(key))
         .map((key) => ({ key, value: state.config.get(key) }));
       return { rows, rowCount: rows.length };
@@ -448,6 +449,7 @@ test('chat turns persist one message and dedupe by wamid with dossier and contex
     upcoming_deliveries: [{ date: '2026-11-29', session: 'morning', status: 'SCHEDULED' }],
   });
   assert.deepEqual(firstBody.context_doc, {
+    faqs: DEFAULT_FAQS.items,
     today_menu: { morning: 'Ayam Bakar + Sayur Asem', afternoon: 'Telur Balado + Capcay' },
     upcoming_menus: [
       { date: '2026-11-28', morning: 'Ayam Bakar + Sayur Asem', afternoon: 'Telur Balado + Capcay' },

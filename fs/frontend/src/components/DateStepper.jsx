@@ -78,7 +78,8 @@ export function DateStepper({
           <button
             type="button"
             className="date-stepper-trigger"
-            aria-label={mode === 'week' ? `Pilih minggu (${label})` : `Pilih tanggal (${label})`}
+            data-value={value}
+            aria-label={mode === 'week' ? `Pilih minggu, ${label}` : `Pilih tanggal, ${label}`}
           >
             {mobileLabel ? (
               <>
@@ -115,7 +116,12 @@ export function DateStepper({
             </button>
           </div>
 
-          <div className="date-cal-grid" role="grid" aria-label="Kalender">
+          <div
+            className="date-cal-grid"
+            role="grid"
+            aria-label="Kalender"
+            data-month={`${viewMonth.year}-${String(viewMonth.month + 1).padStart(2, '0')}`}
+          >
             {DOW_LABELS.map((dow) => (
               <span key={dow} className="date-cal-dow">{dow}</span>
             ))}
@@ -129,6 +135,7 @@ export function DateStepper({
                   key={cell.iso}
                   type="button"
                   className="date-cal-day"
+                  data-date={cell.iso}
                   data-outside={cell.outside ? 'true' : undefined}
                   data-today={cell.iso === todayIso ? 'true' : undefined}
                   data-selected={isSelected || undefined}

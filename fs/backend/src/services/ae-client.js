@@ -49,6 +49,7 @@ export function createAeClient({ baseUrl, internalApiKey, timeoutMs = DEFAULT_TI
   }
 
   return {
+    previewFaq: (body) => request('/internal/faq-preview', { method: 'POST', body, limit: 35000 }),
     sendWaMessage: ({ chatId, text, sendSeen = true }) =>
       request('/internal/wa/send', {
         method: 'POST',

@@ -5,6 +5,7 @@ import { computeStatsFromDeliveries } from '../lib/manifestStats.js';
 import { PREVIEW_TODAY_ISO, formatWibDateTime, todayWibIso } from '../lib/wib.js';
 
 function cleanConfigPayload(cfg) {
+  if (cfg.bot_faqs) return { bot_faqs: cfg.bot_faqs };
   const payload = {};
   if (typeof cfg.payment_notification_phone === 'string') {
     payload.payment_notification_phone = cfg.payment_notification_phone;
@@ -188,7 +189,8 @@ export function useAdminActions({
     const prevConfig = config;
     const nextConfig = { ...config, ...partialPatch };
     const recipientChange = 'payment_notification_phone' in partialPatch;
-    if (isPreviewMode || !recipientChange) setConfig(nextConfig);
+    const faqChange = Boolean(partialPatch.bot_faqs);
+    if (isPreviewMode || (!recipientChange && !faqChange)) setConfig(nextConfig);
     if (!isPreviewMode) {
       try {
         const res = await api.updateConfig(cleanConfigPayload(partialPatch));
@@ -197,7 +199,7 @@ export function useAdminActions({
         }
         if (res.data) setConfig((prev) => ({ ...prev, ...res.data }));
       } catch (err) {
-        if (!recipientChange) setConfig(prevConfig);
+        if (!recipientChange && !faqChange) setConfig(prevConfig);
         const msg = extractApiError(err, 'Gagal menyimpan konfigurasi.');
         showToast(msg, 'error');
         throw new Error(msg);

@@ -1,3 +1,4 @@
+import { DEFAULT_FAQS, faqItems, previewSchema, activeFaqs } from '../services/faqs.js';
 import express from 'express';
 import Joi from 'joi';
 import { normalizePhone } from '../services/phone.js';
@@ -5,11 +6,12 @@ import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { DEFAULT_SKIP_CUTOFFS, TIME_PATTERN, isValidSkipCutoffs } from '../services/skip-cutoffs.js';
 
-const CONFIG_KEYS = ['bot_mode_override', 'bot_schedule', 'skip_cutoffs', 'payment_notification_phone', 'wa_status'];
+const CONFIG_KEYS = ['bot_faqs', 'bot_mode_override', 'bot_schedule', 'skip_cutoffs', 'payment_notification_phone', 'wa_status'];
 const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 
 function defaultConfig() {
   return {
+    bot_faqs: DEFAULT_FAQS,
     bot_mode_override: 'PASSIVE',
     bot_schedule: [],
     skip_cutoffs: { ...DEFAULT_SKIP_CUTOFFS },
@@ -19,6 +21,10 @@ function defaultConfig() {
 }
 
 const configSchema = Joi.object({
+  bot_faqs: Joi.object({
+    revision: Joi.number().strict().integer().min(0).max(2147483646).required(),
+    items: faqItems,
+  }),
   payment_notification_phone: Joi.string().trim().max(32).allow('').custom((value, helpers) => {
     const phone = normalizePhone(value);
     return /^\+?[0-9][0-9 -]*$/.test(value) && !value.startsWith('+0') && /^628\d{7,12}$/.test(phone)
@@ -45,7 +51,8 @@ const configSchema = Joi.object({
     me_phone: Joi.string().max(32).allow(null).empty('').default(null),
     detail: Joi.any().default(null),
   }),
-}).unknown(false).required();
+}).unknown(false).custom((value, helpers) =>
+  value.bot_faqs && Object.keys(value).length !== 1 ? helpers.error('any.invalid') : value).required();
 
 async function readConfig(db) {
   const config = defaultConfig();
@@ -56,12 +63,21 @@ async function readConfig(db) {
   return config;
 }
 
-export function createAdminConfigRouter({ db, guards, sse }) {
+export function createAdminConfigRouter({ db, guards, sse, ae }) {
   const router = express.Router();
   router.use(guards.requireAuth, guards.requireAdmin);
 
   router.get('/config', async (_req, res) => {
     res.json(await readConfig(db));
+  });
+
+  router.post('/config/faq-preview', async (req, res) => {
+    const { value, error } = previewSchema.validate(req.body);
+    if (error) return res.status(400).json({ error: {
+      code: 'VALIDATION_ERROR', message: 'Periksa pertanyaan dan isi FAQ.', details: {},
+    } });
+    const result = await ae.previewFaq({ question: value.question, faqs: activeFaqs({ items: value.faqs }) });
+    return res.json(result);
   });
 
   router.put('/config', async (req, res) => {
@@ -79,6 +95,21 @@ export function createAdminConfigRouter({ db, guards, sse }) {
           },
         },
       });
+    }
+
+    if (updates.bot_faqs) {
+      const { revision, items } = updates.bot_faqs;
+      const next = JSON.stringify({ revision: revision + 1, items });
+      // One atomic compare-and-swap, including simultaneous first saves.
+      const result = revision === 0
+        ? await db.query(`INSERT INTO app_config (key, value) VALUES ('bot_faqs', $1::jsonb)
+            ON CONFLICT (key) DO NOTHING`, [next])
+        : await db.query(`UPDATE app_config SET value = $1::jsonb, updated_at = NOW()
+            WHERE key = 'bot_faqs' AND value->>'revision' = $2`, [next, String(revision)]);
+      if (!result.rowCount) return res.status(409).json({ error: {
+        code: 'CONFLICT', message: 'FAQ telah berubah. Muat ulang untuk melihat versi terbaru.', details: {},
+      } });
+      return res.json(await readConfig(db));
     }
 
     const current = await readConfig(db);

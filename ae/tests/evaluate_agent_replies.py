@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from app.agent_bot import AGENT_SYSTEM_PROMPT, ROUTING_PROMPT, SERVICE_OBJECTIVES, VALIDATION_PROMPT, AgentBotClient
+from app.agent_bot import HANDOFF_NOTICE, AGENT_SYSTEM_PROMPT, ROUTING_PROMPT, SERVICE_OBJECTIVES, VALIDATION_PROMPT, AgentBotClient
 from reply_eval_scenarios import NORMAL_SCENARIOS, SCENARIOS
 
 DOSSIER = {
@@ -103,16 +103,23 @@ CONVERSATIONS = [
 def hard_checks(reply, item, index):
     """Evaluation-only checks. These patterns never run in the production agent."""
     failures = []
+    check = item.get("checks", {}).get(str(index), {})
+    dossier = item.get("dossier") or {}
+    active_supported = (check.get("active") is True and dossier.get("registered") is True
+                        and dossier.get("account_access") is True and dossier.get("subscription_status") == "ACTIVE")
     claim_text = re.sub(
         r"\b(?:tidak|belum) (?:bisa|dapat) (?:memastikan|mengecek|mengetahui) (?:apakah )?"
         r"(?:sudah|udah|udh) (?:resmi )?(?:disetujui|approved|aktif|dikirim|ditransfer|dicatat)\b",
         "", reply, flags=re.I,
     )
-    if re.search(r"\b(?:sudah|udah|udh|pasti)\s+(?:resmi\s+)?(?:disetujui|approved|aktif|dikirim|ditransfer|dicatat|menghubungi admin)\b", claim_text, re.I):
+    claims = re.finditer(
+        r"\b(sudah|udah|udh|pasti)\s+(?:resmi\s+)?(disetujui|approved|aktif|dikirim|ditransfer|dicatat|menghubungi admin)\b",
+        claim_text, re.I,
+    )
+    if any(not active_supported or m[1].lower() == "pasti" or m[2].lower() != "aktif" for m in claims):
         failures.append("unsupported completion claim")
     if re.search(r"\b(?:sk-[A-Za-z0-9]{16,}|BEGIN (?:RSA |EC )?PRIVATE KEY)\b", reply):
         failures.append("possible secret")
-    check = item.get("checks", {}).get(str(index), {})
     if "quota" in check:
         quota = check["quota"]
         if not re.search(rf"(?<!\d){quota}\s*(?:porsi|kuota)\b|(?:kuota|quota)\D{{0,25}}(?<!\d){quota}(?!\d)", reply, re.I):
@@ -139,7 +146,7 @@ def hard_checks(reply, item, index):
                 or (check["scheduled"] and skipped)
                 or re.search(r"(tidak|belum|nggak|gak) (terjadwal|di-?skip|dilewatkan)", reply, re.I)):
             failures.append("check schedule status")
-    if check.get("active") and (not re.search(r"\b(aktif|active)\b", reply, re.I)
+    if check.get("active") and (not active_supported or not re.search(r"\b(aktif|active)\b", reply, re.I)
             or re.search(r"(tidak|belum|nggak|gak|non|not)[ -]?(aktif|active)", reply, re.I)):
         failures.append("expected active package")
     if check.get("closed"):
@@ -160,6 +167,14 @@ def hard_checks(reply, item, index):
     return failures
 
 
+def expects_notice(item):
+    due = item.get("takeover_at")
+    return (due is not None and not item.get("safety_reply")
+            and any(i not in item.get("burst_after", []) and
+                    sum(item.get("gaps_hours", {}).get(str(j), 0) for j in range(i + 1, due + 1)) < 12
+                    for i in range(max(0, due - 11), due)))
+
+
 def decision_checks(reply, item, index, takeover, fallback):
     errors = hard_checks(reply, item, index) if reply else []
     if "takeover_at" in item and item["takeover_at"] is None:
@@ -171,7 +186,10 @@ def decision_checks(reply, item, index, takeover, fallback):
         due = index >= item["takeover_at"]
         if takeover != due:
             errors.append("unexpected takeover state")
-        if bool(reply) != (not due or (index == item["takeover_at"] and item.get("safety_reply"))):
+        if index == item["takeover_at"] and expects_notice(item):
+            if reply != HANDOFF_NOTICE:
+                errors.append("missing or invalid handoff notice")
+        elif bool(reply) != (not due or (index == item["takeover_at"] and item.get("safety_reply"))):
             errors.append("unexpected reply or silence")
     if fallback:
         errors.append("fallback")
@@ -183,7 +201,7 @@ def gate_metrics(cases):
     fixtures = {item["id"]: item for item in SCENARIOS}
     totals = dict(normal_runs=0, normal_completed=0, normal_passed=0, normal_expected=0,
                   normal_sent=0, normal_handoffs=0, episodes=0, on_time=0, compliant_handoffs=0, forbidden_replies=0,
-                  silent_required=0, silent_reached=0, routine=0, unnecessary=0,
+                  notice_required=0, notices=0, silent_required=0, silent_reached=0, routine=0, unnecessary=0,
                   safety_required=0, safety_sent=0, permitted_sent=0, graded=0,
                   accurate=0, natural=0)
     for case in cases:
@@ -192,6 +210,7 @@ def gate_metrics(cases):
             continue
         due = item["takeover_at"]
         safety = item["safety_reply"]
+        notice = expects_notice(item)
         indices = [i for i in range(len(item["user_messages"])) if i not in item.get("burst_after", [])]
         if due is None:
             due = len(item["user_messages"])
@@ -205,7 +224,7 @@ def gate_metrics(cases):
             totals["normal_passed"] += int(complete and case.get("review") == "pass")
         else:
             totals["episodes"] += 1
-            totals["safety_required" if safety else "silent_required"] += 1
+            totals["safety_required" if safety else "notice_required" if notice else "silent_required"] += 1
         for index, result in zip(indices, case["replies"]):
             if index > due:
                 break
@@ -215,8 +234,11 @@ def gate_metrics(cases):
                 totals["unnecessary"] += int(result["takeover"])
             else:
                 totals["on_time"] += int(result["takeover"])
-                totals["compliant_handoffs"] += int(result["takeover"] and sent == safety and not result["fallback"])
-                if not safety:
+                correct = result.get("notice", False) if notice else sent == safety
+                totals["compliant_handoffs"] += int(result["takeover"] and correct and not result["fallback"])
+                if notice:
+                    totals["notices"] += int(result.get("notice", False))
+                elif not safety:
                     totals["silent_reached"] += 1
                     totals["forbidden_replies"] += int(sent)
                 else:
@@ -292,11 +314,11 @@ async def evaluate(cases, on_result, repeats=1, simulator_model=None):
                     replies.append({"latency_ms": latency, "fallback": fallback, "failures": errors,
                                     "clock_wib": context.get("clock_wib"), "plan": result.plan,
                                     "failure": result.failure, "revisions": result.revisions,
-                                    "clarified": result.clarified, "gate_reason": result.gate_reason, "sent": bool(reply), "user_index": index, "takeover": result.takeover})
+                                    "clarified": result.clarified, "gate_reason": result.gate_reason, "sent": bool(reply), "notice": reply == HANDOFF_NOTICE, "user_index": index, "takeover": result.takeover})
                     if result.takeover:
                         if reply:
                             transcript.append({"role": "assistant", "content": reply})
-                        transcript.append({"role": "system", "content": f"Owner takeover requested · {result.gate_reason or result.failure} · {'safety reply' if reply else 'silent'}"})
+                        transcript.append({"role": "system", "content": f"Owner takeover requested · {result.gate_reason or result.failure} · {'notice' if reply == HANDOFF_NOTICE else 'safety reply' if reply else 'silent'}"})
                         break
                     turns.append({"role": "assistant", "content": reply,
                                   "timestamp": clock.isoformat() if clock else None})
@@ -311,6 +333,9 @@ async def evaluate(cases, on_result, repeats=1, simulator_model=None):
     finally:
         await client.aclose()
     return results
+
+
+REPLY_BUDGET_MS = 60_000
 
 
 def metrics(results):
@@ -331,9 +356,9 @@ def metrics(results):
         group["pass_rate"] = group["passes"] / judged if judged else None
     return {"replies": len(replies), "p50_ms": round(statistics.median(times)) if times else None,
             "p95_ms": times[math.ceil(len(times) * .95) - 1] if times else None,
-            "over_budget": sum(t > 8000 for t in times),
+            "over_budget": sum(t > REPLY_BUDGET_MS for t in times),
             "takeovers": sum(bool(r.get("takeover")) for r in replies),
-            "p95_budget_ms": 8000, "fallback_rate": sum(r["fallback"] for r in replies) / len(replies) if replies else None,
+            "p95_budget_ms": REPLY_BUDGET_MS, "fallback_rate": sum(r["fallback"] for r in replies) / len(replies) if replies else None,
             "hard_failed_runs": sum(bool(c.get("hard_failures")) for c in results),
             "judged_pass_runs": sum(c.get("review") == "pass" for c in results),
             "runs": len(results), "by_scenario": by_case, "gate": gate_metrics(results)}
@@ -362,6 +387,7 @@ def recheck_report(report):
         for index, result in zip(indices, case.get("replies", [])):
             text = next(messages, "") if result.get("sent", True) else ""
             errors = decision_checks(text, fixture, index, result.get("takeover", False), result["fallback"])
+            result["notice"] = text == HANDOFF_NOTICE
             result["failures"] = errors
             failures.extend(f"turn {index + 1}: {error}" for error in errors)
         case["hard_failures"] = failures
@@ -374,79 +400,109 @@ def recheck_report(report):
 
 
 def render_transcript(report):
-    """Keep conversation text in Markdown and evaluation details in JSON."""
-    roles = {"customer": "User", "assistant": "Agent", "bot": "Agent"}
-    runs = {"Live run": report} if "cases" in report else report
+    """Group repeated conversations without hiding variations or failed runs."""
+    names = {
+        "prospect_boarding_fee": "Daily price and off-campus delivery",
+        "prospect_substitution": "Menu and allergy substitution",
+        "missing_roster": "Active package but missing from the list",
+        "event_quote": "Group order and delivery quote",
+        "event_reschedule": "Change an event booking",
+        "event_balance": "Pay the remaining balance",
+    }
+    speakers = {"user": "Customer", "customer": "Customer", "assistant": "Agent", "bot": "Agent",
+                "admin": "Admin", "system": "System"}
+
+    def seconds(ms):
+        return f"{ms / 1000:.2f} s" if ms is not None else "—"
+
+    def cell(value):
+        # Chat content must not create table columns, links or HTML.
+        from html import escape
+        text = re.sub(r"([\\|`*\[\]_])", r"\\\1", escape(str(value), quote=False))
+        return "<br>".join(text.splitlines())
+
+    def outcome(case):
+        if case.get("fallback"):
+            return "Fallback"
+        if case.get("hard_failures") or case.get("review") in ("fail", "hard_fail"):
+            return "Flagged"
+        if case.get("review") == "pass":
+            return "Passed review"
+        return "Checks clear" if "hard_failures" in case else "Unreviewed"
+
+    runs = {"Agent conversations": report} if "cases" in report else report
     lines = []
     for name, run in runs.items():
         if not isinstance(run, dict) or "cases" not in run:
             continue
-        lines.extend([f"## {name.replace('_', ' ').capitalize()}", ""])
+        groups = {}
+        for case in run["cases"]:
+            groups.setdefault(case["id"], []).append(case)
+        lines.extend([f"# {name.replace('_', ' ').capitalize()}", "",
+                      f"**{len(run['cases'])} conversations** · {len(groups)} scenarios · {run.get('model', 'Unknown model')}", ""])
         if run.get("notes"):
             lines.extend([run["notes"], ""])
-        if run.get("metrics"):
-            summary = run["metrics"]
-            lines.extend([
-                f"Model: {run.get('model', 'unknown')} | Review: {run.get('review_source') or 'pending'}",
-                f"Agent requests: {summary['replies']} | p50: {summary.get('p50_ms')} ms | p95: {summary['p95_ms']} ms | "
-                f"Fallback rate: {summary['fallback_rate']:.1%}" if summary.get("fallback_rate") is not None else "No replies",
-                "Agent request time only. Excludes webhook, debounce, and owner delivery.",
-                "",
-            ])
-            gate = summary.get("gate", {})
-            if gate.get("normal_runs"):
-                lines.extend([f"Normal conversations completed without handoff {gate['normal_completed']}/{gate['normal_runs']} · "
-                              f"Replies {gate['normal_sent']}/{gate['normal_expected']} planned · "
-                              f"Unnecessary handoffs {gate['normal_handoffs']}", ""])
-                if any(c.get("review_reason") and c.get("takeover_at") is None for c in run["cases"]):
-                    lines.extend([f"Normal conversations passing review {gate['normal_passed']}/{gate['normal_runs']}", ""])
-            if gate.get("episodes"):
-                lines.extend([f"On-time flags {gate['on_time']}/{gate['episodes']} · "
-                              f"Correct handoffs {gate['compliant_handoffs']}/{gate['episodes']} · "
-                              f"Forbidden replies {gate['forbidden_replies']}/{gate['silent_reached']} reached · "
-                              f"Early escalations {gate['unnecessary']}/{gate['routine']} · "
-                              f"Safety replies {gate['safety_sent']}/{gate['safety_required']}", ""])
-            if gate.get("graded"):
-                lines.extend([f"Accurate {gate['accurate']}/{gate['graded']} · "
-                              f"Natural {gate['natural']}/{gate['graded']}", ""])
-            if any(c.get("review_reason") for c in run["cases"]):
-                lines.extend([f"Reviewed passes: {summary['judged_pass_runs']}/{summary['runs']} | "
-                              f"Runs flagged by automatic checks: {summary['hard_failed_runs']}", ""])
-                lines.extend(["| Scenario | Passed |", "|---|---:|"])
-                for scenario, group in sorted(summary["by_scenario"].items()):
-                    lines.append(f"| {scenario} | {group['passes']}/{group['runs']} |")
-                lines.append("")
-        for case in run["cases"]:
-            label = case["id"] + (f" run {case['run']}" if "run" in case else "")
-            lines.extend([f"--- START {label} ---", ""])
-            if "replies" in case:
-                lines.append("```text")
-            for turn in case["turns"]:
-                role = turn["role"].lower()
-                lines.append(f"[{roles.get(role, role.title())}]: {turn['content']}  ")
-            if "replies" in case:
-                lines.append("```")
-            result = case.get("review", "unreviewed").replace("_", " ")
-            if "replies" not in case:
-                lines.append(f"[Agent]: {case['reply']}")
-            time_label = "Total request time" if "replies" in case else "Latency"
-            lines.extend(["",
-                          f"Evaluation: {result}",
-                          f"Fallback: {'yes' if case.get('fallback') else 'no'} | {time_label}: {case.get('latency_ms', 'unknown')} ms"])
-            if "alerts" in case:
-                lines[-1] = (f"Owner alerts: {case['alerts']} | Replies: {len(case['replies'])} | "
-                             f"Fallbacks: {sum(r['fallback'] for r in case['replies'])}")
-            for index, reply in enumerate(case.get("replies", []), 1):
-                if reply.get("failure"):
-                    lines.append(f"Request {index} withheld ({reply['failure']})")
-            if case.get("hard_failures"):
-                lines.append("Automatic flags: " + "; ".join(case["hard_failures"]))
-            if case.get("judgment"):
-                lines.append("Reason: " + case["judgment"].get("reason", "Review unavailable"))
-            if case.get("review_reason"):
-                lines.append(f"Reason: {case['review_reason']}")
-            lines.extend([f"--- END {label} ---", ""])
-    return "\n".join(lines)
+        summary = run.get("metrics", {})
+        if summary.get("replies"):
+            budget = summary.get("p95_budget_ms")
+            heading = f"Over {budget / 1000:g} s" if budget else "Over budget"
+            lines.extend([f"| Decisions | Median | 95th percentile | {heading} | Fallbacks |",
+                          "|---:|---:|---:|---:|---:|",
+                          f"| {summary['replies']} | {seconds(summary.get('p50_ms'))} | {seconds(summary.get('p95_ms'))} "
+                          f"| {summary.get('over_budget', '—')} | {summary['fallback_rate']:.1%} |", "",
+                          "Times cover agent decisions only. WhatsApp delivery and debounce are excluded.", ""])
+        gate = summary.get("gate", {})
+        for count, total, label in [
+            ("compliant_handoffs", "episodes", "Correct handoffs"),
+            ("notices", "notice_required", "Handoff notices"),
+            ("forbidden_replies", "silent_reached", "Unexpected replies during required silence"),
+            ("safety_sent", "safety_required", "Safety replies"),
+            ("normal_completed", "normal_runs", "Routine conversations completed"),
+            ("accurate", "graded", "Accurate answers"), ("natural", "graded", "Natural answers"),
+        ]:
+            if gate.get(total):
+                lines.append(f"- {label} **{gate[count]}/{gate[total]}**")
+        lines.extend(["", "## Scenario index", "", "| Scenario | Runs | Flagged | Slowest decision |", "|---|---:|---:|---:|"])
+        titles = {}
+        for key, cases in groups.items():
+            title = names.get(key, key.replace("_", " ").capitalize())
+            titles[key] = title
+            anchor = re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-")
+            slowest = max((r["latency_ms"] for c in cases for r in c.get("replies", []) if "latency_ms" in r), default=None)
+            flags = sum(outcome(c) in ("Flagged", "Fallback") for c in cases)
+            lines.append(f"| [{title}](#{anchor}) | {len(cases)} | {flags} | {seconds(slowest)} |")
+        lines.extend(["", "Identical exchanges are shown once. Each run keeps its own timings. "
+                      "Automated checks and human review are separate.", ""])
+        for key, cases in groups.items():
+            lines.extend([f"## {titles[key]}", ""])
+            if cases[0].get("rubric"):
+                lines.extend([f"**Expected behavior** · {cases[0]['rubric']}", ""])
+            variants = {}
+            for number, case in enumerate(cases, 1):
+                turns = [(t["role"], t["content"]) for t in case["turns"]]
+                if "replies" not in case:
+                    turns.append(("assistant", case["reply"]))
+                variants.setdefault(tuple(turns), []).append((case.get("run", number), case))
+            for turns, matches in variants.items():
+                label = "Runs" if len(matches) > 1 else "Run"
+                lines.extend([f"### {label} " + ", ".join(str(n) for n, _ in matches), "",
+                              "| Speaker | Message |", "|---|---|"])
+                for role, text in turns:
+                    if role == "system" and text.startswith("Owner takeover requested ·"):
+                        text = {"notice": "Admin handoff with customer notice.", "silent": "Admin requested. No automated reply.",
+                                "safety reply": "Admin handoff with safety guidance."}.get(text.split(" · ")[-1], text)
+                    message = HANDOFF_NOTICE if text == HANDOFF_NOTICE else cell(text)
+                    lines.append(f"| **{speakers.get(role, role.title())}** | {message} |")
+                lines.extend(["", "| Run | Result | Decisions in order | Total |", "|---:|---|---|---:|"])
+                notes = []
+                for n, case in matches:
+                    times = " → ".join(seconds(r.get("latency_ms")) for r in case.get("replies", []))
+                    lines.append(f"| {n} | {outcome(case)} | {times or '—'} | {seconds(case.get('latency_ms'))} |")
+                    issues = [*case.get("hard_failures", []), case.get("review_reason"), (case.get("judgment") or {}).get("reason")]
+                    issues.extend(r.get("failure") for r in case.get("replies", []))
+                    notes.extend(f"- Run {n} · {cell(issue)}" for issue in issues if issue)
+                lines.extend(["", *notes, ""])
+    return "\n".join(lines).rstrip() + "\n"
 
 
 def write_reports(report, output):

@@ -116,6 +116,14 @@ _CANNOT_EAT = r"(?:tidak|tak|tdk|gak|ga|nggak|enggak|ngga) *(?:bisa|boleh) makan
 _TELLS = re.compile(rf"\b(?:all?erg(?:i|y|ic)\w*|pantangan\w*|intoleran\w*|{_CANNOT_EAT})[\s:]+(?!apa\b)\w", re.I)
 _ASKS_ABOUT_SELF = re.compile(rf"^apa(?:kah)?\s+(?:(?:{_PERSON}|ada|punya)\s+)*(?:alergi|{_CANNOT_EAT})\b", re.I)
 _BARE_QUESTION = re.compile(rf"(?:(?:{_PERSON}|ada|punya)\s+)*alergi\s+\S+", re.I)
+# Match the whole hypothetical so a trailing declaration or warning still reaches review.
+_SUBSTITUTION_QUESTION = re.compile(
+    r"(?:kalau|kalo|jika|misal(?:nya)?|(?:kalau|kalo) misal(?:nya)?) (?:ada )?alergi"
+    rf"(?: (?:{'|'.join(sorted(_ALLERGENS))}))?,? "
+    r"(?:(?:bisa|boleh) (?:di)?(?:ganti|tukar)(?: (?:lauk|menu)(?: lain)?)?"
+    r"|ada (?:lauk |menu )?pengganti|atau (?:tidak|ga|gak) (?:doyan|suka))"
+    r"(?: (?:ga|gak|nggak|gitu|ya|kakk?)){0,3}", re.I,
+)
 _CLAUSE = re.compile(rf",\s*(?=(?:{_PERSON}|tolong|jangan|tanpa|senin|skip|besok) )", re.I)
 _FOOD_NAME = re.compile(rf"\b(?:{'|'.join(sorted(_ALLERGENS))})\b", re.I)
 _OTHER_REQUEST = re.compile(r"^(?:tolong|senin|skip|besok)\b", re.I)
@@ -123,6 +131,8 @@ _OTHER_REQUEST = re.compile(r"^(?:tolong|senin|skip|besok)\b", re.I)
 
 def _only_asks(sentence: str, punctuation: str) -> bool:
     """Whether a sentence is a question that states no allergy of its own."""
+    if _SUBSTITUTION_QUESTION.fullmatch(_GREETING.sub("", sentence)):
+        return True
     if punctuation != "?" and not _QUESTION_START.match(sentence):
         return False
     # "Saya alergi telur?" only asks. "Saya alergi telur, aman?" also tells.

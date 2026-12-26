@@ -110,6 +110,32 @@ app = FastAPI(
 app.include_router(palipi_api.router)
 
 
+class PreviewFaq(BaseModel):
+    title: str = Field(min_length=1, max_length=60)
+    question: str = Field(min_length=1, max_length=200)
+    answer: str = Field(min_length=1, max_length=400)
+    enabled: bool
+
+
+class FaqPreviewRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=400)
+    faqs: list[PreviewFaq] = Field(max_length=10)
+
+
+@app.post("/internal/faq-preview", dependencies=[Depends(verify_internal_api_key)], include_in_schema=False)
+async def preview_faq(body: FaqPreviewRequest):
+    # No customer context, buffer, outbox or persistence in a preview.
+    entries = [item.model_dump() for item in body.faqs if item.enabled]
+    result = await agent_bot.respond([{"role": "user", "content": body.question}], context_doc={"faqs": entries})
+    if result.fallback:
+        raise HTTPException(status_code=503, detail="Preview unavailable")
+    plan = result.plan or {}
+    title = None
+    if not result.takeover and plan.get("topics") == ["faq"]:
+        title = entries[plan["faq_index"]]["title"]
+    return {"reply": result.text, "faq_title": title, "takeover": result.takeover}
+
+
 class WaSendRequest(BaseModel):
     chat_id: str = Field(..., min_length=3)
     text: str = Field(..., min_length=1)

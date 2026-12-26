@@ -322,3 +322,21 @@ test('a confirmation lost right after the commit does not record the bot reply t
   const { status, sent_wamid: wamid } = await context.row('halo');
   assert.deepEqual([status, wamid, context.sent.length], ['SENT', 'wamid-1', 1]);
 });
+
+test('only a current handoff notice crosses a hold and an admin answer supersedes it', async (t) => {
+  const context = await setup(t);
+  for (const chat of ['held', 'released', 'answered']) {
+    if (chat !== 'released') await context.hold(chat);
+    await context.queue(chat, { chat, kind: 'HANDOFF_NOTICE', bot: true });
+  }
+  await context.db.query(
+    `INSERT INTO chat_messages (chat_key, wa_chat_id, wamid, sender_role, body, sent_at)
+     VALUES ('answered', 'x', 'admin-1', 'admin', 'Halo', NOW())`,
+  );
+  await context.worker.runOnce();
+  await context.worker.runOnce();
+  assert.deepEqual(context.sent, ['held']);
+  assert.equal((await context.row('released')).last_error, 'HOLD_RELEASED');
+  assert.equal((await context.row('answered')).last_error, 'SUPERSEDED_BY_OWNER');
+  assert.equal((await context.db.query("SELECT id FROM chat_messages WHERE sender_role = 'bot'")).rowCount, 1);
+});

@@ -12,7 +12,7 @@ import secrets
 import httpx
 
 
-from evaluate_agent_replies import SCENARIOS, hard_checks, metrics, write_reports
+from evaluate_agent_replies import SCENARIOS, decision_checks, metrics, write_reports
 from app.buffer import LivingBuffer
 from palipi.common import WIB
 from app.agent_bot import AGENT_SYSTEM_PROMPT, ROUTING_PROMPT
@@ -109,16 +109,12 @@ async def run_case(app, web, item, number, audit, secret):
         assert len(fs.ingests) == before[0]+1, "Missing FS ingest"
         ingest = fs.ingests[-1]
         reply = fs.outbox[-1] if len(fs.outbox)>before[1] else ""
-        errors = hard_checks(reply, item, i) if reply else []
         agent = audit["agent"][before[3]:]
         raw = audit["palipi"][before[2]:]
         fallback = ingest["degraded"] or not agent or agent[0].fallback
-        if fallback or not raw:
-            errors.append("missing inference or fallback")
-        if bool(reply) != (i < item["takeover_at"] or item["safety_reply"]):
-            errors.append("unexpected reply or silence")
-        if bool(fs.held) != (i >= item["takeover_at"]):
-            errors.append("unexpected takeover state")
+        errors = decision_checks(reply, item, i, bool(fs.held), fallback)
+        if not raw:
+            errors.append("missing inference")
         failures.extend(f"turn {i+1}: {e}" for e in errors)
         replies.append({"latency_ms":elapsed, "fallback":fallback, "failures":errors,
                         "clock_wib":fs.clock.isoformat(), "palipi":raw[0] if raw else None,

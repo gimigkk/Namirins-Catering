@@ -59,7 +59,7 @@ export function createOutboxWorker({ db, ae, logger } = {}) {
         `SELECT id, chat_key, wa_chat_id, body, kind, record_as_bot_turn, attempts
          FROM outbox_messages
          WHERE status = 'PENDING' AND next_retry_at <= NOW() AND id > $2
-           AND (kind = 'ADMIN_MANUAL' OR NOT EXISTS (
+           AND (kind IN ('ADMIN_MANUAL', 'HANDOFF_NOTICE') OR NOT EXISTS (
              SELECT 1 FROM hitl_drafts WHERE chat_key = outbox_messages.chat_key AND owner_takeover
            ))
          ORDER BY id ASC
@@ -90,11 +90,14 @@ export function createOutboxWorker({ db, ae, logger } = {}) {
     const hold = await client.query(
       'SELECT id FROM hitl_drafts WHERE chat_key = $1 AND owner_takeover', [row.chat_key],
     );
+    if (row.kind === 'HANDOFF_NOTICE') {
+      return hold.rows.length ? true : null;
+    }
     return hold.rows.length === 0;
   }
 
   async function ownerAnswered(client, row) {
-    if (row.kind !== 'AGENT_BOT_REPLY') return false;
+    if (!['AGENT_BOT_REPLY', 'HANDOFF_NOTICE'].includes(row.kind)) return false;
     const { rows } = await client.query(
       `SELECT 1 FROM chat_messages
        WHERE chat_key = $1 AND sender_role = 'admin'
@@ -138,7 +141,12 @@ export function createOutboxWorker({ db, ae, logger } = {}) {
     let delivered = null;
     try {
       return await withTransaction(db, async (client) => {
-        if (row.kind !== 'ADMIN_MANUAL' && !await mayReply(client, row)) {
+        const allowed = row.kind === 'ADMIN_MANUAL' || await mayReply(client, row);
+        if (allowed === null) {
+          await close(client, row, 'HOLD_RELEASED');
+          return true;
+        }
+        if (!allowed) {
           await client.query(
             'UPDATE outbox_messages SET attempts = attempts - 1, last_error = NULL, next_retry_at = NOW() WHERE id = $1',
             [row.id],

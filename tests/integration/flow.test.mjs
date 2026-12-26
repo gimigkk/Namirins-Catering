@@ -24,6 +24,10 @@ const episode = {
     upcoming_deliveries: Joi.array().items(slot.keys({ status: Joi.valid('SCHEDULED', 'SKIPPED').required() })).required(),
   }).required(),
   context_doc: Joi.object({
+    faqs: Joi.array().max(10).items(Joi.object({
+      title: Joi.string().required(), question: Joi.string().required(), answer: Joi.string().required(),
+      enabled: Joi.valid(true).required(),
+    })).required(),
     today_menu: Joi.object({ morning: text, afternoon: text }).required(),
     upcoming_menus: Joi.array().required(),
     menu_catalog: Joi.array().required(),
@@ -63,6 +67,22 @@ const CONTRACT = {
     Joi.object({ wamid: Joi.string().max(160).required(), dry_run: Joi.boolean().required() })],
   'GET /internal/wa/status': [Joi.valid(null), Joi.object({ status: Joi.string().required(), me_phone: Joi.string().allow(null).required() })],
   'GET /internal/wa/qr': [Joi.valid(null), Joi.object({ mimetype: Joi.string().required(), data: text })],
+  'POST /internal/faq-preview': [
+    Joi.object({
+      question: Joi.string().min(1).max(400).required(),
+      faqs: Joi.array().max(10).items(Joi.object({
+        title: Joi.string().min(1).max(60).required(),
+        question: Joi.string().min(1).max(200).required(),
+        answer: Joi.string().min(1).max(400).required(),
+        enabled: Joi.valid(true).required(),
+      })).required(),
+    }),
+    Joi.object({
+      reply: Joi.string().allow(null).required(),
+      faq_title: Joi.string().allow(null).required(),
+      takeover: Joi.boolean().required(),
+    }),
+  ],
   'POST /internal/wa/pair-code': [Joi.object({ phone_number: Joi.string().pattern(/^\d{10,15}$/).required() }), Joi.object({ code: Joi.string().required() })],
 };
 
@@ -170,6 +190,62 @@ test('WhatsApp to kitchen', async (t) => {
     for (const dish of ['Ayam Bakar', 'Telur Balado']) assert.ok(briefing.includes(dish), `the writer never received ${dish} from the admin's menu`);
     const { rows } = await stack.db.query('SELECT owner_takeover FROM hitl_drafts WHERE chat_key = $1', [phone]);
     assert.deepEqual(rows.filter((row) => row.owner_takeover), [], 'a routine question must not silence the bot');
+  });
+
+  await t.test('FAQ preview stays isolated, rejects stale revisions, and saved FAQ hands off with one notice', async () => {
+    const phone = '6281300000005';
+    const enabledFaq = { title: 'Lokasi loker', question: 'Di mana mengambil pesanan asrama?', answer: 'Ambil di loker biru pintu timur.', enabled: true };
+    const disabledFaq = { title: 'Arsip lama', question: 'Aturan lama?', answer: 'Tidak aktif.', enabled: false };
+    llmPlan(
+      { handling: 'routine', topics: ['faq'], faq_index: 0 },
+      'Halo kakk, pesanan asrama bisa diambil di loker biru pintu timur.',
+      { valid: true },
+    );
+    const preview = await stack.api('POST', '/api/v1/admin/config/faq-preview', {
+      as: admin,
+      body: { question: 'ambil makanan di asrama sebelah mana?', faqs: [disabledFaq, enabledFaq] },
+    });
+    assert.equal(preview.status, 200, preview.text);
+    assert.equal(preview.json.faq_title, 'Lokasi loker');
+    assert.equal(preview.json.takeover, false);
+    assert.match(preview.json.reply, /loker biru/i);
+    assert.equal((await stack.db.query("SELECT id FROM outbox_messages WHERE kind = 'AGENT_BOT_REPLY' AND chat_key = $1", [phone])).rowCount, 0);
+    assert.equal((await stack.db.query('SELECT id FROM chat_messages WHERE chat_key = $1', [phone])).rowCount, 0);
+    assert.equal((await stack.db.query('SELECT id FROM hitl_drafts WHERE chat_key = $1', [phone])).rowCount, 0);
+
+    const beforeCfg = (await stack.api('GET', '/api/v1/admin/config', { as: admin })).json.bot_faqs;
+    const saved = await stack.api('PUT', '/api/v1/admin/config', {
+      as: admin,
+      body: { bot_faqs: { revision: beforeCfg.revision, items: [enabledFaq] } },
+    });
+    assert.equal(saved.status, 200, saved.text);
+    assert.equal(saved.json.bot_faqs.revision, beforeCfg.revision + 1);
+    const stale = await stack.api('PUT', '/api/v1/admin/config', {
+      as: admin,
+      body: { bot_faqs: { revision: beforeCfg.revision, items: [] } },
+    });
+    assert.equal(stale.status, 409, stale.text);
+
+    await stack.config({ bot_mode_override: 'AGENTIC' });
+    stack.llama.reply = () => completion({});
+    llmPlan(
+      { handling: 'routine', topics: ['faq'], faq_index: 0 },
+      'Halo kakk, pesanan asrama bisa diambil di loker biru pintu timur.',
+      { valid: true },
+    );
+    await stack.webhook(stack.message(phone, 'ambil makanan di asrama di mana ya?'));
+    const faqReply = await waitFor('FAQ reply at WAHA', () => stack.sentTexts().find((message) => message.chatId === `${phone}@c.us`));
+    assert.match(faqReply.text, /loker biru/i);
+    await waitFor('FAQ bot turn saved', async () => (await stack.db.query("SELECT id FROM chat_messages WHERE chat_key = $1 AND sender_role = 'bot'", [phone])).rowCount === 1);
+
+    llmPlan({ handling: 'owner', topics: ['change'] });
+    await stack.webhook(stack.message(phone, 'tolong ganti lokasi antar besok ya'));
+    const notice = await waitFor('handoff notice at WAHA', () => stack.sentTexts().find((message) => message.chatId === `${phone}@c.us` && message.text.includes('Saya teruskan ke admin')));
+    assert.equal(notice.text, '[_Saya teruskan ke admin. Mohon ditunggu, ya._]');
+    const held = await draftOf(phone);
+    assert.equal(held.owner_takeover, true);
+    assert.equal((await stack.db.query("SELECT count(*)::int AS n FROM outbox_messages WHERE chat_key = $1 AND kind = 'HANDOFF_NOTICE'", [phone])).rows[0].n, 1);
+    await waitFor('handoff bot turn saved', async () => (await stack.db.query("SELECT id FROM chat_messages WHERE chat_key = $1 AND sender_role = 'bot'", [phone])).rowCount === 2);
   });
 
   await t.test('the bot stays silent while the owner is typing', async () => {

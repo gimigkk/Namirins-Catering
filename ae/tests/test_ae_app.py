@@ -69,12 +69,17 @@ def test_reply_quality_report_rendering(tmp_path) -> None:
     module["write_reports"](report, output)
     assert json.loads(output.read_text()) == report
     markdown = output.with_suffix(".md").read_text()
-    assert markdown.splitlines() == [
-        "## Live run", "", "--- START example ---", "", "[User]: hello ``` world  ",
-        "[Agent]: Full reply", "", "Evaluation: unreviewed", "Fallback: no | Latency: 12 ms",
-        "--- END example ---",
-    ]
-
+    assert "| **Customer** | hello" in markdown and "world |" in markdown
+    assert "| **Agent** | Full reply |" in markdown
+    assert "Unreviewed" in markdown and "0.01 s" in markdown
+    assert "System instructions" not in markdown and "HTTP 429" not in markdown
+    case = report["cases"][0]
+    case["turns"][0]["content"] = "one | two\n<script>"
+    report["cases"].extend([dict(case, run=2), dict(case, run=3, reply="Changed", hard_failures=["late"])])
+    rendered = module["render_transcript"](report)
+    assert "### Runs 1, 2" in rendered and rendered.count("Full reply") == 1
+    assert "Changed" in rendered and "Flagged" in rendered and "Run 3 · late" in rendered
+    assert r"one \| two<br>&lt;script&gt;" in rendered
 
 
 def test_reply_quality_cases_are_reviewable() -> None:
@@ -479,3 +484,21 @@ def test_dietary_evidence_independent_of_primary_action():
             if action == "APPLY_SKIP":
                 assert decision["target_slots"] == model.decide.return_value["arguments"]["slots"]
     asyncio.run(run())
+
+
+def test_faq_preview_is_internal_and_isolated(monkeypatch):
+    from app.reply_policy import Outcome
+    monkeypatch.setenv("INTERNAL_API_KEY", "test-faq")
+    client = TestClient(M.app)
+    path = "/internal/faq-preview"
+    headers = {"X-Internal-Api-Key": "test-faq"}
+    item = {"title": "Jam", "question": "Buka kapan?", "answer": "Senin.", "enabled": True}
+    body = {"question": "Kapan buka?", "faqs": [{**item, "enabled": False}, item]}
+    assert client.post(path, json=body).status_code == 401
+    with patch.object(M.agent_bot, "respond", new_callable=AsyncMock) as respond:
+        respond.return_value = Outcome("Senin.", plan={"topics": ["faq"], "faq_index": 0})
+        assert client.post(path, json=body, headers=headers).json() == {
+            "reply": "Senin.", "faq_title": "Jam", "takeover": False}
+        respond.assert_awaited_once_with([{"role": "user", "content": body["question"]}], context_doc={"faqs": [item]})
+        respond.return_value = Outcome(None, takeover=True, fallback=True)
+        assert client.post(path, json=body, headers=headers).status_code == 503

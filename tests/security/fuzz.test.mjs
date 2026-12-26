@@ -24,6 +24,7 @@ const BODIES = [
   ['admin', 'POST', '/api/v1/admin/customers', { full_name: 'x', phone: '628110000001', email: 'a@b.co', dorm_cluster: 'x', room_detail: 'x', dietary_notes: 'x', allergens: ['x'], password: 'xxxxxxxx' }],
   ['admin', 'PATCH', `/api/v1/admin/customers/${uuid}`, { full_name: 'x', phone: '628110000001', email: 'a@b.co', dietary_notes: 'x', allergens: ['x'] }],
   ['admin', 'PUT', '/api/v1/admin/config', { payment_notification_phone: '628110000001', bot_mode_override: 'AUTO', skip_cutoffs: { morning_time: '21:00', morning_day_offset: -1, afternoon_time: '12:00', afternoon_day_offset: 0 }, bot_schedule: [{ id: 'x', label: 'x', days: ['MON'], start: '01:00', end: '02:00', enabled: true }], wa_status: { status: 'x', detail: 'x' } }],
+  ['admin', 'POST', '/api/v1/admin/config/faq-preview', { question: 'Jam kirim?', faqs: [{ title: 'Jam', question: 'Jam berapa?', answer: 'Pagi 06.00.', enabled: true }] }],
   ['admin', 'POST', '/api/v1/admin/wa/pair-code', { phone_number: 'x' }],
   ['admin', 'POST', '/api/v1/admin/analytics/forecast/jobs', { request_key: 'x', confirmed: true }],
   ['admin', 'POST', `/api/v1/admin/analytics/forecast/editions/${uuid}/evaluation/revisions`, { reason: 'x' }],

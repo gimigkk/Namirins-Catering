@@ -1,4 +1,4 @@
-import { expect, makeSubscription, noHorizontalOverflow, serviceDay, test as base, uniqueName } from './fixtures.js';
+import { expect, makeSubscription, noHorizontalOverflow, selectManifestDate, serviceDay, test as base, uniqueName } from './fixtures.js';
 import { nextPhone } from '../../backend/test-support/harness.js';
 
 const dialog = (page) => page.getByRole('dialog');
@@ -141,6 +141,42 @@ test.describe('bot settings', () => {
   };
   test.beforeEach(({ db }) => db.query("UPDATE app_config SET value = '[]' WHERE key = 'bot_schedule'"));
 
+  test('FAQ draft preview, editing, disabling and removal survive settings reloads', async ({ page, admin, db }) => {
+    await db.query("DELETE FROM app_config WHERE key = 'bot_faqs'");
+    await open(page);
+    const button = name => page.getByRole('button', { name, exact: true });
+    const question = 'Bagaimana cara mengambil pesanan?';
+    await button('Tambah FAQ').click();
+    await page.getByLabel('Judul', { exact: true }).fill('Pengambilan');
+    await page.getByLabel('Pertanyaan pelanggan').fill(question);
+    await page.getByLabel('Jawaban atau kebijakan').fill('Ambil di loker.');
+    await page.getByLabel('Uji jawaban bot').fill(question);
+    await button('Uji jawaban').click();
+    await expect(page.locator('.faq-result')).toContainText('Ambil di loker.');
+    expect((await db.query("SELECT key FROM app_config WHERE key = 'bot_faqs'")).rowCount).toBe(0);
+    await noHorizontalOverflow(page);
+    await button('Simpan FAQ').click();
+    await button('Ubah FAQ Pengambilan').click();
+    await page.getByLabel('Jawaban atau kebijakan').fill('Ambil di meja depan.');
+    await button('Simpan FAQ').click();
+    const toggle = page.getByRole('switch', { name: 'Aktifkan FAQ Pengambilan' });
+    await toggle.click();
+    await expect(toggle).not.toBeChecked();
+    await page.reload();
+    await expect(page.getByText('Ambil di meja depan.')).toBeVisible();
+    await expect(toggle).not.toBeChecked();
+    await page.getByLabel('Uji jawaban bot').fill(question);
+    await button('Uji jawaban').click();
+    await expect(page.locator('.faq-result')).toContainText('Perlu bantuan admin');
+    await button('Hapus FAQ Pengambilan').click();
+    await button('Ya, hapus').click();
+    await expect(toggle).toHaveCount(0);
+    await page.reload();
+    await expect(button('Ubah FAQ Penggantian lauk')).toBeVisible();
+    await expect(toggle).toHaveCount(0);
+    await noHorizontalOverflow(page);
+  });
+
   test('a night shift is saved, drawn on the right days, edited and still there after a reload', async ({ page, admin }) => {
     await open(page);
     await page.getByRole('button', { name: 'Tambah Jadwal' }).click();
@@ -175,21 +211,27 @@ test.describe('bot settings', () => {
     await expect(page.getByText('21.00 – 07.00 WIB')).toHaveCount(0);
   });
 
-  test('skip cutoff and mode are saved, and a refused save is rolled back on screen', async ({ page, admin, health }) => {
+  test('skip cutoff and mode are saved, and a refused save is rolled back on screen', async ({ page, admin, db, health }) => {
     health.allow(/^500 PUT \/api\/v1\/admin\/config$/);
-    await open(page);
-    await page.getByLabel('Jam Batas Makan Pagi (WIB)').fill('20:30');
-    await page.getByRole('button', { name: 'Simpan Batas Waktu' }).click();
-    await expect(page.getByText('Tersimpan', { exact: true }).last()).toBeVisible();
-    await expect(page.getByRole('radio', { name: 'Manual' })).toBeChecked();
-    await page.route('**/api/v1/admin/config', (route) => (route.request().method() === 'PUT'
-      ? route.fulfill({ status: 500, json: { error: { code: 'X', message: 'Terjadi kesalahan pada server.', details: {} } } }) : route.fallback()));
-    await page.getByRole('radio', { name: 'Selalu' }).click();
-    await dialog(page).getByRole('button', { name: 'Ya, Aktifkan Selalu' }).click();
-    await expect(dialog(page)).toHaveCount(0);
-    await expect(page.getByRole('radio', { name: 'Manual' }), 'the bot is still manual, so the screen must say so').toBeChecked();
-    await open(page);
-    await expect(page.getByLabel('Jam Batas Makan Pagi (WIB)')).toHaveValue('20:30');
+    const { rows: [prev] } = await db.query("SELECT value FROM app_config WHERE key = 'skip_cutoffs'");
+    try {
+      await open(page);
+      await page.getByLabel('Jam Batas Makan Pagi (WIB)').fill('20:30');
+      await page.getByRole('button', { name: 'Simpan Batas Waktu' }).click();
+      await expect(page.getByText('Tersimpan', { exact: true }).last()).toBeVisible();
+      await expect(page.getByRole('radio', { name: 'Manual' })).toBeChecked();
+      await page.route('**/api/v1/admin/config', (route) => (route.request().method() === 'PUT'
+        ? route.fulfill({ status: 500, json: { error: { code: 'X', message: 'Terjadi kesalahan pada server.', details: {} } } }) : route.fallback()));
+      await page.getByRole('radio', { name: 'Selalu' }).click();
+      await dialog(page).getByRole('button', { name: 'Ya, Aktifkan Selalu' }).click();
+      await expect(dialog(page)).toHaveCount(0);
+      await expect(page.getByRole('radio', { name: 'Manual' }), 'the bot is still manual, so the screen must say so').toBeChecked();
+      await open(page);
+      await expect(page.getByLabel('Jam Batas Makan Pagi (WIB)')).toHaveValue('20:30');
+    } finally {
+      if (prev) await db.query("UPDATE app_config SET value = $1 WHERE key = 'skip_cutoffs'", [JSON.stringify(prev.value)]);
+      else await db.query("DELETE FROM app_config WHERE key = 'skip_cutoffs'");
+    }
   });
 
   test('a connected WhatsApp shows its number, and a real QR code only when the server sent one', async ({ page, admin, control }) => {
@@ -226,7 +268,7 @@ test('with the AI service down the kitchen keeps working by hand, and the WhatsA
 
     const nav = (name) => page.getByRole('navigation').getByRole('button', { name }).filter({ visible: true });
     await nav('Daftar Masak').click();
-    await page.getByLabel('Pilih tanggal daftar masak').fill(date);
+    await selectManifestDate(page, date);
     await page.getByRole('tab', { name: 'Pagi' }).click();
     await page.getByRole('button', { name: eater.user.full_name }).click();
     await dialog(page).getByRole('radio', { name: /^Skip/ }).click();

@@ -1,3 +1,4 @@
+import { DEFAULT_FAQS } from '../src/services/faqs.js';
 import assert from 'node:assert/strict';
 import express from 'express';
 import test from 'node:test';
@@ -64,6 +65,7 @@ test('GET /admin/config returns stored values merged with defaults', async (t) =
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
     bot_mode_override: 'AGENTIC',
+    bot_faqs: DEFAULT_FAQS,
     bot_schedule: [],
     skip_cutoffs: {
       morning_time: '21:00',

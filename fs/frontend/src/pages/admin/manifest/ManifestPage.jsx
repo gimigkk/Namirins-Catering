@@ -388,10 +388,6 @@ export function ManifestPage({
           onDeletePhoto={menuState.deletePhoto}
           onToggleArchive={menuState.toggleArchive}
         />
-      ) : dayState === 'error' ? loadError : dayState === 'loading' ? (
-        <Panel nested={false} role="status">
-          <p className="text-sm text-[#755347] m-0">Memuat daftar masak...</p>
-        </Panel>
       ) : (
         <div className="flex flex-col gap-[var(--panel-gap)]">
           <div className="flex items-center justify-between gap-2" role="region" aria-label="Tanggal dan sesi masak">
@@ -439,6 +435,11 @@ export function ManifestPage({
               />
             </div>
           </div>
+          {dayState === 'error' ? loadError : dayState === 'loading' ? (
+            <Panel nested={false} role="status">
+              <p className="text-sm text-[#755347] m-0">Memuat daftar masak...</p>
+            </Panel>
+          ) : (
           <div className="manifest-workspace">
         {/* LEFT COLUMN (Primary workspace): Today Menu Strip + Group 2 Safety Strip (mobile) + Group 3 Visitly Packing List */}
         <div className="manifest-main-col manifest-enter">
@@ -742,6 +743,7 @@ export function ManifestPage({
           onRequestFinalize={() => setConfirmOpen(true)}
         />
       </div>
+          )}
         </div>
         )}
 

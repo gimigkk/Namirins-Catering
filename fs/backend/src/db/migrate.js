@@ -21,6 +21,7 @@ const migrations = [
   '006_expand_address.sql',
   '007_menu_preferences.sql',
   '008_menu_catalog_and_rules.sql',
+  '009_handoff_notice.sql',
 ];
 
 async function schemaVersion(client) {
@@ -100,7 +101,15 @@ async function schemaVersion(client) {
             SELECT indexname FROM pg_indexes WHERE schemaname = 'public'
               AND indexname IN ('idx_menu_items_active', 'idx_menu_schedule_item')
           `);
-          if (menuConstraint === 1 && menuIndexes === 2) return 8;
+          if (menuConstraint === 1 && menuIndexes === 2) {
+            const { rows: [kind] } = await client.query(`
+              SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint
+              WHERE convalidated AND conrelid = 'public.outbox_messages'::regclass
+                AND conname = 'outbox_messages_kind_check'
+            `);
+            if (!kind) throw new Error('Missing outbox kind constraint.');
+            return kind.definition.includes("'HANDOFF_NOTICE'") ? 9 : 8;
+          }
           throw new Error('Incomplete menu catalog schema.');
         }
         throw new Error('Incomplete address column migration.');

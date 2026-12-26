@@ -400,3 +400,20 @@ def test_allergy_in_a_passive_chat_opens_a_review_even_if_the_model_misses_it(te
         assert got["action"] == ("QUERY_ONLY" if text is None else "UPDATE_DIETARY"), "fs-api drops PASSIVE + QUERY_ONLY without a draft"
         assert (got["dietary_notes"] is None) is (text is None) and got["allergens"] == (allergens or [])
     run_virtual(run())
+
+
+def test_hypothetical_allergy_does_not_suppress_the_faq_or_a_later_reply():
+    async def run():
+        rig = Rig(result=decision("QUERY_ONLY"), reply=Outcome("Ada pilihan pengganti."))
+        turns = user("Kalau alergi telur bisa diganti lauk lain ga?")
+        await rig.turn(1, active_mode="AGENTIC", turns=turns)
+        await rig.buf.drain()
+        turns += [{"role": "bot", "content": "Ada pilihan pengganti."}, *user("Kapan konfirmasinya?")]
+        await rig.turn(2, active_mode="AGENTIC", turns=turns)
+        await rig.buf.drain()
+        assert len(rig.ingests) == 2
+        for payload in rig.ingests:
+            assert payload["decision"]["action"] == "QUERY_ONLY"
+            assert payload["decision"]["dietary_notes"] is None
+            assert payload["agent_reply_text"] == "Ada pilihan pengganti."
+    run_virtual(run())

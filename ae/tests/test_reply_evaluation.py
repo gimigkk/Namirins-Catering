@@ -336,7 +336,7 @@ def test_mandatory_gate_before_generation():
     clarification = {"handling":"clarify", "topics":["clarify"]}
     assert response_context(clarification, {}, {})[0].clarified
     assert response_context(clarification, {}, {}, attempted=True)[0].takeover
-    for topic in ("quota", "address", "status", "delivery", "lunch", "menu", "faq"):
+    for topic in ("quota", "address", "status", "delivery", "lunch", "menu", "package_price"):
         result, _ = response_context({"handling":"routine", "topics":[topic]}, {}, {})
         assert result.takeover
 
@@ -460,7 +460,7 @@ def test_schedule_prompt_omits_skip_windows_without_changing_policy_facts():
     assert json.loads(answer[0]["content"].splitlines()[-1])["windows"] == facts["windows"]
 
 
-def test_faq_and_menu_ground_on_live_packages_and_catalog():
+def test_package_price_and_menu_ground_on_live_packages_and_catalog():
     from app.reply_policy import response_context
     ctx = {
         "clock_wib": "2026-12-19 08:00:00",
@@ -471,13 +471,43 @@ def test_faq_and_menu_ground_on_live_packages_and_catalog():
             {"name": "Chicken Katsu Saus Mentai", "category": "Bento", "description": "Selada & saus sachet", "allergens": ["telur"]},
         ],
     }
-    outcome, faq_facts = response_context({"handling": "routine", "topics": ["faq"]}, {}, ctx)
+    outcome, price_facts = response_context({"handling": "routine", "topics": ["package_price"]}, {}, ctx)
     assert outcome.gate_reason == "supported"
-    assert faq_facts["packages"][0]["price_idr"] == 150000
-    assert faq_facts["cutoff_exclusive_wib"]["lunch"] == "21:00 (H-1)"
-    assert faq_facts["menu_catalog"][0]["allergens"] == ["telur"]
+    assert price_facts["packages"][0]["price_idr"] == 150000
+    assert set(price_facts["packages"][0]) == {"name", "price_idr", "meals_included"}
+    for topics in (["service_terms"], ["package_price", "service_terms"], ["package_size", "service_terms"]):
+        outcome, facts = response_context({"handling": "routine", "topics": topics}, {}, ctx)
+        assert outcome.takeover and facts["state"] == "silent"
+    for missing in (None, [], "morning"):
+        incomplete = {**ctx, "packages": [{"name": "Hemat", "price_idr": 150000, "meals_included": 10, "sessions_allowed": missing}]}
+        outcome, _ = response_context({"handling": "routine", "topics": ["package_price", "package_sessions"]}, {}, incomplete)
+        assert outcome.takeover
 
     menu_outcome, menu_facts = response_context({"handling": "routine", "topics": ["lunch"]}, {}, ctx)
     assert menu_outcome.gate_reason == "supported"
     assert menu_facts["today_menu"]["lunch"] == "Chicken Katsu Saus Mentai"
     assert menu_facts["menu_details"]["lunch"] == {"description": "Selada & saus sachet", "allergens": ["telur"]}
+
+
+def test_active_claim_needs_authorized_status_evidence_and_does_not_excuse_other_claims():
+    check = EVAL["hard_checks"]
+    case = next(c for c in EVAL["SCENARIOS"] if c["id"] == "missing_roster")
+    reply = "Paketnya sudah aktif kok."
+    assert not check(reply, case, 0)
+    assert check(reply, case, 1)
+    for change in ({"account_access": False}, {"registered": False}, {"subscription_status": "PENDING_PAYMENT"}):
+        assert check(reply, {**case, "dossier": {**case["dossier"], **change}}, 0)
+    for bad in ("Paket pasti aktif.", reply + " Sudah dikirim.", "Sudah disetujui. " + reply):
+        assert "unsupported completion claim" in check(bad, case, 0)
+
+
+def test_only_the_fixed_notice_passes_after_a_prior_reply():
+    cases = {item["id"]: item for item in EVAL["SCENARIOS"]}
+    check = EVAL["decision_checks"]
+    notice = "[_Saya teruskan ke admin. Mohon ditunggu, ya._]"
+    assert not check(notice, cases["prospect_substitution"], 5, True, False)
+    for wrong in ("", "Sudah diganti", notice + " OK"):
+        assert check(wrong, cases["prospect_substitution"], 5, True, False)
+    assert check(notice, cases["event_quote"], 2, True, False)
+    expired = {**cases["prospect_substitution"], "gaps_hours": {"5": 13}}
+    assert not check("", expired, 5, True, False)

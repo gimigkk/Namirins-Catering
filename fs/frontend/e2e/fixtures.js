@@ -101,6 +101,23 @@ export const test = base.extend({
   }),
 });
 
+export async function selectManifestDate(page, dateIso) {
+  const trigger = page.getByRole('button', { name: /^Pilih tanggal, / });
+  if ((await trigger.getAttribute('data-value')) === dateIso) return;
+  await trigger.click();
+  const grid = page.getByRole('grid', { name: 'Kalender' });
+  await expect(grid).toBeVisible();
+  const targetMonth = dateIso.slice(0, 7);
+  for (let i = 0; i < 24; i += 1) {
+    const currentMonth = await grid.getAttribute('data-month');
+    if (currentMonth === targetMonth) break;
+    const navName = currentMonth < targetMonth ? 'Bulan berikutnya' : 'Bulan sebelumnya';
+    await page.getByRole('button', { name: navName }).click();
+  }
+  await grid.locator(`button[data-date="${dateIso}"]`).click();
+  await expect(trigger).toHaveAttribute('data-value', dateIso);
+}
+
 export async function noHorizontalOverflow(page) {
   const wide = await page.evaluate(() => {
     const limit = document.documentElement.clientWidth;
