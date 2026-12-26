@@ -22,8 +22,9 @@ test('approving an order never schedules a meal whose cutoff has already passed'
   const wedAfternoon = [`${WED} afternoon`, `${THU} morning`, `${THU} afternoon`];
   const thuMorning = [`${THU} morning`, `${THU} afternoon`, `${FRI} morning`];
   for (const [label, now, expected] of [
-    ['the last millisecond before midnight', wib(TUE, '23:59:59.999'), wedMorning],
-    ['exactly 00:00', wib(WED, '00:00'), wedAfternoon],
+    ['the last millisecond before 21:00', wib(TUE, '20:59:59.999'), wedMorning],
+    ['exactly 21:00', wib(TUE, '21:00'), wedAfternoon],
+    ['the last millisecond before midnight', wib(TUE, '23:59:59.999'), wedAfternoon],
     ['the last millisecond before noon', wib(WED, '11:59:59.999'), wedAfternoon],
     ['exactly 12:00', wib(WED, '12:00'), thuMorning],
     ['20:00 in the evening', wib(WED, '20:00'), thuMorning],

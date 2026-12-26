@@ -16,7 +16,7 @@ const seedSchema = Joi.object({
     meals_included: Joi.number().integer().min(1).max(2147483647).required(),
     price_idr: Joi.number().integer().min(0).max(2147483647).required(),
     sessions_allowed: Joi.array().items(Joi.string().valid('morning', 'afternoon')).min(1).max(2).unique().default(['morning', 'afternoon']),
-    delivery_days: Joi.array().items(Joi.number().integer().min(1).max(7)).min(1).max(7).unique().default([1, 2, 3, 4, 5, 6]),
+    delivery_days: Joi.array().items(Joi.number().integer().min(1).max(7)).min(1).max(7).unique().default([1, 2, 3, 4, 5, 6, 7]),
   })).min(1).max(100).unique('code').required(),
 });
 

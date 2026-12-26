@@ -47,9 +47,20 @@ function createFakeDb() {
     config: new Map([
       ['bot_mode_override', 'PASSIVE'],
       ['bot_schedule', []],
-      ['today_menu', { morning: 'Ayam Bakar + Sayur Asem', afternoon: 'Telur Balado + Capcay' }],
-      ['sop_faq', 'Paket Harian Rp12.000-16.000/porsi.'],
+      ['skip_cutoffs', { morning_time: '21:00', morning_day_offset: -1, afternoon_time: '12:00', afternoon_day_offset: 0 }],
     ]),
+    packages: [
+      {
+        code: 'HARIAN_HEMAT_10',
+        name: 'Paket Hemat 10 Porsi',
+        tier: 'hemat',
+        meals_included: 10,
+        sessions_allowed: ['morning', 'afternoon'],
+        delivery_days: [1, 2, 3, 4, 5, 6, 7],
+        price_idr: 150000,
+      },
+    ],
+    menuSchedule: [],
     users: new Map(),
     deliveries: [],
     messages: [],
@@ -77,10 +88,44 @@ function createFakeDb() {
       return empty;
     }
     if (text.startsWith('SELECT key, value FROM app_config WHERE key IN')) {
-      const rows = ['bot_mode_override', 'bot_schedule', 'today_menu', 'sop_faq']
+      const rows = ['bot_mode_override', 'bot_schedule', 'skip_cutoffs']
         .filter((key) => state.config.has(key))
         .map((key) => ({ key, value: state.config.get(key) }));
       return { rows, rowCount: rows.length };
+    }
+    if (text.includes('FROM packages WHERE is_active = TRUE')) {
+      return { rows: state.packages, rowCount: state.packages.length };
+    }
+    if (text.includes('FROM menu_items')) {
+      return {
+        rows: [
+          {
+            id: 'mi-1', code: 'menu-1', name: 'Ayam Bakar + Sayur Asem',
+            category: 'Bento', description: 'Ayam bakar madu & sayur asem', allergens: ['kedelai'],
+            default_photo_slot: null, photo_mime: null, photo_size: null, photo_updated_at: null,
+            is_active: true, created_at: null, updated_at: null,
+          },
+        ],
+        rowCount: 1,
+      };
+    }
+    if (text.includes('FROM menu_schedule ms JOIN menu_items mi')) {
+      const [fromDate] = params;
+      return {
+        rows: [
+          {
+            menu_date: fromDate, session: 'morning', menu_item_id: 'mi-1', code: 'menu-1',
+            name: 'Ayam Bakar + Sayur Asem', category: 'Bento', description: '', allergens: [],
+            default_photo_slot: null, has_photo: false, photo_updated_at: null, is_active: true, updated_at: null,
+          },
+          {
+            menu_date: fromDate, session: 'afternoon', menu_item_id: 'mi-2', code: 'menu-2',
+            name: 'Telur Balado + Capcay', category: 'Bento', description: '', allergens: [],
+            default_photo_slot: null, has_photo: false, photo_updated_at: null, is_active: true, updated_at: null,
+          },
+        ],
+        rowCount: 2,
+      };
     }
     if (text.startsWith('INSERT INTO app_config')) {
       const value = JSON.parse(params[0]);
@@ -404,7 +449,40 @@ test('chat turns persist one message and dedupe by wamid with dossier and contex
   });
   assert.deepEqual(firstBody.context_doc, {
     today_menu: { morning: 'Ayam Bakar + Sayur Asem', afternoon: 'Telur Balado + Capcay' },
-    sop_faq: 'Paket Harian Rp12.000-16.000/porsi.',
+    upcoming_menus: [
+      { date: '2026-11-28', morning: 'Ayam Bakar + Sayur Asem', afternoon: 'Telur Balado + Capcay' },
+      { date: '2026-11-29', morning: '', afternoon: '' },
+      { date: '2026-11-30', morning: '', afternoon: '' },
+      { date: '2026-12-01', morning: '', afternoon: '' },
+      { date: '2026-12-02', morning: '', afternoon: '' },
+      { date: '2026-12-03', morning: '', afternoon: '' },
+      { date: '2026-12-04', morning: '', afternoon: '' },
+    ],
+    skip_cutoffs: {
+      morning_time: '21:00',
+      morning_day_offset: -1,
+      afternoon_time: '12:00',
+      afternoon_day_offset: 0,
+    },
+    menu_catalog: [
+      {
+        name: 'Ayam Bakar + Sayur Asem',
+        category: 'Bento',
+        description: 'Ayam bakar madu & sayur asem',
+        allergens: ['kedelai'],
+      },
+    ],
+    packages: [
+      {
+        code: 'HARIAN_HEMAT_10',
+        name: 'Paket Hemat 10 Porsi',
+        tier: 'hemat',
+        meals_included: 10,
+        sessions_allowed: ['morning', 'afternoon'],
+        delivery_days: [1, 2, 3, 4, 5, 6, 7],
+        price_idr: 150000,
+      },
+    ],
   });
 
   const duplicate = await fetch(`${url}/internal/chat/turns`, {

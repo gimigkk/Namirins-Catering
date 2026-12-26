@@ -58,15 +58,19 @@ function send(url, method, body) {
 }
 
 test('GET /admin/config returns stored values merged with defaults', async (t) => {
-  const db = createFakeDb({ bot_mode_override: 'AGENTIC', sop_faq: 'Halo' });
+  const db = createFakeDb({ bot_mode_override: 'AGENTIC' });
   const base = await serve(t, createAdminConfigRouter({ db, guards, sse: {} }));
   const response = await fetch(`${base}/api/v1/admin/config`);
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
     bot_mode_override: 'AGENTIC',
     bot_schedule: [],
-    today_menu: { morning: '', afternoon: '' },
-    sop_faq: 'Halo',
+    skip_cutoffs: {
+      morning_time: '21:00',
+      morning_day_offset: -1,
+      afternoon_time: '12:00',
+      afternoon_day_offset: 0,
+    },
     payment_notification_phone: '',
     wa_status: { session: 'default', status: 'STOPPED', me_phone: null, detail: null },
   });
@@ -105,8 +109,12 @@ test('PUT /admin/config upserts allowed keys and returns merged config', async (
       end: '08:00',
       enabled: true,
     }],
-    today_menu: { morning: 'Nasi', afternoon: 'Mie' },
-    sop_faq: 'FAQ',
+    skip_cutoffs: {
+      morning_time: '22:00',
+      morning_day_offset: -1,
+      afternoon_time: '13:00',
+      afternoon_day_offset: 0,
+    },
     wa_status: { session: 'default', status: 'WORKING', me_phone: '628111111111', detail: null },
   };
 
@@ -115,19 +123,18 @@ test('PUT /admin/config upserts allowed keys and returns merged config', async (
   const body = await response.json();
   assert.equal(body.bot_mode_override, 'AGENTIC');
   assert.deepEqual(body.bot_schedule, payload.bot_schedule);
-  assert.deepEqual(body.today_menu, payload.today_menu);
-  assert.equal(body.sop_faq, 'FAQ');
+  assert.deepEqual(body.skip_cutoffs, payload.skip_cutoffs);
   assert.deepEqual(db.rows.get('bot_schedule'), payload.bot_schedule);
   assert.deepEqual(db.rows.get('wa_status'), payload.wa_status);
-  assert.equal(sse.published.length, 0);
+  assert.equal(sse.published.length, 1);
+  assert.equal(sse.published[0].type, 'manifest.updated');
 
-  const partial = await send(`${base}/api/v1/admin/config`, 'PUT', { sop_faq: 'Baru' });
+  const partial = await send(`${base}/api/v1/admin/config`, 'PUT', { bot_mode_override: 'AUTO' });
   assert.equal(partial.status, 200);
   const partialBody = await partial.json();
-  assert.equal(partialBody.sop_faq, 'Baru');
-  assert.equal(partialBody.bot_mode_override, 'AGENTIC');
-  assert.equal(db.rows.get('sop_faq'), 'Baru');
-  assert.equal(db.rows.get('bot_mode_override'), 'AGENTIC');
+  assert.equal(partialBody.bot_mode_override, 'AUTO');
+  assert.deepEqual(partialBody.skip_cutoffs, payload.skip_cutoffs);
+  assert.equal(db.rows.get('bot_mode_override'), 'AUTO');
 });
 
 test('PUT /admin/config publishes wa.status only when WA status changes', async (t) => {

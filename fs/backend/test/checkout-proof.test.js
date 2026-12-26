@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test, { after, beforeEach } from 'node:test';
 import { createAeClient } from '../src/services/ae-client.js';
-import { MENU_OPTION_IDS, loadTodayMenu, resolveMenuLabels } from '../src/services/menu-options.js';
+import { loadMenuLabelMap, loadTodayAndUpcomingMenus, resolveLabelsFromMap } from '../src/services/menus.js';
 import { createOutboxWorker } from '../src/services/outbox.js';
 import { loadPaymentInfo } from '../src/services/payment-proof.js';
 import { todayWib } from '../src/services/wib.js';
@@ -151,11 +151,14 @@ test('a proof needs a complete address, also a custom one, and a retired package
 test('menu wishes accept each known dish once and nothing else', async () => {
   const target = await order();
   const patch = (body) => call('PATCH', `/api/v1/student/subscriptions/${target.id}/checkout`, { as: target.customer, body });
-  assert.deepEqual((await patch({ menu_preferences: MENU_OPTION_IDS })).json.checkout.menu_preferences, MENU_OPTION_IDS);
-  for (const wrong of [['menu-unknown'], [MENU_OPTION_IDS[0], MENU_OPTION_IDS[0]], 'menu-katsu-mentai', [null]]) assertErrorEnvelope(await patch({ menu_preferences: wrong }), 400);
+  const labelMap = await loadMenuLabelMap(db);
+  const optionIds = Array.from(labelMap.keys());
+  assert.ok(optionIds.length >= 2);
+  assert.deepEqual((await patch({ menu_preferences: optionIds })).json.checkout.menu_preferences, optionIds);
+  for (const wrong of [['menu-unknown'], [optionIds[0], optionIds[0]], optionIds[0], [null]]) assertErrorEnvelope(await patch({ menu_preferences: wrong }), 400);
   assert.deepEqual((await patch({ menu_preferences: [] })).json.checkout.menu_preferences, []);
-  assert.deepEqual(resolveMenuLabels([MENU_OPTION_IDS[1], 'retired-dish']), ['Rice Bowl Ayam Kecap & Mie Pokcoy']);
-  assert.deepEqual(resolveMenuLabels(null), []);
+  assert.deepEqual(resolveLabelsFromMap(['menu-ayam-kecap-mie', 'retired-dish'], labelMap), ['Rice Bowl Ayam Kecap & Mie Pokcoy']);
+  assert.deepEqual(resolveLabelsFromMap(null, labelMap), []);
 });
 
 test('damaged settings fall back to the official QRIS and an empty menu instead of breaking the checkout', async () => {
@@ -168,7 +171,7 @@ test('damaged settings fall back to the official QRIS and an empty menu instead 
   assert.deepEqual(await loadPaymentInfo({ query: async () => { throw new Error('down'); } }), official);
   const custom = { merchant_name: 'Namirims B', nmid: 'ID1', qris_image_url: 'https://cdn.example/q.png', instructions: 'Scan', is_placeholder: true, whatsapp_phone: '628110000001' };
   assert.deepEqual(await loadPaymentInfo(stored(custom)), custom);
-  for (const query of [async () => { throw new Error('down'); }, async () => ({ rows: [] }), async () => ({ rows: [{ value: 'x' }] })]) assert.ok(!(await loadTodayMenu({ query }))?.morning);
+  for (const query of [async () => { throw new Error('down'); }, async () => ({ rows: [] }), async () => ({ rows: [{ value: 'x' }] })]) assert.ok(!(await loadTodayAndUpcomingMenus({ query }, '2026-12-19')).today_menu?.morning);
 });
 
 test('one address can upload 20 proofs per quarter hour, others are not affected', async () => {

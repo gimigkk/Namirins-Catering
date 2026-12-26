@@ -1,4 +1,5 @@
-import { isCalendarDate } from './wib.js';
+import { isBeforeCutoff, isCalendarDate } from './wib.js';
+import { DEFAULT_SKIP_CUTOFFS } from './skip-cutoffs.js';
 
 const WIB_FORMATTER = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Jakarta',
@@ -9,8 +10,6 @@ const WIB_FORMATTER = new Intl.DateTimeFormat('en-CA', {
   minute: '2-digit',
   hourCycle: 'h23',
 });
-
-const CUTOFF_MINUTES = { morning: 0, afternoon: 12 * 60 };
 
 export function wibParts(now = new Date()) {
   const parts = Object.fromEntries(
@@ -54,12 +53,9 @@ export function normalizeTargetSlots(input) {
   return slots;
 }
 
-export function isSlotBeforeCutoff(date, session, now = new Date()) {
-  if (!isCalendarDate(date) || !(session in CUTOFF_MINUTES)) return false;
-  const parts = wibParts(now);
-  if (date < parts.date) return false;
-  if (date > parts.date) return true;
-  return parts.minutes < CUTOFF_MINUTES[session];
+export function isSlotBeforeCutoff(date, session, now = new Date(), cutoffs = DEFAULT_SKIP_CUTOFFS) {
+  if (!isCalendarDate(date) || (session !== 'morning' && session !== 'afternoon')) return false;
+  return isBeforeCutoff(session, date, now, cutoffs);
 }
 
 function toIsoDate(value) {

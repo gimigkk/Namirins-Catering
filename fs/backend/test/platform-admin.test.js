@@ -93,14 +93,14 @@ test('the customer list derives remaining meals and prefers the active package',
 test('settings survive a round trip and an invalid field saves nothing', async (t) => {
   const { act, db } = await setup(t);
   const rule = { id: 'r1', label: 'Malam', days: ['MON', 'SUN'], start: '20:00', end: '23:59', enabled: true };
-  const updates = { bot_mode_override: 'AUTO', bot_schedule: [rule], today_menu: { morning: "Ayam 'kecap'", afternoon: '' }, sop_faq: 'Buka 24 jam \u{1F957}' };
+  const updates = { bot_mode_override: 'AUTO', bot_schedule: [rule], skip_cutoffs: { morning_time: '20:30', morning_day_offset: -1, afternoon_time: '12:00', afternoon_day_offset: 0 } };
   const saved = await act('PUT', '/config', updates);
   assert.equal(saved.status, 200, saved.text);
   const read = (await act('GET', '/config')).json;
   assert.deepEqual(read, saved.json);
   assert.deepEqual(Object.fromEntries(Object.keys(updates).map((key) => [key, read[key]])), updates);
   for (const bad of [{ bot_mode_override: 'OFF' }, { bot_schedule: [{ ...rule, start: '24:00' }] }, { bot_schedule: [{ ...rule, days: ['MON', 'MON'] }] }, { payment_info: {} }]) {
-    assertErrorEnvelope(await act('PUT', '/config', { sop_faq: 'must not be saved', ...bad }), 400, 'VALIDATION_ERROR');
+    assertErrorEnvelope(await act('PUT', '/config', { bot_mode_override: 'PASSIVE', ...bad }), 400, 'VALIDATION_ERROR');
   }
   await db.query(`INSERT INTO app_config (key, value) VALUES ('payment_info', '{"nmid":"private"}')`);
   assert.deepEqual((await act('GET', '/config')).json, read, 'unlisted keys must not leak into the settings page');

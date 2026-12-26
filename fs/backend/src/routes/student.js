@@ -12,7 +12,14 @@ import {
   generateReferenceCode,
   loadPaymentInfo,
 } from '../services/payment-proof.js';
-import { MENU_OPTIONS, MENU_OPTION_IDS, loadTodayMenu, resolveMenuLabels } from '../services/menu-options.js';
+import {
+  formatMenuItem,
+  loadMenuLabelMap,
+  loadMenuOptionsForShowcase,
+  loadTodayAndUpcomingMenus,
+  resolveLabelsFromMap,
+} from '../services/menus.js';
+import { formatCutoffLabel, loadSkipCutoffs } from '../services/skip-cutoffs.js';
 import { isBeforeCutoff, isCalendarDate, todayWib } from '../services/wib.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -34,7 +41,7 @@ const checkoutPatchSchema = Joi.object({
   customer_note: Joi.string().trim().max(300).allow(''),
   payment_method: Joi.string().valid('QRIS', 'WA_MANUAL'),
   start_date: dateString,
-  menu_preferences: Joi.array().items(Joi.string().valid(...MENU_OPTION_IDS)).max(MENU_OPTION_IDS.length).unique(),
+  menu_preferences: Joi.array().items(Joi.string().trim().min(1).max(64)).max(20).unique(),
 }).min(1);
 const skipSchema = Joi.object({
   delivery_id: Joi.alternatives().try(
@@ -135,7 +142,8 @@ async function loadCheckoutRow(db, subscriptionId, customerId) {
   `, [subscriptionId, customerId]);
   if (!row) return null;
   const prefs = Array.isArray(row.menu_preferences) ? row.menu_preferences : [];
-  return { ...row, menu_preferences: prefs, menu_preference_labels: resolveMenuLabels(prefs) };
+  const labelMap = await loadMenuLabelMap(db);
+  return { ...row, menu_preferences: prefs, menu_preference_labels: resolveLabelsFromMap(prefs, labelMap) };
 }
 
 function failure(status, code, message, details = {}) {
@@ -166,10 +174,11 @@ async function changeSkip(client, customerId, id, cancel, now) {
   if (target.status !== (cancel ? 'SKIPPED' : 'SCHEDULED')) {
     throw failure(409, 'INVALID_DELIVERY_STATUS', 'Status pengantaran tidak sesuai.');
   }
-  if (!isBeforeCutoff(target.session, target.delivery_date, now())) {
+  const cutoffs = await loadSkipCutoffs(client);
+  if (!isBeforeCutoff(target.session, target.delivery_date, now(), cutoffs)) {
     const morning = target.session === 'morning';
     throw failure(409, morning ? 'MORNING_CUTOFF_EXCEEDED' : 'AFTERNOON_CUTOFF_EXCEEDED',
-      `Batas waktu skip makan ${morning ? 'pagi (00:00 WIB)' : 'sore (12:00 WIB)'} sudah terlewat.`);
+      `Batas waktu skip makan ${morning ? 'pagi' : 'sore'} (${formatCutoffLabel(cutoffs, target.session)}) sudah terlewat.`);
   }
 
   if (cancel) await removeReplacement(client, target);
@@ -206,11 +215,40 @@ export function createStudentRouter({ db, config, guards, sse, now = () => new D
       WHERE s.customer_id = $1 AND s.status = 'ACTIVE' ORDER BY s.start_date, s.created_at LIMIT 1
     `, [customerId]);
     const remaining_quota = await getRemainingQuota(db, customerId);
-    const { rows: deliveries } = await db.query(`
-      SELECT id, subscription_id, delivery_date::text AS delivery_date, session, status, source
-      FROM catering_deliveries WHERE customer_id = $1 AND delivery_date >= $2
-        AND status IN ('SCHEDULED', 'SKIPPED') ORDER BY delivery_date, (session = 'afternoon')
+    const { rows: rawDeliveries } = await db.query(`
+      SELECT d.id, d.subscription_id, d.delivery_date::text AS delivery_date, d.session, d.status, d.source,
+             mi.id AS mi_id, mi.code AS mi_code, mi.name AS mi_name, mi.category AS mi_category,
+             mi.description AS mi_description, mi.allergens AS mi_allergens,
+             mi.default_photo_slot AS mi_default_photo_slot,
+             (mi.photo_bytes IS NOT NULL) AS mi_has_photo,
+             mi.photo_updated_at AS mi_photo_updated_at, mi.is_active AS mi_is_active
+      FROM catering_deliveries d
+      LEFT JOIN menu_schedule ms ON ms.menu_date = d.delivery_date AND ms.session = d.session
+      LEFT JOIN menu_items mi ON mi.id = ms.menu_item_id
+      WHERE d.customer_id = $1 AND d.delivery_date >= $2
+        AND d.status IN ('SCHEDULED', 'SKIPPED')
+      ORDER BY d.delivery_date, (d.session = 'afternoon')
     `, [customerId, todayWib(now())]);
+    const deliveries = rawDeliveries.map((row) => ({
+      id: row.id,
+      subscription_id: row.subscription_id,
+      delivery_date: row.delivery_date,
+      session: row.session,
+      status: row.status,
+      source: row.source,
+      menu_item: row.mi_id ? formatMenuItem({
+        id: row.mi_id,
+        code: row.mi_code,
+        name: row.mi_name,
+        category: row.mi_category,
+        description: row.mi_description,
+        allergens: row.mi_allergens,
+        default_photo_slot: row.mi_default_photo_slot,
+        has_photo: row.mi_has_photo,
+        photo_updated_at: row.mi_photo_updated_at,
+        is_active: row.mi_is_active,
+      }) : null,
+    }));
     const { rows: skip_history } = await db.query(`
       SELECT id, subscription_id, delivery_date::text AS delivery_date, session, status, source, updated_at
       FROM catering_deliveries WHERE customer_id = $1 AND status = 'SKIPPED' ORDER BY updated_at DESC
@@ -232,7 +270,11 @@ export function createStudentRouter({ db, config, guards, sse, now = () => new D
       ORDER BY s.created_at DESC
     `, [customerId]);
     const payment_info = await loadPaymentInfo(db, config);
-    const today_menu = await loadTodayMenu(db);
+    const [menu_options, { today_menu }, skip_cutoffs] = await Promise.all([
+      loadMenuOptionsForShowcase(db),
+      loadTodayAndUpcomingMenus(db, todayWib(now()), 1),
+      loadSkipCutoffs(db),
+    ]);
     res.json({
       profile,
       subscription: subscription ?? null,
@@ -241,8 +283,9 @@ export function createStudentRouter({ db, config, guards, sse, now = () => new D
       skip_history,
       pending_subscriptions,
       payment_info,
-      menu_options: MENU_OPTIONS,
+      menu_options,
       today_menu,
+      skip_cutoffs,
     });
   });
 
@@ -342,8 +385,12 @@ export function createStudentRouter({ db, config, guards, sse, now = () => new D
     const checkout = await loadCheckoutRow(db, id, res.locals.customerId);
     if (!checkout) throw failure(404, 'SUBSCRIPTION_NOT_FOUND', 'Pesanan tidak ditemukan.');
     const payment_info = await loadPaymentInfo(db, config);
-    const today_menu = await loadTodayMenu(db);
-    res.json({ checkout, payment_info, menu_options: MENU_OPTIONS, today_menu });
+    const [menu_options, { today_menu }, skip_cutoffs] = await Promise.all([
+      loadMenuOptionsForShowcase(db),
+      loadTodayAndUpcomingMenus(db, todayWib(now()), 1),
+      loadSkipCutoffs(db),
+    ]);
+    res.json({ checkout, payment_info, menu_options, today_menu, skip_cutoffs });
   });
 
   router.patch('/subscriptions/:id/checkout', async (req, res) => {
@@ -388,6 +435,13 @@ export function createStudentRouter({ db, config, guards, sse, now = () => new D
         updates.push(`payment_method = $${values.length}`);
       }
       if (Object.hasOwn(patch, 'menu_preferences')) {
+        if (patch.menu_preferences.length > 0) {
+          const labelMap = await loadMenuLabelMap(client);
+          const invalid = patch.menu_preferences.filter((code) => !labelMap.has(code));
+          if (invalid.length > 0) {
+            throw failure(400, 'VALIDATION_ERROR', 'Pilihan menu tidak ditemukan.');
+          }
+        }
         values.push(JSON.stringify(patch.menu_preferences));
         updates.push(`menu_preferences = $${values.length}::jsonb`);
       }

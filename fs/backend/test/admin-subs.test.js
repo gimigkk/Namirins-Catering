@@ -288,7 +288,7 @@ test('GET /admin/subscriptions returns pending queue rows with quota', async (t)
     id: SUB_ID, customer_id: CUSTOMER_ID, customer_name: 'Fauzan Kamil', phone: '6281290112205',
     package_name: 'Paket Hemat', status: 'PENDING_PAYMENT', total_meals: 10, remaining_quota: 0,
   }];
-  const { db, calls } = createScriptedDb({ dbQuery: () => ({ rows }) });
+  const { db, calls } = createScriptedDb({ dbQuery: (text) => ({ rows: text.includes('FROM menu_items') ? [] : rows }) });
   const url = await serve(t, createTestApp(createAdminSubsRouter({
     db,
     guards: { requireAuth: adminGuards, requireAdmin: adminGuards },
@@ -299,9 +299,9 @@ test('GET /admin/subscriptions returns pending queue rows with quota', async (t)
   assert.deepEqual(await response.json(), {
     subscriptions: rows.map((row) => ({ ...row, menu_preferences: [], menu_preference_labels: [] })),
   });
-  assert.equal(calls.dbQueries.length, 1);
-  assert.match(calls.dbQueries[0].text, /s\.status = 'PENDING_PAYMENT'/);
-  assert.match(calls.dbQueries[0].text, /COUNT\(\*\)::int/);
+  const subQueries = calls.dbQueries.filter((q) => q.text.includes('PENDING_PAYMENT'));
+  assert.equal(subQueries.length, 1);
+  assert.match(subQueries[0].text, /COUNT\(\*\)::int/);
 });
 
 test('POST /admin/customers normalizes phone and empty email, stores hashed unusable password', async (t) => {

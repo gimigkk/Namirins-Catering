@@ -13,9 +13,11 @@ export function isCalendarDate(value) {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
-export function isBeforeCutoff(session, deliveryDate, now = new Date()) {
+import { DEFAULT_SKIP_CUTOFFS, cutoffTimestampMs } from './skip-cutoffs.js';
+
+export function isBeforeCutoff(session, deliveryDate, now = new Date(), cutoffs = DEFAULT_SKIP_CUTOFFS) {
   const date = typeof deliveryDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(deliveryDate)
     ? deliveryDate : todayWib(deliveryDate);
-  const time = session === 'morning' ? '00:00' : session === 'afternoon' ? '12:00' : null;
-  return time !== null && new Date(now).getTime() < Date.parse(`${date}T${time}:00+07:00`);
+  const cutoffMs = cutoffTimestampMs(date, session, cutoffs);
+  return cutoffMs !== null && new Date(now).getTime() < cutoffMs;
 }

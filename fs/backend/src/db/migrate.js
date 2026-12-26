@@ -10,6 +10,7 @@ const analyticsTables = [
   'ds_forecast_editions', 'ds_forecast_evaluations', 'ds_forecast_jobs',
 ].sort();
 const checkoutTables = [...analyticsTables, 'subscription_payments'].sort();
+const menuTables = [...checkoutTables, 'menu_items', 'menu_schedule'].sort();
 
 const migrations = [
   '001_init.sql',
@@ -19,13 +20,15 @@ const migrations = [
   '005_checkout_payment.sql',
   '006_expand_address.sql',
   '007_menu_preferences.sql',
+  '008_menu_catalog_and_rules.sql',
 ];
 
 async function schemaVersion(client) {
   const { rows } = await client.query("SELECT tablename FROM pg_tables WHERE schemaname = 'public'");
   if (!rows.length) return 0;
   const tables = rows.map(row => row.tablename).sort().join(',');
-  const hasCheckout = tables === checkoutTables.join(',');
+  const hasMenus = tables === menuTables.join(',');
+  const hasCheckout = hasMenus || tables === checkoutTables.join(',');
   const hasAnalytics = hasCheckout || tables === analyticsTables.join(',');
   if (!hasAnalytics && tables !== originalTables.join(',')) {
     throw new Error('Unexpected schema state. Migration requires an empty public schema or a complete known schema.');
@@ -86,7 +89,19 @@ async function schemaVersion(client) {
             WHERE table_schema = 'public' AND table_name = 'subscription_payments'
               AND column_name = 'menu_preferences'
           `);
-          return hasMenuPrefs === 1 ? 7 : 6;
+          if (!hasMenus) return hasMenuPrefs === 1 ? 7 : 6;
+          if (hasMenuPrefs !== 1) throw new Error('Incomplete menu preferences migration.');
+          const { rowCount: menuConstraint } = await client.query(`
+            SELECT conname FROM pg_constraint WHERE convalidated
+              AND conrelid = 'public.menu_items'::regclass
+              AND conname = 'menu_items_photo_triplet'
+          `);
+          const { rowCount: menuIndexes } = await client.query(`
+            SELECT indexname FROM pg_indexes WHERE schemaname = 'public'
+              AND indexname IN ('idx_menu_items_active', 'idx_menu_schedule_item')
+          `);
+          if (menuConstraint === 1 && menuIndexes === 2) return 8;
+          throw new Error('Incomplete menu catalog schema.');
         }
         throw new Error('Incomplete address column migration.');
       }

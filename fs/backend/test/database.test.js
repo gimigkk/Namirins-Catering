@@ -20,7 +20,7 @@ import { reconcileAnalytics, enqueueFinalization, refreshNextSnapshot, enqueueSn
 import { operationalHistoryDays, scheduleForecast, runNextForecast, enqueueManualForecast } from '../src/services/analytics-forecast.js';
 import { listenSafely } from '../test-support/serve.js';
 
-const tables = ['ai_decision_logs', 'app_config', 'catering_deliveries', 'chat_messages', 'ds_actual_snapshots', 'ds_analytics_refresh_jobs', 'ds_demand_forecasts', 'ds_forecast_editions', 'ds_forecast_evaluations', 'ds_forecast_jobs', 'ds_skip_metrics', 'hitl_drafts', 'outbox_messages', 'packages', 'phone_otps', 'subscription_payments', 'subscriptions', 'users'];
+const tables = ['ai_decision_logs', 'app_config', 'catering_deliveries', 'chat_messages', 'ds_actual_snapshots', 'ds_analytics_refresh_jobs', 'ds_demand_forecasts', 'ds_forecast_editions', 'ds_forecast_evaluations', 'ds_forecast_jobs', 'ds_skip_metrics', 'hitl_drafts', 'menu_items', 'menu_schedule', 'outbox_messages', 'packages', 'phone_otps', 'subscription_payments', 'subscriptions', 'users'];
 const input = {
   admin: { phone: '00000000000', full_name: 'Synthetic Admin', password: randomBytes(24).toString('hex') },
   packages: [{ code: 'TEST_HEMAT_10', name: 'Synthetic Hemat', tier: 'hemat', meals_included: 10, price_idr: 120000 }],
@@ -42,7 +42,7 @@ test('PostgreSQL 16 foundation', async (t) => {
   await control.query(`CREATE DATABASE "${databaseName}"`);
   database = createPool(url.toString());
 
-  await t.test('migrates exactly the 18 tables and rejects replay without destroying data', async () => {
+  await t.test('migrates exactly the 20 tables and rejects replay without destroying data', async () => {
     await migrate(database);
     const { rows } = await database.query("SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename");
     assert.deepEqual(rows.map((row) => row.tablename), tables);
@@ -59,14 +59,19 @@ test('PostgreSQL 16 foundation', async (t) => {
     assert.equal(await bcrypt.compare(input.admin.password, admin.password_hash), true);
     const { rows: [pack] } = await database.query('SELECT * FROM packages');
     assert.equal(pack.meals_included, 10);
-    assert.deepEqual(pack.delivery_days, [1, 2, 3, 4, 5, 6]);
+    assert.deepEqual(pack.delivery_days, [1, 2, 3, 4, 5, 6, 7]);
     assert.deepEqual(pack.sessions_allowed, ['morning', 'afternoon']);
     const config = Object.fromEntries((await database.query('SELECT key, value FROM app_config')).rows.map(({ key, value }) => [key, value]));
     assert.deepEqual(config.bot_schedule, []);
     assert.equal(config.bot_mode_override, 'PASSIVE');
-    assert.deepEqual(config.today_menu, { morning: '', afternoon: '' });
+    assert.deepEqual(config.skip_cutoffs, {
+      morning_time: '21:00',
+      morning_day_offset: -1,
+      afternoon_time: '12:00',
+      afternoon_day_offset: 0,
+    });
     assert.equal(config.wa_status.status, 'STOPPED');
-    assert.equal(config.sop_faq, '');
+    assert.equal(config.sop_faq, undefined);
   });
 
   await t.test('CLI rejects migration replay and preserves Unicode split across stdin chunks', async () => {
@@ -215,6 +220,7 @@ test('PostgreSQL 16 foundation', async (t) => {
 
   await t.test('reconciliation distinguishes missing sessions, routine closures and confirmed zeros', async () => {
     const monday = new Date('2026-12-21T00:01:00+07:00');
+    await database.query(`UPDATE packages SET delivery_days=ARRAY[1,2,3,4,5,6]::SMALLINT[]`);
     await database.query(`UPDATE app_config SET value=to_jsonb('2026-12-17'::text)
       WHERE key='ds_operational_start_date'`);
     await reconcileAnalytics(database, monday);
@@ -354,7 +360,7 @@ test('PostgreSQL 16 foundation', async (t) => {
       await old.query(await readFile(new URL('../migrations/001_init.sql',import.meta.url),'utf8'));
       await old.query("INSERT INTO ds_demand_forecasts(forecast_date,session,dorm_cluster,predicted_portions,model_name) VALUES('2026-12-07','morning','Kost',6,'LightGBM')");
       await old.query("INSERT INTO ds_skip_metrics(metric_date,dorm_cluster,session,scheduled_count,skipped_count,skip_rate,is_synthetic) VALUES('2026-12-06','Kost','morning',0,0,0,true)");
-      await migrate(old);assert.equal((await old.query("SELECT count(*)::int n FROM pg_tables WHERE schemaname='public'")).rows[0].n,18);
+      await migrate(old);assert.equal((await old.query("SELECT count(*)::int n FROM pg_tables WHERE schemaname='public'")).rows[0].n,20);
       assert.equal((await old.query('SELECT predicted_portions FROM ds_demand_forecasts')).rows[0].predicted_portions,6);
       assert.equal((await old.query('SELECT source FROM ds_forecast_editions')).rows[0].source,'synthetic');assert.equal((await old.query('SELECT skip_rate FROM ds_skip_metrics')).rows[0].skip_rate,null);
     }finally{await old.end();await control.query(`DROP DATABASE "${oldName}"`);}
@@ -375,10 +381,10 @@ test('PostgreSQL 16 foundation', async (t) => {
       }
     };
 
-    // 1. Empty 0 -> 18, then 18 -> skipped
+    // 1. Empty 0 -> 20, then 20 -> skipped
     await withTempDb(async (tempPool) => {
       assert.equal(await ensureSchema(tempPool), 'migrated');
-      assert.equal((await tempPool.query("SELECT count(*)::int n FROM pg_tables WHERE schemaname='public'")).rows[0].n, 18);
+      assert.equal((await tempPool.query("SELECT count(*)::int n FROM pg_tables WHERE schemaname='public'")).rows[0].n, 20);
       assert.equal(await ensureSchema(tempPool), 'skipped');
     });
 
@@ -435,7 +441,7 @@ test('PostgreSQL 16 foundation', async (t) => {
         await pool.query(await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8'));
       }
       assert.equal(await ensureSchema(pool), 'upgraded');
-      assert.equal((await pool.query("SELECT count(*)::int n FROM pg_tables WHERE schemaname='public'")).rows[0].n, 18);
+      assert.equal((await pool.query("SELECT count(*)::int n FROM pg_tables WHERE schemaname='public'")).rows[0].n, 20);
       assert.equal(
         (await pool.query("SELECT character_maximum_length::int AS len FROM information_schema.columns WHERE table_name='users' AND column_name='room_detail'")).rows[0].len,
         255,

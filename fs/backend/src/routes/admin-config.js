@@ -3,17 +3,16 @@ import Joi from 'joi';
 import { normalizePhone } from '../services/phone.js';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
+import { DEFAULT_SKIP_CUTOFFS, TIME_PATTERN, isValidSkipCutoffs } from '../services/skip-cutoffs.js';
 
-const CONFIG_KEYS = ['bot_mode_override', 'bot_schedule', 'today_menu', 'sop_faq', 'payment_notification_phone', 'wa_status'];
+const CONFIG_KEYS = ['bot_mode_override', 'bot_schedule', 'skip_cutoffs', 'payment_notification_phone', 'wa_status'];
 const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
-const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function defaultConfig() {
   return {
     bot_mode_override: 'PASSIVE',
     bot_schedule: [],
-    today_menu: { morning: '', afternoon: '' },
-    sop_faq: '',
+    skip_cutoffs: { ...DEFAULT_SKIP_CUTOFFS },
     payment_notification_phone: '',
     wa_status: { session: 'default', status: 'STOPPED', me_phone: null, detail: null },
   };
@@ -34,11 +33,12 @@ const configSchema = Joi.object({
     end: Joi.string().pattern(TIME_PATTERN).required(),
     enabled: Joi.boolean().default(true),
   })),
-  today_menu: Joi.object({
-    morning: Joi.string().max(6000).allow('').default(''),
-    afternoon: Joi.string().max(6000).allow('').default(''),
-  }),
-  sop_faq: Joi.string().max(20000).allow(''),
+  skip_cutoffs: Joi.object({
+    morning_time: Joi.string().pattern(TIME_PATTERN).required(),
+    morning_day_offset: Joi.number().integer().valid(-1, 0).required(),
+    afternoon_time: Joi.string().pattern(TIME_PATTERN).required(),
+    afternoon_day_offset: Joi.number().integer().valid(-1, 0).required(),
+  }).custom((value, helpers) => (isValidSkipCutoffs(value) ? value : helpers.error('any.invalid'))),
   wa_status: Joi.object({
     session: Joi.string().trim().min(1).max(64).default('default'),
     status: Joi.string().trim().min(1).max(64).required(),
@@ -97,6 +97,9 @@ export function createAdminConfigRouter({ db, guards, sse }) {
     for (const key of keys) updated[key] = updates[key];
     if (updates.wa_status && !isDeepStrictEqual(current.wa_status, updates.wa_status)) {
       sse?.publish?.('wa.status', { id: randomUUID(), ts: new Date().toISOString() });
+    }
+    if (updates.skip_cutoffs && !isDeepStrictEqual(current.skip_cutoffs, updates.skip_cutoffs)) {
+      sse?.publish?.('manifest.updated', { id: randomUUID(), ts: new Date().toISOString() });
     }
     return res.json(updated);
   });

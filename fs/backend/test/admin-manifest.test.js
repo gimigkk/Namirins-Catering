@@ -33,6 +33,7 @@ function createFakeDb({ manifestRows = [], updateRows = [], updateError } = {}) 
     db: {
       async query(text, params) {
         calls.dbQueries.push({ text, params });
+        if (text.includes('menu_schedule') || text.includes('app_config')) return { rows: [] };
         return { rows: manifestRows };
       },
       async connect() {
@@ -95,23 +96,29 @@ test('GET /admin/manifest defaults to today WIB and validates explicit dates', a
 
   const defaultResponse = await fetch(`${url}/api/v1/admin/manifest`);
   assert.equal(defaultResponse.status, 200);
-  assert.deepEqual(await defaultResponse.json(), { date: '2026-12-19', deliveries: rows });
-  assert.equal(calls.dbQueries.length, 1);
-  assert.deepEqual(calls.dbQueries[0].params, ['2026-12-19']);
-  assert.match(calls.dbQueries[0].text, /JOIN users/);
-  assert.match(calls.dbQueries[0].text, /d\.delivery_date = \$1/);
+  assert.deepEqual(await defaultResponse.json(), {
+    date: '2026-12-19',
+    deliveries: rows,
+    scheduled_menus: { morning: null, afternoon: null },
+    skip_cutoffs: { morning_time: '21:00', morning_day_offset: -1, afternoon_time: '12:00', afternoon_day_offset: 0 },
+  });
+  const manifestQueries = calls.dbQueries.filter((q) => q.text.includes('JOIN users'));
+  assert.equal(manifestQueries.length, 1);
+  assert.deepEqual(manifestQueries[0].params, ['2026-12-19']);
+  assert.match(manifestQueries[0].text, /d\.delivery_date = \$1/);
 
   const explicitResponse = await fetch(`${url}/api/v1/admin/manifest?date=2026-12-20`);
   assert.equal(explicitResponse.status, 200);
   assert.equal((await explicitResponse.json()).date, '2026-12-20');
-  assert.deepEqual(calls.dbQueries[1].params, ['2026-12-20']);
+  const explicitQueries = calls.dbQueries.filter((q) => q.text.includes('JOIN users'));
+  assert.deepEqual(explicitQueries[1].params, ['2026-12-20']);
 
   for (const invalidDate of ['2026-02-30', '19-12-2026', '2026-12-19T00:00:00Z']) {
     const response = await fetch(`${url}/api/v1/admin/manifest?date=${encodeURIComponent(invalidDate)}`);
     assert.equal(response.status, 400);
     assert.equal((await response.json()).error.code, 'INVALID_DATE');
   }
-  assert.equal(calls.dbQueries.length, 2);
+  assert.equal(calls.dbQueries.filter((q) => q.text.includes('JOIN users')).length, 2);
 });
 
 test('PATCH /admin/deliveries/:id sets ADMIN_MANUAL, exhausts on terminal status, and publishes SSE', async (t) => {

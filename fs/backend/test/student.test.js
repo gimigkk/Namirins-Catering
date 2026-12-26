@@ -53,12 +53,12 @@ function fixture(respond, { role = 'STUDENT', time = '2026-12-19T01:29:59Z' } = 
 test('WIB midnight, strict meal boundaries, offsets and past dates', () => {
   assert.equal(todayWib('2026-12-18T17:00:00Z'), saturday);
   assert.equal(todayWib('2026-12-18T16:59:59Z'), '2026-12-18');
-  assert.equal(isBeforeCutoff('morning', saturday, '2026-12-18T16:59:59.999Z'), true);
-  assert.equal(isBeforeCutoff('morning', saturday, '2026-12-19T00:00:00+07:00'), false);
+  assert.equal(isBeforeCutoff('morning', saturday, '2026-12-18T13:59:59.999Z'), true);
+  assert.equal(isBeforeCutoff('morning', saturday, '2026-12-18T21:00:00+07:00'), false);
   assert.equal(isBeforeCutoff('afternoon', saturday, '2026-12-19T04:59:59Z'), true);
   assert.equal(isBeforeCutoff('afternoon', saturday, '2026-12-19T05:00:00Z'), false);
   assert.equal(isBeforeCutoff('afternoon', saturday, '2026-12-19T17:00:00Z'), false);
-  assert.equal(isBeforeCutoff('morning', saturday, '2026-12-18T15:00:00Z'), true);
+  assert.equal(isBeforeCutoff('morning', saturday, '2026-12-18T13:00:00Z'), true);
 });
 
 test('public packages are active and ordered by price', async () => {
@@ -74,8 +74,16 @@ test('public packages are active and ordered by price', async () => {
 test('dashboard scopes profile, subscription, quota, upcoming meals and skip history to student', async () => {
   const { send, db } = fixture((sql, params) => {
     if (sql.includes("FROM app_config WHERE key = 'payment_info'")) return [];
-    if (sql.includes("FROM app_config WHERE key = 'today_menu'")) {
-      return [{ value: { morning: 'Chicken Katsu Mentai', afternoon: '' } }];
+    if (sql.includes("key = 'skip_cutoffs'")) return [];
+    if (sql.includes('FROM menu_schedule ms')) {
+      return [
+        { menu_date: saturday, session: 'morning', menu_item_id: 'mi-1', code: 'menu-katsu-mentai', name: 'Chicken Katsu Mentai', category: 'Bento', description: '', allergens: [], default_photo_slot: 'hero-1', has_photo: false, photo_updated_at: null, is_active: true },
+      ];
+    }
+    if (sql.includes('FROM menu_items')) {
+      return [
+        { id: 'mi-1', code: 'menu-katsu-mentai', name: 'Chicken Katsu Mentai', category: 'Bento', description: '', allergens: [], default_photo_slot: 'hero-1', has_photo: false, photo_updated_at: null, is_active: true },
+      ];
     }
     assert.equal(params[0], customer);
     assert.doesNotMatch(sql, /password_hash|SELECT \*/);
@@ -112,14 +120,29 @@ test('dashboard scopes profile, subscription, quota, upcoming meals and skip his
     pending_subscriptions: res.pending_subscriptions,
   }, {
     profile: { full_name: 'Test' }, subscription: { id: 'sub' }, remaining_quota: 2,
-    deliveries: [target], skip_history: [{ id: '2' }], pending_subscriptions: [],
+    deliveries: [{
+      id: target.id,
+      subscription_id: target.subscription_id,
+      delivery_date: target.delivery_date,
+      session: target.session,
+      status: target.status,
+      source: target.source,
+      menu_item: null,
+    }],
+    skip_history: [{ id: '2' }], pending_subscriptions: [],
   });
   assert.equal(res.payment_info.is_placeholder, false);
   assert.equal(res.payment_info.merchant_name, 'Namirims');
   assert.equal(res.payment_info.nmid, 'ID1025382308589');
   assert.equal(res.payment_info.qris_image_url, '/qris-namirims.jpg');
-  assert.equal(res.menu_options.length, 6);
+  assert.equal(res.menu_options.length, 1);
   assert.deepEqual(res.today_menu, { morning: 'Chicken Katsu Mentai', afternoon: '' });
+  assert.deepEqual(res.skip_cutoffs, {
+    morning_time: '21:00',
+    morning_day_offset: -1,
+    afternoon_time: '12:00',
+    afternoon_day_offset: 0,
+  });
 });
 
 test('subscription uses active package meal count, defaults to WIB today and creates payment snapshot without slots', async () => {
@@ -173,6 +196,7 @@ test('profile updates only permitted fields, validates lengths and supports clea
 
 test('skip locks customer, skips occupied Monday morning after Saturday afternoon and appends one meal', async () => {
   const { send, calls, events } = fixture((sql, params) => {
+    if (sql.includes("key = 'skip_cutoffs'")) return [];
     if (sql.includes('FOR UPDATE OF d')) {
       assert.match(sql, /d.id = \$1 AND d.customer_id = \$2/);
       assert.deepEqual(params, [7, customer]);
@@ -190,18 +214,19 @@ test('skip locks customer, skips occupied Monday morning after Saturday afternoo
     assert.match(sql, /INSERT INTO catering_deliveries/);
     assert.deepEqual(params, ['sub', customer, 'WEB_PORTAL', ['2026-12-21'], ['afternoon']]);
     return [];
-  }, { time: '2026-12-18T16:59:59Z' });
+  }, { time: '2026-12-18T13:59:59Z' });
   assert.equal((await send('POST', '/skips', { delivery_id: 7 })).data.delivery.status, 'SKIPPED');
   assert.equal(calls[0].sql, 'BEGIN');
   assert.match(calls[1].sql, /pg_advisory_xact_lock.*cust:/);
   assert.deepEqual(calls[1].params, [customer]);
-  assert.equal(calls.length, 8);
+  assert.equal(calls.length, 9);
   assert.deepEqual(calls.slice(-2).map(c => c.sql), ['COMMIT', 'release']);
   assert.deepEqual(events, ['manifest.updated']);
 });
 
 test('unskip deletes only the latest scheduled replacement of the same subscription', async () => {
   const { send, calls } = fixture((sql, params) => {
+    if (sql.includes("key = 'skip_cutoffs'")) return [];
     if (sql.includes('FOR UPDATE OF d')) return [{ ...target, status: 'SKIPPED' }];
     if (sql.startsWith('SELECT id')) {
       assert.match(sql, /subscription_id = \$1 AND status = 'SCHEDULED'.*ORDER BY delivery_date DESC, \(session = 'afternoon'\) DESC LIMIT 1 FOR UPDATE/);
@@ -214,7 +239,7 @@ test('unskip deletes only the latest scheduled replacement of the same subscript
     }
     assert.deepEqual(params, ['7', 'SCHEDULED']);
     return [target];
-  }, { time: '2026-12-18T16:59:59Z' });
+  }, { time: '2026-12-18T13:59:59Z' });
   assert.equal((await send('DELETE', '/skips/7')).data.delivery.status, 'SCHEDULED');
   assert.equal(calls.filter(c => c.sql.startsWith('DELETE')).length, 1);
 });
@@ -222,12 +247,12 @@ test('unskip deletes only the latest scheduled replacement of the same subscript
 test('missing or identical tail, incorrect state, ownership and cutoff failures roll back', async () => {
   const skipped = { ...target, status: 'SKIPPED' };
   for (const [row, tail, code, time] of [
-    [skipped, [], 'NO_SCHEDULED_TAIL', '2026-12-18T16:59:59Z'], [skipped, [{ id: 7 }], 'NO_SCHEDULED_TAIL', '2026-12-18T16:59:59Z'],
-    [target, [], 'INVALID_DELIVERY_STATUS', '2026-12-18T16:59:59Z'], [null, [], 'DELIVERY_NOT_FOUND', '2026-12-18T16:59:59Z'],
-    [skipped, [], 'MORNING_CUTOFF_EXCEEDED', '2026-12-18T17:00:00Z'],
+    [skipped, [], 'NO_SCHEDULED_TAIL', '2026-12-18T13:59:59Z'], [skipped, [{ id: 7 }], 'NO_SCHEDULED_TAIL', '2026-12-18T13:59:59Z'],
+    [target, [], 'INVALID_DELIVERY_STATUS', '2026-12-18T13:59:59Z'], [null, [], 'DELIVERY_NOT_FOUND', '2026-12-18T13:59:59Z'],
+    [skipped, [], 'MORNING_CUTOFF_EXCEEDED', '2026-12-18T14:00:00Z'],
     [{ ...skipped, session: 'afternoon' }, [], 'AFTERNOON_CUTOFF_EXCEEDED', '2026-12-19T05:00:00Z'],
   ]) {
-    const { send, calls, events } = fixture(sql => sql.includes('FOR UPDATE OF d') ? [row] : tail, { time });
+    const { send, calls, events } = fixture(sql => sql.includes("key = 'skip_cutoffs'") ? [] : sql.includes('FOR UPDATE OF d') ? [row] : tail, { time });
     await assert.rejects(send('DELETE', '/skips/7'), { code });
     assert.deepEqual(calls.slice(-2).map(c => c.sql), ['ROLLBACK', 'release']);
     assert.ok(!calls.some(c => /^(DELETE|UPDATE|INSERT)/.test(c.sql)));

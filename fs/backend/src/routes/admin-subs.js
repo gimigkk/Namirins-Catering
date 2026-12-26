@@ -2,7 +2,7 @@ import express from 'express';
 import { randomUUID } from 'node:crypto';
 import Joi from 'joi';
 import { lockCustomer, scheduleSubscriptionDeliveries } from '../services/deliveries.js';
-import { resolveMenuLabels } from '../services/menu-options.js';
+import { loadMenuLabelMap, resolveLabelsFromMap } from '../services/menus.js';
 import { todayWib } from '../services/wib.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -62,13 +62,14 @@ export function createAdminSubsRouter({
       WHERE s.status = 'PENDING_PAYMENT'
       ORDER BY s.created_at ASC
     `);
+    const labelMap = await loadMenuLabelMap(db);
     res.json({
       subscriptions: rows.map((row) => {
         const prefs = Array.isArray(row.menu_preferences) ? row.menu_preferences : [];
         return {
           ...row,
           menu_preferences: prefs,
-          menu_preference_labels: resolveMenuLabels(prefs),
+          menu_preference_labels: resolveLabelsFromMap(prefs, labelMap),
         };
       }),
     });

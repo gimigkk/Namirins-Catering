@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { appendMeals, finalizeSession, markExhaustedIfDone, lockCustomer, removeReplacement } from '../services/deliveries.js';
+import { loadScheduledMenusForDate } from '../services/menus.js';
+import { loadSkipCutoffs } from '../services/skip-cutoffs.js';
 import { isCalendarDate, todayWib } from '../services/wib.js';
 
 const STATUSES = new Set(['SCHEDULED', 'SKIPPED', 'DELIVERED', 'CANCELLED']);
@@ -47,7 +49,11 @@ export function createAdminManifestRouter({
         ORDER BY d.session, u.dorm_cluster, u.full_name, d.id`,
       [date],
     );
-    res.json({ date, deliveries: rows });
+    const [scheduled_menus, skip_cutoffs] = await Promise.all([
+      loadScheduledMenusForDate(db, date),
+      loadSkipCutoffs(db),
+    ]);
+    res.json({ date, deliveries: rows, scheduled_menus, skip_cutoffs });
   });
 
   router.patch('/deliveries/:id', async (req, res) => {

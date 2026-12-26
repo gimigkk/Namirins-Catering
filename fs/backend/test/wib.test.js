@@ -11,7 +11,7 @@ const SESSIONS = ['morning', 'afternoon'];
 const dayNumber = (date) => Date.UTC(...date.split('-').map((part, i) => Number(part) - (i === 1 ? 1 : 0))) / (24 * HOUR);
 const dateOf = (number) => new Date(number * 24 * HOUR).toISOString().slice(0, 10);
 const isoWeekday = (number) => ((number + 3) % 7) + 1;
-const deadline = (date, session) => dayNumber(date) * 24 * HOUR - 7 * HOUR + (session === 'afternoon' ? 12 * HOUR : 0);
+const deadline = (date, session) => dayNumber(date) * 24 * HOUR - 7 * HOUR + (session === 'afternoon' ? 12 * HOUR : -3 * HOUR);
 /** The instant written with another UTC offset, e.g. the same moment seen from Makassar or New York. */
 const written = (epoch, offset) => {
   const local = new Date(epoch + offset * HOUR).toISOString().slice(0, 23);
@@ -20,11 +20,12 @@ const written = (epoch, offset) => {
 
 const SPECIAL_DAYS = ['2026-12-31', '2027-01-01', '2027-01-31', '2027-02-28', '2027-03-01', '2028-02-28', '2028-02-29', '2028-03-01'];
 
-test('a meal closes exactly at 00:00 or 12:00 WIB, also at month end, new year and leap day', () => {
+test('a meal closes exactly at 21:00 (H-1) or 12:00 WIB, also at month end, new year and leap day', () => {
   for (const date of SPECIAL_DAYS) {
     const yesterday = dateOf(dayNumber(date) - 1);
     for (const [wall, today, morningOpen, afternoonOpen] of [
-      [`${yesterday}T23:59:59.999+07:00`, yesterday, true, true],
+      [`${yesterday}T20:59:59.999+07:00`, yesterday, true, true],
+      [`${yesterday}T21:00:00.000+07:00`, yesterday, false, true],
       [`${date}T00:00:00.000+07:00`, date, false, true],
       [`${date}T11:59:59.999+07:00`, date, false, true],
       [`${date}T12:00:00.000+07:00`, date, false, false],
@@ -74,7 +75,7 @@ test('unknown sessions and impossible dates are never open for changes', () => {
   }
   for (const date of ['0001-01-01', '2028-02-29', '2000-02-29', '9999-12-31']) assert.equal(isCalendarDate(date), true, date);
   assert.equal(isCalendarDate('2100-02-29'), false, '2100 is not a leap year');
-  assert.equal(isBeforeCutoff('morning', new Date('2026-12-31T17:00:00Z'), new Date('2026-12-31T16:59:59Z')), true, 'a Date is read as its WIB day');
+  assert.equal(isBeforeCutoff('morning', new Date('2026-12-31T17:00:00Z'), new Date('2026-12-31T13:59:59Z')), true, 'a Date is read as its WIB day');
   assert.deepEqual(wibParts(new Date('2026-12-31T17:05:00Z')), { date: '2027-01-01', hour: 0, minute: 5, minutes: 5 });
 });
 

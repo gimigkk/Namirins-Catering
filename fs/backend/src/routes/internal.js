@@ -2,6 +2,9 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import express from 'express';
 import Joi from 'joi';
 import { computeValidationWarnings } from '../services/hitl.js';
+import { listMenuItems, loadTodayAndUpcomingMenus } from '../services/menus.js';
+import { parseCutoffConfigRow } from '../services/skip-cutoffs.js';
+import { todayWib } from '../services/wib.js';
 import { receiveWhatsAppLink } from './google.js';
 
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
@@ -147,14 +150,6 @@ function resolveActiveMode(override, schedule, at) {
   return 'PASSIVE';
 }
 
-function normalizeMenu(value) {
-  const menu = parseJson(value, {});
-  return {
-    morning: typeof menu?.morning === 'string' ? menu.morning : '',
-    afternoon: typeof menu?.afternoon === 'string' ? menu.afternoon : '',
-  };
-}
-
 async function ownerHold(client, chatKey) {
   const { rows } = await client.query(
     'SELECT id FROM hitl_drafts WHERE chat_key = $1 AND owner_takeover', [chatKey],
@@ -164,18 +159,34 @@ async function ownerHold(client, chatKey) {
 
 async function loadRuntime(client, at) {
   const { rows } = await client.query(
-    "SELECT key, value FROM app_config WHERE key IN ('bot_mode_override', 'bot_schedule', 'today_menu', 'sop_faq')",
+    "SELECT key, value FROM app_config WHERE key IN ('bot_mode_override', 'bot_schedule', 'skip_cutoffs')",
   );
   const config = Object.fromEntries(rows.map((row) => [row.key, row.value]));
   const schedule = parseJson(config.bot_schedule, []);
   const botSchedule = Array.isArray(schedule) ? schedule : [];
-  const sop = parseJson(config.sop_faq, typeof config.sop_faq === 'string' ? config.sop_faq : '');
+  const [{ today_menu, upcoming_menus }, pkgResult, activeMenuItems] = await Promise.all([
+    loadTodayAndUpcomingMenus(client, todayWib(at), 7),
+    client.query(
+      `SELECT code, name, tier, meals_included, sessions_allowed, delivery_days, price_idr
+       FROM packages WHERE is_active = TRUE ORDER BY price_idr, code`,
+    ),
+    listMenuItems(client, { includeInactive: false }),
+  ]);
+  const menu_catalog = (activeMenuItems ?? []).map((item) => ({
+    name: item.name,
+    category: item.category,
+    description: item.description,
+    allergens: Array.isArray(item.allergens) ? item.allergens : [],
+  }));
   return {
     bot_schedule: botSchedule,
     active_mode: resolveActiveMode(config.bot_mode_override, botSchedule, at),
     context_doc: {
-      today_menu: normalizeMenu(config.today_menu),
-      sop_faq: typeof sop === 'string' ? sop : '',
+      today_menu,
+      upcoming_menus,
+      menu_catalog,
+      skip_cutoffs: parseCutoffConfigRow(config.skip_cutoffs),
+      packages: pkgResult?.rows ?? [],
     },
   };
 }

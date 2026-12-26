@@ -92,6 +92,7 @@ test('approve applies the override, replaces the skipped meal, archives and queu
   }, [
     watermark(draft.last_turn_id),
     [/pg_advisory_xact_lock\(hashtext\('cust:' \|\| \$1::text\)\)/, [draft.customer_id]],
+    [/FROM app_config WHERE key = 'skip_cutoffs'/, [], []],
     [/FROM catering_deliveries .*FOR UPDATE/, [draft.customer_id, date, 'morning'],
       [{ id: 'meal-1', subscription_id: 'sub-1', status: 'SCHEDULED' }]],
     [/UPDATE catering_deliveries SET status = 'SKIPPED'/, ['meal-1']],
@@ -99,6 +100,7 @@ test('approve applies the override, replaces the skipped meal, archives and queu
       [{ id: 'sub-1', delivery_days: [1, 2, 3, 4, 5, 6, 7], sessions_allowed: ['morning', 'afternoon'] }]],
     [/FROM catering_deliveries WHERE customer_id/, [draft.customer_id],
       [{ delivery_date: date, session: 'morning' }]],
+    [/FROM app_config WHERE key = 'skip_cutoffs'/, [], []],
     [/INSERT INTO catering_deliveries .*'SCHEDULED'/, ['sub-1', draft.customer_id, date, 'afternoon', 'HITL_WA'],
       [{ id: 'meal-2' }]],
     archive,
@@ -174,12 +176,12 @@ for (const [name, options, expected] of [
   ['inactive subscription', { active: false }, ['NO_ACTIVE_SUBSCRIPTION']],
   ['missing afternoon', { deliveries: [morning] }, ['NO_DELIVERY_ON_DATE']],
   ['skipped morning', { deliveries: [{ ...morning, status: 'SKIPPED' }, afternoon] }, ['ALREADY_SKIPPED']],
-  ['before morning cutoff', { time: '16:59', dayOffset: -1 }, []],
-  ['00:00 WIB', { time: '17:00', dayOffset: -1 }, ['PARTIAL_CUTOFF']],
+  ['before morning cutoff', { time: '13:59', dayOffset: -1 }, []],
+  ['21:00 WIB (H-1)', { time: '14:00', dayOffset: -1 }, ['PARTIAL_CUTOFF']],
   ['12:00 WIB', { time: '05:00', dayOffset: 0 }, ['CUTOFF_MISSED']],
 ]) {
   test(`computeValidationWarnings: ${name}`, async () => {
-    const { registered = true, active = true, time = '16:00', dayOffset = -1, deliveries = [morning, afternoon] } = options;
+    const { registered = true, active = true, time = '13:00', dayOffset = -1, deliveries = [morning, afternoon] } = options;
     const baseDate = new Date(`${date}T00:00:00Z`);
     baseDate.setUTCDate(baseDate.getUTCDate() + dayOffset);
     const clockIso = `${baseDate.toISOString().slice(0, 10)}T${time}:00Z`;

@@ -55,16 +55,14 @@ test('malformed requests are answered as client errors on the real application',
       ['profile notes', 'PATCH', '/api/v1/student/profile', student, { dietary_notes: `no egg${NUL}` }],
       ['profile allergens', 'PATCH', '/api/v1/student/profile', student, { allergens: [`telur${NUL}`] }],
       ['customer name', 'PATCH', `/api/v1/admin/customers/${student.id}`, admin, { full_name: `Budi${NUL}` }],
-      ['menu', 'PUT', '/api/v1/admin/config', admin, { today_menu: { morning: `Ayam${NUL}` } }],
-      ['SOP', 'PUT', '/api/v1/admin/config', admin, { sop_faq: `Buka${NUL}` }],
-      ['menu ending in half an emoji', 'PUT', '/api/v1/admin/config', admin, { today_menu: { morning: `Ayam ${'🍗'.slice(0, 1)}` } }],
+      ['schedule label', 'PUT', '/api/v1/admin/config', admin, { bot_schedule: [{ id: 'r1', label: `Malam${NUL}`, days: ['MON'], start: '21:00', end: '22:00', enabled: true }] }],
     ]) {
       const response = await call(method, path, { as, body });
       assert.equal(response.status, 400, `${label}: got ${response.status} ${response.text}`);
       assertErrorEnvelope(response, 400);
     }
     assert.deepEqual(await profile(), before);
-    assert.equal((await db.query('SELECT count(*)::int AS n FROM app_config')).rows[0].n, 0);
+    assert.equal((await db.query("SELECT count(*)::int AS n FROM app_config WHERE key <> 'skip_cutoffs'")).rows[0].n, 0);
   });
 
   await t.test('impossible calendar dates and oversized numbers are rejected as input', async () => {

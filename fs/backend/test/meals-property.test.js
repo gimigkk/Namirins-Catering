@@ -29,7 +29,8 @@ const slotOf = (date, session) => 2 * (Date.parse(`${date}T00:00:00Z`) / (24 * H
 const dateOf = (n) => new Date((n >> 1) * 24 * HOUR).toISOString().slice(0, 10);
 const show = (n) => `${dateOf(n)} ${n % 2 ? 'sore' : 'pagi'}`;
 const wire = (n) => ({ date: dateOf(n), session: SESSIONS[n % 2] });
-const isOpen = (n, now) => now < n * 12 * HOUR - 7 * HOUR;
+// A meal slot is one integer: 2 * days since 1970 + (0 morning | 1 afternoon). Morning closes 21:00 WIB (H-1), afternoon 12:00 WIB.
+const isOpen = (n, now) => now < (n % 2 === 0 ? n * 12 * HOUR - 10 * HOUR : n * 12 * HOUR - 7 * HOUR);
 const today = (now) => Math.floor((now + 7 * HOUR) / (24 * HOUR));
 const serves = (pack, n) => pack.delivery_days.includes((((n >> 1) + 3) % 7) + 1) && pack.sessions_allowed.includes(SESSIONS[n % 2]);
 class Refused extends Error {}

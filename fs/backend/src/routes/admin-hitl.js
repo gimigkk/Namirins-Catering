@@ -11,6 +11,7 @@ import {
 import { canLogIn, normalizePhone } from '../services/phone.js';
 import { unusablePasswordHash } from '../services/passwords.js';
 import { isCalendarDate } from '../services/wib.js';
+import { loadSkipCutoffs } from '../services/skip-cutoffs.js';
 
 const OPEN_STATUSES = new Set(['DRAFT_PENDING', 'PROCESSING_DEGRADED']);
 const executionOrder = ['ESCALATE_OWNER', 'CANCEL_SKIP', 'APPLY_SKIP', 'UPDATE_DIETARY', 'RENEW_PACKAGE', 'QUERY_ONLY'];
@@ -304,7 +305,7 @@ async function insertFreeDeliveries(client, {
 }) {
   if (count <= 0) return [];
   const allowedDays = new Set(
-    (packageRow.delivery_days ?? [1, 2, 3, 4, 5, 6])
+    (packageRow.delivery_days ?? [1, 2, 3, 4, 5, 6, 7])
       .map(Number)
       .filter((day) => day >= 1 && day <= 7),
   );
@@ -333,6 +334,7 @@ async function insertFreeDeliveries(client, {
     if (!maxSlot || compareSlots(slot, maxSlot) > 0) maxSlot = slot;
   }
 
+  const cutoffs = await loadSkipCutoffs(client);
   const today = todayWibDate();
   const startDate = maxSlot && maxSlot.date > today ? maxSlot.date : today;
   const inserted = [];
@@ -347,7 +349,7 @@ async function insertFreeDeliveries(client, {
         if (comparison <= 0) continue;
       }
       const key = `${date}|${session}`;
-      if (occupied.has(key) || !isSlotBeforeCutoff(date, session)) continue;
+      if (occupied.has(key) || !isSlotBeforeCutoff(date, session, new Date(), cutoffs)) continue;
       const { rows: [row] } = await client.query(
         `INSERT INTO catering_deliveries
            (subscription_id, customer_id, delivery_date, session, status, source)
@@ -479,9 +481,10 @@ async function applyBatch(client, draft, actions, adminId) {
   const excludedSlot = actions[0].action === 'ESCALATE_OWNER' ? actions[0].target_slots?.[0] : null;
   const targetsBySlot = new Map();
   const protectedIds = new Set();
+  const cutoffs = await loadSkipCutoffs(client);
   for (const item of actions) {
     for (const slot of item.target_slots ?? []) {
-      if (item.action !== 'ESCALATE_OWNER' && !isSlotBeforeCutoff(slot.date, slot.session)) {
+      if (item.action !== 'ESCALATE_OWNER' && !isSlotBeforeCutoff(slot.date, slot.session, new Date(), cutoffs)) {
         throw httpError(409, 'CUTOFF_EXCEEDED', 'Batas waktu perubahan sudah terlewat.');
       }
       const row = await findDeliveryForUpdate(client, customerId, slot);

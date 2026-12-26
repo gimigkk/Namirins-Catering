@@ -87,7 +87,7 @@ test('a recovered episode carries the window, dossier and owner hold the live pa
 });
 
 test('the weekly schedule switches the bot on and off at the exact WIB minute', async (t) => {
-  t.after(() => db.query("DELETE FROM app_config WHERE key IN ('bot_mode_override', 'bot_schedule', 'today_menu', 'sop_faq')"));
+  t.after(() => db.query("DELETE FROM app_config WHERE key IN ('bot_mode_override', 'bot_schedule', 'skip_cutoffs')"));
   const rule = (days, start, end, rest) => ({ days, start, end, enabled: true, ...rest });
   // 2027-01-04 is a Monday.
   for (const [override, rules, at, expected] of [
@@ -116,15 +116,12 @@ test('the weekly schedule switches the bot on and off at the exact WIB minute', 
     assert.equal(turn.active_mode, expected, `${override} ${JSON.stringify(rules)} at ${at} WIB`);
     assert.equal(turn.clock_wib, `${at.replace('T', ' ')}${at.length === 16 ? ':00' : ''}`);
   }
-  for (const [menu, sop, expected] of [
-    [{ morning: 'Soto', afternoon: 5 }, 'Buka 08:00', { today_menu: { morning: 'Soto', afternoon: '' }, sop_faq: 'Buka 08:00' }],
-    ['Soto', { a: 1 }, { today_menu: { morning: '', afternoon: '' }, sop_faq: '' }],
-    [null, null, { today_menu: { morning: '', afternoon: '' }, sop_faq: '' }],
-  ]) {
-    await setConfig('today_menu', menu);
-    await setConfig('sop_faq', sop);
-    assert.deepEqual((await say(newChat())).context_doc, expected, JSON.stringify({ menu, sop }));
-  }
+  const ctx = (await say(newChat())).context_doc;
+  assert.ok(ctx.today_menu && typeof ctx.today_menu.morning === 'string');
+  assert.ok(Array.isArray(ctx.upcoming_menus));
+  assert.ok(Array.isArray(ctx.menu_catalog));
+  assert.ok(ctx.skip_cutoffs && ctx.skip_cutoffs.morning_time);
+  assert.ok(Array.isArray(ctx.packages));
 });
 
 test('a passive question only marks an open draft as possibly withdrawn, and an escalation never sends the bot text', async () => {

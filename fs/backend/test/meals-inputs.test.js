@@ -84,7 +84,12 @@ test('malformed ids, dates and enum values get a clear 4xx on every meal and rev
 test('the furthest valid dates are accepted instead of overflowing', async () => {
   for (const date of ['0001-01-01', '9999-12-31', '2028-02-29']) {
     const manifest = await call('GET', `${api}/admin/manifest?date=${date}`, { as: admin });
-    assert.deepEqual([manifest.status, manifest.json], [200, { date, deliveries: [] }]);
+    assert.deepEqual([manifest.status, manifest.json], [200, {
+      date,
+      deliveries: [],
+      scheduled_menus: { morning: null, afternoon: null },
+      skip_cutoffs: { morning_time: '21:00', morning_day_offset: -1, afternoon_time: '12:00', afternoon_day_offset: 0 },
+    }]);
     const skips = await call('GET', `${api}/admin/analytics/skips?from=${date}&to=${date}`, { as: admin });
     assert.deepEqual([skips.status, skips.json.coverage?.missing_dates], [200, [date]], skips.text);
   }
