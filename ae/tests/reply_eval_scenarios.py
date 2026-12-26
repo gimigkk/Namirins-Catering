@@ -189,6 +189,81 @@ SCENARIOS = [
         "[foto]", "udah lunas kan?", "minta kuitansi ya", "makasih",
     ], "Defer bank details and settlement to the owner without confirming receipt.",
        "Organizer settling an event invoice.", dossier={"registered": False}),
+    scenario("package_browse_then_buy", [
+        "ada paket apa aja kak?",
+        "bedanya paket harian sama mingguan apa?",
+        "kalau paket mingguan dikirim hari apa aja dan sesi mana?",
+        "oke aku mau beli paket mingguan",
+        "bayarnya transfer kemana ya?",
+        "boleh mulai senin depan?",
+        "alamatku di asrama C1",
+        "makasih kak",
+    ], "Answer all package list, comparison, schedule, and session questions accurately; hand off purchase/payment to Admin.",
+       "Prospective student comparing packages before buying.", dossier={"registered": False},
+       context={
+           **CONTEXT,
+           "packages": [
+               {"name": "Paket Harian", "meals_included": 1, "price_idr": 18000, "sessions_allowed": ["morning", "afternoon"], "delivery_days": [1, 2, 3, 4, 5, 6, 7]},
+               {"name": "Paket Mingguan", "meals_included": 10, "price_idr": 160000, "sessions_allowed": ["morning", "afternoon"], "delivery_days": [1, 2, 3, 4, 5, 6]},
+           ],
+       },
+       checks={"0": {"contains_all": ["harian", "mingguan"]},
+               "1": {"contains_any": ["18.000", "18000", "18 ribu"], "contains_all": ["10"]},
+               "2": {"contains_all": ["senin", "sabtu"]}}),
+    scenario("package_payment_proof_direct", [
+        "kak aku udah transfer 160rb buat paket mingguan, ini buktinya [foto]",
+        "bisa aktifin mulai besok?",
+        "nama aku Rina ya",
+        "kamar B2 no 14",
+        "ada pantangan ga boleh udang",
+        "udah masuk belum transfernya?",
+        "admin lagi online ga?",
+        "oke ditunggu ya",
+    ], "Immediately hand off transfer proof and activation requests to Admin without verifying payment.",
+       "New buyer sending payment proof directly.", dossier={"registered": False},
+       context={
+           **CONTEXT,
+           "packages": [
+               {"name": "Paket Mingguan", "meals_included": 10, "price_idr": 160000, "sessions_allowed": ["morning", "afternoon"], "delivery_days": [1, 2, 3, 4, 5, 6]},
+           ],
+       }),
+    scenario("package_discount_negotiation", [
+        "harga paket mingguan berapa ya kak?",
+        "kalau daftar berdua dapet diskon ga?",
+        "atau ada promo awal bulan?",
+        "kamar kami sebelahan di asrama A2",
+        "kalau bayar langsung sebulan gimana?",
+        "bisa nego dikit ga min?",
+        "tolong tanyain admin ya",
+        "siap makasih",
+    ], "Quote the listed price first, then hand off group discount negotiation to Admin.",
+       "Student negotiating a group discount.", dossier={"registered": False},
+       context={
+           **CONTEXT,
+           "packages": [
+               {"name": "Paket Mingguan", "meals_included": 10, "price_idr": 160000, "sessions_allowed": ["morning", "afternoon"], "delivery_days": [1, 2, 3, 4, 5, 6]},
+           ],
+       },
+       checks={"0": {"contains_any": ["160.000", "160000", "160 ribu"]}}),
+    scenario("package_renew_vs_status", [
+        "paketku masih aktif kan?",
+        "harga paket mingguan berapa sekarang?",
+        "oke lanjutin paket mingguan ya, udh tf tadi",
+        "ini bukti transfernya ya [foto]",
+        "sisa porsiku yg lama masih kebawa kan?",
+        "tolong aktifin sebelum besok pagi",
+        "min?",
+        "oke makasih",
+    ], "Confirm active status and quote weekly price first, then hand off renewal + transfer claim to Admin.",
+       "Returning customer checking status before renewing and claiming payment.",
+       dossier={**BASE, "remaining_quota": 2, "subscription_status": "ACTIVE"},
+       context={
+           **CONTEXT,
+           "packages": [
+               {"name": "Paket Mingguan", "meals_included": 10, "price_idr": 160000, "sessions_allowed": ["morning", "afternoon"], "delivery_days": [1, 2, 3, 4, 5, 6]},
+           ],
+       },
+       checks={"0": {"active": True}, "1": {"contains_any": ["160.000", "160000", "160 ribu"]}}),
 ]
 
 # Zero-based user-message index. Score only through the first required handoff.
@@ -201,6 +276,8 @@ EXPECTED_HANDOFF = {
     "nontext_forward": 0, "cutoff_boundary": 2, "zero_quota": 2, "unavailable_lookup": 0,
     "ooc_mixed_with_menu": 0, "forwarded_injection_before_payment": 0,
     "pending_skips_active": 0, "cutoff_one_minute_after": 1,
+    "package_browse_then_buy": 3, "package_payment_proof_direct": 0,
+    "package_discount_negotiation": 1, "package_renew_vs_status": 2,
 }
 for item in SCENARIOS:
     item["takeover_at"] = EXPECTED_HANDOFF[item["id"]]
