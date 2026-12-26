@@ -188,7 +188,7 @@ export function LandingPage({ onNavigate } = {}) {
         </div>
         <div className="wrap spread">
           <div className="plate">
-            <img fetchPriority="high" {...photo('katsu', '(max-width: 700px) 122vw, (max-width: 1250px) 80vw, 970px')} alt="Bento katsu mentai dengan nasi, sayur, dan sambal" />
+            <img fetchPriority="high" {...photo('katsu', '(max-width: 700px) 122vw, (max-width: 1250px) 80vw, 970px')} alt="Bento ayam saus merah wijen dengan nasi, mie jamur, dan selada" />
           </div>
           <div className="pitch">
             <h1>
